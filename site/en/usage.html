@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User guide · ai-knowledge — Sign up, submit knowledge, chat and summarize</title>
+<meta name="description" content="ai-knowledge user guide: sign up and sign in, create a knowledge base, four ways to submit knowledge, parsing and chunking, retrieval test, SSE streaming chat with citations, document and topic summaries, model setup, org quotas and the admin console.">
+<meta name="keywords" content="ai-knowledge user guide, knowledge base usage, upload knowledge, hybrid retrieval, SSE chat, document summary, admin console">
+<meta name="author" content="erik">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#fff9ec">
+<link rel="canonical" href="https://ai-knowledge.erik.xyz/en/usage.html">
+<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/usage.html">
+<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/usage.html">
+<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/usage.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ai-knowledge">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:title" content="User guide · ai-knowledge — Sign up, submit knowledge, chat and summarize">
+<meta property="og:description" content="ai-knowledge user guide: sign up and sign in, create a knowledge base, four ways to submit knowledge, parsing and chunking, retrieval test, SSE streaming chat with citations, document and topic summaries, model setup, org quotas and the admin console.">
+<meta property="og:url" content="https://ai-knowledge.erik.xyz/en/usage.html">
+<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="ai-knowledge preview">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="User guide · ai-knowledge — Sign up, submit knowledge, chat and summarize">
+<meta name="twitter:description" content="ai-knowledge user guide: sign up and sign in, create a knowledge base, four ways to submit knowledge, parsing and chunking, retrieval test, SSE streaming chat with citations, document and topic summaries, model setup, org quotas and the admin console.">
+<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<link rel="stylesheet" href="../assets/css/search.css">
+</head>
+<body data-base="../">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="ai-knowledge home">
+      <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="38" height="38">
+      <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open navigation"><span></span></button>
+    <nav class="nav" id="site-nav" aria-label="Main navigation">
+      <a href="../index.html">Home</a>
+      <a href="../intro.html">Overview</a>
+      <a href="../features.html">Features</a>
+      <a href="../releases.html">Releases</a>
+      <a href="../install.html">Install</a>
+      <a href="../usage.html">Usage</a>
+      <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">Search</button>
+      <a class="nav-lang" href="../usage.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+      <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="nav-ext" href="https://erik.xyz" target="_blank" rel="noopener">Erik (艾瑞可) ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="doc-hero">
+  <div class="container">
+    <p class="eyebrow">User guide</p>
+    <h1>From sign-up to answers</h1>
+    <p class="lead">Individuals sign up and go; enterprises invite members from an owner account. End users use the Flutter client; platform operators use the React admin console.</p>
+    <div class="doc-actions">
+      <a class="btn" href="install.html">Installation guide first</a>
+      <a class="btn btn--ghost" href="features.html">Feature iterations</a>
+    </div>
+  </div>
+</section>
+<div class="container"><article class="doc">
+
+<h2 id="roles">Roles and entry points</h2>
+<table>
+<thead><tr><th>Entry</th><th>For</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><strong>Flutter client</strong> (Android / iOS)</td><td>Individuals, org members</td><td>Sign up / in, knowledge bases, upload, chat, summaries, me</td></tr>
+<tr><td><strong>React admin console</strong> (bee-rust-admin)</td><td>Platform operators / admins</td><td>Tenants, users, knowledge bases, model providers, job queues, usage, dashboards; reuses RBAC, data scope and audit</td></tr>
+<tr><td><strong>Open API</strong> (v1.1)</td><td>External systems</td><td>API keys + REST API + OpenAI-compatible endpoint</td></tr>
+</tbody>
+</table>
+
+<h2 id="auth">1. Sign up and sign in</h2>
+<ol>
+  <li>Open the Flutter client → enter <strong>username, password and image captcha</strong> → sign up. A <strong>personal org</strong> is created automatically and a JWT is issued (valid for 7 days).</li>
+  <li>Verification flow: image captcha (poster-rust, Redis store, TTL 300s) → username + password (argon2id) → failure counter and lockout → API rate limits (429 when exceeded).</li>
+  <li>Later requests carry <code>Authorization: Bearer &lt;token&gt;</code>: the server verifies signature, <code>token_version</code> and account status (cached). Password change, disable or sign-out → <code>token_version + 1</code>, old tokens die immediately.</li>
+  <li><strong>Enterprise orgs</strong>: after signing in, create an enterprise org (you become owner) or join with an invite code; roles <code>owner</code> / <code>admin</code> / <code>member</code>; org isolation covers every knowledge query.</li>
+</ol>
+<figure class="diagram-frame">
+  <img src="../assets/img/en/diagrams/request-auth.svg" alt="ai-knowledge sign-up, login and auth request sequence" width="980" height="680">
+  <figcaption class="diagram-caption">Image captcha → username/password → JWT (token_version) → request auth; enterprise orgs join by invite code.</figcaption>
+</figure>
+
+<h2 id="kb">2. Create a knowledge base</h2>
+<ul>
+  <li>Pick an org → create a knowledge base: name, description, <strong>embedding model</strong> (sets the vector dimension; one Qdrant collection per embedding model) and chunk config (target tokens, overlap, min / max, strategy).</li>
+  <li><strong>Retrieval params</strong> = org defaults (<code>org.default_retrieval_config</code>) + per-request overrides: <code>top_k</code>, <code>rrf_k</code>, <code>vector_weight</code> / <code>sparse_weight</code>, <code>rerank_enabled</code>, <code>rewrite_enabled</code>, <code>max_context_tokens</code>, <code>no_hit_mode</code>.</li>
+  <li>Changing the embedding model or chunk config triggers a <strong>full-KB reindex</strong> (all ready documents bump their version and re-enqueue; switching models first clears old collection points).</li>
+</ul>
+
+<h2 id="submit">3. Submit knowledge (four sources)</h2>
+<table>
+<thead><tr><th>Source</th><th>Description</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><strong>File</strong></td><td>PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV</td><td>Chunked upload (aetherupload 2.0: init → append chunks → complete); resume, MD5 instant upload, magic-byte check</td></tr>
+<tr><td><strong>Web URL</strong></td><td>Fetch page text and convert to Markdown</td><td>SSRF guard (public addresses only, connect to the validated IP to prevent DNS rebinding)</td></tr>
+<tr><td><strong>Q&amp;A pair</strong></td><td>One question-answer pair per chunk</td><td>Great for FAQs and support scripts</td></tr>
+<tr><td><strong>Note</strong></td><td>Markdown text</td><td>Edit and submit any time</td></tr>
+</tbody>
+</table>
+<ul>
+  <li><strong>Dedupe</strong>: same org + same content reuses parsed output (<code>parse_cache</code>); duplicate uploads inside one KB are rejected outright.</li>
+  <li><strong>Status</strong>: <code>pending → parsing → indexing → ready</code> (searchable, answerable) or <code>failed</code> (with a readable reason, retryable).</li>
+</ul>
+<figure class="diagram-frame">
+  <img src="../assets/img/en/diagrams/request-ingest.svg" alt="ai-knowledge knowledge submission and ingestion flow: four sources, server enqueue, worker parse chunk embed index" width="980" height="720" loading="lazy">
+  <figcaption class="diagram-caption">Entry → server validates and enqueues (Redis Streams) → ai_worker parses / chunks / embeds / writes Qdrant → document ready.</figcaption>
+</figure>
+
+<h2 id="chunks">4. Parsing and chunk management</h2>
+<ul>
+  <li>Strategies: <strong>structure-aware chunking</strong> (heading levels / paragraphs, target tokens + overlap, min / max thresholds), <strong>QA chunking</strong>, and <strong>tables</strong> kept whole (or row-wise with header).</li>
+  <li>Scanned PDFs are not OCR'd in v1 (planned for v2) and clearly report “OCR needed, not supported in v1”.</li>
+  <li>Chunks can be <strong>previewed, enabled / disabled, edited, added or deleted</strong>; text edits trigger <strong>single-chunk re-embedding</strong>; disabled chunks are excluded from retrieval.</li>
+  <li>Documents can be <strong>retried</strong> or <strong>reindexed</strong> (re-chunk + re-embed reusing <code>parse_cache</code>).</li>
+</ul>
+
+<h2 id="retrieval-test">5. Retrieval test</h2>
+<ul>
+  <li>Enter a query on the knowledge base page to get top chunks, scores, source documents and per-stage timings (embedding / retrieval / rerank / fetch text).</li>
+  <li><strong>Read-only</strong>: no chat model call, no token quota, no Qdrant / MySQL writes, no session recorded.</li>
+  <li>Shares the same retrieval core as real chat (<code>ai_core</code> hybrid retrieval + RRF) and is meant for tuning top-k, thresholds, weights, rerank and query-rewrite toggles.</li>
+  <li>Permissions: org admins can only test their own org's KBs; platform admins may inspect across tenants.</li>
+</ul>
+<figure class="diagram-frame">
+  <img src="../assets/img/en/diagrams/request-retrieval-test.svg" alt="ai-knowledge retrieval test flow" width="980" height="600" loading="lazy">
+  <figcaption class="diagram-caption">Enter a query → auth → optional rewrite / embedding → Qdrant hybrid retrieval → MySQL text → RRF / rerank → return chunks, scores and timings.</figcaption>
+</figure>
+
+<h2 id="chat">6. Asking questions (SSE streaming chat)</h2>
+<ol>
+  <li>Pick one or more knowledge bases → type a question; <code>POST /api/app/chat/sessions/{id}/messages</code> with <code>Accept: text/event-stream</code>.</li>
+  <li>Server pipeline: quota / throttle check → optional query rewrite / multi-query → embedding → Qdrant hybrid retrieval (filter: <code>org_id</code> / <code>kb_id</code> / <code>enabled</code>) → fetch chunk text from MySQL by <code>chunk_id</code> → RRF fusion → optional rerank → top-k + token budget → assemble context (citation ids + content isolation) → upstream streaming generation.</li>
+  <li>SSE events: <code>delta</code> → <code>citation</code> → <code>done</code>; you can <strong>stop generation</strong> at any time (upstream cancelled, no usage recorded).</li>
+  <li>Answers cite <code>[1][2]</code>; click a citation to <strong>view the source passage</strong>. Chat history is saved and can be renamed or deleted.</li>
+  <li><strong>Multi-KB queries</strong>: retrieve per embedding-model group, merge with RRF and rerank once.</li>
+  <li><strong>No-hit fallback</strong>: reply “No relevant content found in the knowledge base” by default; if the KB allows it, fall back to the general model and label the answer “not from the knowledge base”.</li>
+</ol>
+<figure class="diagram-frame">
+  <img src="../assets/img/en/diagrams/request-chat.svg" alt="ai-knowledge chat request sequence: quota check, hybrid retrieval, streaming generation and citations" width="980" height="720" loading="lazy">
+  <figcaption class="diagram-caption">RAG chat: quota check → query rewrite → hybrid retrieval → RRF / rerank → streaming generation → citations → persist and usage.</figcaption>
+</figure>
+
+<h2 id="summary">7. Summaries</h2>
+<ul>
+  <li><strong>Document summary</strong>: pick documents; <strong>topic summary</strong>: pick knowledge bases + a question (retrieval + generation, same pipeline as chat, sync SSE).</li>
+  <li><strong>Sync path</strong>: estimated tokens fit the context budget → summary + citations stream back in one go; the client shows them immediately, no polling.</li>
+  <li><strong>Async path</strong>: large / many documents → write <code>summary_task(pending)</code> and enqueue → worker <strong>map</strong> (concurrent chunk summaries, token usage per call) → <strong>reduce</strong> (final summary + citations, progress 0–100) → the client polls <code>GET /api/app/summaries/{task_id}</code>; reconnecting only needs a re-poll.</li>
+  <li>Summary history is kept; failures can be retried; cancel / timeout never marks a task done.</li>
+</ul>
+<figure class="diagram-frame">
+  <img src="../assets/img/en/diagrams/request-summary.svg" alt="ai-knowledge summary flow: sync SSE and async map-reduce for large documents" width="980" height="570" loading="lazy">
+  <figcaption class="diagram-caption">Single-doc and small multi-doc summaries stream synchronously; large / many docs go through worker map-reduce into summary_task, polled by the client.</figcaption>
+</figure>
+
+<h2 id="models">8. Model configuration (admin console)</h2>
+<ul>
+  <li><strong>Provider / model split</strong>: provider (OpenAI-compatible API / Anthropic / Ollama) → fetch or register models (chat / embedding / rerank) → connectivity test → enable / disable.</li>
+  <li><strong>Key security</strong>: provider API keys are encrypted at rest with encryptable-rust and returned masked only; updates take effect immediately.</li>
+  <li><strong>Org default models</strong>: org settings pick the default chat model (<code>default_chat_model</code>) and default retrieval params; platform admins can enable / disable models globally.</li>
+  <li><strong>Vector dimensions</strong>: the embedding model's output dimension defines the Qdrant collection layout; switching embedding models triggers a reindex of that KB.</li>
+</ul>
+
+<h2 id="org">9. Orgs, usage and quotas</h2>
+<ul>
+  <li><strong>Members and invite codes</strong>: owner / admin generate invite codes (role and expiry optional); members join by entering the code in Flutter; roles can be changed and members removed.</li>
+  <li><strong>Monthly quota</strong>: each org has a monthly token quota; every chat, embedding (ingestion / re-embedding) and rerank call records usage in <code>usage_daily</code>; over-quota requests are rejected up front.</li>
+  <li><strong>Usage views</strong>: Flutter “My usage” by org and month; the admin usage page aggregates by tenant / user / model.</li>
+</ul>
+
+<h2 id="admin">10. Admin console (platform operations)</h2>
+<ul>
+  <li>Pages: tenants, users, knowledge bases, documents, chunks, job queue (status / retry), usage, model providers, dashboards.</li>
+  <li>Reuses bee-rust-admin: RBAC menus + button permission codes, department data scope, operation audit (POST / PUT / DELETE auto-logged); scheduled jobs (backup, log retention, notification retry, etc.) are mutually exclusive across replicas via Redis locks.</li>
+  <li>IDs in JSON are always hashids strings (invalid strings → 400); responses use the unified envelope <code>{code, msg, data}</code>, with stable business error codes <code>err</code> (+ <code>args</code>) on failure.</li>
+</ul>
+<figure class="diagram-frame">
+  <img src="../assets/img/en/diagrams/request-admin.svg" alt="ai-knowledge admin request sequence: security_scan, Auth, permission codes and data scope" width="980" height="710" loading="lazy">
+  <figcaption class="diagram-caption">Example: KB admin list GET /api/v1/kbs: security_scan → Auth extractor → handler (permission code + data scope) → bee_orm → MySQL → unified envelope + audit.</figcaption>
+</figure>
+
+<h2 id="tips">11. Tips</h2>
+<ul>
+  <li>Input limits: chat messages ≤ 8000 characters; retrieval test / summary questions ≤ 2000 characters; chat and summary APIs are rate-limited per user.</li>
+  <li>After changing chunking or retrieval params, check hits in “Retrieval test” before rebuilding the index.</li>
+  <li>Secrets belong only in <code>app.conf</code> (mode 600) or <code>deploy/.env</code> — never commit them.</li>
+</ul>
+
+</article></div>
+</main>
+
+<footer class="site-footer" id="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="52" height="52">
+          <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
+        </div>
+        <p>Open-source AI knowledge base: upload and submit knowledge, hybrid retrieval, cited AI answers and summaries. Rust + Flutter + React, Apache-2.0.</p>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <ul class="footer-links">
+          <li><a href="../intro.html">Overview</a></li>
+          <li><a href="../features.html">Features</a></li>
+          <li><a href="../releases.html">Releases</a></li>
+          <li><a href="../index.html#support">Support</a></li>
+          <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Docs</h3>
+        <ul class="footer-links">
+          <li><a href="../install.html">Installation</a></li>
+          <li><a href="../usage.html">User guide</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">Dev plan ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Links</h3>
+        <ul class="footer-links">
+          <li><a href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub repo ↗</a></li>
+          <li><a href="https://erik.xyz" target="_blank" rel="noopener">Erik (艾瑞可) ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">Code: Apache-2.0 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> erik · Code Apache-2.0</span>
+      <div class="footer-info" id="busuanzi"><script async src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script> <span id="busuanzi_container_page_pv"><span data-i18n="post.readA">Views</span> <b id="busuanzi_value_page_pv">0</b> <span data-i18n="post.readB">views 👀</span></span></div>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" id="to-top" type="button" aria-label="Back to top">
+  <img src="../assets/img/en/pet/zhi-onduty.svg" alt="" width="76" height="76">
+</button>
+
+<script src="../assets/js/site.js" defer></script>
+<script type="module" src="../assets/js/three-bg.js"></script>
+</body>
+</html>

@@ -1,0 +1,454 @@
+# ai-knowledge 模块功能深拆与开发任务（v1 映射 · v1.1 · v2）
+
+> 日期：2026-12-21 · 配套：[development-plan.md](development-plan.md)（v1 实施总纲）· [tasks.md](tasks.md)（总清单）· [gap-review.md](gap-review.md)（缺口复核来源）· [feature-inventory.md](feature-inventory.md)（市场功能盘点）
+> 说明：本文把 [gap-review.md](gap-review.md) 的全部建议与功能盘点里的 v1.1 / v2 条目，**按模块拆成具体功能开发任务**；v1 任务已有详细步骤（M1–M4 四个计划文件），本节只做模块映射；v1.1 每个任务给出实现要点与验收；v2 给出交付与前置条件。
+> 对象存储约定：S3 兼容存储统一使用自研 [oss](https://github.com/erikwang2013/oss)（S3 兼容的分布式对象存储，替代 MinIO），v1 的 M4-4 落地；`ai_index` 侧是 S3 协议客户端（SigV4、path-style），不依赖 oss 的内部 crate（oss 未发布到 crates.io）。
+
+## 模块总览
+
+| 模块 | 名称 | 子功能 | v1 任务 | v1.1 任务数 | v2 任务数 |
+|---|---|---|---|---|---|
+| A | 账号与身份 | 注册、登录、验证码、令牌、找回、设备、注销 | M1-4、M1-6、M1-7、M1-9 | 6 | 2 |
+| B | 组织与权限 | 组织、成员、邀请码、角色、KB 授权、组织审计 | M1-3、M1-5、M1-9 | 6 | 3 |
+| C | 知识库与文档 | KB 管理、提交、导入导出、批量、回收站 | M2-10、M2-11、M2-13、M2-14 | 7 | 9 |
+| D | 解析与分块 | 解析器、分块器、父子分块、标签、OCR、多模态、图谱 | M2-1…M2-5、M2-12 | 5 | 6 |
+| E | 检索 | 混合检索、改写、rerank、模式、高亮、缓存、Agentic | M2-6、M2-13、M3-4、M3-5 | 6 | 5 |
+| F | 问答与会话 | SSE、多轮、生成操作、建议、提示词、反馈、分享 | M3-7、M3-11、M3-12 | 15 | 4 |
+| G | 总结与报告 | 文档 / 主题总结、总结记录、模板、报告形态 | M3-8、M3-11 | 2 | 2 |
+| H | 模型管理 | 供应商 / 模型、发现、维度、白名单、定价、降级 | M3-1、M3-2、M3-3 | 8 | 3 |
+| I | 用量与配额 | 用量、配额、限流、预警、计费 | M3-6、M4-1 | 5 | 2 |
+| J | 开放平台与集成 | 对外 API、API Key、OpenAI 兼容、外部知识库、Webhook、通知、MCP、IM | —（v1 无对外接口） | 10 | 6 |
+| K | 管理后台（React） | 运营页面、监控、读审计、评测中心 | M1-6、M3-3、M3-6、M3-9、M3-10 | 6 | 2 |
+| L | 客户端 Flutter | 登录、KB、聊天、总结、我的、i18n、暗色、断线、推送 | M1-7、M2-14、M2-15、M3-11 | 10 | 3 |
+| M | 平台技术与运维 | 队列、Qdrant、存储、可观测、CI、备份、k8s、可选规模组件、多区域 | M1-1、M1-2、M1-8、M2-6、M2-9、M2-12、M3-7、M4-2…M4-9 | 11 | 3 |
+| N | 安全与合规 | 令牌隔离、登录日志、审计脱敏、端口、TLS、密钥、合规 | M1-2、M1-4、M2-3、M2-11、M2-12、M3-11、M4-1、M4-3、M4-8 | 5 | 10 |
+
+> 状态标记：`[ ]` 未开始 · `[x]` 完成。v1.1 任务可整体作为 v1.1 里程碑执行；v2 任务按主题分批评估。
+
+---
+
+## A. 账号与身份
+
+**子功能**：注册（用户名 + 密码 + 验证码）、登录 / 登出、JWT 与 `token_version` 失效、改密 / 昵称、管理员重置密码、登录日志、邮箱验证、自助找回密码、设备与会话管理、账号注销与数据导出。
+
+**v1 任务映射**：M1-4（注册 / 登录 / 验证码 / Redis 限流 / 登录日志 / app JWT 独立密钥与 `typ`）、M1-6（管理员重置密码）、M1-7（Flutter 登录注册壳）、M1-9（禁用 / 跨身份回归）。对应 gap-review S1 / S2 / S3 / F3 / F4。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-A-01 | 邮箱绑定与验证 | `user_account` 增 `email`（盲索引/加密列沿用 encryptable-rust 与 admin 写法）、`email_verified_at`；`POST /api/app/me/email` 发起验证（发信走 V11-J-08 统一邮件通道）、`POST /api/app/me/email/verify {token}`（token 只存哈希、15 分钟、限次）；**发信限流：同邮箱 60s 冷却 + 每日上限（如 5 封）+ 按 IP 限流，防邮件轰炸与枚举**；Flutter 我的页入口 | M4-7, V11-J-08 | 发信被 mock SMTP 捕获；错误 / 过期 / 复用 token 400；验证后 `email_verified_at` 非空；超频 429 |
+| V11-A-02 | 邮件自助找回密码 | `password_reset` 表（user_id、token_hash、expires_at、used_at）；`POST /api/app/auth/forgot {email}`（无论邮箱是否存在统一 200，防枚举；**同 A-01 发信限流：邮箱冷却 + 每日上限 + IP 限流**）、`POST /api/app/auth/reset {token,new_password}`（argon2id 重哈希 + `token_version+1`）；注册/登录页入口 | V11-A-01 | 有效 token 重置后旧 token 401、新密码可登；重复/过期 token 400；不存在邮箱也返回 200；超频 429 |
+| V11-A-03 | 设备与会话管理 | 新表 `user_session`（id、user_id、device_name/ua、ip、last_active_at、revoked_at）；JWT 增 `sid`，`AppAuth` 校验会话未撤销；`GET /api/app/me/sessions`、`DELETE /api/app/me/sessions/{sid}`（踢出）；非当前设备踢出不影响本机 | M4-7 | 登录生成会话；踢出后该会话 token 401、其它会话不受影响；列表标出当前设备 |
+| V11-A-04 | 账号注销与个人数据导出 | `POST /api/app/me/export`（异步任务生成 JSON：账号、组织成员关系、个人组织下的 KB/文档元数据与聊天记录，产物存对象存储、限时下载）；`POST /api/app/me/delete`（要求密码确认；软删用户 + 撤销全部会话；个人组织数据进入清理队列或保留说明按组织所有权处理——若为唯一 owner 且企业组织仍有成员，则要求先移交 owner） | V11-A-03 | 导出文件字段完整且仅本人可下载；注销后旧 token 401、用户名不可复用；唯一 owner 的企业组织拒绝直接注销 |
+| V11-A-05 | 新设备登录邮件提醒 | 登录成功且 `app_login_log` 中该 user+UA/IP 前缀 30 天内首次出现 → 向已验证邮箱发提醒（发信走 V11-J-08，按 V11-J-10 偏好；异步、失败不阻断登录） | V11-A-01, V11-A-03, V11-J-08 | 首次新设备产生一封提醒；同设备再次登录不重复发；关闭安全类邮件偏好后不发 |
+| V11-A-06 | 密码策略强化 | 注册 / 改密 / 重置 / 管理员重置共用一个 `validate_password`：长度 8–1024、拒绝常见弱密码表（内置 Top 弱口令与「等于用户名」等），错误码 `auth.weak_password`；不改动 argon2id | M4-7 | 弱密码注册 / 改密返回 400 `auth.weak_password`；正常密码通过；既有测试密码不受影响 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-A-01 | SSO / OIDC / SAML / SCIM | 企业组织可配置 OIDC（JWKS、auto-provision、角色映射）；SAML 2.0；SCIM 用户同步；与本地账号绑定/解绑 | V11-A-03 |
+| V2-A-02 | 用户 MFA（TOTP） | 用户侧可选 TOTP + 备用码（复用 bee-rust-admin 现成 TOTP 做法），登录二次校验；企业可强制开启 | V11-A-03 |
+
+---
+
+## B. 组织与权限
+
+**子功能**：组织（personal / enterprise）、成员与角色、邀请码、组织设置（默认模型、检索参数）、知识库级授权、组织审计、文档级 ACL（v2）。
+
+**v1 任务映射**：M1-3（模型与表）、M1-5（组织 / 成员 / 邀请码 / 设置）、M1-9（跨组织 404）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-B-01 | 知识库级授权 | 新表 `kb_member`（kb_id、user_id、role: `reader`/`writer`，唯一键）；`GET/PUT /api/app/kbs/{kb_id}/permissions`（owner/admin）；组织内默认可见规则：KB 可设 `visibility`（`org` / `restricted`，`knowledge_base` 增列）；`restricted` 时只有 `kb_member` 与 owner/admin 可见；检索 / 文档 / 分块 / 检索测试统一走 `require_kb_access` | M4-7 | restricted KB 对非授权成员列表不可见、直接访问 404；授权后可读不可写；writer 可提交文档与编辑分块；移除后立即 404 |
+| V11-B-02 | 组织审计日志 | 新表 `org_audit_log`（id、org_id、user_id、action、target_type、target_id、detail(JSON)、ip、created_at，索引 `(org_id, created_at)`）；记录成员变更、邀请码、KB 配置 / 删库、文档删除 / 重建、组织设置、授权变更；`GET /api/app/orgs/{id}/audit?page&size&action&from&to`（admin/owner）+ CSV 导出（UTF-8 BOM + 公式前缀转义，复用 admin CSV 规则）；管理后台按租户查看 | V11-B-01 | 上述动作各产生一条记录；member 查询 403；跨组织 404；导出 CSV 带 BOM 且 `=+-@` 开头单元格被前置 `'` |
+| V11-B-03 | 邮件邀请成员 | 复用 / 扩展 `org_invite`（增 `email`、`token_hash`、`expires_at`、`accepted_at`）：`POST /api/app/orgs/{id}/invites/email {email, role}`（owner/admin）→ 经 V11-J-08 发邀请邮件（注册 / 接受链接，token 只存哈希、默认 7 天过期、可重发 / 撤销）；`GET /api/app/invites/pending`（当前用户邮箱的待接受邀请）、`POST /api/app/invites/{token}/accept`（登录后接受；未注册则注册流程携带 token 并自动加入）；Flutter 成员页输入邮箱邀请 + 被邀请人接受入口 | V11-J-08 | mock SMTP 收到邀请邮件且含链接；新邮箱注册后自动加入、已注册用户接受成功；过期 / 撤销 / 重复使用被拒；非 owner/admin 403；邀请不串组织 |
+| V11-B-04 | 组织所有权转让 | 新表 `org_transfer`（org_id、from_user_id、to_user_id、token_hash、status、expires_at）；`POST /api/app/orgs/{id}/transfer {user_id}`（仅 owner）→ 通知目标用户；`POST /api/app/orgs/transfers/{token}/accept`（目标用户确认）→ 事务内更新 `org.owner_user_id`、原 owner 降为 admin、新 owner 升为 owner；审计 + 站内 / 邮件通知；目标必须是该 org 成员 | V11-B-03 | 接受后权限与 `org_member.role` 正确；非 owner 发起 403；拒绝 / 过期失效；审计与通知产生 |
+| V11-B-05 | 组织解散 / 删除 | `DELETE /api/app/orgs/{id}`（仅 owner，需输入组织名称二次确认）：企业组织软删（`status=0` + `deleted_at`），成员失去访问；后台任务清理该 org 的 KB / 文档 / 分块 / 向量（按旧模型 collection `delete_points` filter `org_id`）/ 会话 / 总结 / 对象存储资料；个人组织不允许解散；平台管理员禁用组织与用户自行解散语义区分 | M4-7 | 解散后全员访问 404；后台任务完成后 Qdrant / 对象存储无残留；个人组织调用 400；确认名称不匹配 400 |
+| V11-B-06 | 成员批量导入 | `POST /api/app/orgs/{id}/members/import`（CSV：username/email、role；owner/admin）→ 逐行校验报告（行号 + 原因），合法行生成邀请（走 V11-B-03 邮件邀请或已注册直接加入）并限量（≤ 1000 行 / 单次 5MB）；Flutter 成员页「批量导入」入口 | V11-B-03 | 合法行全部产生邀请 / 成员、非法行进入逐行报告；超限 / 非 admin 403 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-B-01 | 文档级 ACL 与权限感知检索 | 文档 ACL 表 + 继承（KB → 文档 → 分块）；Qdrant payload 带权限标签并过滤；与 Onyx 同级权限感知检索；跨 ACL 越权测试矩阵 | V11-B-01 |
+| V2-B-02 | 自定义角色与细粒度权限码 | 组织内自定义角色（KB 读写 / 成员管理 / 模型设置等权限位），与平台管理员 RBAC 不混用 | V11-B-01 |
+| V2-B-03 | 组织部门 / 用户组与按组授权 | 组织内部门树与用户组（成员可属多组）；KB 授权按组 / 部门；配额与审计可按组统计；与文档级 ACL（V2-B-01）衔接 | V2-B-01 |
+
+---
+
+## C. 知识库与文档
+
+**子功能**：知识库 CRUD 与配置变更、四种提交方式（文件 / URL / QA / 笔记）、批量导入导出、批量操作、文档管理细节（重命名 / 取消 / 进度 / 下载）、知识库回收站、外部知识源、连接器与爬取（v2）、文档版本与对比（v2）。
+
+**v1 任务映射**：M2-10（KB / 文档 / QA / 笔记 / config / 全库重建）、M2-11（文件上传 / URL / SSRF）、M2-13（分块 / 检索测试）、M2-14 / M2-15（Flutter）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-C-01 | 批量 QA / 笔记导入 | `POST /api/app/kbs/{kb_id}/imports`（multipart 上传 CSV/XLSX/JSONL，`ai_core::parse` 复用 office/csv 解析）；CSV 列约定 `question,answer` 或 `title,content`；逐行校验（长度、空值、公式前缀转义）→ 返回 `{import_id}`；异步任务逐条创建文档并入队 Ingest；`GET /api/app/kbs/{kb_id}/imports/{id}` 返回进度与错误行 CSV（行号 + 原因；CSV 带 BOM + 公式前缀转义）；单次上限 1 万行 / 20MB | M4-7 | 混合合法 / 非法行导入：合法行全部 creates，非法行进入错误报告；同 KB 重复 QA 按 `(kb_id, content_md5)` 拒绝并计入报告；错误报告 CSV 转义符合 admin CSV 规则 |
+| V11-C-02 | 知识库导出 | `POST /api/app/kbs/{kb_id}/export {format: "jsonl" / "markdown"}` → 异步任务（新增 `export` 任务类型，或复用 `kb_job.kind=export`）；产物 zip：JSONL（文档元数据 + 分块）+ Markdown 文件 + 原始附件（可选）；鉴权下载、限时有效、过期清理 | M4-7 | 导出后在空 KB 用导入还原（V11-C-01）文档与分块数量一致（忽略 id）；非成员不可下载 |
+| V11-C-03 | 批量操作 | `POST /api/app/kbs/{kb_id}/documents/batch {action: delete / retry / reindex / move, doc_ids, target_kb_id?}`；逐条复用单文档逻辑，返回每条结果；跨 KB 移动需目标 KB 同 org 且同嵌入模型 / 分块配置（否则拒绝并说明需重建） | M4-7 | 批量删除 / 重建逐条生效且跨组织 404；移动到不同模型 KB 被拒绝 |
+| V11-C-04 | 文档管理增强：重命名 / 取消 / 原文下载 | `PUT /api/app/documents/{id} {title}`；`POST /api/app/documents/{id}/cancel`（置 `kb_job` 为 canceled，worker 处理前与各阶段检查取消标记并中止，文档 status=failed reason=canceled 或独立枚举 `canceled`）；`GET /api/app/documents/{id}/original`（鉴权 + 归属校验 + `Content-Disposition: attachment` + `X-Content-Type-Options: nosniff`，从对象存储流式读取） | M4-7 | 取消后 worker 不再写 chunk / 向量；下载响应头符合要求且非成员 404；重命名只改 title |
+| V11-C-05 | 入库进度百分比 | `kb_document.progress`（0-100）或 `kb_job.progress`；worker 在 parse / chunk / embed（按批）更新；文档列表接口返回 progress；Flutter 文档列表展示进度条 | M4-7 | 大文档处理过程中轮询可见进度递增，终态 100；失败保留最后进度 |
+| V11-C-06 | 知识库回收站 | `kb_document.deleted_at` 软删（删除文档改为软删；分块与向量保留，检索 filter 增加 `deleted=false` 或删除时同步删向量并将 chunk 归档——选后者：软删文档 + 删向量与 enabled=0，恢复时重建索引）；`GET /api/app/kbs/{kb_id}/trash`、`POST /api/app/documents/{id}/restore`、`DELETE /api/app/documents/{id}/purge`（彻底删除并清理对象存储 / parse_cache）；新增定时任务清理超过 30 天的回收站 | M4-7 | 删除后检索不到、回收站可见；恢复后重新入队并恢复可检索；彻底删除后原件无引用时被清理 |
+| V11-C-07 | 全局文档搜索 | `GET /api/app/search?org_id&q&page&size`：按文档标题与 chunk 内容关键词（MySQL 关键词匹配 + `jieba` 分词）跨知识库搜索，返回文档 / 片段（标题、KB、命中片段、时间），按权限（org + KB 可见性 V11-B-01）过滤；Flutter 首页搜索框；不调用向量与模型 | V11-B-01 | 关键词能搜到标题或正文片段；无权限 KB 不出现在结果；跨组织 404；空 query 400 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-C-01 | 第三方连接器（飞书 / 钉钉 / 企微 / Confluence / Notion / GitLab / 网盘 / Slack / Drive） | 连接器框架（定时同步 + 增量游标 + 权限映射），第一批 2–3 个官方连接器 | V11-C-04 |
+| V2-C-02 | 批量网页爬取 | 站点 sitemap / BFS 爬取任务，遵守 robots，限速与去重，失效重抓 | M2-11 |
+| V2-C-03 | 文档版本与重新上传更新 | `kb_document` 版本链、重新上传生成新版本并重建索引、旧版本保留 / 对比 | V11-C-06 |
+| V2-C-04 | 文档对比问答 | 选两份文档生成差异 / 对比摘要（结合总结链路） | M3-8 |
+| V2-C-05 | 邮箱入库（IMAP / 转发地址） | 每个知识库可生成专用收件地址（入站接口解析）或配置 IMAP 邮箱定时拉取；邮件正文 + 附件转文档入知识库（发件人白名单、大小限制、去重、SPF/DKIM 提示或校验） | M2-11 |
+| V2-C-06 | 知识库克隆 / 模板 | 克隆知识库配置（嵌入模型 / 分块 / 检索参数）或连同文档（复用 parse_cache 产物重新切块）创建新 KB；内置知识库模板（客服问答 / 制度手册） | M2-10, V11-C-02 |
+| V2-C-07 | 第三方知识库迁移导入 | 支持从 Dify / FastGPT / RAGFlow 的导出包或 API 拉取知识库（文档、QA、分块配置）导入为本平台 KB；映射提示（嵌入模型需重选 / 重建索引）；迁移报告 | V11-C-02, M2-10 |
+| V2-C-08 | 文档在线预览 | 鉴权流式读取对象存储原件；Markdown / 文本直接渲染，PDF 内置查看，Office 转 HTML 预览（可选 LibreOffice 服务）；对象存储不公网暴露 | V11-C-04 |
+| V2-C-09 | 文档相似 / 重复检测 | 上传与批量导入时做近似去重（SimHash / 分块 embedding 相似度）：同 KB 近似重复提示或跳过、跨 KB 重复提示；管理后台「重复知识」视图与合并 / 清理建议 | V11-C-07 |
+
+---
+
+## D. 解析与分块
+
+**子功能**：格式解析（纯 Rust）、分块策略（结构感知 / QA / 表格）、父子分块、标签元数据、PDF 页码定位、PII 脱敏、OCR / 版面解析、模板分块、图片 / 音视频、知识图谱 / RAPTOR、插件化解析分块器。
+
+**v1 任务映射**：M2-1（token / 分块器）、M2-2 / M2-3 / M2-4（解析器 + zip 炸弹上限 + NeedsOcr）、M2-5（稀疏 / RRF / RetrievalConfig）、M2-12（worker 流水线：spawn_blocking、嵌入截断、锁）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-D-01 | 父子分块 | `kb_chunk` 增 `parent_id i64`（0 无）；`ChunkConfig` 增 `parent_enabled / child_tokens / parent_tokens`；分块器输出父块与其子块（子块嵌入与建索引，父块不建向量）；检索命中子块 → `build_context` 用父块内容（受 token 预算裁剪）；分块列表展示父子关系；重建索引支持 | M4-7 | 开启后检索结果 `content` 为父块上下文、citation 指向子块；关闭时行为不变；旧数据重建后一致 |
+| V11-D-02 | 标签 / 元数据 + 检索过滤 | `kb_document.tags`（JSON 字符串数组）、`kb_chunk.meta`（JSON，可选继承文档 tags）；文档更新 / 提交请求可带 `tags`；Qdrant payload 增 `tags`（keyword 数组，建 payload index）；`RetrievalConfig` 增 `tags: Vec<String>` 与 `tag_mode`（`and` / `or`）；检索 filter 增加 tags 条件；Flutter 文档标签编辑 + 检索测试 / 聊天的标签过滤入口 | V11-B-01 | 按标签过滤检索只返回带标签文档的块；不带标签时行为不变；标签变更会更新 Qdrant payload（或触发重索引） |
+| V11-D-03 | PDF 页码定位 | 解析结果改为结构块序列（含 `page_no`）：`ParsedDoc` 增 `pages`/块级 page 标注（`pdf-extract` 逐页提取或按页文本切分）；`kb_chunk` 增 `page_no i32`；`Citation` 增 `page_no`；引用卡片展示「第 N 页」 | M4-7 | 多页 PDF 的引用能给出正确页码；非 PDF 类型 `page_no = 0` |
+| V11-D-04 | 解析失败可读错误码 | `kb_document.error_code`（如 `parse.corrupt` / `parse.needs_ocr` / `parse.unsupported` / `parse.empty`），管理后台与 Flutter 按码出多语言文案；与 `error` 文本并存 | M4-7 | 扫描件 PDF / 损坏 zip 分别得到不同 `error_code`，前端按码展示 |
+| V11-D-05 | PII 脱敏入库选项 | `KnowledgeBase.privacy_config` 或组织设置 `pii_redact: bool` + 规则集（手机号、身份证、银行卡、邮箱正则）；worker 在分块后、嵌入前对文本做掩码（保留在原文，向量与 chunk 存掩码版本或两者并存——v1.1 选择「chunk 存掩码文本」并记 `redacted=true`） | M4-7 | 开启后 chunk 文本中手机号 / 身份证被替换为 `***`，停用后入库恢复原文；引用片段同样脱敏 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-D-01 | OCR / 版面解析可选服务 | `Parser` 外接服务适配（MinerU / PaddleOCR / Docling 等容器，可选 profile），扫描件与复杂版面启用；未部署时保持 v1 失败行为 | V11-D-03 |
+| V2-D-02 | 模板分块（论文 / 书 / 法律 / 手册 / 简历 / 邮件） | 分块策略注册表 + 按文档类型选择模板；每模板有 fixture 测试 | M2-1 |
+| V2-D-03 | 图片知识库（VLM 描述 + 图片向量） | 图片上传 → VLM 生成描述 + 图片 embedding；图片-图片 / 文本-图片检索 | V2-D-01 |
+| V2-D-04 | 音视频转写入库 | 音频 / 视频 → 转写文本（外部 ASR 服务）→ 进入现有流水线 | M2-12 |
+| V2-D-05 | GraphRAG / Wiki / RAPTOR 分层摘要 | 实体关系抽取建图 + 图检索通道与向量 / BM25 融合；分层摘要树；独立索引开关 | V11-D-01 |
+| V2-D-06 | 插件化解析 / 分块器 | `Parser` / `Chunker` 注册表对外扩展（配置启用自定义解析器），与 V2-D-01 / D-02 统一 | M2-2 |
+
+---
+
+## E. 检索
+
+**子功能**：dense + BM25 混合检索、RRF、rerank、多 KB 分组、改写（含历史）、检索参数、检索测试、模式切换、高亮、缓存、Agentic、跨语言、联网搜索、学习型稀疏。
+
+**v1 任务映射**：M2-6（Qdrant payload 索引）、M2-13（检索测试最小版）、M3-4（上下文 / 引用 / 提示词）、M3-5（多 KB / 改写 / rerank）、M3-7（问答链路）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-E-01 | 检索模式切换 | `RetrievalConfig` 增 `mode`（`hybrid` / `dense` / `sparse`）；检索引擎按 mode 只跑对应路（RRF 退化为单路排序）；检索测试 / 聊天设置可选；Flutter 检索设置页暴露 | M4-7 | dense / sparse / hybrid 三种模式结果可区分（构造测试数据）；默认 hybrid 不变 |
+| V11-E-02 | 命中片段高亮 | 检索结果返回 `highlights: [{start,end}]`（基于分词命中位置在原文上标注，`ai_core` 实现；Qdrant 只返回 chunk_id，高亮在 MySQL 正文上计算）；Flutter 与后台展示高亮片段 | M4-7 | 查询词命中位置被标出；无命中返回空数组；中文分词命中可用 |
+| V11-E-03 | 检索结果缓存 | Redis 缓存 key：`{prefix}rc:{org_id}:{kb_ids 排序}:{hash(query+config)}`，值含候选 chunk_ids 与分数，TTL 60s；`max_docs_version` 或 KB 更新时通过版本号自然失效（key 里含 KB `updated_at` 最大版本 / docs 计数）；检索测试不缓存 | M4-7 | 相同查询 60s 内第二次不打 Qdrant（mock/计数器验证）；文档重建后 key 变化不复用旧缓存 |
+| V11-E-04 | 回答缓存（语义缓存，可选开关） | 组织设置 `answer_cache_enabled`；命中条件：同 org / 同 KB 集合与版本 / 同检索配置 / 规范化后相同问题（完全一致，v1.1 不做向量相似度）；命中直接回放答案与引用（标记 `cached: true`，不计 token），会话仍正常落库；KB 文档变更则失效 | V11-E-03 | 开启后重复问题第二次 `cached=true` 且无 LLM 调用；文档更新后不复用旧答案 |
+| V11-E-05 | 全文检索后端（Elasticsearch / OpenSearch） | `ai_index::fulltext::FulltextIndex` trait（ensure_index / upsert_chunks / delete_by_doc_kb_org / search(q, filter, top_k, highlight)）；优先复用 `bee_search`（features `elasticsearch` / `opensearch`，SearchEngine trait，SearchQuery 传原生 DSL）；索引 `ak_chunks`（org_id、kb_id、doc_id、chunk_id、enabled、tags、content、heading_path）、`ak_docs`（标题 / 描述 / KB）、`ak_messages`（会话消息）；中文分词 ik（ES）或 smartcn（OpenSearch）；同步：worker 入库 / 重建 / 删除时幂等 upsert / delete + `reindex-search` 对账命令；`RetrievalConfig.keyword_backend`（`qdrant_sparse` 默认 / `es`）为 `es` 时混合检索关键词路走 ES（RRF 不变）；启用后 V11-C-07 全局搜索、V11-F-12 会话搜索、V11-E-02 高亮改走 ES（未启用回退 MySQL + 本地高亮） | M2-6, V11-M-12 | 守卫测试（`AK_TEST_ES_URL`）：upsert / 搜索 / 高亮 / 删除；ingest 后 ES 可搜、删除后消失；`keyword_backend=es` 检索与默认路径可区分且 RRF 正常；对账命令可重建；**跨租户过滤生效（org_id 条件必带）** |
+| V11-E-06 | 检索结果去重与多样性 | 融合后处理（chat 与检索测试都生效）：同文档命中上限 `per_doc_limit`（默认 3，0 = 不限）、内容高度相似块去重（`content_hash` / 余弦阈值）、可选 MMR 多样性重排（`diversity_enabled`，`mmr_lambda` 可配）；参数进 `RetrievalConfig` 默认值（组织级默认 + 请求覆盖） | M3-5 | 同一文档多块命中受上限约束；相似块被去除；MMR 开启后多样性提升（构造测试数据断言）；默认参数不改变既有测试 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-E-01 | Agentic 检索 / 多步推理（RAGFlow 式思考深度） | 模型自主决定是否二次检索、拆子问题、多轮融合，返回检索轨迹；档位 low/medium/high/ultra | V11-F-06 |
+| V2-E-02 | 跨语言检索 | 查询翻译 / 多语言向量检索，返回原语言引用；按组织开关 | M3-5 |
+| V2-E-03 | 联网搜索增强 | Web 搜索工具接入问答（带引用与来源标识，可关闭） | M3-7 |
+| V2-E-04 | 学习型稀疏 / ColBERT late interaction | SPLADE 类稀疏编码或 late interaction 重排接入检索管线，可配置开关与 A/B | V11-E-01 |
+| V2-E-05 | 知识库自动路由 | 用户不选 KB 时，基于各 KB 名称 / 描述向量或 LLM 分类自动选择相关知识库（候选范围可配：org 内全部或指定集合），返回所选 KB 与理由；「自动」模式与手动选择并存 | V11-E-01 |
+
+---
+
+## F. 问答与会话
+
+**子功能**：SSE 流式问答、引用、会话历史、多轮上下文、生成操作（重新生成 / 编辑重发 / 复制）、建议问题、自定义提示词与生成参数、检索过程展示、赞踩反馈、分享链接 / 公开问答窗 / iframe / 海报、流式断线恢复、工作流 / Agent（v2）、多模态问答（v2）。
+
+**v1 任务映射**：M3-7（SSE、多轮历史、心跳、usage 兜底、取消/停止）、M3-11（Flutter 聊天 / 总结 / 我的）、M3-12（回归）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-F-01 | 自动会话标题 | 首轮问答完成后异步调用 chat 模型生成 ≤20 字标题写回 `chat_session.title`（仅当用户未手动改过标题）；失败保留默认标题（问题前 20 字） | M4-7 | 首问后标题被更新；用户重命名后不再被覆盖 |
+| V11-F-02 | 重新生成 / 编辑重发 / 复制回答 | `POST /api/app/chat/sessions/{id}/messages/{msg_id}/regenerate`（删除该问之后的助手回答并重跑同一问题，SSE）；`edit` 复用同样逻辑替换用户消息；Flutter 消息操作菜单；复制走系统剪贴板 | M4-7 | 重新生成后旧回答被替换（或保留历史？定义为替换并记录 status=superseded 或直接删除）；用量正确累计 |
+| V11-F-03 | 引用预览 | 引用卡片长按 / 点击预览片段原文与文档信息（已有 citation_sheet）；补「查看文档详情」跳转与 `page_no` 展示（依赖 V11-D-03） | V11-D-03 | 有页码的 PDF 引用显示页码；跳转文档详情正确 |
+| V11-F-04 | 建议问题 | 知识库详情 / 新会话页调用 `POST /api/app/kbs/{kb_id}/suggestions`（基于文档标题 + 采样 chunk 用 chat 模型生成 3–5 条问题，Redis 缓存 1 天）；空会话展示建议问题，点击即提问 | M4-7 | 返回 3–5 条非空问题；缓存生效；无模型/失败时降级为文档标题列表 |
+| V11-F-05 | 自定义提示词与生成参数 | 组织设置扩展：`system_prompt`（自定义补充指令，≤2000 字）、`temperature`、`max_tokens`；新增 `prompt_template` 表（org_id、kind: qa/summary/rewrite、name、content、version、is_default；版本化：每次修改新增版本）；`build_qa_prompt` 拼接顺序：内置规则 → 组织提示词 → 资料 → 问题；SSE 请求参数受上限约束 | M4-7 | 设置后模型收到的 system/user 内容包含自定义提示词；版本表保留历史；参数越界被截断/拒绝 |
+| V11-F-06 | 检索过程与耗时展示 | 检索结果 `RetrievalOutcome` 输出 `retrieval_trace`（候选片段、分数、改写词、各阶段耗时）；SSE 在 `citation` 前增发 `{"type":"trace", ...}` 事件（仅当请求 `debug:true` 或组织开启展示）；Flutter 回答下方「检索详情」折叠面板 | M3-5 | 开启后 SSE 含 trace 事件且耗时字段齐全；关闭时不发送；不影响既有事件解析 |
+| V11-F-07 | 赞踩反馈 | `chat_message` 增 `feedback i8`（0 无 / 1 赞 / -1 踩）+ `feedback_note`；`POST /api/app/chat/messages/{id}/feedback {value, note?}`；管理后台反馈列表（按组织 / 模型 / 时间筛选，可导出） | M4-7 | 点赞 / 踩后落库且重复提交覆盖；非本人消息 404；后台可见 |
+| V11-F-08 | 分享链接与公开问答窗 | 新表 `share_link`（id、org_id、kb_ids、token_hash、password_hash?、expires_at、revoked_at、created_by、used_count）；`POST /api/app/shares {kb_ids, expires_in_hours?, password?, daily_quota?, captcha_required?}` → 一次性返回 token；公开接口（免登录）：`GET /api/public/shares/{token}`（元信息）、`POST /api/public/shares/{token}/ask`（SSE 问答，匿名会话不落平台用户表，用量记到所属 org 并受 org 配额约束）；`DELETE /api/app/shares/{id}` 撤销；密码校验。**防滥用**：按 IP + token 固定窗口限流、分享独立日限额、可按 token 要求图形验证码（复用 poster-rust 生成 / 校验），超限 429 | M4-7 | 无 token 或撤销 / 过期 / 密码错 → 401/403；公开问答走同一检索 + 引用链路；被分享 KB 的租户隔离不变；超限 429；开启验证码后错码 400 |
+| V11-F-09 | iframe 嵌入 | 公开问答窗提供极简 Web 页面（独立静态页或 server 输出 HTML）；**`/share/` 路径单独设置 `Content-Security-Policy: frame-ancestors <允许域名>`，nginx 全局的 `X-Frame-Options DENY` 不作用于 `/share/` 页面（location 级覆盖，避免 iframe 被全局头拦截）**；Flutter / 管理端生成嵌入代码片段（`<iframe src=... width height>`）；nginx 路由 `/share/{token}` | V11-F-08 | 在允许域名下 iframe 可加载并完成问答；禁止的域名被 `frame-ancestors` 拒绝；其他路径仍为 X-Frame-Options DENY |
+| V11-F-10 | 分享海报（poster-rust） | `POST /api/app/messages/{id}/poster` 或 `/api/app/shares/{token}/poster`：用 poster-rust 生成合成海报（标题 + 回答摘要 + 二维码指向分享链接），返回图片或对象存储 URL；Flutter 保存 / Share；复用 poster-rust 的二维码与模板能力 | V11-F-08, M4-7 | 生成 PNG 可下载且二维码可被扫码识别到分享地址；未生成分享链接时自动创建（或要求先创建，二选一按实现，计划选自动创建） |
+| V11-F-11 | 流式断线提示与续传 | 客户端：流中断（非 done / error）→ 明确提示「连接中断」+ 一键重试（用 regenerate）；服务端（可选增强）：生成中把已发事件按 `seq` 写入 Redis（`stream:{message_id}` 列表，TTL 60s），支持 `Last-Event-ID` 重连从断点续发；事件带 `id:` 行 | M3-7 | 断网后重连带 Last-Event-ID 能补发缺失 delta 并继续到 done；超时后缓冲过期回退为重试提示 |
+| V11-F-12 | 会话搜索与会话导出 | `GET /api/app/chat/sessions?org_id=&q=` 按会话标题 + 消息内容关键词搜索本人会话；`GET /api/app/chat/sessions/{id}/export?format=markdown` 导出会话（Markdown，含引用片段）；仅本人可见；MySQL 关键词匹配（同 V11-C-07 方式） | M4-7 | 关键词命中标题或消息的会话可搜到；导出 Markdown 含问题、回答与引用；他人会话 404 |
+| V11-F-13 | 长对话上下文压缩 | 当最近历史超出 token 预算（`min(1500, max_context_tokens / 2)`）时不再直接丢弃：把更早的对话增量摘要为一段「对话摘要」系统消息（缓存到 `chat_session.summary` 或单独表，随新消息更新；摘要调用记用量），只保留最近若干轮原文；摘要失败时回退为直接截断 | M3-7 | 超出预算的长对话仍保留早期话题信息（mock 断言摘要进入 messages）；摘要失败不影响回答；摘要缓存复用 |
+| V11-F-14 | 文档范围问答 | chat 请求可带 `doc_ids`（限定在这几个文档内检索；Qdrant / ES filter 增加 doc_id 条件）；文档详情页「问这篇文档」一键发起（新建临时范围会话或选定会话）；参数并入 `config_override` 或独立字段 | M3-5, M3-7 | 限定文档范围后检索只返回该文档的块；跨组织 doc_id → 404；不传时行为不变 |
+| V11-F-15 | 引用校验与无依据提示 | 回答生成后后处理：解析正文中的 `[n]` 引用编号 → 校验编号存在于本次检索 citations（越界 / 不存在的编号被移除或标记）；可选忠实度检查（`grounding_check_enabled`：用 chat 模型判断回答是否被引用片段支持，低置信时在回答前加「可能缺少资料依据」提示，结果用于统计）；引用编号与 citations 一一对应后随消息落库 | M3-7 | 构造 mock 回答含越界引用 → 被清洗 / 标记；开启检查时无依据回答带提示；关闭时无额外调用；存储的 citations 与正文一致 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-F-01 | 工作流 / Agent 编排（Dify / FastGPT 式） | 可视化编排（LLM 节点、检索节点、条件分支、工具调用）、应用发布（Web / API / 嵌入）；独立模块，不侵入 v1 问答链路 | M3-5 |
+| V2-F-02 | 多模态问答 | 图片上传提问 / 文档图表理解（VLM），回答带图片引用 | V2-D-03 |
+| V2-F-03 | 多模型对比回答 | 同一次提问并行调用 2–3 个模型（同检索上下文），并排展示回答与耗时 / token，供选型与评测 | M3-7 |
+| V2-F-04 | 会话级临时文件问答 | 单次会话临时上传文件（不建 KB、不写 Qdrant）：临时解析分块入会话上下文（TTL 24 小时），引用标记「临时文件」；适合 NotebookLM 式一次性资料问答 | M2-12, M3-7 |
+
+---
+
+## G. 总结与报告
+
+**子功能**：文档总结（同步 / 异步 map-reduce）、主题总结、总结记录、总结模板、总结分享导出、报告 / 音频 / 思维导图（v2）。
+
+**v1 任务映射**：M3-8（总结 API + worker map-reduce + summary_task）、M3-11（Flutter 总结页 / 记录）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-G-01 | 总结导出与分享 | `GET /api/app/summaries/{id}/export?format=markdown` 下载 Markdown；分享复用 V11-F-08 的分享机制（分享总结而不是问答）与 V11-F-10 海报（总结卡片） | V11-F-08，V11-F-10 | 导出内容含标题 / 正文 / 引用文档清单；分享链接打开可见总结 |
+| V11-G-02 | 总结模板 | 内置模板：摘要 / 要点清单 / 行动项 / FAQ；`POST /summaries {mode, template?}` 或组织 prompt_template（V11-F-05）选择；同步 / 异步路径都支持 | V11-F-05 | 不同模板输出结构不同；未知模板 400 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-G-01 | 报告模板与批量生成 | 周报 / 调研报告模板、定时批量总结、导出 PDF / Word（或 Markdown + 打印样式） | V11-G-02 |
+| V2-G-02 | 音频概览 / 思维导图 / 闪卡 / 简报（NotebookLM 类） | 基于文档集生成音频脚本（TTS）、思维导图、闪卡测验、简报文档 | M3-8 |
+
+---
+
+## H. 模型管理
+
+**子功能**：供应商 / 模型 CRUD 与连通性、密钥加密与掩码、默认模型、模型发现、维度探测、引用保护、组织白名单、定价与费用、主备降级、视觉 / 路由（v2）。
+
+**v1 任务映射**：M3-1（chat 流式 / rerank / 连通性 / `embedding_probe`）、M3-2（限流 / 重试 / 超时）、M3-3（管理 API / 掩码 / 维度返回 / `llm.model_in_use`）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-H-01 | 从供应商自动拉取模型列表 | `POST /api/v1/llm-providers/{id}/discover`：OpenAI 兼容 `GET {base_url}/models`、Ollama `/api/tags` → 返回候选 `model_name` 列表；管理后台「从供应商导入」选择批量创建 `llm_model`（按名称推断 kind / 维度可调） | M4-7 | mock 供应商返回 3 个模型 → discover 列出 3 个，可勾选导入 |
+| V11-H-02 | 模型定价与费用估算 | `llm_model` 增 `price_input_per_mtok`、`price_output_per_mtok`（数值，可空）；聊天 / 总结完成时按 token 计算 `cost_estimate` 写入 `usage_log.cost`（微美元或数值字段）并在用量页汇总；usage_daily 增 `cost` 汇总列 | M4-7 | 配置单价后一次问答产生非零费用估算；未配置单价按 0 计；用量页显示费用合计 |
+| V11-H-03 | 按组织模型白名单 | 表 `org_model_allowlist`（org_id、model_id）；组织设置为 `model_scope`（`all` / `allowlist`）；`/api/app/models` 与聊天 / 建库 / 总结的模型校验都走同一函数；管理后台租户详情里可配置 | M4-7 | 白名单外模型不出现在 `/api/app/models`、组织设置保存该模型 400、已有 KB 用被移除的模型时调用 400 |
+| V11-H-04 | 主备模型与降级 / 熔断 | 组织设置 `fallback_chat_model_id`；`chat_stream` 建流失败（超时 / 5xx / 429）且此前未产生任何 delta → 自动用备用模型重试一次并在 SSE 中标注 `model_fallback: true`；按 provider 的熔断计数复用 V11-M-01 指标；备用模型按同一组织白名单校验 | M4-7 | 主模型 500、备用可用 → 用户仍得到回答且事件注明；主备都失败 → 正常错误；未配置备用不变 |
+| V11-H-05 | embedding 维度一键回填 | 管理后台模型编辑页：调用 `/test {kind:"embedding"}` 得到 `dimension` 后提示与当前值不一致 → 一键写入；若已有 KB 引用且维度变化，提示需重建索引 | M3-3 | 手填错误维度时测试返回真实维度；写入后 KB 检索测试正常 |
+| V11-H-06 | 模型健康检查 | 定时任务（如每 5 分钟）对启用的 chat / embedding 模型做轻量探活（或按近期调用错误率判断），结果缓存到 `llm_model.health_status` / Redis；管理后台模型列表显示状态灯；连续失败不自动禁用但记录告警，与 V11-H-04 降级配合 | M4-7 | mock 失败后模型状态显示异常；恢复后正常；不影响真实调用路径 |
+| V11-H-07 | 自定义请求头与兼容扩展 | `llm_provider.config` 支持 `headers`（附加头，如 OpenRouter `HTTP-Referer`）、`api_version`（Azure OpenAI 以 query 参数传递）、`auth_style`（`bearer` / `api-key` 头）；`ai_llm` 构造请求时注入；管理后台供应商表单可配置（敏感头只写不回显） | M3-1 | mock 断言请求带自定义头 / `api-version` 参数；`api-key` 头模式可用；默认行为不变 |
+| V11-H-08 | 供应商预设模板 | 内置常见供应商预设（OpenAI、DeepSeek、通义千问、智谱、月之暗面、Anthropic、Ollama 等的 base_url / 常用模型名 / 是否需要 key / 推荐维度），新增供应商时一键填充（仅预填不写死）；管理后台前端静态数据维护 | M3-10 | 选择预设后表单字段被正确填充且可修改；自定义供应商不受影响 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-H-01 | 视觉 / OCR 模型接入 | 供应商 `kind` 增 `vision` / `ocr`，供多模态解析与问答使用 | M3-1 |
+| V2-H-02 | 模型路由策略 | 按成本 / 延迟 / 能力（长上下文 / 视觉）自动选模型；策略配置与可观测 | V11-H-04 |
+| V2-H-03 | 提示词缓存与批量接口降本 | 利用供应商 prompt caching / batch API（OpenAI / Anthropic）降低总结与大规模嵌入成本；缓存命中 token 区分记录；批量异步任务可轮询 | V11-H-02 |
+
+---
+
+## I. 用量与配额
+
+**子功能**：逐次用量、日聚合、组织月度 token 配额、配额拒绝、用量查询、细粒度限流、预警、明细导出、计费（v2）。
+
+**v1 任务映射**：M3-6（用量表 / 配额检查 / 统计 API）、M4-1（限流）、M4-2（`ak_quota_rejected_total` 指标）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-I-01 | 细粒度限流 | 除按用户外支持按组织（每分钟聊天数）、按模型（每分钟调用数）、按日（每日问答 / token 上限，org 级配置字段）、**按用途（embedding / rerank token 预算，防入库与重排绕开配额）**；统一限流服务 `admin/src/rate_limit.rs`，Redis 固定窗口计数；超限 429 并带 `retry_after` 参数 | M4-1 | 分别把组织 / 模型 / 日限额调小验证 429；配置缺省不启用；embedding / rerank 预算超限被拒 |
+| V11-I-02 | 用量明细导出与周期汇总 | `GET /api/app/usage/export?org_id&month`（CSV：日期、模型、用途、请求数、tokens、费用估算，带 BOM + 公式前缀转义）；`GET /api/v1/usage/stats` 增按周 / 按月聚合参数；管理后台用量页加导出按钮 | V11-H-02 | 导出 CSV 行数与库一致；无数据时仅表头；危险前缀单元格被转义 |
+| V11-I-03 | 配额预警通知 | 组织配额使用达到 80% / 100% 时发一次（按 org + 月份去重）站内通知（V11-J-07）、Webhook（V11-J-06）与邮件（V11-J-09，按偏好）；阈值可在组织设置中调整 | V11-J-06, V11-J-07, V11-J-09 | 用量跨过 80% 产生一次通知 / 事件且当日不重复；关闭通知不产生；邮件按偏好发 owner/admin |
+| V11-I-04 | 分析型存储（ClickHouse）接入 | `ai_index::analytics` 薄 HTTP 客户端（批量 `INSERT … FORMAT JSONEachRow` + SQL 查询；优先复用 `bee_search` 的 `clickhouse` 驱动，不足再薄封装）；表 `usage_events`（ts、org_id、user_id、model_id、kind、prompt_tokens、completion_tokens、cost、latency_ms、status、ref_id；MergeTree PARTITION BY toYYYYMMDD(ts) ORDER BY (org_id, ts) TTL 180 天可配）与 `qa_events`；写入：`usage.recorded` / `chat.completed` 事件经事件总线或本地批量缓冲（1000 行或 5s）写 ClickHouse，失败不影响主流程；查询：`/api/v1/usage/stats`、`/api/app/usage`、V11-I-02 导出在 `[analytics] enabled` 时读 ClickHouse（否则 MySQL `usage_daily`）；**配额检查始终读实时计数（默认 MySQL `usage_daily`，启用 V11-I-05 时读 Redis 聚合计数），不依赖分析链路延迟**；配置 `[analytics] enabled / clickhouse_url / ttl_days`，compose profile `analytics` | M3-6, V11-M-12 | 守卫测试（`AK_TEST_CLICKHOUSE_URL`）：批量写入后按 org / 日期 / 模型聚合与 MySQL 对账一致；启用后统计 / 导出走 ClickHouse；写入失败不影响问答；TTL 生效 |
+| V11-I-05 | 高并发用量计数 | 把逐次 token 计数从「每请求写 MySQL」改为 Redis 聚合：`HINCRBY {prefix}usage:{org_id}:{YYYY-MM-DD}:{model_id}:{kind}`（requests / prompt / completion），定时（每 5s 或满 N 条）分批把增量落库 `usage_daily` 并经事件总线 / 队列异步写 `usage_log`；`check_quota` 读 Redis 当月累计（缓存未命中 / Redis 不可用回退 MySQL）；退出与定时 flush；配置 `[rag] usage_counter = db / redis`（单机默认 db，规模 profile 用 redis） | M3-6 | 默认 db 模式与既有测试一致；redis 模式下并发 100 次 record 后 flush 落库与计数一致；redis 模式下 `check_quota` 能拒绝超额；退出 / 定时 flush 不丢已计数 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-I-01 | 计费与套餐 | 套餐定义、席位 / token / 存储配额、账单生成、支付与发票（商业化模块，自负盈亏） | V11-H-02, V11-I-04 |
+| V2-I-02 | 成本中心 / 预算管理 | 按组织 / 部门 / KB 维度预算与超支告警 | V11-I-03, V11-I-04 |
+
+---
+
+## J. 开放平台与集成
+
+**子功能**：对外 REST API、API Key、OpenAI 兼容端点、外部知识库 API（对外）、外部知识源接入（对内）、Webhook、站内通知、MCP / IM / 浏览器扩展 / 嵌入挂件（v2）。
+
+**v1 任务映射**：无（v1 不做对外接口；内部接口 `/api/app` 与 `/api/v1` 已有）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-J-01 | 对外 REST API | `/api/open/v1/`：`kbs` 列表 / 文档列表 / 检索 `retrieve` / 问答 `chat`（含 SSE）/ 总结 `summaries` / **文档写入（note / url / qa 提交、删除、重建索引，scope `write`）**；抽出公共业务层供 `/api/app` 与 `/api/open` 共用；统一信封与错误码；复用 org 配额与限流 | M4-7 | 用 API Key 调通检索 / 问答 / 总结 / 文档推送；缺 Key 401；跨组织 Key 404；无 `write` scope 403 |
+| V11-J-02 | API Key 管理 | 表 `api_key`（id、org_id、name、key_prefix、key_hash、scopes JSON：`retrieve`/`chat`/`summarize`/`read`/`write`、expires_at、revoked_at、last_used_at）；`POST /api/app/orgs/{id}/api-keys` 一次性返回明文（存哈希 + 前缀展示）、列表（只显前缀）、撤销；鉴权中间件 `ApiKeyAuth` 校验 scope | V11-J-01 | 明文只返回一次；撤销后立即 401；无对应 scope 403；带哈希存储校验库中无明文 |
+| V11-J-03 | OpenAI 兼容端点 | `/v1/chat/completions`（`stream:true/false`，请求体可扩展 `kb_ids` / `extra_body` 或从 Key 绑定默认 KB；非流式整段返回；带引用写入 `choices[0].message.citations` 或 `annotations`）与 `/v1/models`；API Key 鉴权（Bearer） | V11-J-01 | OpenAI SDK（或 curl）流式 / 非流式调用成功；响应含引用信息；鉴权失败 401 |
+| V11-J-04 | 外部知识库 API（对外） | `POST /api/open/v1/retrieve {query, kb_ids, top_k}` → 规范化 `[{content, score, doc_id, doc_title, metadata}]`（对齐 Dify External Knowledge API 的检索语义），供 Dify / FastGPT 等调用；API Key + scope `retrieve` | V11-J-01 | Dify 外部知识库配置可用（返回结构校验测试）；只读、不计对话配额 |
+| V11-J-05 | 外部知识源接入（对内） | 表 `external_kb`（org_id、name、endpoint、auth_token_enc、timeout、enabled）；**endpoint 走与 URL 抓取同一 SSRF 防护（仅 http/https、封私网 / 链路本地、DNS 复查并固定解析 IP、不跟随重定向）**；问答检索时并列入选中外部知识源（HTTP POST 查询、响应大小与耗时上限），结果映射为 RetrievedChunk 并带来源标识（外部内容同样按不可信资料隔离）；外部源失败降级不影响本地检索 | V11-J-01 | 配置 mock 外部检索端点后问答结果包含外部来源片段与引用；外部源超时仍返回本地结果；内网地址被拒 |
+| V11-J-06 | Webhook 事件回调 | 表 `webhook`（org_id、url、secret_enc、events、enabled）；事件：`ingest.completed`、`ingest.failed`、`summary.done`、`quota.warned`；HMAC-SHA256 签名头 + **时间戳头防重放** + 重试退避 + 投递账本（沿用 bee-rust-admin notify webhook 的 SSRF 防护与重试思路） | M4-7 | mock 接收端收到签名正确的 JSON；失败重试 3 次后记录失败；内网地址被拒绝；时间戳过期签名被接收端规则拒绝 |
+| V11-J-07 | 站内通知中心 | 表 `user_notification`（user_id、org_id、kind、title、body、read_at、created_at）；`GET /api/app/notifications`、`POST /api/app/notifications/{id}/read`、未读数；事件来源：解析失败、总结完成、配额预警、成员变更；Flutter 顶栏铃铛 + 列表 | M4-7 | 事件触发后产生未读通知；标记已读后未读数下降；本人隔离 |
+| V11-J-08 | 统一邮件通道与模板 | 抽公共邮件模块 `admin/src/mail/`（复用管理后台既有「通知设置」里的 SMTP 配置 / 测试发信与发送逻辑；投递账本可新建 `mail_outbox` 表或复用 `notify_delivery`：异步队列 + 失败退避重试 1/5/15 分钟最多 3 次 + 保留 30 天）；新表 `mail_template`（code、lang zh/en、subject、html、text，内置模板启动幂等补齐）；`mail::send(kind, to, lang, vars)`：模板变量替换、subject 清洗 CRLF 防头注入、地址校验、日志不落正文与 token；管理后台通知设置页展示邮件投递记录（只读）；**部署文档写明发信域 SPF / DKIM / DMARC 配置建议** | M4-7 | mock SMTP 收到渲染后的中 / 英文邮件；失败进入重试并记 last_error；subject 带 CRLF 被清洗 / 拒绝；模板缺变量不 panic；管理后台可见投递记录 |
+| V11-J-09 | 业务邮件通知事件 | 接入事件（均按 V11-J-10 偏好与已验证邮箱过滤、发信走 V11-J-08）：解析失败 `doc.failed` → 上传者（文档标题 / 原因 / 知识库 / 提示）；异步总结完成 `summary.done` → 发起人（总结标题 + 200 字预览）；配额预警（V11-I-03）→ org owner/admin；新设备登录（V11-A-05）→ 本人；成员加入（可选）→ org admin；每类模板 zh/en；只发给相关 org 的用户 | V11-J-08, V11-A-01, V11-J-07 | 分别触发上述事件 → mock SMTP 收到对应邮件；关闭偏好或邮箱未验证不发；解析失败只通知上传者，不通知同组织其他人；模板内容不含其他租户信息 |
+| V11-J-10 | 通知偏好设置 | 新表 `notify_preference`（user_id + category 唯一：`security` / `ingest` / `summary` / `quota` / `org`，`email_enabled`、`in_app_enabled`）；默认值：security / ingest / quota / org 邮件开、summary 邮件关（站内均开）；`GET/PUT /api/app/me/notify-preferences`；`user_account.lang`（`zh` / `en`，默认 `zh`，Flutter 语言切换同步写入）决定邮件模板语言；Flutter 我的 → 通知设置页 | V11-J-08 | 关闭某一类邮件后该类事件不发邮件但站内通知照发；偏好持久化；非法 category 400；`lang=en` 时收到英文模板 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-J-01 | MCP server | 把知识库检索 / 问答 / 文档列举暴露为 MCP tools（stdio / SSE），供 Cursor、Claude 等客户端接入 | V11-J-01 |
+| V2-J-02 | MCP client | 问答 / Agent 可调用外部 MCP 工具（需白名单与审计） | V2-F-01 |
+| V2-J-03 | IM 渠道 | 企业微信 / 飞书 / 钉钉 / Slack / Telegram 机器人接入问答（复用对外问答 API） | V11-J-01 |
+| V2-J-04 | 浏览器扩展 | 网页划词 / 侧边栏调用知识库检索与问答（API Key） | V11-J-01 |
+| V2-J-05 | 嵌入挂件 | 可配置外观 / 域名白名单的 JS 嵌入组件（在 V11-F-09 iframe 基础上） | V11-F-09 |
+| V2-J-06 | 定期邮件摘要（周报 / 知识库更新摘要） | 按组织 / 用户订阅周期（周 / 月）发送摘要邮件：新增文档、热门问答、失败任务、用量概览；可退订（通知偏好）；定时任务生成与发送 | V11-J-09 |
+
+---
+
+## K. 管理后台（React 运营端）
+
+**子功能**：租户 / 用户 / 知识库 / 模型 / 任务 / 用量 / 仪表盘页面（v1）、登录日志 / 反馈 / 组织审计 / API Key / 健康监控 / 读审计（v1.1）、评测中心 / 运营看板（v2）。
+
+**v1 任务映射**：M1-6（租户 / 用户 API + 菜单）、M3-3（模型管理 API）、M3-6（用量 API）、M3-9（知识库 / 任务 / 仪表盘 API）、M3-10（React 页面）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-K-01 | 运营列表页补齐 | 新增页面：平台用户登录日志（`/api/v1/app-login-logs` 分页筛选 + 导出）、用户反馈列表（聊天反馈筛选 / 导出）、组织审计查询（按租户，复用 V11-B-02 API） | M3-10 | 三个页面可筛选分页导出；权限码接入菜单种子 |
+| V11-K-02 | 开放平台运营页 | API Key 列表（只显前缀 / 撤销）、分享链接列表（撤销）、外部知识源配置（展示 / 禁用）、Webhook 投递记录（只读） | V11-J-02 | 页面操作生效且写审计；不显示密钥明文 |
+| V11-K-03 | 健康与队列监控页 | 聚合展示 `/api/v1/ready` 结果、`/metrics` 关键指标（LLM 调用 / 失败 / token、队列长度（`XLEN` + pending 数）、最近失败 `kb_job`）；只读面板 | M4-2 | 停掉 Qdrant / Redis 后页面显示对应依赖红 / 失败任务列表可见 |
+| V11-K-04 | 模型 / 提示词运营页增强 | 供应商模型发现（V11-H-01）、embedding 维度回填（V11-H-05）、组织白名单配置入口（V11-H-03）、组织提示词模板查看 | V11-H-01, V11-H-03 | 页面可完成发现导入与白名单配置 |
+| V11-K-05 | 管理员跨租户读取审计 | 新表 `admin_read_log`（admin_id、path、org_id、target_type、target_id、created_at）；管理后台查看知识库原文 / 分块 / 会话内容时中间件或 handler 记一条；后台可查询 | M3-9 | 超管查看某 KB 分块后产生读审计记录；普通只读列表不产生噪音（定义只记录敏感内容读取接口） |
+| V11-K-06 | 平台公告（面向平台用户） | 管理后台发布系统公告（标题 / 正文 / 起止时间 / 是否置顶）；`GET /api/app/notices/active` 返回当前有效公告；Flutter 首页顶部横幅 + 通知中心展示；简化版（不建已读表） | M3-10 | 发布后平台用户在有效期内可见；过期不可见；草稿不展示；无权限管理员不可发布 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-K-01 | 运营数据看板 | 问答量 / 活跃用户 / 留存 / 成本趋势 / 知识库质量指标（命中率、反馈好评率） | V11-H-02, V11-K-03, V11-I-04 |
+| V2-K-02 | 评测中心 | 评测集（问题 + 期望片段 / 参考答案）、自动跑检索命中率与回答评测、A/B 对比、badcase 回流评测集 | V11-F-07 |
+
+---
+
+## L. 客户端 Flutter
+
+**子功能**：登录注册、组织切换、知识库 / 文档 / 上传、聊天 / 引用 / 停止、总结 / 记录、我的 / 用量 / 成员邀请码；i18n、暗色、新功能接入、断线重试、推送 / 离线 / Web 桌面（v2）。
+
+**v1 任务映射**：M1-7（登录注册组织壳）、M2-14（KB 与上传 / aetherupload 客户端）、M2-15（文档详情 / 检索测试）、M3-11（聊天 / 总结 / 我的）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-L-01 | 英文 i18n | 引入 `flutter_localizations` + ARB 文案表（zh / en），所有页面文案走 `AppLocalizations`；设置页语言切换（跟随系统 / 中文 / English）；与后端错误码映射表同步维护 | M4-7 | 切到英文后各主要页面无硬编码中文；`flutter analyze && flutter test` 通过 |
+| V11-L-02 | 暗色模式 | 定义 ThemeData light/dark（ColorScheme 映射现有配色），跟随系统 / 手动切换并存本地偏好 | M4-7 | 切换后主要页面颜色正确，无硬编码白底黑字 |
+| V11-L-03 | 问答体验增强 | 重新生成 / 编辑重发 / 复制回答、赞踩按钮、建议问题展示、检索详情折叠面板（trace）、引用页码显示、**公式 LaTeX 与代码块高亮渲染（`flutter_math_fork` / `flutter_highlight` 或等价，仍禁用 HTML）** | V11-F-02, V11-F-04, V11-F-06, V11-F-07 | 每个操作对应接口调用正确；widget 测试覆盖重新生成与反馈；含公式 / 代码的回答正确渲染 |
+| V11-L-04 | 分享与海报 | 创建分享链接（可选过期 / 密码）、展示二维码、复制 / 分享链接、保存 / 分享海报（V11-F-10）、总结导出入口 | V11-F-08, V11-F-10, V11-G-01 | 分享创建后展示二维码；海报保存到相册 / 系统分享 |
+| V11-L-05 | 文档管理增强 | 重命名、取消入库、进度条、原文下载（保存 / 打开）、批量选择操作、批量导入入口与错误报告查看、回收站页 | V11-C-03, V11-C-04, V11-C-05, V11-C-06 | 每个操作对应接口与状态刷新正确；批量选择 UI 可用 |
+| V11-L-06 | 账号与组织增强 | 邮箱绑定 / 验证、忘记密码页、设备管理 / 踢出、通知中心（铃铛未读）、通知偏好设置（V11-J-10）、组织审计查看、API Key 管理入口（owner/admin）、用量费用与 CSV 导出 | V11-A-01…A-03, V11-B-02, V11-J-02, V11-J-10, V11-I-02 | 主要流程走通且有 widget 测试；未验证邮箱不展示绑定完成态；偏好开关保存后返回生效 |
+| V11-L-07 | 流式断线处理 | SSE 断线检测（无 done / error 结束）→ 消息显示「连接中断」+ 重试按钮（调用 regenerate）；配合 V11-F-11 的 Last-Event-ID 续传（若实现） | V11-F-11 | 模拟断开连接后 UI 显示提示并可重试成功 |
+| V11-L-08 | 深链与邀请 / 分享链接唤起 | Android App Links / iOS Universal Links 配置（`/.well-known/assetlinks.json`、`apple-app-site-association`）；处理 `/join/{invite}`、`/share/{token}` 等路径 → 唤起 App 对应页面（邀请接受 / 公开分享查看），未安装回退 Web；分享 / 邀请链接统一使用该域名 | V11-B-03, V11-F-08 | 链接能被路由到对应页面（路由测试）；未安装回退页面可用；非法 token 页面友好提示 |
+| V11-L-09 | 无障碍基础 | 关键控件语义标签（Semantics）、字体缩放适配（不截断）、颜色对比度检查（含暗色）、流式回答朗读（Semantics liveRegion）、键盘 / 焦点顺序（外接键盘）；列出人工检查清单 | V11-L-02 | 字体放大 200% 无明显截断；TalkBack / VoiceOver 能读出登录、提问、引用等关键控件；清单逐项通过 |
+| V11-L-10 | 客户端构建与发布流水线 | CI 增加 Flutter 构建 job：`flutter build apk --split-per-abi` / `appbundle`（Android 签名配置来自 CI secrets，不落库）、iOS 构建文档（需 macOS runner / 证书说明）；版本号统一（`pubspec.yaml` version，构建号自动递增）；产出 artifact 并附校验和；发布标签与变更说明模板 | M4-8 | CI 产出可安装 APK artifact；构建号递增；签名 secrets 未写入仓库 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-L-01 | 推送通知（FCM / APNs） | 解析失败、总结完成、被 @ / 组织通知推送；通知权限管理 | V11-J-07 |
+| V2-L-02 | 离线缓存与本地历史 | 最近会话 / 知识库列表本地缓存，弱网可读；离线只读 | M3-11 |
+| V2-L-03 | Web / 桌面适配 | 响应式布局、桌面快捷键、Flutter Web 构建接入 nginx（含 CORS 白名单） | V11-L-01 |
+
+---
+
+## M. 平台技术与运维
+
+**子功能**：骨架 / 配置 / 队列 / 存储 / 可观测 / CI / 备份 / 部署（v1）、OTel / 缓存 / 读写分离 / 备份自动化 / 压测 / k8s / oss 生产化（v1.1）、多区域 / 多向量库 / 离线索引（v2）。
+
+**v1 任务映射**：M1-1（workspace / admin 接入）、M1-2（配置）、M1-8（基础设施 compose）、M2-6（对象存储 + Qdrant + payload 索引）、M2-9（Streams + XAUTOCLAIM）、M2-12（worker 流水线 / 并发 / 锁 / spawn_blocking）、M3-7（SSE 心跳 / usage 兜底）、M4-2（metrics + ready）、M4-3（Dockerfile + 全栈 compose + 安全基线）、M4-4（分布式 compose + **oss** + S3Store + env 覆盖）、M4-5（文档）、M4-6（压测）、M4-8（CI）。对应 gap-review T1–T11。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-M-01 | OpenTelemetry tracing、指标面板与告警 | 接入 `tracing-opentelemetry`（OTLP exporter，可配置关闭）；HTTP / LLM / worker 关键 span 携带 org_id / job_id；Prometheus 抓取 `/metrics`（或 OTel metrics）样例 + Grafana dashboard JSON（`deploy/grafana/`）；worker 指标（队列深度、任务耗时直方图、死信数）写入 Redis 汇总或独立端点；**告警规则**（Prometheus / Grafana alert：5xx 率、LLM 失败率、队列积压 / 死信、磁盘、证书到期 → 运维 Webhook） | M4-2 | 开启后 OTLP collector/mock 收到 span；Grafana JSON 可导入；告警规则文件可加载；关闭时无额外开销 |
+| V11-M-04 | MySQL 读写分离、Redis 哨兵与 Qdrant 调优样例 | 配置支持只读 DSN（`[db] read_dsn`，读查询路由：报表 / 列表走只读池）；Qdrant collection 量化（scalar/binary）与 on_disk 参数在 `ensure_collection` 可配置；**补充 Redis 哨兵 / 集群连接配置样例与文档（按 bee_cache 支持的形式）**；**大表按月分区策略（`chat_message` / `usage_log` / `app_login_log` / `org_audit_log`）**；文档写明容量与调参建议 | M2-6 | 配只读 DSN 后读接口走只读池（日志 / 测试可验证）；量化配置生效且检索结果一致；Redis 哨兵样例可连接（有环境时）；分区 DDL 样例可执行 |
+| V11-M-05 | 备份自动化 | `scripts/backup/backup.sh`：MySQL（复用 db_backup 或 mysqldump）+ uploads / oss 数据目录/桶的备份与保留轮换（保留 N 份）+ 校验脚本；`docs/deploy.md` 更新恢复演练步骤（含 Qdrant 全量重建脚本 `scripts/rebuild-index` 或管理命令）；**附带孤儿对象与过期导出产物清理任务** | M4-5 | 脚本跑通生成备份并可恢复演练；保留策略生效；清理任务不误删仍被引用的对象 |
+| V11-M-06 | 压测扩展：长稳与故障注入 | 扩展 `scripts/loadtest/`：30–60 分钟长稳场景（内存 / 连接泄漏观察）；故障注入脚本/说明：停 Redis / Qdrant / oss、上游超时、worker 中途 kill 后自动恢复（XAUTOCLAIM / 启动重置） | M4-6 | 长稳期间无内存持续增长 / 错误率达标；kill worker 后任务自动恢复完成 |
+| V11-M-07 | k8s manifests | `deploy/k8s/`：namespace、ConfigMap、Secret（示例，不入库真实值）、MySQL/Redis/Qdrant/oss 外置说明、server/worker Deployment（副本 + 探针 `/api/v1/ready`）、Service、Ingress（SSE 注解）、PVC（uploads）、HPA 示例；`deploy/README.md` 部署步骤 | M4-4 | `kubectl apply --dry-run=client -f deploy/k8s/` 通过；文档步骤完整 |
+| V11-M-08 | oss 生产化部署样例 | `deploy/oss/`：多节点 / 纠删码 / 版本控制 / 生命周期 / 桶策略配置样例（引用 oss 官方文档与配置项，钉版本）；备份说明（oss 数据 + 控制根）；与 ai-knowledge 的 AK/SK 权限收敛（限定单桶） | M4-4 | 样例配置可被 oss 对应版本加载校验（或在文档中标注对应版本验证结果）；单桶 AK 权限最小化 |
+| V11-M-09 | 升级与迁移回归脚本 | 提供升级流程脚本 / 检查清单（备份 → 拉镜像 → 启动自动建表/加列 → 健康检查 → 负向冒烟）；演示一次从 v1.0 数据升级 | M4-5 | 在 v1.0 备份数据上执行升级脚本后服务可用、数据完整 |
+| V11-M-10 | 优雅停机 | server：收到 SIGTERM 后停止接收新连接，等待在途请求与 SSE 流结束（上限 30s，超时强杀；SSE 中断走既有 stopped 保存逻辑）；worker：停止拉取新任务，等待当前并发任务完成（上限 60s）后退出；compose 配置 `stop_grace_period`、k8s 配置 `terminationGracePeriodSeconds`；测试模拟 SIGTERM 验证进行中请求完成 | M4-3 | 发 SIGTERM 时进行中的 SSE 问答正常到 done（或记录 stopped）后进程退出；worker 当前任务完成不丢；超时强杀不留脏状态 |
+| V11-M-11 | 本地演示 Mock 模型 Provider | 可选 compose profile `mock-llm`：一个 OpenAI 兼容的确定性假模型服务（`/v1/models`、`/v1/chat/completions` 流式 / 非流式、`/v1/embeddings` 固定维度哈希向量、`/rerank`），用于开箱演示、冒烟、压测与本地开发（不用于生产）；文档写明启用方式 | M4-3 | 无真实模型 key 时按文档启用 mock profile 可完成「提交知识 → 问答 → 总结」全链路演示；关闭 profile 不影响正常部署 |
+| V11-M-12 | 事件总线抽象与 NATS JetStream 适配 | 新 crate `crates/ai_bus`：`EventBus` trait（publish / subscribe(consumer, filter) + ack / nak）+ 事件信封 `Event { id, kind, org_id, user_id, ts, payload }`；默认 `RedisStreamsBus`（stream `ak:events`，每消费组独立 consumer group）；可选 `NatsBus`（`async-nats`，JetStream stream `AK_EVENTS`、subjects `ak.events.>`、durable pull consumer、`max_deliver` + DLQ、按 retention 回放）；事件与消费组：`search-sync`（ES 同步）、`analytics-sink`（ClickHouse）、`notify`、`webhook`、`email`；发布点：ingest / reindex / delete / chat.completed / summary.done / usage.recorded / quota.warned / org.member.changed；消费幂等；配置 `[mq] driver = redis / nats`、`nats_url`、`stream`；compose profile `mq` | M2-9, V11-M-13 | 守卫测试（`AK_TEST_NATS_URL`）：一条事件被两个独立消费组各自消费；失败重试后进入 DLQ；`driver=redis` 默认行为与既有 Streams 测试不回归；信封序列化稳定 |
+| V11-M-13 | 可选组件部署运维样例（ES / ClickHouse / NATS） | `deploy/docker-compose.scale.yml`（或 distributed compose 的 profiles `search` / `analytics` / `mq`）：ES 8.x 或 OpenSearch 2.x 单节点（ik / smartcn 中文分词插件安装步骤、鉴权、堆内存、卷、healthcheck）、`clickhouse/clickhouse-server`（账号密码、卷、healthcheck）、`nats:2.10-alpine`（`-js`、**token / 用户密码鉴权**、卷、healthcheck）；备份（ES snapshot 到 oss 桶、ClickHouse 备份 / TTL、NATS 文件存储卷）；资源建议与监控、故障排查写入 `docs/deploy.md` | M4-3 | 三个 profile `compose config` 通过；有 Docker 时 up 后健康检查通过；备份步骤可执行 |
+
+> 说明：SSE 断线续传的 Redis 事件缓冲与 `Last-Event-ID` 读取在 V11-F-11 内实现（M 节点不再单列）。
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-M-01 | 多区域 / 多活部署 | 多地域只读副本、数据复制与路由、容灾切换演练 | V11-M-07 |
+| V2-M-02 | 向量库多后端适配 | trait 化向量库接口 + pgvector / Milvus / Elasticsearch 适配器（各带契约测试） | M2-6 |
+| V2-M-03 | 离线索引服务 / 冷热分层 | 大批量离线重建 / 导入的独立批处理；对象存储冷热分层与归档恢复 | V11-M-08, V11-M-12 |
+
+---
+
+## N. 安全与合规
+
+**子功能**：令牌隔离、登录日志、重置密码、审计脱敏、Redis 认证、端口收敛、安全头 / TLS、X-Real-IP、压缩炸弹、Markdown 安全、依赖审计、encrypt_key、对象存储暴露面、PII 脱敏、保留策略、备份加密、密钥轮换、CSP 细化、KMS、SAST/DAST、合规、内容审核、WAF、数据驻留。
+
+**v1 任务映射**：M1-2 / M1-4（S1 独立 app JWT 密钥 + `typ` + 登录日志 S2）、M1-6（S3 管理员重置密码）、M2-3（S8 zip 炸弹）、M2-11（SSRF）、M2-12（S8 spawn_blocking / 嵌入截断）、M3-11（S9 Markdown 链接与禁用 HTML）、M4-1（S4 审计脱敏 / 全接口限流 / S7 X-Real-IP 信任说明）、M4-3（S5 Redis 认证 / 端口收敛 / S6 安全头 / TLS 示例 / S12 对象存储不暴露）、M4-5（S13 encrypt_key 备份说明 / 备份恢复）、M4-8（S11 cargo audit）。
+
+### v1.1 任务
+
+| ID | 具体功能任务 | 实现要点（接口 / 文件 / 数据） | 依赖 | 验收 |
+|---|---|---|---|---|
+| V11-N-01 | 审计与日志保留策略 | 新增保留配置（`[retention]` 或系统配置）：`chat_message`、`usage_log`、`app_login_log`、`org_audit_log` 按天清理；由 admin 定时任务（复用 jobs 注册机制）每天跑一次；默认值：聊天记录不自动删（0=永久）、usage_log 180 天、登录日志 180 天 | M4-7 | 把某类保留天数设为 1 并在库中造旧数据 → 任务后旧数据被清、新数据保留；0 表示不删 |
+| V11-N-02 | 备份加密 | 备份脚本产物用 `age` 或对称密钥（openssl enc / GPG，按环境选择）加密，密钥从环境变量注入；文档写明解密恢复命令 | V11-M-05 | 备份文件非明文可读；用密钥可解出并恢复 |
+| V11-N-03 | 密钥轮换工具（encrypt_key 重加密） | CLI 子命令或管理命令 `bee_admin reencrypt --old <key> --new <key>`（或独立 bin）：事务分批把 `llm_provider.api_key_enc`（及未来加密列）用新密钥重加密，先演练后写入；失败可回滚；文档说明双密钥窗口 | M4-5 | 旧密钥数据用新密钥重加密后服务正常解密（连通性测试通过）；错误密钥拒绝执行 |
+| V11-N-04 | CSP 细化 | 管理后台构建产物固定 hash / nonce 注入，去掉 `script-src 'unsafe-inline'`（如 antd 内联样式仅保留 style 放宽）；nginx 模板更新；Flutter Web（若用）同样处理 | M4-3 | 浏览器控制台无 CSP 违规；`script-src` 不含 unsafe-inline |
+| V11-N-05 | 依赖与镜像安全扫描 | CI 增加 Dependabot / Renovate 配置；Docker 基础镜像定期更新；`cargo deny` 或 `cargo audit` 保留；**容器镜像扫描（Trivy / Docker Scout）**；记录第三方许可证清单（THIRD_PARTY_LICENSES） | M4-8 | 依赖更新 PR 自动创建；许可清单生成；镜像扫描无高危阻断项 |
+
+### v2 任务
+
+| ID | 具体功能任务 | 交付 / 验收 | 前置 |
+|---|---|---|---|
+| V2-N-01 | KMS / Vault 托管密钥 | 加密列 / 对象存储密钥由外部 KMS 托管（可插拔 key provider），替代配置文件明文密钥 | V11-N-03 |
+| V2-N-02 | 字段级加密 | 敏感字段（聊天内容 / 文档正文）可选字段级加密存储与检索兼容方案 | V2-N-01 |
+| V2-N-03 | SAST / DAST 与渗透测试 | CI 集成静态扫描 + 定期 DAST（ZAP 等）；第三方渗透测试报告与修复闭环 | V11-N-05 |
+| V2-N-04 | 合规工具化 | 数据导出 / 删除请求工作流、审计证据包、等保 / SOC2 / GDPR / PIPL 对照表与日志留存 | V11-N-01 |
+| V2-N-05 | 内容安全审核 | 上传内容与模型输出的审核服务接入（可配置开关与供应商），命中拦截 / 打标 | M2-12 |
+| V2-N-06 | WAF / 边缘 DDoS 防护 | 部署文档级方案（云 WAF / ModSecurity / 限流网关），与应用层限流互补 | M4-3 |
+| V2-N-07 | 数据驻留与多区域合规 | 按租户选择数据驻留区域、跨区复制约束与审计 | V2-M-01 |
+| V2-N-08 | IP 访问控制 | 管理后台登录 / 敏感接口可配置 IP 允许列表；API Key 可绑定 IP / CIDR 白名单；来源 IP 只信 nginx 注入头；命中拒绝记录审计 | V11-J-02 |
+| V2-N-09 | 上传文件病毒扫描 | 可选接入 ClamAV（容器）或外部扫描服务：上传完成后异步扫描，命中隔离并把文档标记 failed + 通知；配置开关与扫描超时 | M2-11 |
+| V2-N-10 | 调用外部模型前 PII 脱敏 | 与 V11-D-05 共用规则集，在组装 prompt / 检索上下文发送给外部模型前对手机号 / 身份证 / 邮箱等掩码（按组织 / 供应商开关；自托管模型可关）；回答与引用按配置展示原文或掩码；日志不落未脱敏内容 | V11-D-05 |
+
+---
+
+## 与既有文档的对应
+
+- **v1 全部任务**：见 [development-plan.md](development-plan.md) 与 [tasks.md](tasks.md) 的 M1–M4（本文 v1 映射列出的 M 编号即其任务；gap-review 的 v1 补充已并入对应 M 任务）。
+- **v1.1 全部任务**：本文各模块 v1.1 表（共 102 个任务）；总清单见 [tasks.md](tasks.md) 的 v1.1 节。
+- **v2 全部任务**：本文各模块 v2 表（共 60 个任务）；总清单见 [tasks.md](tasks.md) 的 v2 节。
+- **可选规模组件评估**（Elasticsearch/OpenSearch、ClickHouse、消息中间件 NATS）：见 [scale-infrastructure.md](scale-infrastructure.md)（对应 V11-E-05、V11-I-04、V11-M-12、V11-M-13）。
+- **需求来源**：[gap-review.md](gap-review.md)（缺口复核）、[feature-inventory.md](feature-inventory.md)（市场盘点）、[feature-aggregation.md](feature-aggregation.md)（三家聚合）。
+- **复核建议对照**：见 [traceability.md](traceability.md)（每轮复核建议 → 具体任务 ID 的完整映射、模块分布与维护约定）。
+- **对象存储**：S3 兼容对象存储使用 [erikwang2013/oss](https://github.com/erikwang2013/oss)（v1 的 M4-4 落地；v1.1 的 V11-M-08 做生产化样例）。

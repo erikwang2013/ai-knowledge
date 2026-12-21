@@ -1,0 +1,129 @@
+# ai-knowledge 业务请求周期
+
+> 日期：2026-12-21 · 状态：设计与规划阶段
+> 配套：[项目架构](architecture.md) · [技术架构](technical-architecture.md) · [功能说明](features.md)
+
+本文档按「一次业务请求从客户端到落库返回」的顺序，说明平台的主要请求周期。每张图对应一条主链路，文字部分补充失败分支与边界。
+
+| # | 请求周期 | 入口 | 图 |
+|---|---|---|---|
+| 1 | 注册 / 登录 / 鉴权 | Flutter / 管理后台 | [request-auth.svg](diagrams/request-auth.svg) |
+| 2 | 组织与成员（邀请码） | Flutter | 见 §4（文字） |
+| 3 | 知识提交与入库（异步） | Flutter / 管理后台 | [request-ingest.svg](diagrams/request-ingest.svg) |
+| 4 | 检索测试 | Flutter / 管理后台 | [request-retrieval-test.svg](diagrams/request-retrieval-test.svg) |
+| 5 | 问答（SSE 流式） | Flutter | [request-chat.svg](diagrams/request-chat.svg) |
+| 6 | 总结（同步与异步） | Flutter | [request-summary.svg](diagrams/request-summary.svg) |
+| 7 | 管理后台请求（RBAC） | React 管理后台 | [request-admin.svg](diagrams/request-admin.svg) |
+
+## 1. 通用约定
+
+- **响应信封**：所有 JSON 接口返回 `{code, msg, data}`；`code = 0` 成功，错误时 `code = HTTP 状态码`、`data = null`，并带稳定业务错误码 `err`（+ 参数 `args`），前端据 `err` 查文案。
+- **对外 ID**：出入 JSON 的 id 一律是 hashids 短串（`hid.rs`），库内是 i64 雪花；非法 / 解不出 → 400。
+- **认证**：`Authorization: Bearer <JWT>`；平台用户与管理后台管理员是两套身份、两套令牌，互不通用。
+- **租户隔离**：所有知识相关查询强制 `org_id` 过滤；Qdrant 检索带 `org_id / kb_id / enabled` payload 过滤。
+- **限流点**：验证码、注册、登录、上传、问答、总结、检索测试分别限流（security-rust Throttle，Redis 共享存储）；限流命中 → 429。
+- **SSE**：问答与同步总结使用 `text/event-stream`；事件建议 `{type: delta | citation | done | error, ...}`；nginx 对流式响应关闭缓冲并设置长连接超时。
+
+## 2. 注册 / 登录 / 鉴权
+
+![注册登录鉴权请求周期](diagrams/request-auth.svg)
+
+1. Flutter 请求图形验证码 → 服务端用 poster-rust 生成题目（点击 / 旋转 / 滑块随机切）与答案，答案存 Redis（TTL 300s），返回 `captcha_id` + 题目图；该接口本身限流。
+2. Flutter 提交 `/auth/register` 或 `/auth/login`：用户名、密码、验证码答案。
+3. 服务端：验证码校验（一次性）→ security-rust Throttle 限流 → 查 `user_account`。
+4. 注册：argon2id 哈希 + 插入用户 + 创建个人组织（事务）；登录：argon2id 校验，失败计数 / 锁定。
+5. 签发 JWT（jwt-rust，含 uid + `token_version`，exp 7 天），返回 token 与用户信息；Flutter 存 flutter_secure_storage。
+6. 后续请求：Auth 提取器校验签名 / `ver` / 账号状态（带缓存）→ 注入用户与组织上下文。
+
+**失败分支**：验证码错误 / 过期 400；限流 429；密码错误按策略锁定；token 无效、过期或 `ver` 过期 401（重新登录）；改密、禁用、登出 → `token_version + 1`，旧令牌立即失效。
+
+## 3. 组织与成员（邀请码）
+
+1. 注册 → 自动获得个人组织（`kind = personal`，角色 owner）。
+2. 创建企业组织：`POST /app/orgs`（`kind = enterprise`）→ 创建者为 owner。
+3. 生成邀请码：owner / admin → `POST /app/orgs/{id}/invites`（角色、有效期）→ 返回邀请码；可撤销。
+4. 加入：用户在 Flutter 输入邀请码 → `POST /app/orgs/join` → 校验有效期与使用限制 → 创建 `org_member`。
+5. 组织切换：客户端携带所选 `org` 上下文（校验成员身份与角色）；所有知识查询按该 org 隔离。
+6. 角色能力：owner / admin 可管理成员、邀请码、知识库、默认模型与检索参数；member 可提交知识、问答、总结。
+
+## 4. 知识提交与入库
+
+![知识提交与入库请求周期](diagrams/request-ingest.svg)
+
+**提交方式**：
+
+- **文件上传**：aetherupload-rust 协议 2.0 —— 初始化 → 分片追加 → 完成；支持断线续传与 MD5 秒传（同内容跳过传输）、MIME 魔数校验、大小 / 扩展名白名单。Flutter 端实现 Dart 分片客户端；完成后由 server 登记文档并入队。
+- **网页 URL**：server 抓取（SSRF 防护：封私网 / 链路本地地址、DNS 解析后复查、不跟随重定向）→ 正文抽取 → 转 Markdown → 作为文档入队。
+- **问答对**：问题 + 答案直接成为一个块（QA 模式），仍走统一状态机。
+- **笔记**：Markdown / 纯文本，按分块策略切块。
+
+**同步部分（server）**：鉴权 + org 校验 → 限流 / 配额 → 同一 KB 内按 content MD5 查重（重复直接拒绝）→ 写 `kb_document(status=pending)`、原件落对象存储（MD5 命名）→ 入队 Redis Streams（幂等键 = 文档版本）→ 返回 doc id。
+
+**异步部分（ai_worker）**：
+
+1. 消费任务 → 查 `parse_cache(org_id, content_md5)`：同组织同内容已解析过则复用解析产物；否则纯 Rust 解析器解析为规范化 Markdown / 结构块并写 `parse_cache`。
+2. 分块（结构感知 / QA / 表格整表）→ 写 MySQL `kb_chunk`（真源）。
+3. 批量 embedding（`model_id + content_hash` 缓存）→ 写 Qdrant（collection = 嵌入模型，dense + sparse + payload）。
+4. 更新 `kb_document`：`status=ready`、`chunk_count`、`token_count`；任一步失败 → `status=failed` + 可读原因。
+
+**失败与边界**：扫描件 PDF 解析不到文本 → 失败原因「需要 OCR，v1 不支持」；失败可重试；重建索引复用 `parse_cache` 重切块 + 重嵌入；分块编辑 / 新增 / 删除 → 单块重嵌入；删除文档 → 删分块与向量，无其他引用时清解析产物与原件。
+
+## 5. 检索测试
+
+![检索测试请求周期](diagrams/request-retrieval-test.svg)
+
+组织管理员（Flutter）或平台管理员（管理后台）在知识库里输入 query → 鉴权 + org / KB 权限校验 → 可选查询改写 → 按 KB 嵌入模型 embedding → Qdrant 混合检索（dense + sparse，filter org_id / kb_id / enabled）→ MySQL 取启用片段正文 → RRF 融合 →（若启用）rerank → 截断 top-k → 返回片段、分数、来源文档（hashids id）与各阶段耗时。
+
+**边界**：只读接口，不写 Qdrant / MySQL；不调用 chat 模型、不计 token 配额、不落会话记录；无命中时同样返回空结果与耗时；与正式问答共用同一检索内核（`ai_core`）与同一套检索参数。
+
+## 6. 问答（SSE 流式）
+
+![问答请求周期](diagrams/request-chat.svg)
+
+1. Flutter 向 `/app/chat/sessions/{id}/messages` 发起请求（`Accept: text/event-stream`）。
+2. server：JWT + org 校验 → 配额 / 限流检查（org 月 token 上限；超额拒绝）。
+3. （可选）查询改写 / 多查询（走 chat 模型，请求级开关）。
+4. 按选中 KB 的嵌入模型分组，每组的模型各算一次查询向量（embedding）。
+5. Qdrant 混合检索：dense + sparse 两路，带 filter（org_id / kb_id / enabled）→ 候选 `chunk_id` 与分数。
+6. 按 `chunk_id` 批量回 MySQL 取 `kb_chunk` 正文（只取 `enabled`）。
+7. RRF 融合 →（若启用）rerank 模型 → top-k + 上下文 token 预算裁剪；无命中进入兜底。
+8. 组装上下文（引用编号 [1][2] + 不可信内容隔离）→ 经 `ai_llm` 调 chat 模型流式生成。
+9. `ai_llm` 转发上游流式（OpenAI 兼容 / Anthropic / Ollama），带超时与取消。
+10. 通过 SSE 推送 `delta`（增量文本）→ `citation`（引用列表）→ `done`（结束）；用户可随时停止生成。
+11. 落库 `chat_message`（content、citations、model、tokens、status）。
+12. 用量计数 + 配额扣减 → 落 `usage_daily`。
+
+**失败分支**：上游失败 / 超时 / 用户取消 → SSE `error`（不记完成、不按失败调用计费）；配额不足 → 请求阶段直接拒绝；无命中 → 默认回答「知识库中没有找到相关内容」，或（知识库允许时）用通用模型回答并标注「非知识库内容」。
+
+## 7. 总结（同步与异步）
+
+![总结请求周期](diagrams/request-summary.svg)
+
+1. Flutter 发起总结（选文档或知识库）→ 鉴权 / 配额检查 → 判断估计 token 能否放进上下文预算。
+2. **同步路径（能放进上下文）**：单次生成，SSE 流式返回总结 + 引用；同时写 `summary_task(status=done, result_content, citations)` 以便「总结记录」回看；失败通过 SSE `error` 返回。
+3. **异步路径（大文档 / 多文档 map-reduce）**：写 `summary_task(status=pending)` → 入队 Redis Streams → API 立即返回 `task_id`；Flutter 轮询 `GET /app/summaries/{id}`。
+4. `ai_worker`：map 阶段按分块并发总结（并发上限、逐次记 token 用量）→ reduce 阶段汇总为最终总结 + citations → 写 `summary_task(status=done, progress=100, result_content)`。
+5. Flutter 轮询到 done 展示结果，并在「总结记录」可回看；failed → 看错误原因、可重试。
+
+**边界**：两条路径都写 `summary_task`；异步结果由客户端轮询，不做跨实例推送（断线重连只需重新轮询）；主题总结走「检索 + 生成」，与问答同一链路（同步 SSE）。
+
+## 8. 管理后台请求（RBAC）
+
+![管理后台请求周期](diagrams/request-admin.svg)
+
+React 管理后台 → nginx（`/api/` 反代、透传 `X-Real-IP`）→ bee_router → security_scan 中间件（URL 原文 + 解码、头、JSON ≤64KB；默认只报告并记审计，high / critical 且开启拦截时 403）→ Auth 提取器（校验 JWT、`token_version`、账号状态，查管理员 / 角色 / 权限码；无效 401）→ handler 先 `require(权限码)`（缺权限 403，不查库）→ `bee_orm` QuerySet + 数据权限条件 → MySQL → 统一信封返回 → 有副作用的操作写入操作日志（变更摘要）。
+
+**说明**：管理后台跨租户查看与管理知识库、租户、模型、任务、用量；平台用户 API 也走同一套 security_scan 与 Auth 基础能力，但身份与权限模型分开。模型 `api_key` 加密存储，管理端只回掩码。
+
+## 9. 错误码与状态约定（概要）
+
+| 场景 | HTTP / code | 说明 |
+|---|---|---|
+| 成功 | 200 / `{code:0}` | `data` 为业务数据 |
+| 参数 / 无效 ID / 验证码错误 | 400 | 带 `err` 业务错误码 |
+| 未登录 / 令牌失效 | 401 | 重新登录 |
+| 无权限 / 缺权限码 | 403 | 管理后台与平台接口各自校验 |
+| 不存在 | 404 | |
+| 限流 / 配额不足 | 429 | 验证码、登录、上传、问答等限流；org token 配额超额 |
+| 上游模型失败 | 5xx 或 SSE `error` | 明确错误信息，不泄露内部细节，不计用量 |
+| 文档处理失败 | 文档 `status=failed` | `error` 字段记录可读原因（如「需要 OCR」） |

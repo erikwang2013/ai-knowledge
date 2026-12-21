@@ -1,0 +1,646 @@
+[
+{
+"lang": "zh",
+"page": "首页",
+"url": "index.html",
+"title": "ai-knowledge — 开源 AI 知识库平台",
+"text": "ai-knowledge 是开源的 AI 知识库平台：个人和企业把 PDF、Word、网页、问答对和笔记提交进来，平台自动解析、切块、向量化；提问时用「向量 + 全文」混合检索找到最相关片段，让 AI 带着引用回答，也能对文档做总结。Rust 2024、bee_rust、Flutter 3.x、React 19、Docker 单机与分布式部署、Apache-2.0。"
+},
+{
+"lang": "zh",
+"page": "首页",
+"url": "index.html",
+"title": "项目介绍",
+"text": "把散落的资料，变成可以对话的知识。资料散落在 PDF、Word、网页和聊天记录里，找起来慢、答起来更慢。参考 Dify、FastGPT、RAGFlow 取长补短。回答有据可查，无命中时明确说未找到。"
+},
+{
+"lang": "zh",
+"page": "首页",
+"url": "index.html",
+"title": "核心能力（v1）",
+"text": "账号与组织、知识提交、解析与分块、混合检索、问答与总结、模型接入、用量与配额、Flutter 客户端、部署与扩展。v1 验收口径：可 docker 部署、登录注册、提交知识、使用 AI 得到知识。"
+},
+{
+"lang": "zh",
+"page": "首页",
+"url": "index.html",
+"title": "架构设计",
+"text": "Flutter / React → nginx → Rust 服务（server + worker 两个二进制）→ MySQL / Redis / Qdrant / 对象存储 → 外部模型服务。server 无状态多副本，worker 异步消费 Redis Streams。问答 SSE：配额检查 → 查询改写 → 混合检索 → RRF / rerank → 流式生成 → 引用。检索测试只读、不调用对话模型。"
+},
+{
+"lang": "zh",
+"page": "首页",
+"url": "index.html",
+"title": "功能迭代",
+"text": "v1.0.0 设计与规划基线；v1 四个里程碑 45 项；v1.1 第一批迭代 102 项；v2 路线图 60 项；合计 207 项开发任务，14 个功能模块 A–N。"
+},
+{
+"lang": "zh",
+"page": "首页",
+"url": "index.html",
+"title": "项目宠物 · 阿知",
+"text": "阿知是 ai-knowledge 的项目宠物（值守蜂）。五种状态：值守、查证、超管、打盹、竖针。十二种表情：笑、欢乐、哭、沮丧、惊恐、愤怒、撒娇、卖萌、讨好、敲打、捂脸、吐舌头。返回顶部按钮也是阿知。"
+},
+{
+"lang": "zh",
+"page": "首页",
+"url": "index.html",
+"title": "快速开始",
+"text": "git clone https://github.com/erikwang2013/ai-knowledge.git，进入 deploy/ 运行 ./compose-up.sh 生成密钥、渲染 app.conf 并启动 MySQL / Redis / Qdrant / server / worker / nginx；curl http://127.0.0.1:8080/api/v1/ready 检查就绪。"
+},
+{
+"lang": "zh",
+"page": "首页",
+"url": "index.html",
+"title": "打赏支持",
+"text": "请阿知吃罐蜂蜜。微信支付、支付宝打赏二维码，点击可放大。打赏完全自愿，不影响项目许可与功能。"
+},
+{
+"lang": "zh",
+"page": "项目介绍",
+"url": "intro.html",
+"title": "这是什么",
+"text": "ai-knowledge 是一个开源的 AI 知识库平台：提交知识（文件、网页 URL、问答对、笔记），后台加工（worker 异步解析、切块、向量化，写入 MySQL 与 Qdrant），提问与总结（dense 向量 + BM25 sparse 混合检索，AI 带着 [1][2] 引用回答）。个人、企业、平台运营、私有化部署者都能用。"
+},
+{
+"lang": "zh",
+"page": "项目介绍",
+"url": "intro.html",
+"title": "参考了谁，聚合了什么",
+"text": "盘点了 Dify、FastGPT、RAGFlow、MaxKB、AnythingLLM、Onyx、WeKnora、NotebookLM。借鉴 Dify 的知识库运营与模型供应商管理、FastGPT 的混合检索与命中测试、RAGFlow 的文档解析与结构感知分块、多知识库联合查询与文档总结。"
+},
+{
+"lang": "zh",
+"page": "项目介绍",
+"url": "intro.html",
+"title": "支持方向",
+"text": "个人知识库、企业知识库、私有化部署、开源二次开发、后续扩展（对外 API + API Key、分享链接、标签元数据过滤、父子分块、连接器、OCR、GraphRAG、MCP、工作流 / Agent）。"
+},
+{
+"lang": "zh",
+"page": "项目介绍",
+"url": "intro.html",
+"title": "架构概览",
+"text": "server（bee_admin，无状态多副本）、ai_worker（多副本，Redis Streams kb:jobs 消费组，XAUTOCLAIM 重试与死信）、三个纯 Rust 领域库 ai_core / ai_llm / ai_index。MySQL 8.4 是业务与分块真源；Redis 7 做缓存、Streams 队列、验证码与限流；Qdrant 存 dense + sparse 向量；对象存储本地卷或自研 oss（S3 兼容）。"
+},
+{
+"lang": "zh",
+"page": "项目介绍",
+"url": "intro.html",
+"title": "v1 范围与验收",
+"text": "v1 验收四条：① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。四个里程碑：M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨。"
+},
+{
+"lang": "zh",
+"page": "项目介绍",
+"url": "intro.html",
+"title": "文档与规划位置",
+"text": "docs/planning.md、docs/architecture.md、docs/features.md、docs/technical-architecture.md、docs/request-flows.md、docs/technology.md；plan/development-plan.md、plan/tasks.md、plan/modules.md、plan/traceability.md。开源许可 Apache-2.0。"
+},
+{
+"lang": "zh",
+"page": "功能迭代",
+"url": "features.html",
+"title": "功能地图",
+"text": "六大功能域：账号与组织、知识提交、解析与分块、检索与问答、模型与运营、客户端与部署。v1.1 紫色、v2 灰色规划。"
+},
+{
+"lang": "zh",
+"page": "功能迭代",
+"url": "features.html",
+"title": "v1 四个里程碑 45 项",
+"text": "M1 骨架与账号 9 项；M2 知识提交与入库 15 项；M3 问答与总结 12 项；M4 上线打磨 9 项。"
+},
+{
+"lang": "zh",
+"page": "功能迭代",
+"url": "features.html",
+"title": "模块深拆 A–N",
+"text": "A 账号与身份 6/2；B 组织与权限 6/3；C 知识库与文档 7/9；D 解析与分块 5/6；E 检索 6/5；F 问答与会话 15/4；G 总结与报告 2/2；H 模型管理 8/3；I 用量与配额 5/2；J 开放平台与集成 10/6；K 管理后台 6/2；L 客户端 Flutter 10/3；M 平台技术与运维 11/3；N 安全与合规 5/10。"
+},
+{
+"lang": "zh",
+"page": "功能迭代",
+"url": "features.html",
+"title": "v1.1 第一批迭代 102 项",
+"text": "标签 / 元数据与检索过滤；父子分块；PDF 页码定位；文档导入导出、批量操作与全局文档搜索；建议问题、自定义提示词、赞踩反馈、检索过程展示；分享链接 / 公开问答窗 / 海报；对外 API + API Key + OpenAI 兼容；知识库级授权；组织审计；邮件邀请、自助找回、设备与会话管理、账号注销；回收站、暗色模式、k8s manifests。"
+},
+{
+"lang": "zh",
+"page": "功能迭代",
+"url": "features.html",
+"title": "v2 路线图 60 项",
+"text": "第三方连接器与批量网页爬取；OCR / 版面解析；图片 / 音视频知识；GraphRAG / Wiki / RAPTOR；Agentic 检索与联网搜索；MCP；IM 渠道；Web 用户端；SSO / OIDC / SAML / SCIM；用户 MFA；文档级 ACL；评测集；工作流 / Agent。"
+},
+{
+"lang": "zh",
+"page": "功能迭代",
+"url": "features.html",
+"title": "可选规模组件",
+"text": "Elasticsearch / OpenSearch 全文检索 V11-E-05；ClickHouse 用量分析 V11-I-04、V11-M-13；NATS JetStream 事件总线 V11-M-12、V11-M-13。默认不启用，按启用条件接入。"
+},
+{
+"lang": "zh",
+"page": "功能迭代",
+"url": "features.html",
+"title": "复核与追溯",
+"text": "四轮功能 / 技术 / 安全缺口复核，全部建议拆成具体任务并登记到 plan/traceability.md 的建议 → 任务对照总表，207 项任务全量索引。"
+},
+{
+"lang": "zh",
+"page": "版本日志",
+"url": "releases.html",
+"title": "v1.0.0 设计与规划基线",
+"text": "2026-12-21：完成平台完整设计与 6 份项目文档、11 张 SVG；v1 4 个里程碑 45 项，v1.1 102 项，v2 60 项，合计 207 项；四轮复核与追溯矩阵；中英双语项目静态站点上线。"
+},
+{
+"lang": "zh",
+"page": "版本日志",
+"url": "releases.html",
+"title": "v1.1.0 首个可上线版本（计划中）",
+"text": "验收四项：可 docker 部署、登录注册、提交知识、使用 AI 得到知识。按 M1 9 项、M2 15 项、M3 12 项、M4 9 项推进。纯 Rust 解析与分块、混合检索与 RRF / rerank、SSE 流式问答与引用、文档 / 主题总结、模型网关、用量配额、管理后台、Flutter 客户端；单机与分布式 compose；自研 oss 对象存储。"
+},
+{
+"lang": "zh",
+"page": "版本日志",
+"url": "releases.html",
+"title": "v1.2.0 第一批迭代（计划中）",
+"text": "102 项：标签元数据过滤、父子分块、PDF 页码定位、建议问题、反馈、分享链接 / 海报、对外 API + API Key + OpenAI 兼容、知识库级授权、组织审计、回收站、暗色模式、k8s manifests、可选规模组件。"
+},
+{
+"lang": "zh",
+"page": "版本日志",
+"url": "releases.html",
+"title": "v2.0.0 路线图（计划中）",
+"text": "60 项：连接器、OCR、多模态、GraphRAG、Agentic 检索、MCP、IM、Web 客户端、SSO / OIDC、MFA、文档级 ACL、评测集、工作流 / Agent。"
+},
+{
+"lang": "zh",
+"page": "安装文档",
+"url": "install.html",
+"title": "前置要求",
+"text": "Linux x86_64 / arm64 或 Docker Desktop；Docker 24+ 与 Compose v2；起步 4 核 8 GB；一个可用的模型服务（OpenAI 兼容 API / Anthropic / Ollama）。"
+},
+{
+"lang": "zh",
+"page": "安装文档",
+"url": "install.html",
+"title": "单机部署 docker compose",
+"text": "git clone https://github.com/erikwang2013/ai-knowledge.git；cd deploy；less compose-up.sh && ./compose-up.sh。脚本生成随机密钥、渲染 conf/app.conf（权限 600）并 docker compose up -d --build。服务：nginx 80/443、server 8080、worker、mysql 3306、redis 6379、qdrant 6333/6334。"
+},
+{
+"lang": "zh",
+"page": "安装文档",
+"url": "install.html",
+"title": "配置说明 app.conf",
+"text": "[redis] url、key_prefix；[qdrant] url；[storage] driver=local|s3、dir、endpoint、bucket、access_key、secret_key、region；[queue] stream=kb:jobs、group=kb-workers、max_retries、worker_concurrency；[rag] top_k、rrf_k、vector_weight、sparse_weight、rerank_enabled、rewrite_enabled、max_context_tokens、no_hit_mode、chunk_target_tokens；[app_auth] captcha、max_fail、lock_minutes、jwt_expire_hours、jwt_secret。encrypt_key 不可随意更换。"
+},
+{
+"lang": "zh",
+"page": "安装文档",
+"url": "install.html",
+"title": "初始化与验证",
+"text": "curl http://127.0.0.1:8080/api/v1/ready 返回 200 表示 MySQL / Redis / Qdrant 全绿，503 指出失败依赖。首次启动自动建表 + 种子（初始管理员 INITIAL_ADMIN_PASSWORD）。管理后台配置模型供应商与 chat / embedding / rerank 模型。"
+},
+{
+"lang": "zh",
+"page": "安装文档",
+"url": "install.html",
+"title": "分布式部署样例",
+"text": "docker compose -f deploy/docker-compose.distributed.yml up -d --build。server-1 / server-2 无状态多副本，雪花 worker 号 AK_SNOWFLAKE_WORKER=1/2；worker 多副本同一消费组；对象存储 driver=s3 使用自研 oss（S3 兼容）或云 S3；nginx SSE proxy_buffering off、proxy_read_timeout 300s。"
+},
+{
+"lang": "zh",
+"page": "安装文档",
+"url": "install.html",
+"title": "可选规模组件",
+"text": "Elasticsearch / OpenSearch 全文检索；ClickHouse 用量明细与多维聚合（[analytics]、compose profile analytics）；NATS JetStream 事件总线（替换 ai_bus Redis Streams 默认实现）。"
+},
+{
+"lang": "zh",
+"page": "安装文档",
+"url": "install.html",
+"title": "备份、升级与安全",
+"text": "MySQL 走 db_backup 定时任务；对象存储备份原件与解析产物；Qdrant 可从 MySQL kb_chunk 重建；Redis 开启 AOF；启动只建表 / 加列；只暴露 nginx，基础设施端口绑内网，Redis requirepass，TLS 示例，只信任 nginx 注入的 X-Real-IP，NTP 时钟同步。"
+},
+{
+"lang": "zh",
+"page": "安装文档",
+"url": "install.html",
+"title": "本站静态部署与性能",
+"text": "site/ 纯静态站点：手写 HTML、3 个 CSS、site.js、懒加载 three-bg.js；无框架运行时、无外部字体；three.js 672KB 仅在首页按需加载；搜索索引只在打开搜索时请求。nginx sendfile + gzip + 缓存（assets 30 天、HTML 5 分钟）。所有响应源站目标低于 10ms，建议加 CDN。"
+},
+{
+"lang": "zh",
+"page": "安装文档",
+"url": "install.html",
+"title": "常见问题",
+"text": "/api/v1/ready 503 排查 checks；问答一次性返回检查 proxy_buffering；扫描件 PDF 需要 OCR（v1 不支持）；上传重复（同 KB MD5）；启动被拒绝（jwt_secret 占位符 / ENCRYPT_KEY 非 32 字节）；雪花 ID 异常检查 NTP。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "角色与入口",
+"text": "Flutter 客户端面向个人用户与组织成员；React 管理后台面向平台运营 / 平台管理员；开放 API（v1.1）面向外部系统（API Key + OpenAI 兼容端点）。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "注册与登录",
+"text": "用户名 + 密码 + 图形验证码注册；自动创建个人组织并签发 JWT（7 天）；token_version 失效；失败计数与锁定；接口限流 429；企业组织创建或凭邀请码加入，角色 owner / admin / member。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "创建知识库",
+"text": "选择组织 → 新建知识库：名称、嵌入模型、分块配置；检索参数 = 组织默认 default_retrieval_config + 单次请求覆盖（top_k、rrf_k、权重、rerank、查询改写、max_context_tokens、no_hit_mode）；换嵌入模型或分块配置触发全库重建索引。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "提交知识（四种来源）",
+"text": "文件（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV，分片上传、断点续传、MD5 秒传、魔数校验）；网页 URL（SSRF 防护抓取 → Markdown）；问答对（Q/A 一块）；笔记（Markdown）。同组织 parse_cache 去重，同 KB 拒绝重复。状态 pending → parsing → indexing → ready / failed。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "解析与分块管理",
+"text": "结构感知分块（标题层级 / 段落 + token 预算与重叠）、QA 分块、表格整表保留；分块预览、启停、编辑、新增、删除；文字改动触发单块重嵌入；失败重试与重建索引；扫描件 PDF 提示需要 OCR。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "检索测试",
+"text": "输入 query 返回 top 片段、分数、来源文档与各阶段耗时；只读，不调用对话模型、不计 token 配额、不写 Qdrant / MySQL、不落会话；与正式问答共用同一检索内核，用于调 top-k / 阈值 / 权重 / rerank / 查询改写。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "提问（SSE 流式问答）",
+"text": "选择知识库 → POST /api/app/chat/sessions/{id}/messages（Accept: text/event-stream）：配额检查 → 查询改写 → embedding → Qdrant 混合检索 → MySQL 取正文 → RRF / rerank → 组装上下文 → 流式生成 → SSE delta / citation / done。引用编号 [1][2] 可回看原文；可停止生成；多知识库按嵌入模型分组；无命中明确说未找到。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "总结",
+"text": "文档总结与主题总结；同步路径能放进上下文时 SSE 流式返回总结 + 引用；异步路径大文档 / 多文档写 summary_task 入队，worker map-reduce，progress 0–100，客户端轮询 GET /api/app/summaries/{task_id}；失败可重试。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "模型配置（管理后台）",
+"text": "供应商 / 模型分离：OpenAI 兼容 API、Anthropic、Ollama；登记或拉取 chat / embedding / rerank 模型；连通性测试；API Key 加密落库只回掩码；组织默认问答模型；全局启停。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "组织、用量与配额",
+"text": "成员与邀请码（角色与有效期）；组织月度 token 配额；每次问答、嵌入、rerank 记录 usage_daily；超额在发起时即拒绝；Flutter 我的用量与管理后台用量页。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "管理后台（平台运营）",
+"text": "租户、用户、知识库、文档、分块、任务队列、用量、模型供应商、仪表盘；RBAC 菜单与按钮权限码、部门数据权限、操作审计；定时任务多副本互斥；hashids 短串 ID；统一信封 {code, msg, data}。"
+},
+{
+"lang": "zh",
+"page": "使用说明",
+"url": "usage.html",
+"title": "小贴士",
+"text": "聊天消息 ≤ 8000 字符；检索测试 / 总结问题 ≤ 2000 字符；修改分块后先检索测试再重建索引；密钥只写 app.conf 或 deploy/.env。"
+},
+{
+"lang": "en",
+"page": "Home",
+"url": "en/index.html",
+"title": "ai-knowledge — Open-source AI knowledge base",
+"text": "ai-knowledge is an open-source AI knowledge base: individuals and enterprises submit PDFs, Word files, web pages, Q&A pairs and notes; the platform parses, chunks and embeds them, then hybrid vector + full-text retrieval finds the best passages so AI can answer with citations and summarize documents. Rust 2024, bee_rust, Flutter 3.x, React 19, Docker single-host and distributed deployment, Apache-2.0."
+},
+{
+"lang": "en",
+"page": "Home",
+"url": "en/index.html",
+"title": "Overview",
+"text": "Turn scattered documents into knowledge you can ask. Features and implementation borrow the best from Dify, FastGPT and RAGFlow. Answers are traceable and the model cites [1][2]; when nothing matches it says not found."
+},
+{
+"lang": "en",
+"page": "Home",
+"url": "en/index.html",
+"title": "Core capabilities (v1)",
+"text": "Accounts & organizations, knowledge submission, parsing & chunking, hybrid retrieval, Q&A and summaries, model gateway, usage & quotas, Flutter client, deployment & scale. v1 acceptance: Docker deployable, sign up / sign in, submit knowledge, get answers from AI."
+},
+{
+"lang": "en",
+"page": "Home",
+"url": "en/index.html",
+"title": "Architecture",
+"text": "Flutter / React → nginx → Rust services (server + worker binaries) → MySQL / Redis / Qdrant / object storage → external model services. Stateless server replicas, workers consuming Redis Streams. Chat SSE: quota check → query rewrite → hybrid retrieval → RRF / rerank → streaming generation → citations. Retrieval test is read-only with no chat model."
+},
+{
+"lang": "en",
+"page": "Home",
+"url": "en/index.html",
+"title": "Feature iterations",
+"text": "v1.0.0 baseline; v1 four milestones with 45 tasks; v1.1 first iteration with 102 tasks; v2 roadmap with 60 tasks; 207 development tasks across 14 modules A–N."
+},
+{
+"lang": "en",
+"page": "Home",
+"url": "en/index.html",
+"title": "Project pet · Zhi",
+"text": "Zhi is the ai-knowledge project pet, the hive keeper. Five states: on duty, verifying, superuser, dozing, stinger. Twelve expressions: smile, joy, cry, depressed, terrified, angry, coquettish, cute, pleasing, knocking, facepalm, tongue out. The back-to-top button is Zhi too."
+},
+{
+"lang": "en",
+"page": "Home",
+"url": "en/index.html",
+"title": "Quick start",
+"text": "git clone https://github.com/erikwang2013/ai-knowledge.git, then run ./compose-up.sh in deploy/ to generate secrets, render app.conf and start MySQL / Redis / Qdrant / server / worker / nginx; curl http://127.0.0.1:8080/api/v1/ready checks readiness."
+},
+{
+"lang": "en",
+"page": "Home",
+"url": "en/index.html",
+"title": "Support the project",
+"text": "Buy Zhi a jar of honey. WeChat Pay and Alipay donation QR codes; click to zoom in. Tipping is optional and never affects the license or features."
+},
+{
+"lang": "en",
+"page": "Overview",
+"url": "en/intro.html",
+"title": "What it is",
+"text": "ai-knowledge is an open-source AI knowledge base platform: submit knowledge (files, web URLs, Q&A pairs, notes), background processing (worker parses, chunks, embeds asynchronously into MySQL and Qdrant), ask and summarize (dense vectors + BM25 sparse hybrid retrieval, AI answers with [1][2] citations). For individuals, enterprises, platform operators and self-hosters."
+},
+{
+"lang": "en",
+"page": "Overview",
+"url": "en/intro.html",
+"title": "What it borrows and aggregates",
+"text": "Surveyed Dify, FastGPT, RAGFlow, MaxKB, AnythingLLM, Onyx, WeKnora and NotebookLM. Borrows Dify's knowledge operations and provider management, FastGPT's hybrid retrieval and hit testing, RAGFlow's parsing and structure-aware chunking, multi-KB queries and document summaries."
+},
+{
+"lang": "en",
+"page": "Overview",
+"url": "en/intro.html",
+"title": "Supported directions",
+"text": "Personal knowledge bases, enterprise knowledge bases, private deployment, open-source development, later extensions (Open API + API keys, share links, tag metadata filters, parent-child chunks, connectors, OCR, GraphRAG, MCP, workflows / agents)."
+},
+{
+"lang": "en",
+"page": "Overview",
+"url": "en/intro.html",
+"title": "Architecture at a glance",
+"text": "server (bee_admin, stateless replicas), ai_worker (replicas, Redis Streams kb:jobs consumer group with XAUTOCLAIM retry and DLQ), three pure-Rust domain crates ai_core / ai_llm / ai_index. MySQL 8.4 is the source of truth; Redis 7 handles cache, Streams queue, captcha and throttling; Qdrant stores dense + sparse vectors; object storage is a local volume or self-developed oss (S3-compatible)."
+},
+{
+"lang": "en",
+"page": "Overview",
+"url": "en/intro.html",
+"title": "v1 scope and acceptance",
+"text": "Four v1 acceptance checks: ① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI. Four milestones: M1 skeleton & accounts → M2 submission & ingestion → M3 Q&A & summaries → M4 launch polish."
+},
+{
+"lang": "en",
+"page": "Overview",
+"url": "en/intro.html",
+"title": "Where the docs live",
+"text": "docs/planning.md, docs/architecture.md, docs/features.md, docs/technical-architecture.md, docs/request-flows.md, docs/technology.md; plan/development-plan.md, plan/tasks.md, plan/modules.md, plan/traceability.md. License Apache-2.0."
+},
+{
+"lang": "en",
+"page": "Features",
+"url": "en/features.html",
+"title": "Feature map",
+"text": "Six feature domains: accounts & orgs, knowledge submission, parsing & chunking, retrieval & Q&A, models & operations, clients & deployment. Purple is v1.1, grey is v2."
+},
+{
+"lang": "en",
+"page": "Features",
+"url": "en/features.html",
+"title": "v1 four milestones (45 tasks)",
+"text": "M1 skeleton & accounts 9 tasks; M2 submission & ingestion 15 tasks; M3 Q&A and summaries 12 tasks; M4 launch polish 9 tasks."
+},
+{
+"lang": "en",
+"page": "Features",
+"url": "en/features.html",
+"title": "Module breakdown A–N",
+"text": "A accounts & identity 6/2; B orgs & permissions 6/3; C knowledge bases & documents 7/9; D parsing & chunking 5/6; E retrieval 6/5; F Q&A & sessions 15/4; G summaries & reports 2/2; H model management 8/3; I usage & quotas 5/2; J open platform & integrations 10/6; K admin console 6/2; L Flutter client 10/3; M platform & operations 11/3; N security & compliance 5/10."
+},
+{
+"lang": "en",
+"page": "Features",
+"url": "en/features.html",
+"title": "v1.1 first iteration (102 tasks)",
+"text": "Tag / metadata filters; parent-child chunks; PDF page anchors; KB export, batch operations and global document search; suggested questions, custom prompts, feedback, retrieval trace view; share links / public Q&A widget / posters; Open API + API keys + OpenAI-compatible endpoint; KB-level grants; org audit; email invites, self-service password reset, device and session management, account deletion; trash, dark mode, k8s manifests."
+},
+{
+"lang": "en",
+"page": "Features",
+"url": "en/features.html",
+"title": "v2 roadmap (60 tasks)",
+"text": "Third-party connectors and bulk web crawl; OCR / layout parsing; image / audio / video knowledge; GraphRAG / Wiki / RAPTOR; agentic retrieval and web search; MCP; IM channels; web client; SSO / OIDC / SAML / SCIM; user MFA; document-level ACL; eval sets; workflows / agents."
+},
+{
+"lang": "en",
+"page": "Features",
+"url": "en/features.html",
+"title": "Optional scale components",
+"text": "Elasticsearch / OpenSearch full-text V11-E-05; ClickHouse usage analytics V11-I-04, V11-M-13; NATS JetStream event bus V11-M-12, V11-M-13. Off by default, enabled by condition."
+},
+{
+"lang": "en",
+"page": "Features",
+"url": "en/features.html",
+"title": "Review and traceability",
+"text": "Four rounds of feature / tech / security gap review; every suggestion split into concrete tasks in the suggestion → task matrix in plan/traceability.md, all 207 tasks indexed."
+},
+{
+"lang": "en",
+"page": "Releases",
+"url": "en/releases.html",
+"title": "v1.0.0 design & planning baseline",
+"text": "2026-12-21: complete platform design, 6 project docs and 11 SVG diagrams; v1 4 milestones 45 tasks, v1.1 102 tasks, v2 60 tasks (207 total); four review rounds and traceability matrix; bilingual static project site launched."
+},
+{
+"lang": "en",
+"page": "Releases",
+"url": "en/releases.html",
+"title": "v1.1.0 first shippable release (planned)",
+"text": "Four acceptance checks: Docker deployable, sign up / sign in, submit knowledge, get answers from AI. M1 9 tasks, M2 15 tasks, M3 12 tasks, M4 9 tasks. Pure-Rust parsing and chunking, hybrid retrieval with RRF / rerank, SSE streaming chat with citations, document / topic summaries, model gateway, usage quotas, admin console, Flutter client; single-host and distributed compose; self-developed oss object storage."
+},
+{
+"lang": "en",
+"page": "Releases",
+"url": "en/releases.html",
+"title": "v1.2.0 first iteration (planned)",
+"text": "102 tasks: tag / metadata filters, parent-child chunks, PDF page anchors, suggested questions, feedback, share links / posters, Open API + API keys + OpenAI-compatible, KB-level grants, org audit, trash, dark mode, k8s manifests, optional scale components."
+},
+{
+"lang": "en",
+"page": "Releases",
+"url": "en/releases.html",
+"title": "v2.0.0 roadmap (planned)",
+"text": "60 tasks: connectors, OCR, multimodal, GraphRAG, agentic retrieval, MCP, IM, web client, SSO / OIDC, MFA, document-level ACL, eval sets, workflows / agents."
+},
+{
+"lang": "en",
+"page": "Install",
+"url": "en/install.html",
+"title": "Prerequisites",
+"text": "Linux x86_64 / arm64 or Docker Desktop; Docker 24+ with Compose v2; start with 4 cores / 8 GB; a model service (OpenAI-compatible API / Anthropic / Ollama)."
+},
+{
+"lang": "en",
+"page": "Install",
+"url": "en/install.html",
+"title": "Single-host deployment (docker compose)",
+"text": "git clone https://github.com/erikwang2013/ai-knowledge.git; cd deploy; less compose-up.sh && ./compose-up.sh. The script generates random secrets, renders conf/app.conf (mode 600) and runs docker compose up -d --build. Services: nginx 80/443, server 8080, worker, mysql 3306, redis 6379, qdrant 6333/6334."
+},
+{
+"lang": "en",
+"page": "Install",
+"url": "en/install.html",
+"title": "Configuration app.conf",
+"text": "[redis] url, key_prefix; [qdrant] url; [storage] driver=local|s3, dir, endpoint, bucket, access_key, secret_key, region; [queue] stream=kb:jobs, group=kb-workers, max_retries, worker_concurrency; [rag] top_k, rrf_k, vector_weight, sparse_weight, rerank_enabled, rewrite_enabled, max_context_tokens, no_hit_mode, chunk_target_tokens; [app_auth] captcha, max_fail, lock_minutes, jwt_expire_hours, jwt_secret. encrypt_key must not be rotated casually."
+},
+{
+"lang": "en",
+"page": "Install",
+"url": "en/install.html",
+"title": "Initialization and verification",
+"text": "curl http://127.0.0.1:8080/api/v1/ready returns 200 when MySQL / Redis / Qdrant are all green, 503 names the failed dependency. First start creates tables and seeds (initial admin INITIAL_ADMIN_PASSWORD). Configure model providers and chat / embedding / rerank models in the admin console."
+},
+{
+"lang": "en",
+"page": "Install",
+"url": "en/install.html",
+"title": "Distributed deployment sample",
+"text": "docker compose -f deploy/docker-compose.distributed.yml up -d --build. server-1 / server-2 stateless replicas with AK_SNOWFLAKE_WORKER=1/2; worker replicas in one consumer group; object storage driver=s3 using self-developed oss (S3-compatible) or cloud S3; nginx SSE proxy_buffering off and proxy_read_timeout 300s."
+},
+{
+"lang": "en",
+"page": "Install",
+"url": "en/install.html",
+"title": "Optional scale components",
+"text": "Elasticsearch / OpenSearch full-text; ClickHouse usage detail and multi-dimensional aggregation ([analytics], compose profile analytics); NATS JetStream event bus replacing the ai_bus Redis Streams default."
+},
+{
+"lang": "en",
+"page": "Install",
+"url": "en/install.html",
+"title": "Backup, upgrade and security",
+"text": "MySQL via db_backup scheduled job; back up originals and parsed output in object storage; Qdrant can be rebuilt from MySQL kb_chunk; Redis AOF; startup only creates tables / adds columns; expose nginx only, bind infrastructure ports internally, Redis requirepass, TLS sample, trust only X-Real-IP from nginx, NTP sync."
+},
+{
+"lang": "en",
+"page": "Install",
+"url": "en/install.html",
+"title": "This static site deployment and performance",
+"text": "site/ is fully static: hand-written HTML, three CSS files, site.js, lazy three-bg.js; no framework runtime, no external fonts; three.js 672KB loaded on demand only on the homepage; search index fetched only when search opens. nginx sendfile + gzip + cache (assets 30 days, HTML 5 minutes). Origin response target under 10ms; put a CDN in front."
+},
+{
+"lang": "en",
+"page": "Install",
+"url": "en/install.html",
+"title": "Troubleshooting",
+"text": "/api/v1/ready 503 check checks; chat answers arrive at once check proxy_buffering; scanned PDFs need OCR (not in v1); duplicate upload (same KB MD5); startup rejected (jwt_secret placeholder / ENCRYPT_KEY not 32 bytes); snowflake IDs odd check NTP."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Roles and entry points",
+"text": "Flutter client for individuals and org members; React admin console for platform operators / admins; Open API (v1.1) for external systems (API keys + OpenAI-compatible endpoint)."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Sign up and sign in",
+"text": "Username + password + image captcha; personal org created automatically and a 7-day JWT issued; token_version revocation; failure counter and lockout; API rate limits 429; enterprise orgs created or joined by invite code; roles owner / admin / member."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Create a knowledge base",
+"text": "Pick an org → new KB: name, embedding model, chunk config; retrieval params = org default default_retrieval_config + per-request overrides (top_k, rrf_k, weights, rerank, query rewrite, max_context_tokens, no_hit_mode); changing embedding model or chunk config triggers a full-KB reindex."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Submit knowledge (four sources)",
+"text": "Files (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV, chunked upload, resume, MD5 instant upload, magic bytes); web URL (SSRF-safe fetch → Markdown); Q&A pair (one chunk); note (Markdown). Org-wide parse_cache dedupe, duplicate rejection inside one KB. Status pending → parsing → indexing → ready / failed."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Parsing and chunk management",
+"text": "Structure-aware chunking (heading levels / paragraphs + token budget & overlap), QA chunking, tables kept whole; chunk preview, toggle, edit, add, delete; text edits trigger single-chunk re-embedding; retry and index rebuild; scanned PDFs report OCR needed."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Retrieval test",
+"text": "Enter a query to get top chunks, scores, source documents and per-stage timings; read-only, no chat model, no token quota, no Qdrant / MySQL writes, no session; shares the retrieval core with real chat for tuning top-k / thresholds / weights / rerank / query rewrite."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Asking questions (SSE streaming chat)",
+"text": "Pick knowledge bases → POST /api/app/chat/sessions/{id}/messages (Accept: text/event-stream): quota check → query rewrite → embedding → Qdrant hybrid retrieval → MySQL chunk text → RRF / rerank → assemble context → streaming generation → SSE delta / citation / done. Citations [1][2] link back to source; stop generation; multi-KB grouped by embedding model; explicit not-found fallback."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Summaries",
+"text": "Document and topic summaries; sync path streams summary + citations over SSE when it fits the context budget; async path writes summary_task and enqueues large / many docs for worker map-reduce, progress 0–100, client polls GET /api/app/summaries/{task_id}; retry on failure."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Model configuration (admin console)",
+"text": "Provider / model split: OpenAI-compatible API, Anthropic, Ollama; fetch or register chat / embedding / rerank models; connectivity test; API keys encrypted at rest and returned masked; org default chat model; global enable / disable."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Orgs, usage and quotas",
+"text": "Members and invite codes (role and expiry); org monthly token quota; every chat, embedding and rerank call recorded in usage_daily; over-quota rejected up front; Flutter My usage and admin usage page."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Admin console (platform operations)",
+"text": "Tenants, users, knowledge bases, documents, chunks, job queue, usage, model providers, dashboards; RBAC menus and button permission codes, department data scope, operation audit; scheduled jobs mutually exclusive across replicas; hashids short IDs; unified envelope {code, msg, data}."
+},
+{
+"lang": "en",
+"page": "Usage",
+"url": "en/usage.html",
+"title": "Tips",
+"text": "Chat messages ≤ 8000 characters; retrieval test / summary questions ≤ 2000 characters; test retrieval before rebuilding an index; secrets only in app.conf or deploy/.env."
+}
+]

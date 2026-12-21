@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目介绍 · ai-knowledge — 开源 AI 知识库平台</title>
+<meta name="description" content="ai-knowledge 项目介绍：面向个人与企业的开源 AI 知识库平台，聚合 Dify / FastGPT / RAGFlow 的最优功能与实现方式，Rust + Flutter + React，支持 Docker 单机与分布式部署。">
+<meta name="keywords" content="ai-knowledge 项目介绍, 开源 AI 知识库, 知识库平台架构, Dify FastGPT RAGFlow, Rust RAG, Flutter 知识库">
+<meta name="author" content="erik">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#fff9ec">
+<link rel="canonical" href="https://ai-knowledge.erik.xyz/intro.html">
+<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/intro.html">
+<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/intro.html">
+<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/intro.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ai-knowledge">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="项目介绍 · ai-knowledge — 开源 AI 知识库平台">
+<meta property="og:description" content="ai-knowledge 项目介绍：面向个人与企业的开源 AI 知识库平台，聚合 Dify / FastGPT / RAGFlow 的最优功能与实现方式，Rust + Flutter + React，支持 Docker 单机与分布式部署。">
+<meta property="og:url" content="https://ai-knowledge.erik.xyz/intro.html">
+<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="ai-knowledge 项目预览">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="项目介绍 · ai-knowledge — 开源 AI 知识库平台">
+<meta name="twitter:description" content="ai-knowledge 项目介绍：面向个人与企业的开源 AI 知识库平台，聚合 Dify / FastGPT / RAGFlow 的最优功能与实现方式，Rust + Flutter + React，支持 Docker 单机与分布式部署。">
+<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/components.css">
+<link rel="stylesheet" href="assets/css/search.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="ai-knowledge 首页">
+      <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="38" height="38">
+      <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="打开导航"><span></span></button>
+    <nav class="nav" id="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="intro.html">项目介绍</a>
+      <a href="features.html">功能迭代</a>
+      <a href="releases.html">版本日志</a>
+      <a href="install.html">安装文档</a>
+      <a href="usage.html">使用说明</a>
+      <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">搜索</button>
+      <a class="nav-lang" href="en/intro.html" hreflang="en" lang="en">EN</a>
+      <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="nav-ext" href="https://erik.xyz" target="_blank" rel="noopener">艾瑞可erik ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="doc-hero">
+  <div class="container">
+    <p class="eyebrow">项目介绍</p>
+    <h1>开源 AI 知识库，<br>为个人与企业而建</h1>
+    <p class="lead">把 PDF、Word、网页、问答对和笔记变成可以对话的知识：平台负责解析、切块、向量化，AI 带着引用回答并总结。Rust 服务端、Flutter 客户端、React 管理后台，Apache-2.0 开源。</p>
+    <div class="doc-actions">
+      <a class="btn" href="features.html">看功能迭代</a>
+      <a class="btn btn--ghost" href="install.html">看安装文档</a>
+      <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
+    </div>
+  </div>
+</section>
+<div class="container"><article class="doc">
+
+<h2 id="what">1. 这是什么</h2>
+<p>ai-knowledge 是一个<strong>开源的 AI 知识库平台</strong>。它把散落的资料变成可以提问的知识：</p>
+<ul>
+  <li><strong>提交知识</strong>：文件（PDF、Word、Excel、PPT、Markdown、TXT、HTML、CSV）、网页 URL、问答对或笔记，进入自己的知识库。</li>
+  <li><strong>后台加工</strong>：worker 异步完成解析、切块、向量化，写入 MySQL 与 Qdrant；同组织解析产物去重，失败可重试、可重建索引。</li>
+  <li><strong>提问与总结</strong>：用「dense 向量 + BM25 sparse」混合检索找出最相关片段，AI 带着 <code>[1][2]</code> 引用回答；也能对文档或主题做总结。</li>
+</ul>
+<table>
+<thead><tr><th>使用者</th><th>怎么用</th></tr></thead>
+<tbody>
+<tr><td><strong>个人</strong></td><td>注册即拥有个人组织与知识库，在 Flutter 客户端随手传、随手问。</td></tr>
+<tr><td><strong>企业</strong></td><td>创建企业组织，用邀请码把成员拉进来，按 owner / admin / member 管理；组织隔离贯穿所有知识查询，组织级默认模型与月度 token 配额。</td></tr>
+<tr><td><strong>平台运营</strong></td><td>React 管理后台管理租户、用户、模型供应商、任务队列、用量与仪表盘；基于 bee-rust-admin 扩展，沿用 RBAC、审计与定时任务。</td></tr>
+<tr><td><strong>私有化部署者</strong></td><td>一条 <code>docker compose</code> 起单机全套；同一套镜像可拆成分布式多副本；代码 Apache-2.0，可二次开发。</td></tr>
+</tbody>
+</table>
+
+<h2 id="reference">2. 参考了谁，聚合了什么</h2>
+<p>规划阶段盘点了市面上的知识库产品（Dify、FastGPT、RAGFlow、MaxKB、AnythingLLM、Onyx、WeKnora、NotebookLM），把最优的功能与实现方式聚合进来；产品定位不追求大而全的工作流编排，而是把「<strong>可靠的知识入库 + 可溯源的问答 + 总结</strong>」做扎实。</p>
+<table>
+<thead><tr><th>参考</th><th>借鉴的功能与实现方式</th><th>在 ai-knowledge 的落地</th></tr></thead>
+<tbody>
+<tr><td><strong>Dify</strong></td><td>知识库与应用的运营思路、模型供应商管理、用量配额</td><td>组织 / 知识库 / 模型供应商 / 用量配额；管理后台复用 bee-rust-admin 的 RBAC 与审计</td></tr>
+<tr><td><strong>FastGPT</strong></td><td>混合检索 + 命中测试、数据集分块管理</td><td>dense + BM25 sparse → RRF → rerank；分块预览 / 启停 / 编辑；检索测试只读、不调用对话模型</td></tr>
+<tr><td><strong>RAGFlow</strong></td><td>文档解析与结构感知分块、引用溯源</td><td>纯 Rust 解析器；结构感知 / QA / 表格分块；回答带 [1][2] 引用并可回看原文</td></tr>
+<tr><td><strong>MaxKB / AnythingLLM / Onyx / WeKnora / NotebookLM</strong></td><td>多知识库联合查询、文档总结、开源可自部署、Flutter 等移动端体验</td><td>多 KB 按嵌入模型分组联合检索；文档总结（大文档 map-reduce）与主题总结；Flutter 3.x 客户端</td></tr>
+</tbody>
+</table>
+<p>完整盘点与取舍见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/feature-inventory.md" target="_blank" rel="noopener">plan/feature-inventory.md</a> 与 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/feature-aggregation.md" target="_blank" rel="noopener">plan/feature-aggregation.md</a>。</p>
+
+<h2 id="map">3. 功能地图</h2>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/features.svg" alt="ai-knowledge 功能地图：六大功能域，含 v1 与 v1.1 / v2 规划" width="980" height="760">
+  <figcaption class="diagram-caption">六大功能域：账号与组织、知识提交、解析与分块、检索与问答、模型与运营、客户端与部署；紫色为 v1.1，灰色为 v2。</figcaption>
+</figure>
+
+<h2 id="directions">4. 支持方向</h2>
+<table>
+<thead><tr><th>方向</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>个人知识库</td><td>注册即用；手机上上传资料、提问、总结，支持个人组织与企业组织切换</td></tr>
+<tr><td>企业知识库</td><td>多租户、成员与邀请码、角色权限、组织级默认模型与检索参数、月度 token 配额</td></tr>
+<tr><td>私有化部署</td><td>单机 docker compose 一键起（MySQL / Redis / Qdrant / server / worker / nginx）；同一镜像可水平扩展为分布式多副本</td></tr>
+<tr><td>开源二次开发</td><td>Apache-2.0；后端 Rust（bee-rust）+ React 管理后台 + Flutter 客户端；优先复用 erikwang2013 的 crates</td></tr>
+<tr><td>后续扩展（v1.1 / v2）</td><td>对外 API + API Key（含 OpenAI 兼容）、分享链接 / 嵌入 / 海报、标签元数据过滤、父子分块、连接器、OCR 解析、GraphRAG、MCP、工作流 / Agent 等</td></tr>
+</tbody>
+</table>
+
+<h2 id="architecture">5. 架构概览</h2>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/architecture.svg" alt="ai-knowledge 项目架构图：客户端、接入层、应用服务、数据层与外部模型服务" width="980" height="700" loading="lazy">
+  <figcaption class="diagram-caption">Flutter / React → nginx → Rust 服务（server + worker）→ MySQL / Redis / Qdrant / 对象存储 → 外部模型服务。</figcaption>
+</figure>
+<ul>
+  <li><strong>server</strong>（<code>bee_admin</code>，无状态多副本）：账号组织、知识库 / 文档 API、问答 SSE、总结 / 检索测试、用量配额与管理后台 API。</li>
+  <li><strong>ai_worker</strong>（多副本）：消费 Redis Streams（<code>kb:jobs</code> 消费组，XAUTOCLAIM 重试与死信），做文档解析、分块、嵌入、索引写入，以及长文总结的 map-reduce。</li>
+  <li><strong>三个纯 Rust 领域库</strong>：<code>ai_core</code>（解析 / 分块 / RRF / 提示词 / 引用）、<code>ai_llm</code>（模型网关）、<code>ai_index</code>（Qdrant + 对象存储适配）。</li>
+  <li><strong>数据层</strong>：MySQL 8.4 是业务与分块真源；Redis 7 做缓存、Streams 队列、验证码与限流；Qdrant 存 dense + sparse 向量（每个嵌入模型一个 collection）；对象存储存原件与解析产物（单机本地卷，分布式用自研 <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a>（S3 兼容）或云 S3）。</li>
+</ul>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/technical-architecture.svg" alt="ai-knowledge 技术架构图：客户端、nginx、Rust 服务层、领域库、数据层与外部服务" width="980" height="720" loading="lazy">
+  <figcaption class="diagram-caption">技术架构：模块化单体（server + worker 共用同一镜像）+ ai_core / ai_llm / ai_index 三个领域库。</figcaption>
+</figure>
+
+<h2 id="acceptance">6. v1 范围与验收</h2>
+<p>v1 的验收口径只有四条：<strong>① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。</strong>拆成四个里程碑（M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨），每个里程碑都可运行、可演示，全部完成后打 v1.0 标签。</p>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/planning.svg" alt="ai-knowledge 项目规划路线图：v1 四个里程碑、v1.1 第一批迭代、v2 路线图与 v1 验收口径" width="980" height="740" loading="lazy">
+  <figcaption class="diagram-caption">v1 四个里程碑 → v1.1 第一批迭代（102 项）→ v2 路线图（60 项）。</figcaption>
+</figure>
+
+<h2 id="docs">7. 文档与规划位置</h2>
+<table>
+<thead><tr><th>位置</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/planning.md" target="_blank" rel="noopener">docs/planning.md</a></td><td>项目规划：定位、三家参考取舍、v1 验收、M1–M4 里程碑、路线、风险</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/architecture.md" target="_blank" rel="noopener">docs/architecture.md</a></td><td>项目架构：分层、租户模型、仓库结构、单机与分布式部署、安全</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/features.md" target="_blank" rel="noopener">docs/features.md</a></td><td>功能说明：各模块做什么、边界在哪</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/technical-architecture.md" target="_blank" rel="noopener">docs/technical-architecture.md</a></td><td>技术架构：crate 划分、数据模型、异步队列、RAG 内核、模型网关、并发与安全</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/request-flows.md" target="_blank" rel="noopener">docs/request-flows.md</a></td><td>业务请求周期：登录鉴权、知识入库、检索测试、问答 SSE、总结、管理后台</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/technology.md" target="_blank" rel="noopener">docs/technology.md</a></td><td>使用的技术：每项技术用在哪、为什么选它、复用了哪些 crate</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">plan/development-plan.md</a></td><td>开发规划总纲：里程碑、任务契约（API / SSE / 错误码 / 表结构）</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks.md" target="_blank" rel="noopener">plan/tasks.md</a></td><td>开发任务总清单（v1 45 项 + v1.1 102 项 + v2 60 项）</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a></td><td>功能按模块深拆（A–N 模块）</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a></td><td>复核建议 → 任务对照总表</td></tr>
+</tbody>
+</table>
+
+<h2 id="license">8. 开源许可</h2>
+<p>代码以 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0</a> 许可开源。基于 <a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin</a> 扩展管理后台时，注意其宠物、图片等视觉资产不在开源许可内（见其 <code>ASSETS-LICENSE.md</code>）。</p>
+
+</article></div>
+</main>
+
+<footer class="site-footer" id="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="52" height="52">
+          <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
+        </div>
+        <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
+      </div>
+      <div>
+        <h3>项目</h3>
+        <ul class="footer-links">
+          <li><a href="intro.html">项目介绍</a></li>
+          <li><a href="features.html">功能迭代</a></li>
+          <li><a href="releases.html">版本日志</a></li>
+          <li><a href="index.html#support">打赏支持</a></li>
+          <li><a href="en/index.html" hreflang="en" lang="en">English</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>文档</h3>
+        <ul class="footer-links">
+          <li><a href="install.html">安装文档</a></li>
+          <li><a href="usage.html">使用说明</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">项目文档 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">开发规划 ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>链接</h3>
+        <ul class="footer-links">
+          <li><a href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub 仓库 ↗</a></li>
+          <li><a href="https://erik.xyz" target="_blank" rel="noopener">艾瑞可erik ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">代码许可 Apache-2.0 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> erik · 代码 Apache-2.0</span>
+      <div class="footer-info" id="busuanzi"><script async src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script> <span id="busuanzi_container_page_pv"><span data-i18n="post.readA">阅读</span> <b id="busuanzi_value_page_pv">0</b> <span data-i18n="post.readB">次 👀</span></span></div>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" id="to-top" type="button" aria-label="返回顶部">
+  <img src="assets/img/zh/pet/zhi-onduty.svg" alt="" width="76" height="76">
+</button>
+
+<script src="assets/js/site.js" defer></script>
+<script type="module" src="assets/js/three-bg.js"></script>
+</body>
+</html>

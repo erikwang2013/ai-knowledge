@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 570" width="980" height="570" role="img" aria-label="ai-knowledge summary request flow">
+  <title>ai-knowledge — Request cycle · Summary (sync &amp; async)</title>
+  <desc>Request summary → check context budget: fits → sync SSE streaming; large / many docs → worker map-reduce into summary_task, polled by the client</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .decision { fill: #f7f8fa; stroke: #94a3b8; stroke-width: 1.3; }
+    .head-sync { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.3; }
+    .head-async { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 1.3; }
+    .box-sync { fill: #ffffff; stroke: #3b82f6; stroke-width: 1.3; }
+    .box-async { fill: #ffffff; stroke: #8b5cf6; stroke-width: 1.3; }
+    .card { fill: #f7f8fa; stroke: #e5e7eb; stroke-width: 1.2; }
+    .t-title { font: 700 16px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #0f172a; }
+    .t-sub { font: 10.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-step { font: 600 11.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #111827; }
+    .t-desc { font: 9.6px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #4b5563; }
+    .t-head-s { font: 600 11px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #1d4ed8; }
+    .t-head-a { font: 600 11px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6d28d9; }
+    .t-card { font: 600 11px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #374151; }
+    .t-li { font: 9.6px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-foot { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #9ca3af; }
+    .a { stroke: #94a3b8; stroke-width: 1.5; fill: none; }
+
+    .t-desc { font-size: 9px; }
+    .t-li, .t-li11, .t-li2 { font-size: 9.6px; }
+    .t-line { font-size: 9.2px; }
+    .t-chip { font-size: 9.6px; }
+    .t-msg { font-size: 9.2px; }
+    .t-note, .t-box { font-size: 9.2px; }
+    .t-small { font-size: 9.2px; }
+    .t-sub { font-size: 9.6px; }
+    .t-edge { font-size: 8.6px; }
+  </style>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="570"/>
+  <text class="t-title" x="24" y="32">ai-knowledge · Request cycle · Summary (sync &amp; async)</text>
+  <text class="t-sub" x="24" y="52">Single-doc and small multi-doc summaries stream synchronously; large / many docs go through worker map-reduce into summary_task, polled by the client</text>
+
+  <!-- 决策 -->
+  <rect class="decision" x="24" y="80" width="684" height="48" rx="7"/>
+  <text class="t-step" x="38" y="102">① Request summary (Flutter) → auth / quota → does the estimated token count fit the context budget?</text>
+  <text class="t-desc" x="38" y="119">Scope: pick docs / pick KB; topic summary uses retrieval + generation (same pipeline as chat, sync SSE)</text>
+
+  <path class="a" d="M189,128 L189,146" marker-end="url(#ar)"/>
+  <path class="a" d="M543,128 L543,146" marker-end="url(#ar)"/>
+
+  <!-- 同步路径 -->
+  <rect class="head-sync" x="24" y="148" width="330" height="30" rx="6"/>
+  <text class="t-head-s" x="189" y="168" text-anchor="middle">Sync path · fits context budget</text>
+
+  <rect class="box-sync" x="24" y="188" width="330" height="66" rx="7"/>
+  <text class="t-step" x="38" y="210">② Single generation (SSE streaming)</text>
+  <text class="t-desc" x="38" y="228">Same model gateway as chat; streams summary + citations</text>
+  <text class="t-desc" x="38" y="244">Scope: single / multiple docs (total ≤ context budget)</text>
+  <path class="a" d="M189,254 L189,266" marker-end="url(#ar)"/>
+
+  <rect class="box-sync" x="24" y="268" width="330" height="66" rx="7"/>
+  <text class="t-step" x="38" y="290">③ Write summary_task record</text>
+  <text class="t-desc" x="38" y="308">status=done · result_content · citations</text>
+  <text class="t-desc" x="38" y="324">Re-readable in Summary history</text>
+  <path class="a" d="M189,334 L189,346" marker-end="url(#ar)"/>
+
+  <rect class="box-sync" x="24" y="348" width="330" height="66" rx="7"/>
+  <text class="t-step" x="38" y="370">④ SSE done, finished</text>
+  <text class="t-desc" x="38" y="388">Flutter shows result immediately; no polling</text>
+  <text class="t-desc" x="38" y="404">Failure: SSE error event, not marked done</text>
+
+  <!-- 异步路径 -->
+  <rect class="head-async" x="378" y="148" width="330" height="30" rx="6"/>
+  <text class="t-head-a" x="543" y="168" text-anchor="middle">Async path · large / many docs (map-reduce)</text>
+
+  <rect class="box-async" x="378" y="188" width="330" height="56" rx="7"/>
+  <text class="t-step" x="392" y="208">② Write summary_task(pending) + enqueue</text>
+  <text class="t-desc" x="392" y="226">Redis Streams; return task_id (API returns at once)</text>
+  <path class="a" d="M543,244 L543,254" marker-end="url(#ar)"/>
+
+  <rect class="box-async" x="378" y="256" width="330" height="56" rx="7"/>
+  <text class="t-step" x="392" y="276">③ Flutter polls GET /app/summaries/{id}</text>
+  <text class="t-desc" x="392" y="294">Fetch status / progress / result; reconnect re-polls</text>
+  <path class="a" d="M543,312 L543,322" marker-end="url(#ar)"/>
+
+  <rect class="box-async" x="378" y="324" width="330" height="56" rx="7"/>
+  <text class="t-step" x="392" y="344">④ ai_worker: map phase</text>
+  <text class="t-desc" x="392" y="362">Concurrent chunk summaries (cap + token usage per call)</text>
+  <path class="a" d="M543,380 L543,390" marker-end="url(#ar)"/>
+
+  <rect class="box-async" x="378" y="392" width="330" height="56" rx="7"/>
+  <text class="t-step" x="392" y="412">⑤ Reduce phase + write result</text>
+  <text class="t-desc" x="392" y="430">Merge into final summary + citations → done · progress=100</text>
+  <path class="a" d="M543,448 L543,458" marker-end="url(#ar)"/>
+
+  <rect class="box-async" x="378" y="460" width="330" height="56" rx="7"/>
+  <text class="t-step" x="392" y="480">⑥ Poll until done → show result</text>
+  <text class="t-desc" x="392" y="498">Summary history keeps it; failed → error, retryable</text>
+
+  <!-- 右侧规则 -->
+  <rect class="card" x="724" y="148" width="232" height="368" rx="7"/>
+  <text class="t-card" x="738" y="168">Rules</text>
+  <text class="t-li" x="738" y="190">Topic summary: retrieval + generation</text>
+  <text class="t-li" x="738" y="210">(same pipeline as chat, sync SSE)</text>
+  <text class="t-li" x="738" y="230">Both paths write summary_task</text>
+  <text class="t-li" x="738" y="250">Async results are polled by the client</text>
+  <text class="t-li" x="738" y="270">No cross-instance push</text>
+  <text class="t-li" x="738" y="290">progress 0–100 updated by the worker</text>
+  <text class="t-li" x="738" y="310">Failure: status=failed + error</text>
+  <text class="t-li" x="738" y="330">Retryable; never marked done twice</text>
+  <text class="t-li" x="738" y="350">Every map call records token usage</text>
+  <text class="t-li" x="738" y="370">Reconnect only needs to re-poll the task</text>
+  <text class="t-li" x="738" y="390">Idempotency key = summary_task id</text>
+  <text class="t-li" x="738" y="410">Result includes citations, traced as usual</text>
+  <text class="t-li" x="738" y="430">Cancel / timeout: never marked done</text>
+  <text class="t-li" x="738" y="450">Quota exhausted: rejected at request time</text>
+  <text class="t-li" x="738" y="470">Sync path does not retry; the user resends</text>
+  <text class="t-li" x="738" y="490">Summary history delete / rename (planned)</text>
+
+  <text class="t-foot" x="24" y="550">ai-knowledge · Request cycle · Summary (sync &amp; async)</text>
+</svg>

@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 700" width="980" height="700" role="img" aria-label="ai-knowledge architecture diagram">
+  <title>ai-knowledge — Architecture</title>
+  <desc>Clients (Flutter / React admin) → ingress (nginx / LB, SSE passthrough) → services (server bee_admin, ai_worker) → data layer (MySQL, Redis, Qdrant, object storage) and external model services</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .band { fill: #f7f8fa; stroke: #e5e7eb; stroke-width: 1; }
+    .band-label { font: 600 11.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #4b5563; letter-spacing: .04em; }
+    .box-frontend { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.5; }
+    .box-plain { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.2; }
+    .box-dashed { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .box-backend { fill: #f0fdf4; stroke: #22c55e; stroke-width: 1.5; }
+    .box-ai { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 1.2; }
+    .box-db { fill: #fefce8; stroke: #eab308; stroke-width: 1.5; }
+    .box-queue { fill: #ecfeff; stroke: #06b6d4; stroke-width: 1.4; }
+    .box-external { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.4; }
+    .box-security { fill: #fff1f2; stroke: #f43f5e; stroke-width: 1.3; }
+    .chip { fill: #ffffff; stroke: #86efac; stroke-width: 1.1; }
+    .chip-ai { fill: #ffffff; stroke: #c4b5fd; stroke-width: 1.1; }
+    .t-title { font: 700 16px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #0f172a; }
+    .t-sub { font: 10.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-name { font: 600 11.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #111827; }
+    .t-small { font: 9.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-chip { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #166534; }
+    .t-chip-ai { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #5b21b6; }
+    .t-edge { font: 9px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-foot { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #9ca3af; }
+    .a { stroke: #94a3b8; stroke-width: 1.5; fill: none; }
+    .a-dash { stroke: #94a3b8; stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; }
+    .a-hot { stroke: #22c55e; stroke-width: 1.8; fill: none; }
+
+    .t-desc { font-size: 9px; }
+    .t-li, .t-li11, .t-li2 { font-size: 9.6px; }
+    .t-line { font-size: 9.2px; }
+    .t-chip { font-size: 9.6px; }
+    .t-msg { font-size: 9.2px; }
+    .t-note, .t-box { font-size: 9.2px; }
+    .t-small { font-size: 9.2px; }
+    .t-sub { font-size: 9.6px; }
+    .t-edge { font-size: 8.6px; }
+  </style>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="ar-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22c55e"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="700"/>
+  <text class="t-title" x="24" y="32">ai-knowledge · Architecture</text>
+  <text class="t-sub" x="24" y="52">Clients → ingress → services (server + worker) → data &amp; retrieval → external model services</text>
+
+  <!-- 客户端层 -->
+  <rect class="band" x="24" y="68" width="932" height="80" rx="8"/>
+  <text class="band-label" x="40" y="86">Client layer</text>
+  <rect class="box-frontend" x="40" y="94" width="280" height="44" rx="7"/>
+  <text class="t-name" x="180" y="114" text-anchor="middle">Flutter app</text>
+  <text class="t-small" x="180" y="130" text-anchor="middle">Android / iOS · individuals &amp; enterprises · org admins</text>
+  <rect class="box-frontend" x="336" y="94" width="280" height="44" rx="7"/>
+  <text class="t-name" x="476" y="114" text-anchor="middle">React admin console</text>
+  <text class="t-small" x="476" y="130" text-anchor="middle">Ant Design 6 · platform ops (bee-rust-admin)</text>
+  <rect class="box-dashed" x="632" y="94" width="308" height="44" rx="7"/>
+  <text class="t-name" x="786" y="114" text-anchor="middle">Open API (v1.1 planned)</text>
+  <text class="t-small" x="786" y="130" text-anchor="middle">REST · OpenAI-compatible · external systems</text>
+
+  <!-- 接入层 -->
+  <rect class="band" x="24" y="160" width="932" height="64" rx="8"/>
+  <text class="band-label" x="40" y="178">Ingress</text>
+  <rect class="box-plain" x="40" y="186" width="280" height="30" rx="6"/>
+  <text class="t-name" x="180" y="206" text-anchor="middle">nginx / load balancer</text>
+  <rect class="box-plain" x="336" y="186" width="280" height="30" rx="6"/>
+  <text class="t-name" x="476" y="206" text-anchor="middle">Admin web static site + /api reverse proxy</text>
+  <rect class="box-plain" x="632" y="186" width="308" height="30" rx="6"/>
+  <text class="t-name" x="786" y="206" text-anchor="middle">SSE: proxy_buffering off · long-lived timeouts</text>
+
+  <!-- 应用服务层 -->
+  <rect class="band" x="24" y="236" width="932" height="196" rx="8"/>
+  <text class="band-label" x="40" y="254">App services (Rust · bee_rust)</text>
+
+  <rect class="box-backend" x="40" y="262" width="536" height="158" rx="8"/>
+  <text class="t-name" x="54" y="284">server · bee_admin binary (replicas · stateless)</text>
+  <rect class="chip" x="54" y="296" width="164" height="36" rx="6"/>
+  <text class="t-chip" x="136" y="319" text-anchor="middle">Accounts &amp; orgs</text>
+  <rect class="chip" x="226" y="296" width="164" height="36" rx="6"/>
+  <text class="t-chip" x="308" y="319" text-anchor="middle">Admin API</text>
+  <rect class="chip" x="398" y="296" width="164" height="36" rx="6"/>
+  <text class="t-chip" x="480" y="319" text-anchor="middle">KB / document API</text>
+  <rect class="chip" x="54" y="340" width="164" height="36" rx="6"/>
+  <text class="t-chip" x="136" y="363" text-anchor="middle">Chat SSE gateway</text>
+  <rect class="chip" x="226" y="340" width="164" height="36" rx="6"/>
+  <text class="t-chip" x="308" y="363" text-anchor="middle">Summary / retrieval test</text>
+  <rect class="chip" x="398" y="340" width="164" height="36" rx="6"/>
+  <text class="t-chip" x="480" y="363" text-anchor="middle">Usage · quota · audit</text>
+  <text class="t-small" x="54" y="402">Envelope · permission codes · data scope · security_scan · audit log</text>
+
+  <rect class="box-backend" x="592" y="262" width="348" height="158" rx="8"/>
+  <text class="t-name" x="606" y="284">ai_worker binary (replicas · async)</text>
+  <rect class="chip" x="606" y="296" width="156" height="34" rx="6"/>
+  <text class="t-chip" x="684" y="318" text-anchor="middle">Parse</text>
+  <rect class="chip" x="774" y="296" width="156" height="34" rx="6"/>
+  <text class="t-chip" x="852" y="318" text-anchor="middle">Parse cache</text>
+  <rect class="chip" x="606" y="336" width="156" height="34" rx="6"/>
+  <text class="t-chip" x="684" y="358" text-anchor="middle">Chunk</text>
+  <rect class="chip" x="774" y="336" width="156" height="34" rx="6"/>
+  <text class="t-chip" x="852" y="358" text-anchor="middle">Embed batch</text>
+  <rect class="chip" x="606" y="376" width="156" height="34" rx="6"/>
+  <text class="t-chip" x="684" y="398" text-anchor="middle">Write index</text>
+  <rect class="chip" x="774" y="376" width="156" height="34" rx="6"/>
+  <text class="t-chip" x="852" y="398" text-anchor="middle">Summary map-reduce</text>
+
+  <!-- 数据层与外部 -->
+  <rect class="band" x="24" y="446" width="932" height="186" rx="8"/>
+  <text class="band-label" x="40" y="464">Data layer &amp; external dependencies</text>
+
+  <rect class="box-db" x="40" y="474" width="218" height="64" rx="7"/>
+  <text class="t-name" x="149" y="497" text-anchor="middle">MySQL 8.4</text>
+  <text class="t-small" x="149" y="514" text-anchor="middle">Business data · chunk truth · usage &amp; audit</text>
+  <rect class="box-queue" x="270" y="474" width="218" height="64" rx="7"/>
+  <text class="t-name" x="379" y="497" text-anchor="middle">Redis 7</text>
+  <text class="t-small" x="379" y="514" text-anchor="middle">Cache · Streams queue · throttle/captcha</text>
+  <rect class="box-db" x="500" y="474" width="218" height="64" rx="7"/>
+  <text class="t-name" x="609" y="497" text-anchor="middle">Qdrant</text>
+  <text class="t-small" x="609" y="514" text-anchor="middle">Per embedding model · dense+sparse</text>
+  <rect class="box-db" x="730" y="474" width="218" height="64" rx="7"/>
+  <text class="t-name" x="839" y="497" text-anchor="middle">Object storage</text>
+  <text class="t-small" x="839" y="514" text-anchor="middle">Originals/parsed · local or oss/S3</text>
+
+  <rect class="box-external" x="40" y="552" width="560" height="64" rx="7"/>
+  <text class="t-name" x="54" y="575">Model services (external)</text>
+  <text class="t-small" x="54" y="591">OpenAI-compatible API / Anthropic / Ollama</text>
+  <text class="t-small" x="54" y="606">ai_llm gateway: chat streaming · embedding · rerank · upstream throttle</text>
+  <rect class="box-security" x="612" y="552" width="336" height="64" rx="7"/>
+  <text class="t-name" x="626" y="575">Isolation &amp; security</text>
+  <text class="t-small" x="626" y="591">org_id filtered end to end · Qdrant payload filter</text>
+  <text class="t-small" x="626" y="606">API keys encrypted at rest · security-rust scan / throttle</text>
+
+  <!-- 连线 -->
+  <path class="a" d="M180,138 L180,184" marker-end="url(#ar)"/>
+  <path class="a" d="M476,138 L476,184" marker-end="url(#ar)"/>
+  <path class="a" d="M786,138 L786,184" marker-end="url(#ar)"/>
+  <path class="a-hot" d="M306,220 L306,260" marker-end="url(#ar-hot)"/>
+
+  <path class="a" d="M120,420 L120,472" marker-end="url(#ar)"/>
+  <text class="t-edge" x="128" y="441">SQL</text>
+  <path class="a" d="M360,420 L360,472" marker-end="url(#ar)"/>
+  <text class="t-edge" x="368" y="441">Cache / queue / counters</text>
+  <path class="a" d="M620,420 L620,472" marker-end="url(#ar)"/>
+  <text class="t-edge" x="628" y="441">Vector writes</text>
+  <path class="a" d="M840,420 L840,472" marker-end="url(#ar)"/>
+  <text class="t-edge" x="848" y="441">Files / parsed output</text>
+  <path class="a-dash" d="M40,330 L30,330 L30,584 L38,584" marker-end="url(#ar)"/>
+
+  <text class="t-foot" x="24" y="682">ai-knowledge · Architecture · 2026-12-21</text>
+</svg>

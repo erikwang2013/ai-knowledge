@@ -1,0 +1,119 @@
+# ai-knowledge 使用的技术
+
+> 日期：2026-12-21 · 状态：设计与规划阶段
+> 配套：[技术架构](technical-architecture.md) · [项目架构](architecture.md) · [设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
+
+![技术栈总览](diagrams/technology.svg)
+
+## 1. 选型原则
+
+1. **复用用户自己的 crate**：crates.io 上优先使用 erikwang2013 发布的 crate（bee-rust 全家桶、snowflake-id-rust、hashids-rust、aetherupload-rust、poster-rust、security-rust、jwt-rust、encryptable-rust、apidoc-rust 等），按版本依赖，不用 path 依赖。
+2. **Rust 模块化单体**：server + worker 两个二进制的模块化单体，不拆微服务；重活异步化。
+3. **纯 Rust、少依赖**：解析、分块、分词等优先纯 Rust、无系统库依赖；一个能力只引一个直接依赖。
+4. **开源可自部署**：docker compose 单机一键起；同一镜像分布式横向扩；Apache-2.0。
+5. **不引入 Python 进主链路**：OCR / 复杂版面解析放 v2 可选解析服务。
+
+## 2. 后端与框架
+
+| 技术 | 用途 | 说明 |
+|---|---|---|
+| Rust（edition 2024）+ tokio | 服务端语言与异步运行时 | 与 bee-rust / bee-rust-admin 一致 |
+| bee_rust 1.6.2（bee_router / axum 0.8） | Web 路由与中间件 | 沿用 bee-rust-admin 的统一信封、错误码、审计、权限码、数据权限约定 |
+| bee_orm | MySQL 连接池 / QuerySet / 模型 / 启动同步表结构 | 启动只建表 / 加列，不删列改类型；唯一键与索引用 `seed/schema.rs` 裸 DDL 建 |
+| bee_config | INI 配置（`conf/app.conf`） | 环境变量可覆盖 |
+| bee_logs | tracing 日志 | 结构化日志 |
+| bee_cache / bee_kv | Redis 连接封装 | 缓存、验证码 / 限流存储、队列等 |
+| jwt-rust | 用户 JWT 签发与校验 | 带 `token_version` 失效机制 |
+| argon2 | 密码哈希（argon2id） | 与 bee-rust-admin 登录一致 |
+
+## 3. 数据与检索
+
+| 技术 | 用途 | 说明 |
+|---|---|---|
+| MySQL 8.4 | 业务数据真源 | `kb_chunk` 是分块真源；分块检索命中后按 chunk_id 回表取正文；用量、审计、会话都在这里 |
+| Redis 7 | 缓存、任务队列、验证码、限流、令牌桶、用量计数 | 队列使用 **Redis Streams**（消费组 / pending 重试 / 死信）；多副本共享状态全部在 Redis |
+| Qdrant | 向量与混合检索 | 每个嵌入模型一个 collection（维度随模型固定）；dense 向量 + sparse BM25 向量 + payload（org_id / kb_id / doc_id / chunk_id / enabled） |
+| 对象存储 | 原件与解析产物 | 单机 = 本地磁盘卷（aetherupload 以内容 MD5 命名）；分布式 = 自研 oss（S3 兼容，见下）；aetherupload S3 驱动 |
+| 自研 oss（[erikwang2013/oss](https://github.com/erikwang2013/oss)） | 分布式对象存储服务（S3 兼容，替代 MinIO） | Rust 自研分布式对象存储：S3 API、纠删码 8+4、版本控制、生命周期、SSE、对象锁、STS、桶策略等；Docker 镜像部署（固定 tag `v1.33.0`）；**未发布 crates.io**，作为部署组件通过 S3 协议接入（`ai_index::storage_s3::S3Store` 走 SigV4 + path-style，不依赖其内部 crate） |
+| 可选：Elasticsearch / OpenSearch（v1.1） | 可选全文检索后端（全局文档搜索 / 会话搜索 / 命中高亮 / 混合检索关键词通道） | `RetrievalConfig.keyword_backend = qdrant_sparse`（默认）或 `es`；中文分词 ik / smartcn；优先复用 `bee_search` 的 elasticsearch / opensearch 驱动；不启用时回退 Qdrant sparse + MySQL 关键词 |
+| 可选：ClickHouse（v1.1） | 可选分析型存储（`usage_events` / `qa_events` 明细、看板、计费、成本中心） | MergeTree 按天分区 + TTL；HTTP `INSERT … FORMAT JSONEachRow` 批量写；优先复用 `bee_search` 的 clickhouse 驱动；`[analytics]` 启用；配额检查仍读 MySQL `usage_daily` |
+| 可选：NATS JetStream（v1.1） | 可选事件总线（领域事件扇出、回放、DLQ） | `async-nats` 官方纯 Rust 客户端；`[mq] driver = redis / nats`，默认 Redis Streams；compose profile `mq`；Kafka 仅作文档替代选项 |
+| parse_cache 表 | 同组织同内容解析去重 | 按 (org_id, content_md5) 唯一；分块与向量按 KB 独立 |
+
+检索链路：dense + sparse（BM25，中文分词）→ RRF 融合 → 可选 rerank → top-k + 上下文 token 预算裁剪。
+
+## 4. AI 与模型网关
+
+| 技术 | 用途 | 说明 |
+|---|---|---|
+| `ai_llm`（自研 crate） | 模型供应商统一网关 | chat 流式（SSE 透传 / 转发）、embedding 批量、rerank |
+| OpenAI 兼容协议 | 主力协议 | 覆盖国内外主流模型与 Ollama 的 `/v1/chat/completions`、`/v1/embeddings` 及常见 rerank 接口 |
+| Anthropic | 单独适配 | 消息与流式事件格式单独处理 |
+| Ollama | 本地模型接入 | 可通过 OpenAI 兼容接口或原生接口 |
+| 查询改写 / 多查询 | 检索增强（请求级开关） | 走 chat 模型 |
+| rerank 模型 | 精排（可选开关） | 组织默认 + 请求覆盖 |
+| SSE | 流式问答与同步总结 | 事件建议 `{type: delta | citation | done | error}`；nginx 关闭 `proxy_buffering` |
+| 纯 Rust 解析器 / 分块（实现时选型） | 文档解析与分块 | PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV；结构感知、QA、表格分块；OCR 放 v2 可选服务 |
+
+模型网关的可靠性设计：超时、重试退避、熔断、按供应商并发信号量 + Redis 令牌桶（跨副本）、取消、用量记账。
+
+## 5. 复用的 erikwang2013 crate（crates.io）
+
+| crate | 在平台里的位置 | 备注 |
+|---|---|---|
+| `bee_rust`、`bee_router`、`bee_orm`、`bee_config`、`bee_logs`、`bee_cache`、`bee_kv` | 服务端骨架 | 按 crates.io 版本依赖 |
+| `snowflake-id-rust` | 新表主键（i64 雪花，代码发号） | 每个副本配置独立的 worker / datacenter 号 |
+| `hashids-rust` | 对外短 ID | 复用 `admin/src/hid.rs` 单连接方案（雪花 ID 全局唯一，不按实体拆盐）；只编码不加密，不作 token |
+| `aetherupload-rust` | 文档分片上传 | 分片 / 断线续传 / MD5 秒传 / 魔数校验；本地与 S3 驱动；与 admin 头像上传用点对齐同一版本 |
+| `poster-rust` | 注册 / 登录图形验证码 | 点击 / 旋转 / 滑块；多实例用 Redis 存储（单机可用内存） |
+| `security-rust` | 请求安全扫描 + Throttle 限流 + SessionGuard | 沿用 admin `security_scan.rs` 的「默认报告、高危拦截」策略；多实例用 Redis 共享存储实现 ThrottleStore |
+| `jwt-rust` | 用户 JWT | 与 admin 相同的 `token_version` 失效机制 |
+| `encryptable-rust` / `encryption-rust` | 敏感列加密（模型 api_key 等） | 接口只回掩码，日志不输出 |
+| `apidoc-rust` | 接口文档 | 注解生成 |
+| `bee_search`（elasticsearch / opensearch / clickhouse feature） | 可选全文检索与分析后端驱动（v1.1 V11-E-05 / V11-I-04） | `SearchEngine` trait；`SearchQuery` 接受原生 DSL / SQL；按需启用对应 feature，默认不编译 |
+| `rust-scout` | 全文本搜索抽象（可选） | 需要统一搜索抽象时再评估采用 |
+
+> 版本对齐提示：bee_router 的 security 特性与 admin 用的 security-rust 为 4.x（crates.io 最新已到 5.x），v1 统一对齐 4.x，升级时连同既有登录、扫描用点一并验证；aetherupload-rust / poster-rust / hashids-rust 在 admin 中已有用点（3.0 / 2.0 / 2.0），平台与 admin 需对齐到同一版本，升级时回归既有功能。
+
+## 6. 客户端与管理后台
+
+| 技术 | 用途 | 说明 |
+|---|---|---|
+| Flutter 3.x | 最终用户客户端（Android / iOS 为主） | 个人与企业用户、组织管理员；开源主流知识库多为 Web，移动端是差异点 |
+| Riverpod · go_router · dio | 状态管理 / 路由 / 网络 | 实现时可微调 |
+| flutter_secure_storage | JWT 存储 | |
+| flutter_markdown | 回答渲染 | 做安全渲染（不执行不可信内容） |
+| file_picker · Dart 分片客户端 | 文件上传 | 按 aetherupload 协议 2.0 实现分片 / 续传 / 秒传 |
+| SSE 客户端 | 流式问答 / 总结 | 解析 `delta / citation / done / error` 事件 |
+| React 19 + TypeScript + Ant Design 6 + Vite 8 | 管理后台 | 沿用 bee-rust-admin 前端，新增租户 / 知识库 / 模型 / 任务 / 用量页面；中英双语 |
+
+## 7. 部署与工程
+
+| 技术 | 用途 | 说明 |
+|---|---|---|
+| Docker 多阶段构建 | 同一镜像产出 server + worker 两个二进制 + admin web 静态资源 | 两个 compose 服务使用同一镜像不同入口 |
+| docker compose（单机） | 一键起 mysql、redis、qdrant、server、worker、nginx | 对象存储默认本地卷；启动自动建表 / 种子 / 超管 |
+| docker compose（分布式） | server / worker 多副本 + LB；MySQL / Redis / Qdrant 外置集群；自研 oss（S3 兼容） | 无粘性会话；每副本独立 snowflake worker 号；oss 单桶最小权限 AK |
+| nginx | 静态站点、`/api` 反向代理、SSE 优化、TLS | |
+| INI 配置 + 环境变量 | 配置管理 | 新增 `[redis]` `[qdrant]` `[storage]` `[queue]` `[rag]`；LLM 供应商与模型在数据库里维护 |
+| Apache-2.0 | 开源许可 | 视觉资产（bee-rust-admin 宠物 / 图片）不在开源许可内，沿用需保留声明或移除 |
+
+## 8. 实现时再定型的选型（留给开发计划）
+
+- 解析 / 分块 / 分词的具体 crate（纯 Rust 优先）与 token 计数口径（中文按字符近似还是 tokenizer）。
+- Qdrant collection 命名与稀疏向量生成方式、RRF 权重与默认 top-k / 阈值。
+- HTTP 客户端、SSE 编码、随机数、时间等通用依赖的具体 crate。
+- Flutter 包选型细节与目录结构。
+
+## 9. 明确不选
+
+| 未选 | 原因 |
+|---|---|
+| Python / FastAPI / LangChain 主链路 | 保持单栈 Rust、单镜像部署；OCR / 版面解析留作 v2 可选外部服务 |
+| Elasticsearch / OpenSearch（v1 默认不选） | v1 用 Qdrant sparse + MySQL 关键词即可，部署更轻；v1.1 作为**可选**全文检索后端（`keyword_backend=es`）引入，不默认启用（见 `plan/scale-infrastructure.md`） |
+| ClickHouse（v1 默认不选） | v1 用量走 MySQL `usage_daily` / `usage_log`；v1.1 作为**可选**分析存储 profile 引入（看板 / 计费 / 成本中心） |
+| Kafka / RabbitMQ | 事件总线选 NATS JetStream（纯 Rust 客户端、单二进制轻量）；Kafka 仅作文档替代选项，不自研适配 |
+| Milvus / Weaviate | 向量检索继续只用 Qdrant，不做多向量库适配 |
+| MongoDB / PostgreSQL | 已有 MySQL（bee_orm）与关系模型；避免多数据库 |
+| e-cat 微服务框架 | 未发布到 crates.io，且模块化单体 + worker 足够 |
+| 本地模型推理引擎 | v1 只调外部 API（含本地 Ollama） |

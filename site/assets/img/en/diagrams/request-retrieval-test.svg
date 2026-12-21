@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 600" width="980" height="600" role="img" aria-label="ai-knowledge retrieval test flow">
+  <title>ai-knowledge — Request cycle · Retrieval test</title>
+  <desc>Enter a query → auth → optional rewrite / embedding → Qdrant hybrid retrieval → MySQL text → RRF / rerank → return top chunks, scores and timings; no chat model, no quota</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .row { fill: #ffffff; stroke: #8b5cf6; stroke-width: 1.3; }
+    .card { fill: #f7f8fa; stroke: #e5e7eb; stroke-width: 1.2; }
+    .t-title { font: 700 16px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #0f172a; }
+    .t-sub { font: 10.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-step { font: 600 11.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #111827; }
+    .t-desc { font: 9.8px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #4b5563; }
+    .t-card { font: 600 11px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #374151; }
+    .t-li { font: 9.6px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-foot { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #9ca3af; }
+    .a { stroke: #94a3b8; stroke-width: 1.5; fill: none; }
+
+    .t-desc { font-size: 9px; }
+    .t-li, .t-li11, .t-li2 { font-size: 9.6px; }
+    .t-line { font-size: 9.2px; }
+    .t-chip { font-size: 9.6px; }
+    .t-msg { font-size: 9.2px; }
+    .t-note, .t-box { font-size: 9.2px; }
+    .t-small { font-size: 9.2px; }
+    .t-sub { font-size: 9.6px; }
+    .t-edge { font-size: 8.6px; }
+  </style>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="600"/>
+  <text class="t-title" x="24" y="32">ai-knowledge · Request cycle · Retrieval test</text>
+  <text class="t-sub" x="24" y="52">Type a query against a KB to see matched chunks and scores (FastGPT / MaxKB-style hit test; no chat model call)</text>
+
+  <rect class="row" x="24" y="84" width="684" height="64" rx="7"/>
+  <text class="t-step" x="38" y="106">① Entry &amp; auth</text>
+  <text class="t-desc" x="38" y="124">Flutter KB page / admin KB page → POST …/retrieve-test (query, top_k, overrides)</text>
+  <text class="t-desc" x="38" y="140">JWT + org / KB permission check (same auth &amp; isolation as chat)</text>
+  <path class="a" d="M366,148 L366,160" marker-end="url(#ar)"/>
+
+  <rect class="row" x="24" y="162" width="684" height="64" rx="7"/>
+  <text class="t-step" x="38" y="184">② Query preprocessing</text>
+  <text class="t-desc" x="38" y="202">Per request / org config decide query rewrite → embedding(query)</text>
+  <text class="t-desc" x="38" y="218">Uses the KB's embedding model (same as real chat)</text>
+  <path class="a" d="M366,226 L366,238" marker-end="url(#ar)"/>
+
+  <rect class="row" x="24" y="240" width="684" height="64" rx="7"/>
+  <text class="t-step" x="38" y="262">③ Hybrid retrieval (Qdrant)</text>
+  <text class="t-desc" x="38" y="280">Dense + sparse BM25 recall, filter: org_id / kb_id / enabled</text>
+  <text class="t-desc" x="38" y="296">Returns candidate chunk_ids and raw scores per route</text>
+  <path class="a" d="M366,304 L366,316" marker-end="url(#ar)"/>
+
+  <rect class="row" x="24" y="318" width="684" height="64" rx="7"/>
+  <text class="t-step" x="38" y="340">④ Fetch text (MySQL)</text>
+  <text class="t-desc" x="38" y="358">Batch fetch kb_chunk by chunk_id (enabled only)</text>
+  <text class="t-desc" x="38" y="374">MySQL is the source of truth for text; Qdrant stores vectors and filter metadata only</text>
+  <path class="a" d="M366,382 L366,394" marker-end="url(#ar)"/>
+
+  <rect class="row" x="24" y="396" width="684" height="64" rx="7"/>
+  <text class="t-step" x="38" y="418">⑤ Fusion &amp; ranking</text>
+  <text class="t-desc" x="38" y="436">RRF merge dense / sparse → (if enabled) rerank → truncate top-k</text>
+  <text class="t-desc" x="38" y="452">Output chunks, scores, source doc (hashids id) and per-stage timings</text>
+  <path class="a" d="M366,460 L366,472" marker-end="url(#ar)"/>
+
+  <rect class="row" x="24" y="474" width="684" height="64" rx="7"/>
+  <text class="t-step" x="38" y="496">⑥ Return &amp; display</text>
+  <text class="t-desc" x="38" y="514">Flutter / admin shows top chunks + scores + timing breakdown</text>
+  <text class="t-desc" x="38" y="530">Read-only: no chat model, no token quota, no chat persisted</text>
+
+  <rect class="card" x="724" y="84" width="232" height="454" rx="7"/>
+  <text class="t-card" x="738" y="104">Rules &amp; boundaries</text>
+  <text class="t-li" x="738" y="128">Shares the retrieval core with real chat</text>
+  <text class="t-li" x="738" y="148">(ai_core hybrid retrieval + RRF)</text>
+  <text class="t-li" x="738" y="168">Tuning: top-k / thresholds / weights</text>
+  <text class="t-li" x="738" y="188">rerank toggle / query-rewrite toggle</text>
+  <text class="t-li" x="738" y="208">Per-stage timings: embedding / retrieval</text>
+  <text class="t-li" x="738" y="228">/ rerank / fetch text</text>
+  <text class="t-li" x="738" y="248">Read-only API: no Qdrant / MySQL writes</text>
+  <text class="t-li" x="738" y="268">No token quota, no chat records</text>
+  <text class="t-li" x="738" y="288">Platform admins may inspect across tenants</text>
+  <text class="t-li" x="738" y="308">Org admins can only test their own KBs</text>
+  <text class="t-li" x="738" y="328">No hits still shows empty result + timings</text>
+  <text class="t-li" x="738" y="348">Helps debug "why did it not answer"</text>
+  <text class="t-li" x="738" y="368">Retrieval params: org defaults + overrides</text>
+  <text class="t-li" x="738" y="388">(same default_retrieval_config as chat)</text>
+  <text class="t-li" x="738" y="408">Edit a chunk, test first, then rebuild</text>
+
+  <text class="t-foot" x="24" y="578">ai-knowledge · Request cycle · Retrieval test</text>
+</svg>

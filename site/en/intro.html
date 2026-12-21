@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview · ai-knowledge — Open-source AI knowledge base</title>
+<meta name="description" content="ai-knowledge overview: an open-source AI knowledge base for individuals and enterprises, aggregating the best features and approaches from Dify / FastGPT / RAGFlow. Rust + Flutter + React, Docker single-host and distributed deployment.">
+<meta name="keywords" content="ai-knowledge overview, open-source AI knowledge base, knowledge base architecture, Dify FastGPT RAGFlow, Rust RAG, Flutter knowledge base">
+<meta name="author" content="erik">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#fff9ec">
+<link rel="canonical" href="https://ai-knowledge.erik.xyz/en/intro.html">
+<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/intro.html">
+<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/intro.html">
+<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/intro.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ai-knowledge">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:title" content="Overview · ai-knowledge — Open-source AI knowledge base">
+<meta property="og:description" content="ai-knowledge overview: an open-source AI knowledge base for individuals and enterprises, aggregating the best features and approaches from Dify / FastGPT / RAGFlow. Rust + Flutter + React, Docker single-host and distributed deployment.">
+<meta property="og:url" content="https://ai-knowledge.erik.xyz/en/intro.html">
+<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="ai-knowledge preview">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Overview · ai-knowledge — Open-source AI knowledge base">
+<meta name="twitter:description" content="ai-knowledge overview: an open-source AI knowledge base for individuals and enterprises, aggregating the best features and approaches from Dify / FastGPT / RAGFlow. Rust + Flutter + React, Docker single-host and distributed deployment.">
+<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<link rel="stylesheet" href="../assets/css/search.css">
+</head>
+<body data-base="../">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="ai-knowledge home">
+      <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="38" height="38">
+      <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open navigation"><span></span></button>
+    <nav class="nav" id="site-nav" aria-label="Main navigation">
+      <a href="../index.html">Home</a>
+      <a href="../intro.html">Overview</a>
+      <a href="../features.html">Features</a>
+      <a href="../releases.html">Releases</a>
+      <a href="../install.html">Install</a>
+      <a href="../usage.html">Usage</a>
+      <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">Search</button>
+      <a class="nav-lang" href="../intro.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+      <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="nav-ext" href="https://erik.xyz" target="_blank" rel="noopener">Erik (艾瑞可) ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="doc-hero">
+  <div class="container">
+    <p class="eyebrow">Overview</p>
+    <h1>An open-source AI knowledge base,<br>built for individuals and enterprises</h1>
+    <p class="lead">Turn PDFs, Word files, web pages, Q&amp;A pairs and notes into knowledge you can question: the platform parses, chunks and embeds, and AI answers with citations and summarizes. Rust backend, Flutter client, React admin console, Apache-2.0.</p>
+    <div class="doc-actions">
+      <a class="btn" href="features.html">Feature iterations</a>
+      <a class="btn btn--ghost" href="install.html">Installation guide</a>
+      <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub repo ↗</a>
+    </div>
+  </div>
+</section>
+<div class="container"><article class="doc">
+
+<h2 id="what">1. What it is</h2>
+<p>ai-knowledge is an <strong>open-source AI knowledge base platform</strong>. It turns scattered material into knowledge you can ask about:</p>
+<ul>
+  <li><strong>Submit knowledge</strong>: files (PDF, Word, Excel, PowerPoint, Markdown, TXT, HTML, CSV), web URLs, Q&amp;A pairs or notes go into your own knowledge base.</li>
+  <li><strong>Background processing</strong>: a worker parses, chunks and embeds asynchronously, writing to MySQL and Qdrant; parsed output is deduplicated per org, and failures can be retried or reindexed.</li>
+  <li><strong>Ask and summarize</strong>: hybrid “dense vectors + BM25 sparse” retrieval finds the best passages, AI answers with <code>[1][2]</code> citations, and can summarize documents or topics.</li>
+</ul>
+<table>
+<thead><tr><th>Who</th><th>How they use it</th></tr></thead>
+<tbody>
+<tr><td><strong>Individuals</strong></td><td>Sign up to get a personal org and knowledge base; upload and ask from the Flutter app.</td></tr>
+<tr><td><strong>Enterprises</strong></td><td>Create an enterprise org, invite members with codes, manage owner / admin / member roles; org isolation covers every knowledge query, with org-level default models and monthly token quotas.</td></tr>
+<tr><td><strong>Platform operators</strong></td><td>The React admin console manages tenants, users, model providers, job queues, usage and dashboards; built on bee-rust-admin, reusing RBAC, audit and scheduled jobs.</td></tr>
+<tr><td><strong>Self-hosters</strong></td><td>One <code>docker compose</code> command starts the full single-host stack; the same images scale out to distributed replicas; Apache-2.0 for further development.</td></tr>
+</tbody>
+</table>
+
+<h2 id="reference">2. What it borrows and aggregates</h2>
+<p>During planning we surveyed the knowledge base market (Dify, FastGPT, RAGFlow, MaxKB, AnythingLLM, Onyx, WeKnora, NotebookLM) and aggregated the best features and implementation approaches. The product does not chase all-in-one workflow orchestration; it makes <strong>reliable ingestion + traceable Q&amp;A + summaries</strong> solid.</p>
+<table>
+<thead><tr><th>Reference</th><th>Borrowed features &amp; approach</th><th>How it lands in ai-knowledge</th></tr></thead>
+<tbody>
+<tr><td><strong>Dify</strong></td><td>Knowledge / app operations, model provider management, usage quotas</td><td>Orgs / knowledge bases / model providers / usage quotas; admin console reuses bee-rust-admin RBAC and audit</td></tr>
+<tr><td><strong>FastGPT</strong></td><td>Hybrid retrieval + hit testing, dataset chunk management</td><td>Dense + BM25 sparse → RRF → rerank; chunk preview / toggle / edit; retrieval test is read-only with no chat model call</td></tr>
+<tr><td><strong>RAGFlow</strong></td><td>Document parsing, structure-aware chunking, citation tracing</td><td>Pure-Rust parsers; structure-aware / QA / table chunking; answers cite [1][2] and link back to source text</td></tr>
+<tr><td><strong>MaxKB / AnythingLLM / Onyx / WeKnora / NotebookLM</strong></td><td>Multi-KB queries, document summaries, open-source self-hosting, mobile-first clients</td><td>Multi-KB retrieval grouped by embedding model; document summaries (map-reduce for large docs) and topic summaries; Flutter 3.x client</td></tr>
+</tbody>
+</table>
+<p>See the full survey and trade-offs in <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/feature-inventory.md" target="_blank" rel="noopener">plan/feature-inventory.md</a> and <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/feature-aggregation.md" target="_blank" rel="noopener">plan/feature-aggregation.md</a>.</p>
+
+<h2 id="map">3. Feature map</h2>
+<figure class="diagram-frame">
+  <img src="../assets/img/en/diagrams/features.svg" alt="ai-knowledge feature map: six feature domains with v1 and v1.1 / v2 plans" width="980" height="760">
+  <figcaption class="diagram-caption">Six feature domains: accounts &amp; orgs, knowledge submission, parsing &amp; chunking, retrieval &amp; Q&amp;A, models &amp; operations, clients &amp; deployment; purple is v1.1, grey is v2.</figcaption>
+</figure>
+
+<h2 id="directions">4. Supported directions</h2>
+<table>
+<thead><tr><th>Direction</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Personal knowledge base</td><td>Ready on signup; upload, ask and summarize on mobile; switch between personal and enterprise orgs</td></tr>
+<tr><td>Enterprise knowledge base</td><td>Multi-tenancy, members and invite codes, role permissions, org-level default models and retrieval params, monthly token quotas</td></tr>
+<tr><td>Private deployment</td><td>One-shot single-host docker compose (MySQL / Redis / Qdrant / server / worker / nginx); the same image scales out to distributed replicas</td></tr>
+<tr><td>Open-source development</td><td>Apache-2.0; Rust backend (bee-rust) + React admin console + Flutter client; reuses erikwang2013 crates first</td></tr>
+<tr><td>Later extensions (v1.1 / v2)</td><td>Open API + API keys (incl. OpenAI-compatible), share links / embeds / posters, tag metadata filters, parent-child chunks, connectors, OCR, GraphRAG, MCP, workflows / agents, and more</td></tr>
+</tbody>
+</table>
+
+<h2 id="architecture">5. Architecture at a glance</h2>
+<figure class="diagram-frame">
+  <img src="../assets/img/en/diagrams/architecture.svg" alt="ai-knowledge architecture: clients, ingress, application services, data layer and external model services" width="980" height="700" loading="lazy">
+  <figcaption class="diagram-caption">Flutter / React → nginx → Rust services (server + worker) → MySQL / Redis / Qdrant / object storage → external model services.</figcaption>
+</figure>
+<ul>
+  <li><strong>server</strong> (<code>bee_admin</code>, stateless replicas): accounts and orgs, KB / document APIs, chat SSE, summaries / retrieval test, usage quotas and admin APIs.</li>
+  <li><strong>ai_worker</strong> (replicas): consumes Redis Streams (the <code>kb:jobs</code> consumer group with XAUTOCLAIM retry and DLQ), parses, chunks, embeds, writes indexes and runs map-reduce for long summaries.</li>
+  <li><strong>Three pure-Rust domain crates</strong>: <code>ai_core</code> (parsing / chunking / RRF / prompts / citations), <code>ai_llm</code> (model gateway), <code>ai_index</code> (Qdrant + object storage adapters).</li>
+  <li><strong>Data layer</strong>: MySQL 8.4 is the source of truth for business data and chunks; Redis 7 handles cache, Streams queue, captcha and throttling; Qdrant stores dense + sparse vectors (one collection per embedding model); object storage keeps originals and parsed output (local volume on a single host; self-developed <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a> (S3-compatible) or cloud S3 when distributed).</li>
+</ul>
+<figure class="diagram-frame">
+  <img src="../assets/img/en/diagrams/technical-architecture.svg" alt="ai-knowledge technical architecture: clients, nginx, Rust services, domain crates, data layer and external services" width="980" height="720" loading="lazy">
+  <figcaption class="diagram-caption">Technical architecture: modular monolith (server + worker share one image) + three domain crates ai_core / ai_llm / ai_index.</figcaption>
+</figure>
+
+<h2 id="acceptance">6. v1 scope and acceptance</h2>
+<p>v1 has exactly four acceptance checks: <strong>① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI.</strong> They are split into four milestones (M1 skeleton &amp; accounts → M2 submission &amp; ingestion → M3 Q&amp;A &amp; summaries → M4 launch polish); each milestone is runnable and demoable, and v1.0 is tagged once all are done.</p>
+<figure class="diagram-frame">
+  <img src="../assets/img/en/diagrams/planning.svg" alt="ai-knowledge roadmap: four v1 milestones, v1.1 first iteration, v2 roadmap and v1 acceptance" width="980" height="740" loading="lazy">
+  <figcaption class="diagram-caption">v1 four milestones → v1.1 first iteration (102 tasks) → v2 roadmap (60 tasks).</figcaption>
+</figure>
+
+<h2 id="docs">7. Where the docs live</h2>
+<table>
+<thead><tr><th>Location</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/planning.md" target="_blank" rel="noopener">docs/planning.md</a></td><td>Project planning: positioning, reference trade-offs, v1 acceptance, M1–M4 milestones, roadmap, risks</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/architecture.md" target="_blank" rel="noopener">docs/architecture.md</a></td><td>Architecture: layers, tenant model, repo structure, single-host and distributed deployment, security</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/features.md" target="_blank" rel="noopener">docs/features.md</a></td><td>Features: what each module does and where its boundaries are</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/technical-architecture.md" target="_blank" rel="noopener">docs/technical-architecture.md</a></td><td>Technical architecture: crate split, data model, async queue, RAG core, model gateway, concurrency and security</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/request-flows.md" target="_blank" rel="noopener">docs/request-flows.md</a></td><td>Request cycles: auth, ingestion, retrieval test, chat SSE, summaries, admin requests</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/technology.md" target="_blank" rel="noopener">docs/technology.md</a></td><td>Technology: where each piece is used, why it was chosen, which crates are reused</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">plan/development-plan.md</a></td><td>Development master plan: milestones, task contracts (API / SSE / error codes / tables)</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks.md" target="_blank" rel="noopener">plan/tasks.md</a></td><td>Task list (v1 45 + v1.1 102 + v2 60)</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a></td><td>Module breakdown (modules A–N)</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a></td><td>Review suggestion → task traceability matrix</td></tr>
+</tbody>
+</table>
+
+<h2 id="license">8. License</h2>
+<p>Code is released under <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0</a>. When extending the admin console from <a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin</a>, note that its pet and image assets are not covered by the open-source license (see its <code>ASSETS-LICENSE.md</code>).</p>
+
+</article></div>
+</main>
+
+<footer class="site-footer" id="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="52" height="52">
+          <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
+        </div>
+        <p>Open-source AI knowledge base: upload and submit knowledge, hybrid retrieval, cited AI answers and summaries. Rust + Flutter + React, Apache-2.0.</p>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <ul class="footer-links">
+          <li><a href="../intro.html">Overview</a></li>
+          <li><a href="../features.html">Features</a></li>
+          <li><a href="../releases.html">Releases</a></li>
+          <li><a href="../index.html#support">Support</a></li>
+          <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Docs</h3>
+        <ul class="footer-links">
+          <li><a href="../install.html">Installation</a></li>
+          <li><a href="../usage.html">User guide</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">Dev plan ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Links</h3>
+        <ul class="footer-links">
+          <li><a href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub repo ↗</a></li>
+          <li><a href="https://erik.xyz" target="_blank" rel="noopener">Erik (艾瑞可) ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">Code: Apache-2.0 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> erik · Code Apache-2.0</span>
+      <div class="footer-info" id="busuanzi"><script async src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script> <span id="busuanzi_container_page_pv"><span data-i18n="post.readA">Views</span> <b id="busuanzi_value_page_pv">0</b> <span data-i18n="post.readB">views 👀</span></span></div>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" id="to-top" type="button" aria-label="Back to top">
+  <img src="../assets/img/en/pet/zhi-onduty.svg" alt="" width="76" height="76">
+</button>
+
+<script src="../assets/js/site.js" defer></script>
+<script type="module" src="../assets/js/three-bg.js"></script>
+</body>
+</html>

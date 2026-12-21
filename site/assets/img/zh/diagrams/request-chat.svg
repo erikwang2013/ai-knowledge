@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 720" width="980" height="720" role="img" aria-label="ai-knowledge 问答请求周期时序图">
+  <title>ai-knowledge — 请求周期 · 问答（SSE 流式）</title>
+  <desc>Flutter → server 问答链路：配额检查 → 查询改写 → embedding → Qdrant 混合检索 → MySQL 取正文 → RRF / rerank → 模型流式 → SSE 推送 → 落库会话与用量</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .head-frontend { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.5; }
+    .head-external { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
+    .head-backend { fill: #f0fdf4; stroke: #22c55e; stroke-width: 1.5; }
+    .head-ai { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 1.5; }
+    .head-db { fill: #fefce8; stroke: #eab308; stroke-width: 1.5; }
+    .head-queue { fill: #ecfeff; stroke: #06b6d4; stroke-width: 1.5; }
+    .life { stroke: #cbd5e1; stroke-width: 1; stroke-dasharray: 4 4; }
+    .t-head { font: 600 11px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #111827; }
+    .t-sub { font: 9.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-msg { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #374151; }
+    .t-note { font: 9.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #4b5563; }
+    .t-title { font: 700 16px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #0f172a; }
+    .t-foot { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #9ca3af; }
+    .msg { stroke: #64748b; stroke-width: 1.5; fill: none; }
+    .msg-hot { stroke: #22c55e; stroke-width: 2; fill: none; }
+    .msg-ret { stroke: #94a3b8; stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; }
+    .msg-ai { stroke: #8b5cf6; stroke-width: 1.5; fill: none; }
+    .notebox { fill: #f8fafc; stroke: #e5e7eb; stroke-width: 1.2; }
+  </style>
+  <defs>
+    <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <marker id="m-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22c55e"/>
+    </marker>
+    <marker id="m-ret" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="m-ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b5cf6"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="720"/>
+  <text class="t-title" x="24" y="32">ai-knowledge · 请求周期 · 问答（SSE 流式）</text>
+  <text class="t-sub" x="24" y="50">检索增强问答：配额检查 → 查询改写 → 混合检索 → RRF / rerank → 流式生成 → 引用 → 落库与用量</text>
+
+  <!-- 生命线 -->
+  <line class="life" x1="80" y1="98" x2="80" y2="594"/>
+  <line class="life" x1="220" y1="98" x2="220" y2="594"/>
+  <line class="life" x1="360" y1="98" x2="360" y2="594"/>
+  <line class="life" x1="500" y1="98" x2="500" y2="594"/>
+  <line class="life" x1="640" y1="98" x2="640" y2="594"/>
+  <line class="life" x1="780" y1="98" x2="780" y2="594"/>
+  <line class="life" x1="910" y1="98" x2="910" y2="594"/>
+
+  <!-- 参与者 -->
+  <rect class="head-frontend" x="20" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="80" y="85" text-anchor="middle">Flutter 客户端</text>
+  <rect class="head-backend" x="160" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="220" y="85" text-anchor="middle">server 问答链路</text>
+  <rect class="head-queue" x="300" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="360" y="85" text-anchor="middle">Redis 7</text>
+  <rect class="head-ai" x="440" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="500" y="85" text-anchor="middle">ai_llm 网关</text>
+  <rect class="head-db" x="580" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="640" y="85" text-anchor="middle">Qdrant</text>
+  <rect class="head-db" x="720" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="780" y="85" text-anchor="middle">MySQL</text>
+  <rect class="head-external" x="850" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="910" y="85" text-anchor="middle">外部模型服务</text>
+
+  <!-- 步骤 -->
+  <path class="msg" d="M80,130 L220,130" marker-end="url(#m)"/>
+  <text class="t-msg" x="86" y="124">① POST …/messages（Accept: text/event-stream）</text>
+
+  <path class="msg" d="M220,168 L360,168" marker-end="url(#m)"/>
+  <text class="t-msg" x="226" y="162">② 配额 / 限流检查（org 月 token）</text>
+
+  <path class="msg-ai" d="M220,206 L500,206" marker-end="url(#m-ai)"/>
+  <text class="t-msg" x="226" y="200">③ 可选：查询改写 / 多查询</text>
+
+  <path class="msg-ai" d="M220,244 L500,244" marker-end="url(#m-ai)"/>
+  <text class="t-msg" x="226" y="238">④ embedding 查询（按嵌入模型分组）</text>
+
+  <path class="msg" d="M220,282 L640,282" marker-end="url(#m)"/>
+  <text class="t-msg" x="226" y="276">⑤ 混合检索 dense + sparse（filter: org_id / kb_id / enabled）</text>
+
+  <path class="msg" d="M220,320 L780,320" marker-end="url(#m)"/>
+  <text class="t-msg" x="226" y="314">⑥ 按 chunk_id 批量取正文（只取 enabled）</text>
+
+  <path class="msg-hot" d="M220,356 L296,356 L296,380 L220,380" marker-end="url(#m-hot)"/>
+  <text class="t-msg" x="304" y="368">⑦ RRF 融合 → 可选 rerank → top-k + token 预算</text>
+
+  <path class="msg-ai" d="M220,416 L500,416" marker-end="url(#m-ai)"/>
+  <text class="t-msg" x="226" y="410">⑧ 组装上下文（引用编号 + 内容隔离）→ chat 流式</text>
+
+  <path class="msg" d="M500,454 L910,454" marker-end="url(#m)"/>
+  <text class="t-msg" x="506" y="448">⑨ 上游流式（OpenAI 兼容 / Anthropic / Ollama）</text>
+
+  <path class="msg-ret" d="M220,492 L80,492" marker-end="url(#m-ret)"/>
+  <text class="t-msg" x="150" y="486" text-anchor="middle">⑩ SSE：delta → citation → done（可停止生成）</text>
+
+  <path class="msg" d="M220,530 L780,530" marker-end="url(#m)"/>
+  <text class="t-msg" x="226" y="524">⑪ 落库 chat_message（content / citations / tokens）</text>
+
+  <path class="msg" d="M220,568 L360,568" marker-end="url(#m)"/>
+  <text class="t-msg" x="226" y="562">⑫ 用量计数 + 配额扣减（落 usage_daily）</text>
+
+  <!-- 旁注 -->
+  <rect class="notebox" x="24" y="604" width="932" height="84" rx="6"/>
+  <text class="t-note" x="38" y="624">无命中兜底：默认回答「知识库中没有找到相关内容」；知识库允许时用通用模型回答并标注「非知识库内容」。</text>
+  <text class="t-note" x="38" y="643">多 KB 联合：按嵌入模型分组检索，RRF 合并后只 rerank 一次；检索参数 = 组织默认（org.default_retrieval_config）+ 请求覆盖。</text>
+  <text class="t-note" x="38" y="662">SSE 事件建议：{type: delta | citation | done | error}；上游失败或用户取消 → error，不记用量；nginx 对流式响应关闭缓冲。</text>
+  <text class="t-note" x="38" y="681">上下文：检索到的正文是不可信数据，置于分隔符内；提示词只要求基于给定资料回答，并用 [1][2] 标注引用编号。</text>
+
+  <text class="t-foot" x="24" y="706">ai-knowledge · 业务请求周期 · 问答（SSE 流式）</text>
+</svg>

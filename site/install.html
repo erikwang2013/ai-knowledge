@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安装文档 · ai-knowledge — Docker 单机与分布式部署</title>
+<meta name="description" content="ai-knowledge 安装文档：前置要求、单机 docker compose 一键部署、app.conf 配置说明、就绪检查、分布式多副本与自研 oss 对象存储、可选规模组件、备份升级安全、本站静态部署与性能。">
+<meta name="keywords" content="ai-knowledge 安装, Docker 部署, docker compose, 分布式部署, oss S3, Qdrant, Redis Streams, 知识库部署">
+<meta name="author" content="erik">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#fff9ec">
+<link rel="canonical" href="https://ai-knowledge.erik.xyz/install.html">
+<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/install.html">
+<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/install.html">
+<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/install.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ai-knowledge">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="安装文档 · ai-knowledge — Docker 单机与分布式部署">
+<meta property="og:description" content="ai-knowledge 安装文档：前置要求、单机 docker compose 一键部署、app.conf 配置说明、就绪检查、分布式多副本与自研 oss 对象存储、可选规模组件、备份升级安全、本站静态部署与性能。">
+<meta property="og:url" content="https://ai-knowledge.erik.xyz/install.html">
+<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="ai-knowledge 项目预览">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="安装文档 · ai-knowledge — Docker 单机与分布式部署">
+<meta name="twitter:description" content="ai-knowledge 安装文档：前置要求、单机 docker compose 一键部署、app.conf 配置说明、就绪检查、分布式多副本与自研 oss 对象存储、可选规模组件、备份升级安全、本站静态部署与性能。">
+<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/components.css">
+<link rel="stylesheet" href="assets/css/search.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="ai-knowledge 首页">
+      <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="38" height="38">
+      <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="打开导航"><span></span></button>
+    <nav class="nav" id="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="intro.html">项目介绍</a>
+      <a href="features.html">功能迭代</a>
+      <a href="releases.html">版本日志</a>
+      <a href="install.html">安装文档</a>
+      <a href="usage.html">使用说明</a>
+      <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">搜索</button>
+      <a class="nav-lang" href="en/install.html" hreflang="en" lang="en">EN</a>
+      <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="nav-ext" href="https://erik.xyz" target="_blank" rel="noopener">艾瑞可erik ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="doc-hero">
+  <div class="container">
+    <p class="eyebrow">安装文档</p>
+    <h1>从空机到能问能答</h1>
+    <p class="lead">单机 docker compose 一条命令起全套（MySQL / Redis / Qdrant / server / worker / nginx）；同一套镜像可拆成分布式多副本。本文命令对应仓库 <code>deploy/</code> 目录。</p>
+    <div class="doc-actions">
+      <a class="btn" href="index.html#quickstart">回到快速开始</a>
+      <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks-m4-release.md" target="_blank" rel="noopener">部署任务细节 ↗</a>
+    </div>
+  </div>
+</section>
+<div class="container"><article class="doc">
+
+<h2 id="requirements">0. 前置要求</h2>
+<table>
+<thead><tr><th>组件</th><th>要求</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>系统</td><td><strong>Linux x86_64 / arm64</strong>（或 Docker Desktop）</td><td>生产建议 Linux；Windows / macOS 仅建议体验</td></tr>
+<tr><td>Docker</td><td><strong>Docker 24+ 与 Compose v2</strong></td><td>单机与分布式都走 compose</td></tr>
+<tr><td>硬件</td><td><strong>起步 4 核 8 GB</strong></td><td>MySQL、Redis、Qdrant、server、worker、nginx 同机；磁盘按原件 + 解析产物 + 向量估算</td></tr>
+<tr><td>模型服务</td><td><strong>OpenAI 兼容 API / Anthropic / Ollama 任选</strong></td><td>需要 chat 与 embedding（rerank 可选）；本地可用 Ollama 起步</td></tr>
+<tr><td>网络</td><td>可拉取镜像与访问模型服务</td><td>浏览器 / Flutter 客户端只访问 nginx 暴露的端口</td></tr>
+</tbody>
+</table>
+
+<h2 id="single">1. 单机部署（docker compose）</h2>
+<pre><code class="language-bash">git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git
+cd ai-knowledge/deploy
+less compose-up.sh &amp;&amp; ./compose-up.sh
+</code></pre>
+<p><code>compose-up.sh</code> 会：若 <code>deploy/.env</code> 不存在则生成随机密钥（<code>MYSQL_ROOT_PASSWORD</code>、<code>MYSQL_PASSWORD</code>、<code>REDIS_PASSWORD</code>、<code>JWT_SECRET</code>、<code>APP_JWT_SECRET</code>、<code>HASHIDS_SALT</code>、<code>ENCRYPT_KEY</code>、<code>INITIAL_ADMIN_PASSWORD</code>）；按 <code>app.conf.template</code> 渲染 <code>deploy/conf/app.conf</code>（权限 600）；然后 <code>docker compose up -d --build</code> 启动全套。</p>
+<table>
+<thead><tr><th>服务</th><th>默认端口</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>nginx</code></td><td>80 / 443</td><td>唯一对外入口：管理后台静态资源 + <code>/api</code> 反向代理，SSE 关闭缓冲</td></tr>
+<tr><td><code>server</code></td><td>8080（仅内网）</td><td><code>bee_admin</code>：<code>/api/app</code> 平台用户 API、<code>/api/v1</code> 管理后台 API、<code>/api/v1/ready</code></td></tr>
+<tr><td><code>worker</code></td><td>—</td><td><code>ai_worker</code>：消费 Redis Streams <code>kb:jobs</code>，解析 / 分块 / 嵌入 / 索引 / 总结</td></tr>
+<tr><td><code>mysql</code></td><td>3306（仅内网）</td><td>MySQL 8.4，业务数据与分块真源（utf8mb4）</td></tr>
+<tr><td><code>redis</code></td><td>6379（仅内网）</td><td>缓存、Streams 队列、验证码、限流；开启 AOF 且 <code>noeviction</code></td></tr>
+<tr><td><code>qdrant</code></td><td>6333 / 6334（仅内网）</td><td>dense + sparse 向量，每个嵌入模型一个 collection</td></tr>
+</tbody>
+</table>
+
+<h2 id="config">2. 配置说明（<code>app.conf</code>）</h2>
+<p>除 admin 既有配置（<code>[db]</code>、<code>[jwt]</code>、<code>[app]</code>）外，ai-knowledge 新增以下段落：</p>
+<pre><code class="language-ini">[redis]
+url = redis://redis:6379/0
+key_prefix = ak:
+
+[qdrant]
+url = http://qdrant:6333
+
+[storage]
+# local | s3
+driver = local
+dir = uploads/kb
+# S3 驱动（分布式）：对接自研 oss（S3 兼容）或云 S3，path-style + SigV4
+# endpoint = http://oss:9000
+# bucket = ai-knowledge
+# access_key = ...
+# secret_key = ...
+# region = us-east-1
+
+[queue]
+stream = kb:jobs
+group = kb-workers
+max_retries = 3
+worker_concurrency = 2
+
+[rag]
+top_k = 6
+rrf_k = 60
+vector_weight = 1.0
+sparse_weight = 1.0
+rerank_enabled = false
+rewrite_enabled = false
+max_context_tokens = 6000
+no_hit_mode = strict
+chunk_target_tokens = 500
+chunk_overlap_tokens = 50
+chunk_min_tokens = 100
+chunk_max_tokens = 1000
+
+[app_auth]
+captcha = true
+max_fail = 5
+lock_minutes = 10
+jwt_expire_hours = 168
+# 平台用户 JWT 独立密钥：≥32 字符，不能是占位符，不能与 [jwt] secret 相同
+jwt_secret = change-me-to-another-random-string-of-32-chars
+</code></pre>
+<ul>
+  <li><strong>密钥生成</strong>：<code>openssl rand -base64 32</code>（<code>ENCRYPT_KEY</code> 形如 <code>base64:…</code>，必须 32 字节）或 <code>openssl rand -hex 32</code>（JWT / hashids）。占位符、过短、复用的密钥会被拒绝启动。</li>
+  <li><strong>encrypt_key 不可随意更换</strong>：它加密落库的模型供应商 API Key；更换等于需要重新录入各供应商密钥，没有自动解密。备份时与数据库一起保管。</li>
+  <li><strong>[rag]</strong> 是新建组织的 <code>default_retrieval_config</code> 与新建知识库 <code>chunk_config</code> 的初始值，之后可在组织设置与知识库配置里覆盖。</li>
+</ul>
+
+<h2 id="verify">3. 初始化与验证</h2>
+<pre><code class="language-bash"># 三项依赖（MySQL / Redis / Qdrant）全绿返回 200；任一失败返回 503 并指出依赖名
+curl -fsS http://127.0.0.1:8080/api/v1/ready
+
+# 通过 nginx 访问
+curl -fsS http://127.0.0.1/api/v1/ready
+</code></pre>
+<ul>
+  <li>首次启动自动建表并写入种子：管理后台初始管理员（<code>INITIAL_ADMIN_PASSWORD</code>，登录后请立即改密）、菜单与权限码。</li>
+  <li>登录管理后台 → 新增模型供应商（OpenAI 兼容 / Anthropic / Ollama）→ 拉取或登记 chat / embedding（/ rerank）模型 → 连通性测试 → 启用。</li>
+  <li>在 Flutter 客户端注册 → 建知识库（选嵌入模型）→ 上传文档到 <code>ready</code> → 提问并看到引用 → 做一次文档总结；四条 v1 验收即走通。</li>
+</ul>
+
+<h2 id="distributed">4. 分布式部署样例</h2>
+<pre><code class="language-bash">docker compose -f deploy/docker-compose.distributed.yml up -d --build
+</code></pre>
+<table>
+<thead><tr><th>能力</th><th>单机</th><th>分布式</th></tr></thead>
+<tbody>
+<tr><td>server</td><td>1 个副本</td><td><code>server-1</code> / <code>server-2</code> 多副本：无状态、无粘性会话；雪花 worker 号每副本独立（<code>AK_SNOWFLAKE_WORKER=1/2</code>）</td></tr>
+<tr><td>worker</td><td>1 个副本</td><td>多副本同一消费组水平扩容，XAUTOCLAIM 回收 pending，失败进死信</td></tr>
+<tr><td>对象存储</td><td>本地卷 <code>uploads/kb</code></td><td><code>[storage] driver=s3</code>：自研 <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a>（S3 兼容，镜像 <code>ai-knowledge-oss:1.33.0</code>）或云 S3</td></tr>
+<tr><td>入口</td><td>nginx</td><td>nginx / LB：SSE 关闭 <code>proxy_buffering</code>，长连接超时 300s</td></tr>
+<tr><td>数据层</td><td>同机容器</td><td>MySQL / Redis / Qdrant 共享（可外置）；组件端口只绑内网</td></tr>
+</tbody>
+</table>
+<p>nginx 对 SSE 的关键配置：</p>
+<pre><code class="language-nginx">location /api/ {
+  proxy_pass http://server:8080;
+  proxy_http_version 1.1;
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_buffering off;
+  proxy_cache off;
+  proxy_read_timeout 300s;
+}
+</code></pre>
+<p><strong>oss 初始化</strong>：在 compose 主机上构建 <code>ai-knowledge-oss:1.33.0</code> 镜像（源码 <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">github.com/erikwang2013/oss</a>，从 <code>v1.33.0</code> 标签构建）→ 用 <code>OSS_ADMIN_USER</code> / <code>OSS_ADMIN_PASSWORD</code> 登录控制面 → 创建专用 AK/SK → 创建桶 <code>ai-knowledge</code> → 把 <code>endpoint=http://oss:9000</code>、<code>bucket</code>、<code>access_key</code>、<code>secret_key</code>、<code>region</code> 写入渲染后的 <code>[storage]</code>。oss 的 9000 端口不向宿主机发布，密钥只落在 <code>deploy/.env</code> 与渲染后的 <code>app.conf</code>（0600）。</p>
+
+<h2 id="scale">5. 可选规模组件</h2>
+<p>默认不启用；当数据量或并发上来后按需接入（v1.1）：</p>
+<table>
+<thead><tr><th>组件</th><th>用途</th><th>启用方式</th></tr></thead>
+<tbody>
+<tr><td>Elasticsearch / OpenSearch</td><td>全文检索（BM25）与高亮，补充 / 替代 Qdrant sparse 路径</td><td>全文检索驱动切换为 ES / OpenSearch，详见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a></td></tr>
+<tr><td>ClickHouse</td><td>用量明细与多维聚合（看板 / 计费 / 成本中心）</td><td><code>[analytics]</code> 启用，compose profile <code>analytics</code>；配额检查仍读 MySQL <code>usage_daily</code></td></tr>
+<tr><td>NATS JetStream</td><td>事件总线（领域事件、异步解耦、跨模块通知）</td><td>切换 <code>ai_bus</code> 的 Redis Streams 默认实现为 NATS 适配</td></tr>
+</tbody>
+</table>
+
+<h2 id="ops">6. 备份、升级与安全</h2>
+<ul>
+  <li><strong>备份</strong>：MySQL 走 <code>db_backup</code> 定时任务；对象存储备份原件与解析产物；Qdrant 向量是派生数据，可从 MySQL <code>kb_chunk</code> 全量重建；Redis 开启 AOF，崩溃后由 <code>kb_job</code> 与 reclaim 恢复。</li>
+  <li><strong>升级</strong>：启动时只建表 / 加列，不删列不改类型；破坏性变更需要停服 + 备份 + 手工 SQL；升级后跑一次 <code>/api/v1/ready</code> 与冒烟。</li>
+  <li><strong>安全</strong>：只暴露 nginx；MySQL / Redis / Qdrant / oss 端口只绑 <code>127.0.0.1</code> 或内网；Redis 设置 <code>requirepass</code>；TLS 使用 <code>deploy/nginx-tls.conf</code> 示例；只信任 nginx 注入的 <code>X-Real-IP</code>；对象存储原件不公网暴露；各节点开启 NTP 时钟同步（雪花 ID 依赖时钟）。</li>
+</ul>
+
+<h2 id="site">7. 本站（项目静态站点）部署与性能</h2>
+<p>本站是纯静态站点（本仓库 <code>site/</code> 目录）：手写 HTML、3 个 CSS、<code>site.js</code> 与懒加载的 <code>three-bg.js</code>；没有框架运行时、没有外部字体、没有阻塞渲染的第三方脚本。three.js（672 KB）只在首页存在 <code>#hive-canvas</code> 且未开启 <code>prefers-reduced-motion</code> 时按需加载；搜索索引 <code>search-index.json</code> 只在打开搜索时请求。</p>
+<pre><code class="language-nginx">server {
+  listen 80;
+  server_name ai-knowledge.erik.xyz;
+  root /var/www/ai-knowledge/site;
+  index index.html;
+  error_page 404 /404.html;
+
+  sendfile on;
+  tcp_nopush on;
+  gzip on;
+  gzip_comp_level 6;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  # 静态资源长缓存（文件名带目录，更新时可换名或清缓存）
+  location /assets/ {
+    expires 30d;
+    add_header Cache-Control "public, max-age=2592000";
+  }
+  # HTML / JSON / XML 短缓存，便于发布新页面
+  location ~* \.(html|json|xml|txt)$ {
+    expires 5m;
+    add_header Cache-Control "public, max-age=300";
+  }
+  location /en/ {
+    error_page 404 /en/404.html;
+  }
+}
+</code></pre>
+<p><strong>关于「所有响应低于 10ms」</strong>：本站页面体积小（首页 HTML 约 32 KB，gzip 后约 9.5 KB；CSS 合计约 35 KB，gzip 后约 9 KB），由 nginx 直接 <code>sendfile</code> 返回，源站响应目标控制在 10 ms 以内（本机回环静态文件通常 1–3 ms 量级）。浏览器看到的耗时还取决于网络往返与 DNS，建议在前面加 CDN 或 HTTP/2 缓存层；上面配置对 HTML 只缓存 5 分钟，对静态资源缓存 30 天。</p>
+
+<h2 id="faq">8. 常见问题</h2>
+<table>
+<thead><tr><th>现象</th><th>排查</th></tr></thead>
+<tbody>
+<tr><td><code>/api/v1/ready</code> 返回 503</td><td>看返回的 <code>checks</code> 哪一项为 false：MySQL 连接串、Redis 密码 / AOF、Qdrant 地址；各 1 秒超时</td></tr>
+<tr><td>问答像是一次性返回</td><td>nginx 未关闭 <code>proxy_buffering</code> 或中间代理缓冲了 SSE；按第 4 节片段配置</td></tr>
+<tr><td>扫描件 PDF 一直失败</td><td>v1 不做 OCR；错误原因会写明「需要 OCR，v1 不支持」，可改用文字版 PDF 或笔记提交</td></tr>
+<tr><td>上传提示重复</td><td>同一知识库内已存在相同内容（MD5）→ 直接拒绝；不同 KB 可分别入库，同组织解析产物复用 <code>parse_cache</code></td></tr>
+<tr><td>启动被拒绝</td><td>检查 <code>jwt_secret</code> / <code>app_auth.jwt_secret</code> 是否占位符、过短或相同；<code>ENCRYPT_KEY</code> 是否 32 字节</td></tr>
+<tr><td>雪花 ID 异常或时间错乱</td><td>各节点开启 NTP 时钟同步；各 server / worker 副本的 <code>AK_SNOWFLAKE_WORKER</code> 必须不同</td></tr>
+</tbody>
+</table>
+
+</article></div>
+</main>
+
+<footer class="site-footer" id="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="52" height="52">
+          <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
+        </div>
+        <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
+      </div>
+      <div>
+        <h3>项目</h3>
+        <ul class="footer-links">
+          <li><a href="intro.html">项目介绍</a></li>
+          <li><a href="features.html">功能迭代</a></li>
+          <li><a href="releases.html">版本日志</a></li>
+          <li><a href="index.html#support">打赏支持</a></li>
+          <li><a href="en/index.html" hreflang="en" lang="en">English</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>文档</h3>
+        <ul class="footer-links">
+          <li><a href="install.html">安装文档</a></li>
+          <li><a href="usage.html">使用说明</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">项目文档 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">开发规划 ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>链接</h3>
+        <ul class="footer-links">
+          <li><a href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub 仓库 ↗</a></li>
+          <li><a href="https://erik.xyz" target="_blank" rel="noopener">艾瑞可erik ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">代码许可 Apache-2.0 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> erik · 代码 Apache-2.0</span>
+      <div class="footer-info" id="busuanzi"><script async src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script> <span id="busuanzi_container_page_pv"><span data-i18n="post.readA">阅读</span> <b id="busuanzi_value_page_pv">0</b> <span data-i18n="post.readB">次 👀</span></span></div>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" id="to-top" type="button" aria-label="返回顶部">
+  <img src="assets/img/zh/pet/zhi-onduty.svg" alt="" width="76" height="76">
+</button>
+
+<script src="assets/js/site.js" defer></script>
+<script type="module" src="assets/js/three-bg.js"></script>
+</body>
+</html>

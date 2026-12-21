@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation · ai-knowledge — Docker single-host and distributed deployment</title>
+<meta name="description" content="ai-knowledge installation guide: prerequisites, one-shot single-host docker compose deployment, app.conf settings, readiness checks, distributed replicas with self-developed oss object storage, optional scale components, backup / upgrade / security, and static site deployment and performance.">
+<meta name="keywords" content="ai-knowledge install, Docker deployment, docker compose, distributed deployment, oss S3, Qdrant, Redis Streams, knowledge base deployment">
+<meta name="author" content="erik">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#fff9ec">
+<link rel="canonical" href="https://ai-knowledge.erik.xyz/en/install.html">
+<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/install.html">
+<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/install.html">
+<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/install.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ai-knowledge">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:title" content="Installation · ai-knowledge — Docker single-host and distributed deployment">
+<meta property="og:description" content="ai-knowledge installation guide: prerequisites, one-shot single-host docker compose deployment, app.conf settings, readiness checks, distributed replicas with self-developed oss object storage, optional scale components, backup / upgrade / security, and static site deployment and performance.">
+<meta property="og:url" content="https://ai-knowledge.erik.xyz/en/install.html">
+<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="ai-knowledge preview">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Installation · ai-knowledge — Docker single-host and distributed deployment">
+<meta name="twitter:description" content="ai-knowledge installation guide: prerequisites, one-shot single-host docker compose deployment, app.conf settings, readiness checks, distributed replicas with self-developed oss object storage, optional scale components, backup / upgrade / security, and static site deployment and performance.">
+<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<link rel="stylesheet" href="../assets/css/search.css">
+</head>
+<body data-base="../">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="ai-knowledge home">
+      <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="38" height="38">
+      <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open navigation"><span></span></button>
+    <nav class="nav" id="site-nav" aria-label="Main navigation">
+      <a href="../index.html">Home</a>
+      <a href="../intro.html">Overview</a>
+      <a href="../features.html">Features</a>
+      <a href="../releases.html">Releases</a>
+      <a href="../install.html">Install</a>
+      <a href="../usage.html">Usage</a>
+      <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">Search</button>
+      <a class="nav-lang" href="../install.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+      <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="nav-ext" href="https://erik.xyz" target="_blank" rel="noopener">Erik (艾瑞可) ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="doc-hero">
+  <div class="container">
+    <p class="eyebrow">Installation guide</p>
+    <h1>From a bare machine to answers</h1>
+    <p class="lead">One docker compose command starts the single-host stack (MySQL / Redis / Qdrant / server / worker / nginx); the same images scale out to distributed replicas. Commands below refer to the <code>deploy/</code> directory in the repository.</p>
+    <div class="doc-actions">
+      <a class="btn" href="index.html#quickstart">Back to quick start</a>
+      <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks-m4-release.md" target="_blank" rel="noopener">Deployment task details ↗</a>
+    </div>
+  </div>
+</section>
+<div class="container"><article class="doc">
+
+<h2 id="requirements">0. Prerequisites</h2>
+<table>
+<thead><tr><th>Component</th><th>Requirement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>OS</td><td><strong>Linux x86_64 / arm64</strong> (or Docker Desktop)</td><td>Linux recommended for production; Windows / macOS for evaluation only</td></tr>
+<tr><td>Docker</td><td><strong>Docker 24+ with Compose v2</strong></td><td>Both single-host and distributed use compose</td></tr>
+<tr><td>Hardware</td><td><strong>Start with 4 cores / 8 GB</strong></td><td>MySQL, Redis, Qdrant, server, worker and nginx on one host; disk sized for originals + parsed output + vectors</td></tr>
+<tr><td>Model service</td><td><strong>OpenAI-compatible API / Anthropic / Ollama</strong></td><td>chat + embedding required (rerank optional); Ollama works for a local start</td></tr>
+<tr><td>Network</td><td>Pull images and reach model services</td><td>Browsers / the Flutter client only talk to the ports nginx exposes</td></tr>
+</tbody>
+</table>
+
+<h2 id="single">1. Single-host deployment (docker compose)</h2>
+<pre><code class="language-bash">git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git
+cd ai-knowledge/deploy
+less compose-up.sh &amp;&amp; ./compose-up.sh
+</code></pre>
+<p><code>compose-up.sh</code> generates random secrets if <code>deploy/.env</code> does not exist (<code>MYSQL_ROOT_PASSWORD</code>, <code>MYSQL_PASSWORD</code>, <code>REDIS_PASSWORD</code>, <code>JWT_SECRET</code>, <code>APP_JWT_SECRET</code>, <code>HASHIDS_SALT</code>, <code>ENCRYPT_KEY</code>, <code>INITIAL_ADMIN_PASSWORD</code>), renders <code>deploy/conf/app.conf</code> from <code>app.conf.template</code> (mode 600), then runs <code>docker compose up -d --build</code>.</p>
+<table>
+<thead><tr><th>Service</th><th>Default port</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>nginx</code></td><td>80 / 443</td><td>Sole public entry: admin console static assets + <code>/api</code> reverse proxy, buffering off for SSE</td></tr>
+<tr><td><code>server</code></td><td>8080 (internal)</td><td><code>bee_admin</code>: <code>/api/app</code> platform user API, <code>/api/v1</code> admin API, <code>/api/v1/ready</code></td></tr>
+<tr><td><code>worker</code></td><td>—</td><td><code>ai_worker</code>: consumes Redis Streams <code>kb:jobs</code> for parsing / chunking / embedding / indexing / summaries</td></tr>
+<tr><td><code>mysql</code></td><td>3306 (internal)</td><td>MySQL 8.4, business data and chunk source of truth (utf8mb4)</td></tr>
+<tr><td><code>redis</code></td><td>6379 (internal)</td><td>Cache, Streams queue, captcha, throttling; AOF on and <code>noeviction</code></td></tr>
+<tr><td><code>qdrant</code></td><td>6333 / 6334 (internal)</td><td>Dense + sparse vectors, one collection per embedding model</td></tr>
+</tbody>
+</table>
+
+<h2 id="config">2. Configuration (<code>app.conf</code>)</h2>
+<p>Besides the existing admin sections (<code>[db]</code>, <code>[jwt]</code>, <code>[app]</code>), ai-knowledge adds:</p>
+<pre><code class="language-ini">[redis]
+url = redis://redis:6379/0
+key_prefix = ak:
+
+[qdrant]
+url = http://qdrant:6333
+
+[storage]
+# local | s3
+driver = local
+dir = uploads/kb
+# S3 driver (distributed): self-developed oss (S3-compatible) or cloud S3, path-style + SigV4
+# endpoint = http://oss:9000
+# bucket = ai-knowledge
+# access_key = ...
+# secret_key = ...
+# region = us-east-1
+
+[queue]
+stream = kb:jobs
+group = kb-workers
+max_retries = 3
+worker_concurrency = 2
+
+[rag]
+top_k = 6
+rrf_k = 60
+vector_weight = 1.0
+sparse_weight = 1.0
+rerank_enabled = false
+rewrite_enabled = false
+max_context_tokens = 6000
+no_hit_mode = strict
+chunk_target_tokens = 500
+chunk_overlap_tokens = 50
+chunk_min_tokens = 100
+chunk_max_tokens = 1000
+
+[app_auth]
+captcha = true
+max_fail = 5
+lock_minutes = 10
+jwt_expire_hours = 168
+# App-user JWT secret: >= 32 chars, not a placeholder, must differ from [jwt] secret
+jwt_secret = change-me-to-another-random-string-of-32-chars
+</code></pre>
+<ul>
+  <li><strong>Generating secrets</strong>: <code>openssl rand -base64 32</code> (<code>ENCRYPT_KEY</code> looks like <code>base64:…</code> and must be 32 bytes) or <code>openssl rand -hex 32</code> (JWT / hashids). Placeholder, short or reused secrets are rejected at startup.</li>
+  <li><strong>encrypt_key must not be rotated casually</strong>: it encrypts provider API keys at rest; changing it means re-entering every provider key (no automatic decryption). Keep it with your database backups.</li>
+  <li><strong>[rag]</strong> provides the initial <code>default_retrieval_config</code> for new orgs and <code>chunk_config</code> for new knowledge bases; both can be overridden later in org settings and KB configuration.</li>
+</ul>
+
+<h2 id="verify">3. Initialization and verification</h2>
+<pre><code class="language-bash"># All three dependencies (MySQL / Redis / Qdrant) green → 200; any failure → 503 naming the dependency
+curl -fsS http://127.0.0.1:8080/api/v1/ready
+
+# Through nginx
+curl -fsS http://127.0.0.1/api/v1/ready
+</code></pre>
+<ul>
+  <li>First start creates tables and seeds: the initial admin (<code>INITIAL_ADMIN_PASSWORD</code> — change it right after login), menus and permission codes.</li>
+  <li>Sign in to the admin console → add a model provider (OpenAI-compatible / Anthropic / Ollama) → fetch or register chat / embedding (/ rerank) models → connectivity test → enable.</li>
+  <li>In the Flutter client: sign up → create a KB (pick an embedding model) → upload a document until <code>ready</code> → ask a question and see citations → run a document summary. All four v1 acceptance checks pass.</li>
+</ul>
+
+<h2 id="distributed">4. Distributed deployment sample</h2>
+<pre><code class="language-bash">docker compose -f deploy/docker-compose.distributed.yml up -d --build
+</code></pre>
+<table>
+<thead><tr><th>Capability</th><th>Single host</th><th>Distributed</th></tr></thead>
+<tbody>
+<tr><td>server</td><td>1 replica</td><td><code>server-1</code> / <code>server-2</code> replicas: stateless, no sticky sessions; unique snowflake worker id per replica (<code>AK_SNOWFLAKE_WORKER=1/2</code>)</td></tr>
+<tr><td>worker</td><td>1 replica</td><td>Replicas in the same consumer group scale out; XAUTOCLAIM reclaims pending messages, failures go to the DLQ</td></tr>
+<tr><td>Object storage</td><td>Local volume <code>uploads/kb</code></td><td><code>[storage] driver=s3</code>: self-developed <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a> (S3-compatible, image <code>ai-knowledge-oss:1.33.0</code>) or cloud S3</td></tr>
+<tr><td>Entry</td><td>nginx</td><td>nginx / LB: <code>proxy_buffering off</code> for SSE, 300s read timeout for long-lived streams</td></tr>
+<tr><td>Data layer</td><td>Containers on one host</td><td>Shared MySQL / Redis / Qdrant (can be external); component ports bound to the internal network only</td></tr>
+</tbody>
+</table>
+<p>Key nginx settings for SSE:</p>
+<pre><code class="language-nginx">location /api/ {
+  proxy_pass http://server:8080;
+  proxy_http_version 1.1;
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_buffering off;
+  proxy_cache off;
+  proxy_read_timeout 300s;
+}
+</code></pre>
+<p><strong>oss setup</strong>: build the <code>ai-knowledge-oss:1.33.0</code> image on the compose host (source <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">github.com/erikwang2013/oss</a>, build from the <code>v1.33.0</code> tag) → sign in to the control plane with <code>OSS_ADMIN_USER</code> / <code>OSS_ADMIN_PASSWORD</code> → create a dedicated access key → create bucket <code>ai-knowledge</code> → write <code>endpoint=http://oss:9000</code>, <code>bucket</code>, <code>access_key</code>, <code>secret_key</code> and <code>region</code> into the rendered <code>[storage]</code> section. oss port 9000 is not published to the host; secrets live only in <code>deploy/.env</code> and the rendered <code>app.conf</code> (0600).</p>
+
+<h2 id="scale">5. Optional scale components</h2>
+<p>Off by default; enable on demand as data volume or concurrency grows (v1.1):</p>
+<table>
+<thead><tr><th>Component</th><th>Purpose</th><th>How to enable</th></tr></thead>
+<tbody>
+<tr><td>Elasticsearch / OpenSearch</td><td>Full-text retrieval (BM25) and highlighting, complementing / replacing the Qdrant sparse path</td><td>Switch the full-text driver to ES / OpenSearch; see <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a></td></tr>
+<tr><td>ClickHouse</td><td>Usage detail and multi-dimensional aggregation (dashboards / billing / cost centers)</td><td>Enable <code>[analytics]</code>, compose profile <code>analytics</code>; quota checks still read MySQL <code>usage_daily</code></td></tr>
+<tr><td>NATS JetStream</td><td>Event bus (domain events, async decoupling, cross-module notifications)</td><td>Replace the Redis Streams default in <code>ai_bus</code> with the NATS adapter</td></tr>
+</tbody>
+</table>
+
+<h2 id="ops">6. Backup, upgrade and security</h2>
+<ul>
+  <li><strong>Backup</strong>: MySQL via the <code>db_backup</code> scheduled job; back up originals and parsed output in object storage; Qdrant vectors are derived and can be rebuilt from MySQL <code>kb_chunk</code>; Redis runs with AOF, and after a crash <code>kb_job</code> plus reclaim recover the queue.</li>
+  <li><strong>Upgrade</strong>: startup only creates tables / adds columns, never drops columns or changes types; destructive changes need a stop + backup + manual SQL; after upgrading run <code>/api/v1/ready</code> and a smoke test.</li>
+  <li><strong>Security</strong>: expose nginx only; bind MySQL / Redis / Qdrant / oss ports to <code>127.0.0.1</code> or the internal network; set Redis <code>requirepass</code>; use the <code>deploy/nginx-tls.conf</code> sample for TLS; trust only <code>X-Real-IP</code> injected by nginx; never expose object-storage originals publicly; enable NTP clock sync on every node (snowflake IDs depend on the clock).</li>
+</ul>
+
+<h2 id="site">7. This site (static project site) deployment and performance</h2>
+<p>This site is fully static (the <code>site/</code> directory in this repository): hand-written HTML, three CSS files, <code>site.js</code> and a lazy-loaded <code>three-bg.js</code> — no framework runtime, no external fonts, no render-blocking third-party scripts. three.js (672 KB) is loaded on demand only on the homepage when <code>#hive-canvas</code> exists and <code>prefers-reduced-motion</code> is not set; the search index <code>search-index.json</code> is requested only when search is opened.</p>
+<pre><code class="language-nginx">server {
+  listen 80;
+  server_name ai-knowledge.erik.xyz;
+  root /var/www/ai-knowledge/site;
+  index index.html;
+  error_page 404 /404.html;
+
+  sendfile on;
+  tcp_nopush on;
+  gzip on;
+  gzip_comp_level 6;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  # Long cache for static assets (rename on update or purge the cache)
+  location /assets/ {
+    expires 30d;
+    add_header Cache-Control "public, max-age=2592000";
+  }
+  # Short cache for HTML / JSON / XML so new pages publish quickly
+  location ~* \.(html|json|xml|txt)$ {
+    expires 5m;
+    add_header Cache-Control "public, max-age=300";
+  }
+  location /en/ {
+    error_page 404 /en/404.html;
+  }
+}
+</code></pre>
+<p><strong>About “all responses under 10 ms”</strong>: pages are small (homepage HTML about 32 KB, about 9.5 KB gzipped; CSS about 35 KB total, about 9 KB gzipped) and served directly by nginx via <code>sendfile</code>, so the origin response target is under 10 ms (loopback static files typically take 1–3 ms). What the browser sees also includes network round trips and DNS — put a CDN or HTTP/2 cache layer in front. The config above caches HTML for 5 minutes and static assets for 30 days.</p>
+
+<h2 id="faq">8. Troubleshooting</h2>
+<table>
+<thead><tr><th>Symptom</th><th>Check</th></tr></thead>
+<tbody>
+<tr><td><code>/api/v1/ready</code> returns 503</td><td>Look at which entry in <code>checks</code> is false: MySQL DSN, Redis password / AOF, Qdrant URL; each has a 1-second timeout</td></tr>
+<tr><td>Chat answers arrive all at once</td><td>nginx or an intermediate proxy buffered SSE; apply the snippet in section 4</td></tr>
+<tr><td>Scanned PDFs always fail</td><td>v1 has no OCR; the error says “OCR needed, not supported in v1”. Use a text PDF or submit notes instead</td></tr>
+<tr><td>Upload rejected as duplicate</td><td>Same content (MD5) already exists in that KB and is rejected; different KBs can ingest it separately, and parsed output is reused per org via <code>parse_cache</code></td></tr>
+<tr><td>Startup rejected</td><td>Check <code>jwt_secret</code> / <code>app_auth.jwt_secret</code> for placeholders, short values or equality; check <code>ENCRYPT_KEY</code> is 32 bytes</td></tr>
+<tr><td>Snowflake IDs odd or clock off</td><td>Enable NTP on every node; <code>AK_SNOWFLAKE_WORKER</code> must differ across server / worker replicas</td></tr>
+</tbody>
+</table>
+
+</article></div>
+</main>
+
+<footer class="site-footer" id="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="52" height="52">
+          <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
+        </div>
+        <p>Open-source AI knowledge base: upload and submit knowledge, hybrid retrieval, cited AI answers and summaries. Rust + Flutter + React, Apache-2.0.</p>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <ul class="footer-links">
+          <li><a href="../intro.html">Overview</a></li>
+          <li><a href="../features.html">Features</a></li>
+          <li><a href="../releases.html">Releases</a></li>
+          <li><a href="../index.html#support">Support</a></li>
+          <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Docs</h3>
+        <ul class="footer-links">
+          <li><a href="../install.html">Installation</a></li>
+          <li><a href="../usage.html">User guide</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">Dev plan ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Links</h3>
+        <ul class="footer-links">
+          <li><a href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub repo ↗</a></li>
+          <li><a href="https://erik.xyz" target="_blank" rel="noopener">Erik (艾瑞可) ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">Code: Apache-2.0 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> erik · Code Apache-2.0</span>
+      <div class="footer-info" id="busuanzi"><script async src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script> <span id="busuanzi_container_page_pv"><span data-i18n="post.readA">Views</span> <b id="busuanzi_value_page_pv">0</b> <span data-i18n="post.readB">views 👀</span></span></div>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" id="to-top" type="button" aria-label="Back to top">
+  <img src="../assets/img/en/pet/zhi-onduty.svg" alt="" width="76" height="76">
+</button>
+
+<script src="../assets/js/site.js" defer></script>
+<script type="module" src="../assets/js/three-bg.js"></script>
+</body>
+</html>

@@ -1,0 +1,344 @@
+# ai-knowledge v1 开发规划（Implementation Plan · 总纲）
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** 交付一个可 docker 部署的开源 AI 知识库平台 v1——登录注册、上传/提交知识、AI 带引用问答与总结——面向个人与企业组织，基于 bee-rust-admin 扩展管理后台、Flutter 客户端，并聚合 Dify / FastGPT / RAGFlow 最优功能与实现方式。
+
+**Architecture:** Rust 模块化单体：`admin`（`bee_admin` 二进制，多副本无状态）承担管理后台 API 与平台用户 API（前缀 `/api/app/`）；`ai_worker` 二进制（多副本）消费 Redis Streams 做解析 → 分块 → 嵌入 → Qdrant 索引与长文总结；`ai_core`（解析/分块/稀疏/RRF/上下文）、`ai_llm`（模型网关）、`ai_index`（Qdrant + 对象存储）、`ai_store`（平台数据模型与建表 DDL，admin 与 worker 共用）为共享库；数据层 MySQL 8.4（真源）+ Redis 7（队列/缓存/验证码/限流/计数）+ Qdrant（dense+sparse）+ 对象存储（本地卷 / S3）；React 管理后台与 Flutter 客户端。
+
+**Tech Stack:** Rust 2024 · bee_rust 1.6.2（axum 0.8）· bee_orm（MySQL）· bee_config（INI）· bee_logs（tracing）· Redis 7（`redis` crate + Streams）· Qdrant REST · snowflake-id-rust · hashids-rust · aetherupload-rust · poster-rust · security-rust 4.x · jwt-rust · encryptable-rust · apidoc-rust · reqwest（rustls）· jieba-rs · pdf-extract · calamine · zip + quick-xml · scraper + html2text · Flutter 3.x（Riverpod / go_router / dio / flutter_secure_storage / flutter_markdown / file_picker / crypto）· React 19 + Ant Design 6（bee-rust-admin 前端）· Docker / docker compose / nginx。
+
+**Spec:** `docs/superpowers/specs/2026-12-21-ai-knowledge-platform-design.md`
+
+**聚合依据：** `plan/feature-aggregation.md`（三家最优功能与实现方式聚合）· `plan/feature-inventory.md`（市场功能盘点）
+
+## Global Constraints
+
+- 服务端 Rust edition 2024；Web 层用 `bee_rust 1.6.2`（axum 0.8）；ORM 用 `bee_orm`；MySQL 8.4。
+- 依赖写 **crates.io 版本**，不写 `path = "../..."` 指向外部仓库；仅 workspace 内部 crate（`ai_core` / `ai_llm` / `ai_index` / `ai_store` / `ai_worker`）用 path。
+- 优先使用 erikwang2013 的 crate：`bee_rust`、`bee_router`、`bee_orm`、`bee_config`、`bee_logs`、`bee_cache`、`bee_kv`、`snowflake-id-rust`、`hashids-rust`、`aetherupload-rust`、`poster-rust`、`security-rust`（4.x，与 bee_router 对齐）、`jwt-rust`、`encryptable-rust`、`encryption-rust`、`apidoc-rust`。
+- 库内主键一律 i64 雪花（`state.next_id()` / `snowflake::Shared`）；**出入 JSON 的 id 一律 hashids 短串**（复用 `admin/src/hid.rs` 的 `enc/dec/ser_id/de_id`）；非法短串 → 400。
+- 响应统一 `{code, msg, data}` 信封；错误带稳定业务错误码 `err`（+ 参数 `args`）；新错误码用 `domain.snake_case`（见 §4）。
+- 平台用户与管理后台管理员是**两套身份、两套 JWT**，互不通用；平台用户 API 前缀 `/api/app/`，管理后台 API 前缀 `/api/v1/`。
+- 所有知识相关表带 `org_id`，所有查询强制按 org 过滤；Qdrant 检索带 `org_id / kb_id / enabled` payload 过滤；跨租户访问必须拒绝（404/403）。
+- 不改动 bee-rust-admin 既有行为契约（登录、权限码、数据权限、审计、附件、导出、任务等既有测试保持全绿）。
+- 新表用 bee_orm 模型 + `seed/schema.rs` 裸 DDL 建唯一键与索引；启动只建表 / 加列，不删列改类型。
+- 新菜单与按钮权限码经 `seed/menus.rs` 幂等补齐（按权限码查缺补漏）。
+- Redis 是多副本共享状态的唯一载体：任务队列（Streams）、验证码存储、Throttle 限流存储、供应商令牌桶、嵌入缓存、配额计数。
+- 解析与分块用纯 Rust；v1 不引入 Python 运行时、不做 OCR。
+- Flutter 3.x，Android / iOS 为主；令牌存 flutter_secure_storage；Markdown 回答安全渲染。
+- 开源许可 Apache-2.0；沿用 bee-rust-admin 的视觉资产时保留 `ASSETS-LICENSE.md` 声明。
+- 集成测试沿用 admin 的 `tests/common` 模式（起真实进程 + 真库，`BEE_ADMIN_DB_DSN` 不指向 `*_test` 库直接拒绝，未设置则跳过）；平台测试新增 `AK_TEST_REDIS_URL` / `AK_TEST_QDRANT_URL` 守卫，未设置则跳过。
+- 每个任务结束提交一次 commit（`feat:` / `fix:` / `test:` / `chore:` 前缀）。
+
+## Review Focus
+
+以下 5 类输入/失败模式在 spec 中隐含但没有单独测试章节，最可能咬到真实用户；每条都要在下列对应任务的测试里钉住：
+
+1. **跨租户越权**：请求里出现其他组织的 `org_id / kb_id / doc_id / chunk_id / session_id / summary_id / model_id` 时必须 404/403 且不泄露存在性（M1-9、M2-10、M2-13、M3-6、M3-7、M3-8、M3-12）。
+2. **验证码 / 限流跨进程失效**：验证码必须一次性、存 Redis（重启/多实例仍有效），限流存储走 Redis；失败请求不计入验证码错误计数；未登录请求也受限流与安全扫描（M1-4、M4-1）。
+3. **不可解析 / 不可信输入**：扫描件 PDF、损坏 zip/xlsx/pdf、空文档、超大文件、恶意 URL（私网 / 重定向 / DNS 复查）、非 UTF-8 乱码文本；必须失败为 `failed` + 可读原因，不产生半截分块 / 重复任务（M2-2/3/4、M2-11、M2-12）。
+4. **上游模型与 SSE 断流**：上游超时 / 限流 / 断流、客户端中途断开 / 停止生成；必须释放并发许可、落库消息状态、按实际用量记账（失败不计），worker 不被单个坏任务卡死（M3-1、M3-2、M3-7、M3-8）。
+5. **幂等与重试**：同一文档重复入队、任务重试、分块编辑后重嵌入、重建索引、相同内容同 KB 重复上传 / 跨 KB 上传；不得产生重复 chunk / 向量，不得丢旧索引（M2-10、M2-12、M2-13）。
+
+---
+
+## 1. 里程碑与任务索引
+
+> 功能按模块深拆（含 [gap-review.md](gap-review.md) 的全部建议与 v1.1 / v2 扩展）见 [modules.md](modules.md)；建议 → 任务映射见 [traceability.md](traceability.md)；可选规模组件（ES / ClickHouse / 消息中间件）评估见 [scale-infrastructure.md](scale-infrastructure.md)；v1.1 / v2 任务清单见 [tasks.md](tasks.md) 后半部分。
+
+| 里程碑 | 计划文件 | 任务 | 完成标准 |
+|---|---|---|---|
+| M1 骨架与账号 | [tasks-m1-foundation.md](tasks-m1-foundation.md) | M1-1 … M1-9 | workspace 可编译；compose 起 MySQL/Redis/Qdrant；注册登录、组织/邀请码、管理后台租户/用户 API、Flutter 登录壳可演示 |
+| M2 知识提交与入库 | [tasks-m2-ingest.md](tasks-m2-ingest.md) | M2-1 … M2-15 | 文件 / URL / QA / 笔记可提交；worker 异步入库到 Qdrant；分块管理与检索测试可用；Flutter 知识库页可用 |
+| M3 问答与总结 | [tasks-m3-qa-summary.md](tasks-m3-qa-summary.md) | M3-1 … M3-12 | 混合检索 + rerank + SSE 带引用问答；同步/异步总结；模型管理、用量配额、管理后台页面、Flutter 聊天与总结 |
+| M4 上线打磨 | [tasks-m4-release.md](tasks-m4-release.md) | M4-1 … M4-9 | 安全/限流收尾（含输入长度上限、DNS 重绑定防护）；就绪探针与指标；单机 + 分布式 compose；定时任务分布式互斥；apidoc/部署文档；压测基线；CI 流水线；v1.0 发布检查 |
+| v1.1 第一批迭代 | [modules.md](modules.md)（A–N 各模块 v1.1 表） | V11-*（102 个，清单见 [tasks.md](tasks.md)） | 账号与组织增强（转让 / 解散 / 成员批量导入 / 设备 / 注销）、批量导入导出与回收站、父子分块 / 标签 / 页码、会话搜索与长对话压缩、文档范围问答与引用校验、检索去重与多样性、建议问题 / 提示词 / 反馈 / 分享海报、对外 API + API Key + OpenAI 兼容（含文档写入）、邮件通知体系、模型发现 / 健康检查 / 预设 / 兼容扩展、可选规模组件（ES/OpenSearch 全文检索、ClickHouse 分析、NATS 事件总线）、可观测 / 告警 / 备份 / k8s / 优雅停机 / Mock Provider、安全与合规等 |
+| v2 路线图 | [modules.md](modules.md)（A–N 各模块 v2 表） | V2-*（60 个，清单见 [tasks.md](tasks.md)） | 连接器与爬取、第三方知识库迁移、邮箱入库、文档在线预览、组织部门 / 用户组、OCR / 模板分块 / 图片音视频 / GraphRAG、Agentic 检索 / 自动路由、工作流 / Agent / 临时文件问答、多模型对比、MCP / IM 渠道、SSO / 文档 ACL / 评测、IP 访问控制 / 病毒扫描 / PII 脱敏、多区域 / 多向量库等 |
+
+任务总清单（ID、依赖、验收）见 [tasks.md](tasks.md)。
+
+## 2. 仓库与文件结构（实施落点）
+
+```
+ai-knowledge/
+├── Cargo.toml                      # workspace: admin, crates/*
+├── admin/                          # 复制自 bee-rust-admin（去 target/uploads），改 path 依赖为版本依赖
+│   ├── Cargo.toml
+│   ├── conf/app.conf.example       # 新增 [redis] [qdrant] [storage] [queue] [rag] [app_auth]
+│   ├── conf/app.conf.test          # 测试配置（新增段落；[app_auth] captcha = false）
+│   ├── src/
+│   │   ├── main.rs                 # 挂 /api/app ns、初始化 redis/storage/队列
+│   │   ├── config.rs               # 新增配置段解析
+│   │   ├── state.rs                # AppState 增加 redis（懒连接）/ storage / 队列
+│   │   ├── app_auth.rs             # 平台用户 JWT 提取器 AppAuth（独立于 admin Auth）
+│   │   ├── redis_ext.rs            # Redis ConnectionManager、RedisThrottleStore
+│   │   ├── job_queue.rs            # kb_job 记录 + 入队（ai_worker::queue）
+│   │   ├── llm_gate.rs             # provider/model 解析、api_key 解密、调用 ai_llm、用量记账、配额
+│   │   ├── retrieval.rs            # 检索编排：多 KB 分组、混合检索、RRF、rerank、改写、上下文
+│   │   ├── api/app/                # 平台用户 API（auth / orgs / kbs / documents / upload / chunks / chat / summaries / usage）
+│   │   ├── api/v1/                 # 新增管理后台模块（tenant / app_user / kb_admin / llm / kb_job / usage）
+│   │   ├── seed/schema.rs          # 调用 ai_store::schema 的新表 DDL + 既有 DDL
+│   │   └── seed/menus.rs           # 新菜单 + 权限码
+│   ├── web/                        # React 管理后台（新增 pages/kb/* 与 api）
+│   └── tests/                      # 新增 platform_*_test.rs；扩展 common/mod.rs（redis/qdrant helpers）
+├── crates/
+│   ├── ai_store/src/               # 平台数据模型（bee_orm Model）+ schema.rs（新表 DDL）+ snowflake 发号
+│   ├── ai_core/src/                # lib.rs, parse/（text/html/office/pdf）, chunk.rs, sparse.rs, fusion.rs,
+│   │                               #   retrieval.rs（RetrievalConfig）, context.rs, prompt.rs
+│   ├── ai_llm/src/                 # lib.rs, types.rs, error.rs, openai.rs, anthropic.rs,
+│   │                               #   gateway.rs, limiter.rs
+│   ├── ai_index/src/               # lib.rs, storage.rs（local/s3 trait）, qdrant.rs（REST）
+│   └── ai_worker/src/              # lib.rs, queue.rs, conf.rs, pipeline.rs, main.rs（消费循环）
+├── app/                            # Flutter：lib/core、lib/features/{auth,org,kb,chat,summary,me}
+├── deploy/                         # docker-compose.yml、docker-compose.distributed.yml、Dockerfile、nginx.conf、compose-up.sh
+├── scripts/loadtest/               # 压测脚本（M4）
+├── docs/ · plan/ · README.md · LICENSE · ASSETS-LICENSE.md
+```
+
+## 3. 跨任务契约（所有任务必须一致）
+
+### 3.1 平台用户 API（前缀 `/api/app`，`AppAuth` 提取器）
+
+```
+GET  /api/app/captcha/new
+POST /api/app/auth/register        {username, password, captcha_id, captcha}
+POST /api/app/auth/login           {username, password, captcha_id, captcha}
+POST /api/app/auth/logout
+GET  /api/app/me                   → {user, orgs:[{id,name,kind,role}], default_org_id}
+PUT  /api/app/me                   {nickname}
+PUT  /api/app/me/password          {old_password, new_password}
+
+GET  /api/app/orgs
+POST /api/app/orgs                 {name}                       → 创建企业组织（kind=enterprise）
+POST /api/app/orgs/join            {code}
+GET  /api/app/orgs/{org_id}/invites
+POST /api/app/orgs/{org_id}/invites        {role, expires_in_hours?}
+DELETE /api/app/orgs/{org_id}/invites/{invite_id}
+GET  /api/app/orgs/{org_id}/members
+PUT  /api/app/orgs/{org_id}/members/{user_id}   {role}
+DELETE /api/app/orgs/{org_id}/members/{user_id}
+GET  /api/app/orgs/{org_id}/settings
+PUT  /api/app/orgs/{org_id}/settings     {default_chat_model_id?, default_retrieval_config?}
+
+GET  /api/app/models?org_id=             → 已启用的 chat / embedding / rerank 模型（供建库与设置）
+GET  /api/app/usage?org_id=&month=YYYY-MM
+
+GET  /api/app/kbs?org_id=
+POST /api/app/kbs                  {org_id, name, description?, embedding_model_id, chunk_config}
+GET  /api/app/kbs/{kb_id}
+PUT  /api/app/kbs/{kb_id}          {name?, description?}
+PUT  /api/app/kbs/{kb_id}/config   {embedding_model_id?, chunk_config?}   （变更即触发全库重建索引）
+DELETE /api/app/kbs/{kb_id}
+POST /api/app/kbs/{kb_id}/reindex
+POST /api/app/kbs/{kb_id}/retrieve-test   {query, top_k?, config_override?}
+
+GET  /api/app/kbs/{kb_id}/documents?page&size&status
+POST /api/app/kbs/{kb_id}/documents       {source_type:"qa", question, answer}
+                                          | {source_type:"note", title?, content}
+                                          | {source_type:"url", url}
+                                          | {source_type:"file", upload:{resource_key, filename, mime, size}}
+POST /api/app/kb-upload/preprocess        （aetherupload；表单带 kb_id、filename、size）
+POST /api/app/kb-upload/chunk             （aetherupload）
+GET  /api/app/documents/{doc_id}
+DELETE /api/app/documents/{doc_id}
+POST /api/app/documents/{doc_id}/retry
+POST /api/app/documents/{doc_id}/reindex
+GET  /api/app/documents/{doc_id}/chunks?page&size
+POST /api/app/documents/{doc_id}/chunks   {content, heading_path?}
+PUT  /api/app/chunks/{chunk_id}           {content}
+PUT  /api/app/chunks/{chunk_id}/enabled   {enabled}
+DELETE /api/app/chunks/{chunk_id}
+
+GET  /api/app/chat/sessions?org_id=
+POST /api/app/chat/sessions        {org_id, kb_ids, title?}
+GET  /api/app/chat/sessions/{session_id}
+PUT  /api/app/chat/sessions/{session_id}   {title}
+DELETE /api/app/chat/sessions/{session_id}
+GET  /api/app/chat/sessions/{session_id}/messages?cursor=&limit=30
+POST /api/app/chat/sessions/{session_id}/messages   （SSE）{content, kb_ids?, config_override?}
+
+POST /api/app/summaries            {org_id, mode:"doc"|"topic", doc_ids?, kb_ids?, question?}
+GET  /api/app/summaries?org_id=&page&size
+GET  /api/app/summaries/{task_id}
+POST /api/app/summaries/{task_id}/retry
+DELETE /api/app/summaries/{task_id}
+```
+
+- `PUT /api/app/kbs/{kb_id}/config`（owner/admin）：`embedding_model_id` 必须是启用的 embedding 模型；任一字段有变化 → 若换嵌入模型先按**旧模型 collection** 删除该 KB 的全部点，更新 KB 行，所有 `ready` 文档 `version+1, status=0` 并入队 `Reindex`（幂等键 `doc:{id}:v{version}`）。`POST /kbs/{kb_id}/reindex` 对全部 `ready` 文档做同样的版本 +1 与入队。
+- `GET /api/app/captcha/new` → `{enabled:false}`（验证码关闭时）或 `{enabled:true, captcha_id, image}`（image 为 data URL，结构同 admin 现有 `/api/v1/captcha/new`）。
+- 上传二段路由（aetherupload 内核）：`POST /api/app/kb-upload/preprocess`（表单带 `kb_id`、`filename`、`size`）→ `POST /api/app/kb-upload/chunk`；上传完成后调用 `POST /api/app/kbs/{kb_id}/documents`（`source_type:"file"`）登记文档并入队。
+- 同步总结（`mode=doc` 且能放进上下文，或 `mode=topic`）直接返回 `text/event-stream`（事件同上）；异步总结返回普通 JSON 信封 `{task_id, async:true}`，客户端据 `Content-Type` 与 `async` 区分。
+
+### 3.2 管理后台新增 API（前缀 `/api/v1`，沿用 admin `Auth` + `require(权限码)`）
+
+```
+GET  /api/v1/tenants?page&size&keyword                  kb:tenant:list
+GET  /api/v1/tenants/{id}                               kb:tenant:list
+PUT  /api/v1/tenants/{id}/status      {status}          kb:tenant:edit
+PUT  /api/v1/tenants/{id}/quota       {monthly_token_quota}  kb:tenant:edit
+GET  /api/v1/app-users?page&size&keyword                kb:user:list
+PUT  /api/v1/app-users/{id}/status    {status}          kb:user:edit
+PUT  /api/v1/app-users/{id}/password  {new_password}    kb:user:edit   （管理员重置，token_version+1，写审计）
+GET  /api/v1/kbs?page&size&org_id&keyword               kb:kb:list
+GET  /api/v1/kbs/{id}                                   kb:kb:list
+PUT  /api/v1/kbs/{id}/status          {status}          kb:kb:edit
+GET  /api/v1/kbs/{id}/documents?page&size&status        kb:kb:list
+GET  /api/v1/kb-documents/{id}/chunks?page&size         kb:kb:list
+POST /api/v1/kb-documents/{id}/retry                    kb:kb:edit
+POST /api/v1/kb-documents/{id}/reindex                  kb:kb:edit
+POST /api/v1/kbs/{id}/retrieve-test   {query, top_k?}   kb:kb:test
+GET  /api/v1/llm-providers                              kb:model:list
+POST /api/v1/llm-providers            {name, kind, base_url, api_key, enabled?}  kb:model:add
+PUT  /api/v1/llm-providers/{id}       （api_key 省略=不改） kb:model:edit
+DELETE /api/v1/llm-providers/{id}                       kb:model:remove
+POST /api/v1/llm-providers/{id}/test  {model?}          kb:model:test
+GET  /api/v1/llm-models                                  kb:model:list
+POST /api/v1/llm-models               {provider_id, model_name, kind, dimension?, context_length?, max_output?, is_default?, enabled?}  kb:model:add
+PUT  /api/v1/llm-models/{id}                            kb:model:edit
+DELETE /api/v1/llm-models/{id}                          kb:model:remove
+GET  /api/v1/kb-jobs?page&size&status&kind              kb:job:list
+POST /api/v1/kb-jobs/{id}/retry                          kb:job:retry
+GET  /api/v1/usage/stats?from&to&org_id&model_id        kb:usage:list
+GET  /api/v1/dashboard/kb-stats                         登录即可（与 dashboard/stats 同口径）
+```
+
+所有新增管理接口返回统一信封、使用 admin 的权限码 / 审计 / 数据权限；入参出参 id 为 hashids 短串。
+
+另加免登录就绪探针 `GET /api/v1/ready`（M4-2）：MySQL `SELECT 1`、Redis `PING`、Qdrant `GET /collections`（各 1s 超时）全部通过 200 `{ok:true, checks:{…}}`，否则 503 返回失败依赖名（不含密钥）。
+
+### 3.3 配置新增段（`conf/app.conf.example` / `conf/app.conf.test`）
+
+```ini
+[redis]
+url = redis://127.0.0.1:6379/0
+key_prefix = ak:
+
+[qdrant]
+url = http://127.0.0.1:6333
+
+[storage]
+# local | s3
+driver = local
+dir = uploads/kb
+# S3 驱动：对接自研 oss（S3 兼容，https://github.com/erikwang2013/oss）
+# endpoint（如 http://oss:9000）/ bucket / access_key / secret_key / region
+
+[queue]
+stream = kb:jobs
+group = kb-workers
+max_retries = 3
+# 每个 worker 进程并发处理的任务数
+worker_concurrency = 2
+
+[rag]
+# 新建组织的 default_retrieval_config 初始值
+top_k = 6
+score_threshold = 0.0
+rrf_k = 60
+vector_weight = 1.0
+sparse_weight = 1.0
+rerank_enabled = false
+rewrite_enabled = false
+max_context_tokens = 6000
+no_hit_mode = strict
+# 新建知识库 chunk_config 初始值
+chunk_target_tokens = 500
+chunk_overlap_tokens = 50
+chunk_min_tokens = 100
+chunk_max_tokens = 1000
+# 仅测试用：允许抓取回环地址（SSRF 集成测试用，生产保持 false）
+allow_loopback_fetch = false
+
+[app_auth]
+captcha = true
+max_fail = 5
+lock_minutes = 10
+jwt_expire_hours = 168
+# 平台用户 JWT 独立密钥（≥32 字符，不能是占位符、不能与 [jwt] secret 相同；
+# 缺失 / 占位符 / 过短 / 与 admin 相同 → 拒绝启动）
+jwt_secret = change-me-to-another-random-string-of-32-chars
+```
+
+测试配置 `conf/app.conf.test`：`[app_auth] captcha = false`、`[app_auth] jwt_secret = test-app-secret-0123456789abcdefghij`；`[redis] url = redis://127.0.0.1:6379/15`；`[qdrant] url = http://127.0.0.1:6333`。测试辅助函数 `redis_url()` / `qdrant_url()` 读取环境变量 `AK_TEST_REDIS_URL` / `AK_TEST_QDRANT_URL`，未设置则跳过。
+
+### 3.4 共享 Rust 类型（跨 crate 命名一致）
+
+- `ai_core::parse`：`SourceKind { Pdf, Docx, Xlsx, Pptx, Markdown, Text, Html, Csv }`；`ParsedDoc { markdown: String, title: Option<String>, warnings: Vec<String> }`；`ParseError { NeedsOcr, Unsupported(String), Corrupt(String) }`；`parse_bytes(kind, bytes) -> Result<ParsedDoc, ParseError>`；`kind_from_filename(name, mime) -> Option<SourceKind>`。
+- `ai_core::chunk`：`ChunkStrategy { Structural, Qa }`；`ChunkConfig { target_tokens, overlap_tokens, min_tokens, max_tokens, strategy }`（serde，默认值来自 `[rag]`）；`Chunk { ordinal: usize, content: String, heading_path: String, token_count: usize }`；`estimate_tokens(&str) -> usize`；`chunk_document(&str, &ChunkConfig) -> Vec<Chunk>`。
+- `ai_core::sparse`：`SparseVector { indices: Vec<u32>, values: Vec<f32> }`；`sparse_encode(&str) -> SparseVector`。
+- `ai_core::fusion`：`Scored { chunk_id: i64, score: f32 }`；`rrf_merge(lists: &[Vec<Scored>], k: f32, weights: &[f32]) -> Vec<Scored>`。
+- `ai_core::retrieval`：`RetrievalConfig { top_k, score_threshold, rrf_k, vector_weight, sparse_weight, rerank_enabled, rewrite_enabled, max_context_tokens, no_hit_mode }`；`NoHitMode { Strict, General }`。
+- `ai_core::context`：`RetrievedChunk { chunk_id, doc_id, doc_title, content, heading_path, score }`；`Citation { index, chunk_id, doc_id, doc_title, snippet, heading_path }`；`build_context(&[RetrievedChunk], max_tokens) -> (String, Vec<Citation>)`（`RetrievedChunk`/`Citation` 字段按此顺序，id 为 i64 内部值，API 出参转 hashids）。
+- `ai_core::prompt::build_rewrite_input(history: &[(String, String)], question: &str) -> String`：把最近对话历史（`(role, content)`，由调用方截取最近 6 条）与当前问题拼成改写输入；M3-4 / M3-5 使用。
+- `ai_llm`：`ProviderKind { OpenAiCompatible, Anthropic, Ollama }`；`ProviderConfig { id, kind, base_url, api_key, rate_limit_rps: u32, max_concurrency: u32 }`（后两项 M3-2 加入，0 = 默认）；`ChatMessage { role, content }`；`TokenUsage { prompt_tokens: u32, completion_tokens: u32 }`；`ChatDelta { delta: String, usage: Option<TokenUsage> }`；`LlmError { Upstream(String), Timeout, RateLimited, Config(String) }`；`Gateway::new(reqwest::Client)` 提供 `embed / rerank / chat_stream / test_connectivity / embedding_probe`（M3-1/M3-3：`embedding_probe(&self, provider, model) -> Result<usize, LlmError>` 返回探测到的向量维度）。
+- SSE 保活：生产者任务每 15 秒发一行注释心跳 `: ping\n\n`（等待上游首 token 与流式期间都发），客户端解析忽略 `:` 开头行。
+- `ai_index`：`ObjectStore` trait（`put(key, bytes) / get(key) -> bytes / delete(key)`；`LocalStore` 与后续 `S3Store`）；`QdrantIndex::new(base_url)` 提供 `ensure_collection(model_id, dim) / upsert(model_id, points) / delete_by_filter(model_id, filter) / search_dense(model_id, vector, filter, limit) / search_sparse(model_id, vector, filter, limit)`。
+- `ai_worker::queue`：`JobKind { Ingest, Reindex, ChunkReembed, Summarize }`；`Job { id: i64, org_id: i64, kind: JobKind, payload: serde_json::Value, idempotency_key: String, attempts: u32 }`；`enqueue(&redis, stream, job)`；`consume_loop(...)`。
+- SSE 事件（问答与同步总结共用）：`{"type":"delta","content":"..."}`、`{"type":"citation","citations":[CitationDto...]}`、`{"type":"done","message_id":"<hashid>","usage":{"prompt_tokens":N,"completion_tokens":N}}`、`{"type":"error","err":"llm.upstream","msg":"..."}`。
+
+### 3.5 新错误码（`err`）
+
+`auth.captcha_invalid` · `auth.locked` · `auth.invalid_credentials` · `auth.username_taken` · `org.role_denied` · `org.invite_invalid` · `org.invite_expired` · `org.last_owner` · `kb.not_found` · `kb.embedding_model_invalid` · `kb.duplicate_document` · `doc.not_found` · `doc.not_ready` · `doc.unsupported_type` · `doc.needs_ocr` · `doc.url_blocked` · `doc.url_fetch_failed` · `chunk.not_found` · `llm.model_not_found` · `llm.model_in_use` · `llm.upstream` · `llm.timeout` · `llm.rate_limited` · `quota.exceeded` · `summary.not_found` · `summary.failed`。复用现有 `common.too_long`、`auth.forbidden`、`auth.throttled` 等。
+
+### 3.6 数据库表（新表，i64 雪花主键）
+
+按设计文档 §5.3：`user_account`、`org`、`org_member`（唯一 `(org_id, user_id)`）、`org_invite`（唯一 `code`）、`app_login_log`（平台用户登录日志：id、user_id、username、status(0 失败 / 1 成功)、reason、ip、user_agent、created_at）、`knowledge_base`、`kb_document`、`kb_chunk`、`parse_cache`（唯一 `(org_id, content_md5)`）、`chat_session`、`chat_message`、`summary_task`、`llm_provider`、`llm_model`、`usage_daily`、`usage_log`，以及任务可观测表 `kb_job`（id、org_id、kind、ref_id、status、attempts、error、payload(JSON)、时间；`kind` = ingest / reindex / chunk_reembed / summarize）。字段与设计文档一致；分块真源在 MySQL `kb_chunk`；模型全部放在 `crates/ai_store`（admin 与 worker 共用）。
+
+### 3.8 任务队列与 `kb_job`
+
+- Redis Stream：`kb:jobs`；消费组 `kb-workers`；消息体为 JSON `Job { id, org_id, kind, payload, idempotency_key, attempts }`，`id` = `kb_job.id`。
+- 入队（admin）：先插入 `kb_job(status=0 queued)`，再 `XADD`；worker 处理前更新 `status=1 running`，成功 `status=2 done`，失败 `status=3 failed` + `error` 文本。
+- 失败重试：worker 返回 `Retry` 类错误时 `attempts+1`；未超过 `[queue] max_retries` 则重新 `XADD`（同 id），否则 `XADD` 到 `{stream}:dead` 并记 `kb_job.error`。确定性失败（如需要 OCR）返回 `Fatal`，直接 `failed` 不重试。
+- 崩溃恢复：消费者空闲时周期性 `XAUTOCLAIM` 回收 idle > 5 分钟的 pending 消息（`QueueConsumer::reclaim_stale`）；worker 启动时把 `kb_job` 中 `status=1 running` 且 `updated_at` 超过 10 分钟的行重置为 `queued` 并重新 `XADD`。
+- 并发与去重：worker 按 `[queue] worker_concurrency`（默认 2）并发处理任务；处理前获取 Redis 锁 `lock:doc:{doc_id}` / `lock:chunk:{chunk_id}` / `lock:summary:{id}`（`SET NX EX 600`），拿不到锁则跳过（消息确认，由持锁任务完成）。Redis 必须开启 AOF 且 `noeviction`。
+- 后台重试接口 `/api/v1/kb-jobs/{id}/retry`：按 `kind` 重置对应业务对象（文档 pending / summary_task pending）并重新入队同一 job 行。
+
+### 3.7 Qdrant 约定
+
+- collection 名：`emb_{model_id}`（model_id 为 `llm_model.id`）。
+- 创建 collection 时一并建 payload 索引：`org_id / kb_id / doc_id / chunk_id`（integer）与 `enabled`（bool），否则过滤检索会退化为扫描。
+- point id：复用 `kb_chunk.id`（u64）；payload：`{org_id, kb_id, doc_id, chunk_id, enabled, content_hash}`。
+- 向量：`dense`（维度 = 模型 dimension）、`sparse`（`ai_core::sparse::SparseVector`）。
+- 检索只返回 `chunk_id` + 分数；正文一律回 MySQL 取并按 `enabled` 过滤。
+
+## 4. 执行顺序
+
+1. M1-1 → M1-2 → M1-3 脚手架顺序执行（有依赖）。
+2. M1-4 → M1-5 → M1-6 → M1-7 → M1-8 → M1-9 可两两并行（Flutter 与 Rust 并行、compose 独立）。
+3. M2 先做 `ai_core` 四个任务（M2-1…M2-5，可并行）与 `ai_llm` embedding（M2-7）、`ai_index`（M2-6）、模型表（M2-8）；再做 worker 队列（M2-9）、提交 API（M2-10/11）、流水线（M2-12）、分块与检索测试（M2-13）、Flutter（M2-14/15）。
+4. M3 先 `ai_llm` 流式与限流（M3-1/2）→ 模型管理（M3-3）→ 上下文与检索扩展（M3-4/5）→ 用量配额（M3-6）→ 聊天（M3-7）→ 总结（M3-8）→ 管理后台 API 与页面（M3-9/10）、Flutter（M3-11）、回归（M3-12）。
+5. M4 顺序执行 M4-1 → M4-9，M4-3/4/5/6/8/9 之间可并行。
+
+## 5. 自检（Spec 覆盖）
+
+- 注册登录 / 验证码 / JWT / 组织 / 邀请码 / 角色 → M1-4、M1-5、M1-9。
+- 管理后台租户/用户/知识库/模型/任务/用量/仪表盘 → M1-6（租户/用户 API）、M3-3（模型 API）、M3-6（用量 API）、M3-9（知识库/任务/仪表盘 API）、M3-10（React 页面）。
+- 知识提交（文件/URL/QA/笔记）、解析分块、去重、状态机 → M2-1…M2-15。
+- 混合检索 / 多 KB / 参数归属 / 改写 / rerank / 引用 / 检索测试 → M2-13、M3-4、M3-5、M3-7。
+- 问答 SSE、会话、无命中兜底、总结（同步/异步/记录） → M3-7、M3-8、M3-11。
+- 模型接入（provider/model、加密、连通测试、限流、用量配额） → M3-1、M3-2、M3-3、M3-6。
+- 单机 + 分布式部署、compose、nginx、apidoc、压测、安全 → M1-8、M4-1…M4-7。
+- 设计文档 §7 非目标（工作流/Agent/OCR/对外 API/分享/SSO/连接器）→ 未列入 v1 任务，均在 v1.1 / v2。
+
+## 6. 缺口复核补充（2026-12-21）
+
+完整复核见 [gap-review.md](gap-review.md)。以下 v1 范围内的补充已并入上面的契约与各里程碑任务：
+
+- **功能**：多轮对话历史进入模型与查询改写（M3-4/5/7）；KB 配置变更 `PUT /kbs/{id}/config` 与全库重建索引（M2-10）；管理员重置平台用户密码（M1-6）；平台用户登录日志 `app_login_log`（M1-3/4）；模型引用保护 `llm.model_in_use` 与 embedding 维度探测（M3-1/3）。
+- **技术**：Qdrant payload 索引（M2-6）；队列崩溃回收 XAUTOCLAIM、worker 并发与文档锁、Redis AOF/noeviction（M2-9/12、M4-3）；解析 `spawn_blocking`、zip 炸弹上限、嵌入输入按模型上限截断（M2-3/12）；SSE 15s 心跳（M3-7）；usage 缺失估算兜底与 `max_tokens` 上限（M3-7）；就绪探针 `/api/v1/ready`（M4-2）；CI 流水线（M4-8）；备份恢复 / 迁移 / encrypt_key 说明（M4-5）。
+- **安全**：app JWT 独立密钥 `[app_auth] jwt_secret` + `typ:"app"` 校验（M1-2/4）；Redis `requirepass`、组件端口不对外、nginx 安全头与 TLS 示例（M4-3）；只信任 nginx 注入的 `X-Real-IP`（M4-1/3）；Flutter Markdown 禁 HTML 且链接仅 http/https（M3-11）；依赖审计 `cargo audit`（M4-8）；对象存储不公网暴露（M4-3 文档）。
+
+第二轮复核（同见 [gap-review.md](gap-review.md) §5）新增 v1 修复与补强：**M4-9** 定时任务分布式互斥（Redis 锁，多副本不重复执行 log_retention / db_backup / notify_retry 等）；**M4-1** 输入长度上限（聊天 ≤ 8000 字符、检索测试 / 总结问题 ≤ 2000 字符）与 URL 抓取防 DNS 重绑定（固定校验通过的 IP 连接）；**M4-5** 部署文档补充 NTP 时钟同步与组件间 TLS。v1.1 扩至 92 项（新增组织所有权转让 / 解散、全局文档搜索、会话搜索与导出、长对话压缩、模型健康检查 / 自定义请求头 / 供应商预设、密码策略、平台公告、深链与无障碍、优雅停机、Mock 模型 Provider 等，并补强分享验证码 / iframe 头冲突 / 外部知识源 SSRF / Redis 哨兵样例）；v2 扩至 53 项（知识库克隆 / 模板、多模型对比、prompt caching / batch API、IP 访问控制、上传病毒扫描）。
+
+第三轮复核（[gap-review.md](gap-review.md) §6）：**v1 范围冻结，无新增 v1 任务**；v1.1 96 → **101**（新增成员批量导入 V11-B-06、检索去重与多样性 V11-E-06、文档范围问答 V11-F-14、引用校验与无依据提示 V11-F-15、客户端构建与发布流水线 V11-L-10；补强 API 文档写入 scope、发信限流、ES 跨租户过滤、LaTeX/代码高亮、告警规则、大表分区、孤儿对象清理、NATS 鉴权、镜像扫描等）；v2 53 → **59**（组织部门 / 用户组、第三方知识库迁移导入、文档在线预览、知识库自动路由、会话级临时文件问答、调用外部模型前 PII 脱敏）。
+
+第四轮复核（[gap-review.md](gap-review.md) §7）：v1 核心范围不变（45 个任务），但补上 2 处**用量计量遗漏**——M2-12 记录嵌入（ingestion / 重嵌入）用量、M3-5/M3-7 记录 rerank 用量（`charge_usage` 区分聊天与检索测试），另补 M3-4 回答语言跟随、M4-5 开源治理文件（SECURITY / CONTRIBUTING / issue 与 PR 模板）；v1.1 101 → **102**（新增 V11-I-05 高并发用量计数，Redis 聚合 + 批量落库；补强 CSV 公式转义、Webhook 时间戳防重放、按用途 token 预算）；v2 59 → **60**（新增 V2-C-09 文档相似 / 重复检测）。
+
+## 7. 可选规模组件（v1.1，默认关闭）
+
+业务上需要、但不进 v1 必选栈的三项组件，评估与实现要点见 [scale-infrastructure.md](scale-infrastructure.md)：
+
+- **全文检索后端 Elasticsearch / OpenSearch**（V11-E-05、V11-M-13）：全局文档搜索、会话搜索、命中高亮与混合检索关键词通道的可选后端（`RetrievalConfig.keyword_backend = qdrant_sparse | es`，默认 Qdrant sparse + MySQL 回退）；优先复用 `bee_search` 的 `elasticsearch` / `opensearch` 驱动。
+- **分析型存储 ClickHouse**（V11-I-04、V11-M-13）：`usage_events` / `qa_events` 明细与多维聚合（看板 / 计费 / 成本中心），`[analytics]` 启用，compose profile `analytics`；配额检查仍读 MySQL `usage_daily`。
+- **事件总线 NATS JetStream**（V11-M-12、V11-M-13）：`crates/ai_bus` 的 `EventBus` 抽象，默认 `RedisStreamsBus`，规模 profile 用 `NatsBus`（扇出 / 回放 / DLQ）；消费者：search-sync、analytics-sink、notify、webhook、email。

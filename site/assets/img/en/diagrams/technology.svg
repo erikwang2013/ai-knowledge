@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 720" width="980" height="720" role="img" aria-label="ai-knowledge technology stack">
+  <title>ai-knowledge — Technology stack</title>
+  <desc>Six stack areas: backend &amp; framework, data &amp; retrieval, AI &amp; model gateway, reused crates, client &amp; admin console, deployment &amp; engineering</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .card { fill: #ffffff; stroke: #e5e7eb; stroke-width: 1.2; }
+    .head { fill: #f7f8fa; }
+    .divider { stroke: #e5e7eb; stroke-width: 1; }
+    .dot { fill: #cbd5e1; }
+    .t-title { font: 700 16px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #0f172a; }
+    .t-sub { font: 10.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-head { font: 600 12.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #111827; }
+    .t-tag { font: 600 9.5px "JetBrains Mono", "Noto Sans Mono", "Cascadia Code", "Roboto Mono", "DejaVu Sans Mono", ui-monospace, monospace; fill: #0ea5e9; }
+    .t-li { font: 10.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #374151; }
+    .t-foot { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #9ca3af; }
+
+    .t-desc { font-size: 9px; }
+    .t-li, .t-li11, .t-li2 { font-size: 9.6px; }
+    .t-line { font-size: 9.2px; }
+    .t-chip { font-size: 9.6px; }
+    .t-msg { font-size: 9.2px; }
+    .t-note, .t-box { font-size: 9.2px; }
+    .t-small { font-size: 9.2px; }
+    .t-sub { font-size: 9.6px; }
+    .t-edge { font-size: 8.6px; }
+  </style>
+
+  <rect class="bg" x="0" y="0" width="980" height="720"/>
+  <text class="t-title" x="24" y="32">ai-knowledge · Technology stack</text>
+  <text class="t-sub" x="24" y="52">Rust backend (bee-rust) + React admin + Flutter client; reuse erikwang2013 crates from crates.io first</text>
+
+  <!-- 卡 1 -->
+  <rect class="card" x="24" y="72" width="296" height="290" rx="8"/>
+  <rect class="head" x="25" y="73" width="294" height="40" rx="7"/>
+  <text class="t-tag" x="40" y="98">BACKEND</text>
+  <text class="t-head" x="112" y="98">Backend &amp; framework</text>
+  <line class="divider" x1="25" y1="113" x2="319" y2="113"/>
+  <circle class="dot" cx="44" cy="136" r="2.2"/><text class="t-li" x="54" y="140">Rust 2024 edition · tokio async runtime</text>
+  <circle class="dot" cx="44" cy="161" r="2.2"/><text class="t-li" x="54" y="165">bee_rust 1.6.2 (axum 0.8 routing)</text>
+  <circle class="dot" cx="44" cy="186" r="2.2"/><text class="t-li" x="54" y="190">bee_orm: MySQL pool / QuerySet / migrations</text>
+  <circle class="dot" cx="44" cy="211" r="2.2"/><text class="t-li" x="54" y="215">bee_config: INI config (env overrides)</text>
+  <circle class="dot" cx="44" cy="236" r="2.2"/><text class="t-li" x="54" y="240">bee_logs: tracing logs</text>
+  <circle class="dot" cx="44" cy="261" r="2.2"/><text class="t-li" x="54" y="265">bee_cache / bee_kv: Redis cache &amp; KV</text>
+  <circle class="dot" cx="44" cy="286" r="2.2"/><text class="t-li" x="54" y="290">jwt-rust: user JWT issue / verify</text>
+  <circle class="dot" cx="44" cy="311" r="2.2"/><text class="t-li" x="54" y="315">encryptable-rust: encrypted columns (API keys)</text>
+  <circle class="dot" cx="44" cy="336" r="2.2"/><text class="t-li" x="54" y="340">apidoc-rust: API docs</text>
+
+  <!-- 卡 2 -->
+  <rect class="card" x="342" y="72" width="296" height="290" rx="8"/>
+  <rect class="head" x="343" y="73" width="294" height="40" rx="7"/>
+  <text class="t-tag" x="358" y="98">DATA</text>
+  <text class="t-head" x="410" y="98">Data &amp; retrieval</text>
+  <line class="divider" x1="343" y1="113" x2="637" y2="113"/>
+  <circle class="dot" cx="362" cy="136" r="2.2"/><text class="t-li" x="372" y="140">MySQL 8.4: business data, chunk truth</text>
+  <circle class="dot" cx="362" cy="161" r="2.2"/><text class="t-li" x="372" y="165">Redis 7: cache · Streams queue · throttling</text>
+  <circle class="dot" cx="362" cy="186" r="2.2"/><text class="t-li" x="372" y="190">Qdrant: one collection per embedding model</text>
+  <circle class="dot" cx="362" cy="211" r="2.2"/><text class="t-li" x="372" y="215">dense vectors + sparse BM25 → RRF fusion</text>
+  <circle class="dot" cx="362" cy="236" r="2.2"/><text class="t-li" x="372" y="240">rerank model (optional) → top-k / token budget</text>
+  <circle class="dot" cx="362" cy="261" r="2.2"/><text class="t-li" x="372" y="265">Object storage: local volume / oss / cloud S3</text>
+  <circle class="dot" cx="362" cy="286" r="2.2"/><text class="t-li" x="372" y="290">Parse cache parse_cache (content MD5)</text>
+  <circle class="dot" cx="362" cy="311" r="2.2"/><text class="t-li" x="372" y="315">payload: org / kb / doc / chunk / enabled</text>
+  <circle class="dot" cx="362" cy="336" r="2.2"/><text class="t-li" x="372" y="340">Queue: Redis Streams group + retry</text>
+
+  <!-- 卡 3 -->
+  <rect class="card" x="660" y="72" width="296" height="290" rx="8"/>
+  <rect class="head" x="661" y="73" width="294" height="40" rx="7"/>
+  <text class="t-tag" x="676" y="98">AI / RAG</text>
+  <text class="t-head" x="740" y="98">AI &amp; model gateway</text>
+  <line class="divider" x1="661" y1="113" x2="955" y2="113"/>
+  <circle class="dot" cx="680" cy="136" r="2.2"/><text class="t-li" x="690" y="140">ai_llm: unified provider gateway</text>
+  <circle class="dot" cx="680" cy="161" r="2.2"/><text class="t-li" x="690" y="165">OpenAI-compatible API (mainstream models + Ollama)</text>
+  <circle class="dot" cx="680" cy="186" r="2.2"/><text class="t-li" x="690" y="190">Dedicated Anthropic adapter</text>
+  <circle class="dot" cx="680" cy="211" r="2.2"/><text class="t-li" x="690" y="215">chat streaming (SSE passthrough / relay)</text>
+  <circle class="dot" cx="680" cy="236" r="2.2"/><text class="t-li" x="690" y="240">batched embedding + content-hash cache</text>
+  <circle class="dot" cx="680" cy="261" r="2.2"/><text class="t-li" x="690" y="265">rerank (optional, org-level toggle)</text>
+  <circle class="dot" cx="680" cy="286" r="2.2"/><text class="t-li" x="690" y="290">Concurrency semaphore + Redis token-bucket throttle</text>
+  <circle class="dot" cx="680" cy="311" r="2.2"/><text class="t-li" x="690" y="315">timeout / backoff retry / cancel / usage metering</text>
+  <circle class="dot" cx="680" cy="336" r="2.2"/><text class="t-li" x="690" y="340">pure-Rust parsers · chunking (final choice at build time)</text>
+
+  <!-- 卡 4 -->
+  <rect class="card" x="24" y="376" width="296" height="290" rx="8"/>
+  <rect class="head" x="25" y="377" width="294" height="40" rx="7"/>
+  <text class="t-tag" x="40" y="402">CRATES</text>
+  <text class="t-head" x="112" y="402">Preferred crates to reuse</text>
+  <line class="divider" x1="25" y1="417" x2="319" y2="417"/>
+  <circle class="dot" cx="44" cy="440" r="2.2"/><text class="t-li" x="54" y="444">snowflake-id-rust → new table PKs (i64 snowflake)</text>
+  <circle class="dot" cx="44" cy="465" r="2.2"/><text class="t-li" x="54" y="469">hashids-rust → public short IDs (hid.rs)</text>
+  <circle class="dot" cx="44" cy="490" r="2.2"/><text class="t-li" x="54" y="494">aetherupload-rust → chunked document upload</text>
+  <circle class="dot" cx="44" cy="515" r="2.2"/><text class="t-li" x="54" y="519">poster-rust → image captcha (click / rotate / slider)</text>
+  <circle class="dot" cx="44" cy="540" r="2.2"/><text class="t-li" x="54" y="544">security-rust → request scanning / Throttle</text>
+  <circle class="dot" cx="44" cy="565" r="2.2"/><text class="t-li" x="54" y="569">jwt-rust → JWT (token_version revocation)</text>
+  <circle class="dot" cx="44" cy="590" r="2.2"/><text class="t-li" x="54" y="594">encryption-rust / encryptable-rust → encrypted columns</text>
+  <circle class="dot" cx="44" cy="615" r="2.2"/><text class="t-li" x="54" y="619">apidoc-rust → API docs</text>
+  <circle class="dot" cx="44" cy="640" r="2.2"/><text class="t-li" x="54" y="644">(crates.io version deps, not path deps)</text>
+
+  <!-- 卡 5 -->
+  <rect class="card" x="342" y="376" width="296" height="290" rx="8"/>
+  <rect class="head" x="343" y="377" width="294" height="40" rx="7"/>
+  <text class="t-tag" x="358" y="402">CLIENT</text>
+  <text class="t-head" x="418" y="402">Client &amp; admin console</text>
+  <line class="divider" x1="343" y1="417" x2="637" y2="417"/>
+  <circle class="dot" cx="362" cy="440" r="2.2"/><text class="t-li" x="372" y="444">Flutter 3.x: Android / iOS first</text>
+  <circle class="dot" cx="362" cy="465" r="2.2"/><text class="t-li" x="372" y="469">Riverpod · go_router · dio</text>
+  <circle class="dot" cx="362" cy="490" r="2.2"/><text class="t-li" x="372" y="494">flutter_secure_storage: token storage</text>
+  <circle class="dot" cx="362" cy="515" r="2.2"/><text class="t-li" x="372" y="519">flutter_markdown: safe answer rendering</text>
+  <circle class="dot" cx="362" cy="540" r="2.2"/><text class="t-li" x="372" y="544">Dart aetherupload 2.0 chunked-upload client</text>
+  <circle class="dot" cx="362" cy="565" r="2.2"/><text class="t-li" x="372" y="569">React 19 + TypeScript + Ant Design 6</text>
+  <circle class="dot" cx="362" cy="590" r="2.2"/><text class="t-li" x="372" y="594">Vite 8 build (bee-rust-admin frontend)</text>
+  <circle class="dot" cx="362" cy="615" r="2.2"/><text class="t-li" x="372" y="619">SSE: delta / citation / done events</text>
+  <circle class="dot" cx="362" cy="640" r="2.2"/><text class="t-li" x="372" y="644">Bilingual zh/en UI (inherited from admin)</text>
+
+  <!-- 卡 6 -->
+  <rect class="card" x="660" y="376" width="296" height="290" rx="8"/>
+  <rect class="head" x="661" y="377" width="294" height="40" rx="7"/>
+  <text class="t-tag" x="676" y="402">OPS</text>
+  <text class="t-head" x="722" y="402">Deployment &amp; engineering</text>
+  <line class="divider" x1="661" y1="417" x2="955" y2="417"/>
+  <circle class="dot" cx="680" cy="440" r="2.2"/><text class="t-li" x="690" y="444">Docker multi-stage image (server + worker)</text>
+  <circle class="dot" cx="680" cy="465" r="2.2"/><text class="t-li" x="690" y="469">Single-host compose: MySQL/Redis/Qdrant/nginx</text>
+  <circle class="dot" cx="680" cy="490" r="2.2"/><text class="t-li" x="690" y="494">Distributed: server / worker replicas + LB</text>
+  <circle class="dot" cx="680" cy="515" r="2.2"/><text class="t-li" x="690" y="519">nginx: static site, /api proxy, SSE tuning</text>
+  <circle class="dot" cx="680" cy="540" r="2.2"/><text class="t-li" x="690" y="544">Snowflake worker id: unique per replica</text>
+  <circle class="dot" cx="680" cy="565" r="2.2"/><text class="t-li" x="690" y="569">INI config + env overrides</text>
+  <circle class="dot" cx="680" cy="590" r="2.2"/><text class="t-li" x="690" y="594">Unified envelope {code, msg, data} + error code err</text>
+  <circle class="dot" cx="680" cy="615" r="2.2"/><text class="t-li" x="690" y="619">Apache-2.0 license</text>
+  <circle class="dot" cx="680" cy="640" r="2.2"/><text class="t-li" x="690" y="644">Cross-tenant negative tests / load-test baseline (M4)</text>
+
+  <text class="t-foot" x="24" y="702">ai-knowledge · Technology stack · 2026-12-21</text>
+</svg>

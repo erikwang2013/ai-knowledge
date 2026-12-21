@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ai-knowledge — Open-source AI knowledge base · Upload knowledge, ask AI</title>
+<meta name="description" content="ai-knowledge is an open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval lets AI answer with citations and summarize documents. Rust + Flutter + React, Docker single-host and distributed deployment.">
+<meta name="keywords" content="AI knowledge base, open-source knowledge base, RAG, Dify, FastGPT, RAGFlow, Rust, bee_rust, Flutter, Qdrant, hybrid retrieval, document Q&amp;A, document summary">
+<meta name="author" content="erik">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#fff9ec">
+<link rel="canonical" href="https://ai-knowledge.erik.xyz/en/">
+<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/">
+<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/">
+<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ai-knowledge">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:title" content="ai-knowledge — Open-source AI knowledge base · Upload knowledge, ask AI">
+<meta property="og:description" content="ai-knowledge is an open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval lets AI answer with citations and summarize documents. Rust + Flutter + React, Docker single-host and distributed deployment.">
+<meta property="og:url" content="https://ai-knowledge.erik.xyz/en/">
+<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="ai-knowledge preview">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ai-knowledge — Open-source AI knowledge base · Upload knowledge, ask AI">
+<meta name="twitter:description" content="ai-knowledge is an open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval lets AI answer with citations and summarize documents. Rust + Flutter + React, Docker single-host and distributed deployment.">
+<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ai-knowledge",
+  "alternateName": "ai-knowledge open-source AI knowledge base",
+  "url": "https://ai-knowledge.erik.xyz/en/",
+  "description": "Open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval lets AI answer with citations and summarize documents. Rust + Flutter + React, Docker single-host and distributed deployment.",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Linux",
+  "softwareVersion": "1.0.0",
+  "inLanguage": "en",
+  "license": "https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE",
+  "codeRepository": "https://github.com/erikwang2013/ai-knowledge",
+  "image": "https://ai-knowledge.erik.xyz/assets/img/en/og.png",
+  "author": {
+    "@type": "Person",
+    "name": "erik",
+    "url": "https://erik.xyz"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "CNY"
+  }
+}
+</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<link rel="stylesheet" href="../assets/css/search.css">
+</head>
+<body data-base="../">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="ai-knowledge home">
+      <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="38" height="38">
+      <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open navigation"><span></span></button>
+    <nav class="nav" id="site-nav" aria-label="Main navigation">
+      <a href="../index.html">Home</a>
+      <a href="../intro.html">Overview</a>
+      <a href="../features.html">Features</a>
+      <a href="../releases.html">Releases</a>
+      <a href="../install.html">Install</a>
+      <a href="../usage.html">Usage</a>
+      <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">Search</button>
+      <a class="nav-lang" href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+      <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="nav-ext" href="https://erik.xyz" target="_blank" rel="noopener">Erik (艾瑞可) ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <canvas id="hive-canvas" aria-hidden="true"></canvas>
+    <div class="container">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">Rust · RAG · Self-hosted</p>
+          <h1>Upload docs,<br><em>ask and cite.</em></h1>
+          <p class="lead">Open-source AI knowledge base: submit PDFs, Word files, web pages, Q&amp;A pairs and notes; the platform parses, chunks and embeds them, then hybrid retrieval lets AI answer with citations and summarize.</p>
+          <div class="btn-row">
+            <a class="btn" href="install.html">Get started <span aria-hidden="true">→</span></a>
+            <a class="btn btn--ghost" href="intro.html">Why ai-knowledge</a>
+          </div>
+          <ul class="badges">
+            <li class="badge badge--honey">Apache-2.0</li>
+            <li class="badge">Rust 2024 · bee_rust</li>
+            <li class="badge">Flutter 3.x</li>
+            <li class="badge badge--cyan">Docker-ready</li>
+          </ul>
+          <p class="hero-note">One docker compose command, then scale out with the same images.</p>
+        </div>
+        <div class="pet-stage">
+          <div class="pet-stage__platform" aria-hidden="true"></div>
+          <div class="pet-stage__pet">
+            <img src="../assets/img/en/pet/zhi-onduty.svg" alt="Zhi, the ai-knowledge project pet, on duty" width="512" height="512">
+          </div>
+          <span class="pet-chip pet-chip--1" aria-hidden="true">RAG</span>
+          <span class="pet-chip pet-chip--2" aria-hidden="true">SSE</span>
+          <span class="pet-chip pet-chip--3" aria-hidden="true">RRF</span>
+          <button class="pet-stage__hint" type="button" data-pet-next>Change expression ↻</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><b>207</b><span>planned tasks</span></div>
+        <div class="stat"><b>14</b><span>modules</span></div>
+        <div class="stat"><b>8</b><span>file formats</span></div>
+        <div class="stat"><b>12</b><span>Zhi expressions</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="intro">
+    <div class="container intro-grid">
+      <div class="intro-copy reveal">
+        <p class="eyebrow">Overview</p>
+        <h2>Turn scattered documents into knowledge you can ask</h2>
+        <p>It solves a practical problem: <strong>knowledge is scattered across PDFs, Word files, web pages and chat logs — slow to find, slower to answer</strong>. ai-knowledge parses, chunks and embeds all of it into a knowledge base you can question.</p>
+        <p>Features and implementation borrow the best from Dify, FastGPT and RAGFlow: FastGPT-style hybrid retrieval and hit testing, RAGFlow-style parsing and chunking, Dify-style knowledge operations. The backend is Rust (<a href="https://github.com/erikwang2013/bee-rust" target="_blank" rel="noopener">bee-rust</a> framework), the admin console extends <a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin</a>, and the client is Flutter.</p>
+        <p>Answers are traceable: retrieved text is untrusted data, and <strong>the prompt only asks the model to answer from the given material and cite [1][2]</strong>. When nothing matches, it says “not found” instead of making things up.</p>
+        <p><a href="intro.html">Read the overview</a> · <a href="features.html">See feature iterations</a> · <a href="install.html">Installation guide</a></p>
+      </div>
+      <ul class="fact-list">
+        <li class="fact reveal"><span class="fact__icon">01</span><div><h3>Ready for individuals</h3><p>Sign up and get a personal org and knowledge base; upload and ask from the Flutter app.</p></div></li>
+        <li class="fact reveal"><span class="fact__icon">02</span><div><h3>Multi-tenant for teams</h3><p>Create an enterprise org, invite members with codes and manage owner / admin / member roles; org isolation covers every knowledge query.</p></div></li>
+        <li class="fact reveal"><span class="fact__icon">03</span><div><h3>Answers with citations</h3><p>Dense vectors + BM25 sparse retrieval, RRF fusion and optional rerank; answers cite [1][2] and link back to the source text.</p></div></li>
+        <li class="fact reveal"><span class="fact__icon">04</span><div><h3>Open source, self-hosted</h3><p>One <code>docker compose</code> starts the full single-host stack; the same images scale out to distributed replicas; Apache-2.0.</p></div></li>
+      </ul>
+    </div>
+    <div class="container" style="margin-top:40px">
+      <div class="tech-strip" aria-label="Technology stack">
+        <span>Rust 2024</span><span>bee_rust 1.6.2</span><span>axum 0.8</span><span>bee_orm</span><span>MySQL 8.4</span><span>Redis 7</span><span>Qdrant</span><span>Flutter 3.x</span><span>React 19</span><span>Ant Design 6</span><span>OpenAI-compatible</span><span>Anthropic</span><span>Ollama</span><span>Docker</span><span>oss (S3)</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--paper" id="features">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">Core capabilities (v1)</p>
+        <h2>Submit, parse, retrieve, chat and summarize in one pipeline</h2>
+        <p class="lead">v1 has exactly four acceptance checks: Docker deployable, sign up / sign in, submit knowledge, and get answers from AI. These modules back them.</p>
+      </div>
+      <div class="features">
+        <article class="feature reveal"><span class="feature__num">01 / ACCOUNT</span><h3>Accounts &amp; organizations</h3><p>Username + password + image captcha; a personal org is created on signup, enterprise orgs use invite codes and roles; 7-day JWT with token_version revocation.</p><div class="chips"><code>poster-rust</code><code>jwt-rust</code><code>org_member</code></div></article>
+        <article class="feature reveal"><span class="feature__num">02 / INGEST</span><h3>Knowledge submission</h3><p>Chunked file upload (resume, MD5 instant upload, magic bytes), web URLs, Q&amp;A pairs and notes; org-wide parse dedupe and duplicate rejection inside a KB.</p><div class="chips"><code>aetherupload-rust</code><code>parse_cache</code><code>kb_document</code></div></article>
+        <article class="feature reveal"><span class="feature__num">03 / PARSE</span><h3>Parsing &amp; chunking</h3><p>Pure-Rust parsers; structure-aware / QA / table chunking; preview, toggle, edit, add or delete chunks with single-chunk re-embedding; retry and index rebuild.</p><div class="chips"><code>PDF/DOCX/XLSX/PPTX</code><code>chunk_config</code><code>kb_chunk</code></div></article>
+        <article class="feature reveal"><span class="feature__num">04 / RETRIEVE</span><h3>Hybrid retrieval</h3><p>Dense vectors + BM25 sparse → RRF → optional rerank; multi-KB queries grouped by embedding model; query-rewrite toggle; retrieval test for tuning.</p><div class="chips"><code>Qdrant</code><code>RRF</code><code>rerank</code></div></article>
+        <article class="feature reveal"><span class="feature__num">05 / CHAT</span><h3>Q&amp;A and summaries</h3><p>SSE streaming answers, stop generation, chat history, [1][2] citations with source viewer; document summaries (map-reduce for large docs) and topic summaries; an explicit “not found” fallback.</p><div class="chips"><code>SSE</code><code>citations</code><code>summary_task</code></div></article>
+        <article class="feature reveal"><span class="feature__num">06 / MODEL</span><h3>Model gateway</h3><p>Provider / model split (chat / embedding / rerank); OpenAI-compatible, Anthropic and Ollama; API keys encrypted at rest; org default models.</p><div class="chips"><code>ai_llm</code><code>encryptable-rust</code><code>Ollama</code></div></article>
+        <article class="feature reveal"><span class="feature__num">07 / OPS</span><h3>Usage &amp; quotas</h3><p>Per-call token usage and org monthly quotas; platform admins manage tenants, users, knowledge bases, job queues, usage and dashboards.</p><div class="chips"><code>usage_daily</code><code>quota</code><code>bee-rust-admin</code></div></article>
+        <article class="feature reveal"><span class="feature__num">08 / CLIENT</span><h3>Flutter client</h3><p>Android / iOS; sign in, knowledge bases, chunked upload, chat, summaries and me; tokens in flutter_secure_storage, answers rendered safely with flutter_markdown.</p><div class="chips"><code>Riverpod</code><code>dio</code><code>flutter_markdown</code></div></article>
+        <article class="feature reveal"><span class="feature__num">09 / DEPLOY</span><h3>Deployment &amp; scale</h3><p>One-shot single-host docker compose; distributed replicas (stateless server, workers share a consumer group); local volume by default, self-developed oss (S3-compatible) when distributed.</p><div class="chips"><code>Docker</code><code>nginx</code><code>oss (S3)</code></div></article>
+      </div>
+      <div class="btn-row" style="margin-top:24px"><a class="btn btn--ghost" href="features.html">See the full feature map and iterations →</a></div>
+    </div>
+  </section>
+
+  <section class="section" id="architecture">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">Architecture</p>
+        <h2>Two binaries, one request path end to end</h2>
+        <p class="lead">Flutter / React → nginx → Rust services (server + worker binaries) → MySQL / Redis / Qdrant / object storage → external model services. Stateless server replicas, workers consuming Redis Streams asynchronously.</p>
+      </div>
+      <div class="tabs reveal" role="tablist" aria-label="Diagram tabs">
+        <button class="tab" type="button" role="tab" id="tab-arch" aria-selected="true" aria-controls="diagram-arch" data-diagram="diagram-arch">Architecture</button>
+        <button class="tab" type="button" role="tab" id="tab-tech" aria-selected="false" aria-controls="diagram-tech" data-diagram="diagram-tech" tabindex="-1">Technical architecture</button>
+        <button class="tab" type="button" role="tab" id="tab-chat" aria-selected="false" aria-controls="diagram-chat" data-diagram="diagram-chat" tabindex="-1">Chat SSE</button>
+        <button class="tab" type="button" role="tab" id="tab-test" aria-selected="false" aria-controls="diagram-test" data-diagram="diagram-test" tabindex="-1">Retrieval test</button>
+      </div>
+      <div class="diagram-panel is-active reveal" id="diagram-arch" role="tabpanel" aria-labelledby="tab-arch">
+        <div class="diagram-frame"><img src="../assets/img/en/diagrams/architecture.svg" alt="ai-knowledge architecture: clients, ingress, application services, data layer and external model services" width="980" height="700"></div>
+        <p class="diagram-caption">Clients (Flutter / React admin) → ingress (nginx / LB, SSE passthrough) → services (server bee_admin, ai_worker) → data layer (MySQL, Redis, Qdrant, object storage) and external model services.</p>
+      </div>
+      <div class="diagram-panel" id="diagram-tech" role="tabpanel" aria-labelledby="tab-tech">
+        <div class="diagram-frame"><img src="../assets/img/en/diagrams/technical-architecture.svg" alt="ai-knowledge technical architecture: clients, nginx, Rust services, domain crates, data layer and external services" width="980" height="720" loading="lazy"></div>
+        <p class="diagram-caption">Rust modular monolith: server + worker share one image; three pure-Rust domain crates ai_core / ai_llm / ai_index; MySQL is the source of truth for chunks, Qdrant stores dense + sparse vectors.</p>
+      </div>
+      <div class="diagram-panel" id="diagram-chat" role="tabpanel" aria-labelledby="tab-chat">
+        <div class="diagram-frame"><img src="../assets/img/en/diagrams/request-chat.svg" alt="ai-knowledge chat request sequence: quota check, hybrid retrieval, RRF fusion, streaming generation and citations" width="980" height="720" loading="lazy"></div>
+        <p class="diagram-caption">POST …/messages (Accept: text/event-stream): quota / throttle → query rewrite → embedding → Qdrant hybrid retrieval → MySQL text → RRF / rerank → streaming generation → SSE delta / citation / done → persist and usage.</p>
+      </div>
+      <div class="diagram-panel" id="diagram-test" role="tabpanel" aria-labelledby="tab-test">
+        <div class="diagram-frame"><img src="../assets/img/en/diagrams/request-retrieval-test.svg" alt="ai-knowledge retrieval test flow: enter a query, hybrid retrieval, fusion and ranking, no chat model call" width="980" height="600" loading="lazy"></div>
+        <p class="diagram-caption">Retrieval test shares the same retrieval core as real chat: returns top chunks, scores and per-stage timings; read-only, no chat model, no token quota.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--paper" id="timeline">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">Feature iterations</p>
+        <h2>From the planning baseline to v1, v1.1 and v2</h2>
+        <p class="lead">Currently in design and planning: v1 is split into 4 milestones with 45 tasks, v1.1 has 102 tasks and v2 has 60 — 207 planned development tasks in total.</p>
+      </div>
+      <ol class="timeline">
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.0.0</span><span class="tl-date">2026-12-21</span></div><h3>Design &amp; planning baseline</h3><p>Positioning and trade-offs, architecture and data model, 6 project docs and 11 SVG diagrams; 207 development tasks, 4 rounds of feature / tech / security gap review and a traceability matrix; bilingual project site launched.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M1</span><span class="tl-date">Skeleton &amp; accounts · 9 tasks</span></div><h3>Repo, deployment skeleton and accounts</h3><p>Workspace, single-host compose (MySQL / Redis / Qdrant), sign up / sign in (image captcha / JWT / throttling), orgs / members / invite codes, Flutter auth shell.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M2</span><span class="tl-date">Submission &amp; ingestion · 15 tasks</span></div><h3>Get knowledge into the base</h3><p>Chunked upload (resume / instant upload / magic bytes), URL / Q&amp;A / note submission, worker parse → chunk → embed → Qdrant, chunk management and retrieval test.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M3</span><span class="tl-date">Q&amp;A and summaries · 12 tasks</span></div><h3>Let AI answer with citations</h3><p>Hybrid retrieval + RRF + rerank, SSE streaming chat with citations, chat history, document / topic summaries, model management, usage quotas and admin pages.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M4</span><span class="tl-date">Launch polish · 9 tasks</span></div><h3>Ship v1.1.0</h3><p>Security wrap-up and rate limits on every API, single-host + distributed compose (with self-developed oss object storage), apidoc and deploy docs, cross-tenant negative tests and load-test baseline.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.2.0</span><span class="tl-date">First iteration · 102 tasks</span></div><h3>More usable, more open</h3><p>Tag / metadata filters, parent-child chunks, PDF page anchors, suggested questions, feedback, share links / posters, Open API + API keys + OpenAI-compatible endpoint, KB-level grants, org audit, trash, dark mode, k8s manifests, plus optional scale components ES/OpenSearch, ClickHouse and NATS.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v2.0.0</span><span class="tl-date">Roadmap · 60 tasks</span></div><h3>More knowledge, more entry points</h3><p>Third-party connectors and bulk crawl, OCR, multimodal knowledge, GraphRAG / Wiki / RAPTOR, agentic retrieval, web search, MCP, IM channels, SSO / OIDC, document-level ACL, eval sets, web client, workflows / agents.</p></li>
+      </ol>
+      <div class="btn-row" style="margin-top:24px"><a class="btn btn--ghost" href="releases.html">See release notes →</a><a class="btn btn--ghost" href="features.html">See feature iterations →</a></div>
+    </div>
+  </section>
+
+  <section class="section" id="pet">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">Project pet · Zhi</p>
+        <h2>Zhi keeps watch over the knowledge hive</h2>
+        <p class="lead">The hive keeper: guards the key, verifies citations, looks after the knowledge base. Five states follow the platform, twelve expressions follow your clicks.</p>
+      </div>
+      <div class="pet-states">
+        <div class="pet-state reveal"><img src="../assets/img/en/pet/zhi-onduty.svg" alt="Zhi on duty" loading="lazy"><b>On duty</b><code>(⌐■_■)</code><span>Knowledge base ready; chunks and index agree</span></div>
+        <div class="pet-state reveal"><img src="../assets/img/en/pet/zhi-verifying.svg" alt="Zhi verifying" loading="lazy"><b>Verifying</b><code>(・_・)?</code><span>Checking each citation against the source</span></div>
+        <div class="pet-state reveal"><img src="../assets/img/en/pet/zhi-superuser.svg" alt="Zhi superuser" loading="lazy"><b>Superuser</b><code>(＾▽＾)</code><span>Platform admin on a cross-tenant tour</span></div>
+        <div class="pet-state reveal"><img src="../assets/img/en/pet/zhi-dozing.svg" alt="Zhi dozing" loading="lazy"><b>Dozing</b><code>(-_-)zZ</code><span>No questions at night; workers idle too</span></div>
+        <div class="pet-state reveal"><img src="../assets/img/en/pet/zhi-alarmed.svg" alt="Zhi with stinger raised" loading="lazy"><b>Stinger</b><code>(#°益°)</code><span>Prompt injection spotted, blocked at once</span></div>
+      </div>
+      <div class="mood-layout">
+        <div class="mood-stage reveal">
+          <img data-mood-img src="../assets/img/en/pet/expressions/smile.svg" alt="Zhi's Smile expression" width="512" height="512">
+          <p class="mood-name">Current form: <b data-mood-name>Smile</b></p>
+        </div>
+        <div class="reveal">
+          <p>Click a thumbnail to zoom in; click a name below a thumbnail to switch forms. Each SVG ships with its expression, mood effects and motion, and respects <code>prefers-reduced-motion</code>.</p>
+          <div class="expression-grid">
+            <button class="expression" type="button" data-mood="smile" data-mood-name="Smile" aria-pressed="true"><img src="../assets/img/en/pet/expressions/smile.svg" alt="" loading="lazy" width="88" height="88"><b>Smile</b><code>:emoji-smile:</code></button>
+            <button class="expression" type="button" data-mood="joy" data-mood-name="Joy" aria-pressed="false"><img src="../assets/img/en/pet/expressions/joy.svg" alt="" loading="lazy" width="88" height="88"><b>Joy</b><code>:emoji-joy:</code></button>
+            <button class="expression" type="button" data-mood="cry" data-mood-name="Cry" aria-pressed="false"><img src="../assets/img/en/pet/expressions/cry.svg" alt="" loading="lazy" width="88" height="88"><b>Cry</b><code>:emoji-cry:</code></button>
+            <button class="expression" type="button" data-mood="depressed" data-mood-name="Depressed" aria-pressed="false"><img src="../assets/img/en/pet/expressions/depressed.svg" alt="" loading="lazy" width="88" height="88"><b>Depressed</b><code>:emoji-depressed:</code></button>
+            <button class="expression" type="button" data-mood="terrified" data-mood-name="Terrified" aria-pressed="false"><img src="../assets/img/en/pet/expressions/terrified.svg" alt="" loading="lazy" width="88" height="88"><b>Terrified</b><code>:emoji-terrified:</code></button>
+            <button class="expression" type="button" data-mood="angry" data-mood-name="Angry" aria-pressed="false"><img src="../assets/img/en/pet/expressions/angry.svg" alt="" loading="lazy" width="88" height="88"><b>Angry</b><code>:emoji-angry:</code></button>
+            <button class="expression" type="button" data-mood="coquettish" data-mood-name="Coquettish" aria-pressed="false"><img src="../assets/img/en/pet/expressions/coquettish.svg" alt="" loading="lazy" width="88" height="88"><b>Coquettish</b><code>:emoji-coquettish:</code></button>
+            <button class="expression" type="button" data-mood="cute" data-mood-name="Cute" aria-pressed="false"><img src="../assets/img/en/pet/expressions/cute.svg" alt="" loading="lazy" width="88" height="88"><b>Cute</b><code>:emoji-cute:</code></button>
+            <button class="expression" type="button" data-mood="pleasing" data-mood-name="Pleasing" aria-pressed="false"><img src="../assets/img/en/pet/expressions/pleasing.svg" alt="" loading="lazy" width="88" height="88"><b>Pleasing</b><code>:emoji-pleasing:</code></button>
+            <button class="expression" type="button" data-mood="knocking" data-mood-name="Knocking" aria-pressed="false"><img src="../assets/img/en/pet/expressions/knocking.svg" alt="" loading="lazy" width="88" height="88"><b>Knocking</b><code>:emoji-knocking:</code></button>
+            <button class="expression" type="button" data-mood="facepalm" data-mood-name="Facepalm" aria-pressed="false"><img src="../assets/img/en/pet/expressions/facepalm.svg" alt="" loading="lazy" width="88" height="88"><b>Facepalm</b><code>:emoji-facepalm:</code></button>
+            <button class="expression" type="button" data-mood="tongue" data-mood-name="Tongue Out" aria-pressed="false"><img src="../assets/img/en/pet/expressions/tongue.svg" alt="" loading="lazy" width="88" height="88"><b>Tongue Out</b><code>:emoji-tongue:</code></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--paper" id="quickstart">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">Quick start</p>
+        <h2>One command on a single host, or three manual steps</h2>
+        <p class="lead">First start creates tables and seeds automatically; you need MySQL 8.4, Redis 7, Qdrant and a model service (OpenAI-compatible / Anthropic / Ollama).</p>
+      </div>
+      <div class="quick-grid">
+        <div class="quick-card quick-card--steps reveal">
+          <h3>Manual path</h3>
+          <ol class="steps">
+            <li><div><b>Clone the repo</b><br><code>git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git</code></div></li>
+            <li><div><b>Generate config</b><br>Run <code>./compose-up.sh</code> in <code>deploy/</code>: it generates secrets, renders <code>app.conf</code> (mode 600) and starts services from the template.</div></li>
+            <li><div><b>Check readiness and sign in</b><br><code>curl http://127.0.0.1:8080/api/v1/ready</code> — once all three dependencies are green, open the admin console to configure models and tenants.</div></li>
+          </ol>
+          <div class="quick-links"><a class="btn" href="install.html">Full installation guide</a><a class="btn btn--ghost" href="usage.html">User guide</a></div>
+        </div>
+        <div class="quick-card quick-card--term reveal">
+          <h3>Single-host one-shot</h3>
+          <p>The script generates random secrets and <code>.env</code>, renders config, builds images and starts MySQL / Redis / Qdrant / server / worker / nginx.</p>
+          <pre class="terminal"><span class="c"># Single-host deploy (generate secrets → render config → build &amp; start)</span>
+git clone --depth 1   https://github.com/erikwang2013/ai-knowledge.git
+cd ai-knowledge/deploy
+less compose-up.sh &amp;&amp; ./compose-up.sh</pre>
+          <p>Distributed sample: <code>docker compose -f deploy/docker-compose.distributed.yml up -d</code>; object storage switches to self-developed <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a> (S3-compatible).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="support">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">Support the project</p>
+        <h2>Buy Zhi a jar of honey</h2>
+        <p class="lead">If ai-knowledge saved you time, a tip of any size is welcome. Click a QR code to zoom in.</p>
+      </div>
+      <div class="donate-grid">
+        <figure class="donate-card donate-card--wechat reveal">
+          <img src="../assets/img/en/donate/weixinpay.png" alt="WeChat Pay donation QR code" width="386" height="423" loading="lazy">
+          <figcaption><b>WeChat Pay</b><span>Scan to tip, any amount</span></figcaption>
+        </figure>
+        <figure class="donate-card donate-card--alipay reveal">
+          <img src="../assets/img/en/donate/alipay.png" alt="Alipay donation QR code" width="412" height="450" loading="lazy">
+          <figcaption><b>Alipay</b><span>Scan to tip, any amount</span></figcaption>
+        </figure>
+      </div>
+      <p class="donate-note">Tipping is entirely optional and never affects the license or features.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="52" height="52">
+          <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
+        </div>
+        <p>Open-source AI knowledge base: upload and submit knowledge, hybrid retrieval, cited AI answers and summaries. Rust + Flutter + React, Apache-2.0.</p>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <ul class="footer-links">
+          <li><a href="../intro.html">Overview</a></li>
+          <li><a href="../features.html">Features</a></li>
+          <li><a href="../releases.html">Releases</a></li>
+          <li><a href="../index.html#support">Support</a></li>
+          <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Docs</h3>
+        <ul class="footer-links">
+          <li><a href="../install.html">Installation</a></li>
+          <li><a href="../usage.html">User guide</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">Dev plan ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Links</h3>
+        <ul class="footer-links">
+          <li><a href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub repo ↗</a></li>
+          <li><a href="https://erik.xyz" target="_blank" rel="noopener">Erik (艾瑞可) ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">Code: Apache-2.0 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> erik · Code Apache-2.0</span>
+      <div class="footer-info" id="busuanzi"><script async src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script> <span id="busuanzi_container_page_pv"><span data-i18n="post.readA">Views</span> <b id="busuanzi_value_page_pv">0</b> <span data-i18n="post.readB">views 👀</span></span></div>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" id="to-top" type="button" aria-label="Back to top">
+  <img src="../assets/img/en/pet/zhi-onduty.svg" alt="" width="76" height="76">
+</button>
+
+<script src="../assets/js/site.js" defer></script>
+<script type="module" src="../assets/js/three-bg.js"></script>
+</body>
+</html>

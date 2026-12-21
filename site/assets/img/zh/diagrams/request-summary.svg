@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 570" width="980" height="570" role="img" aria-label="ai-knowledge 总结请求周期图">
+  <title>ai-knowledge — 请求周期 · 总结（同步与异步）</title>
+  <desc>发起总结 → 判断上下文预算：能放进上下文同步 SSE 流式返回；大文档 / 多文档走 worker map-reduce，结果落 summary_task，客户端轮询</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .decision { fill: #f7f8fa; stroke: #94a3b8; stroke-width: 1.3; }
+    .head-sync { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.3; }
+    .head-async { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 1.3; }
+    .box-sync { fill: #ffffff; stroke: #3b82f6; stroke-width: 1.3; }
+    .box-async { fill: #ffffff; stroke: #8b5cf6; stroke-width: 1.3; }
+    .card { fill: #f7f8fa; stroke: #e5e7eb; stroke-width: 1.2; }
+    .t-title { font: 700 16px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #0f172a; }
+    .t-sub { font: 10.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-step { font: 600 11.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #111827; }
+    .t-desc { font: 9.6px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #4b5563; }
+    .t-head-s { font: 600 11px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #1d4ed8; }
+    .t-head-a { font: 600 11px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6d28d9; }
+    .t-card { font: 600 11px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #374151; }
+    .t-li { font: 9.6px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-foot { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #9ca3af; }
+    .a { stroke: #94a3b8; stroke-width: 1.5; fill: none; }
+  </style>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="570"/>
+  <text class="t-title" x="24" y="32">ai-knowledge · 请求周期 · 总结（同步与异步）</text>
+  <text class="t-sub" x="24" y="52">单文档总结与小范围多文档同步流式返回；大文档 / 多文档走 worker map-reduce，结果落 summary_task，客户端轮询</text>
+
+  <!-- 决策 -->
+  <rect class="decision" x="24" y="80" width="684" height="48" rx="7"/>
+  <text class="t-step" x="38" y="102">① 发起总结（Flutter）→ 鉴权 / 配额检查 → 判断：估计 token 能否放进上下文预算？</text>
+  <text class="t-desc" x="38" y="119">范围：选文档 / 选知识库；主题总结另行走检索 + 生成（与问答同一链路，同步 SSE）</text>
+
+  <path class="a" d="M189,128 L189,146" marker-end="url(#ar)"/>
+  <path class="a" d="M543,128 L543,146" marker-end="url(#ar)"/>
+
+  <!-- 同步路径 -->
+  <rect class="head-sync" x="24" y="148" width="330" height="30" rx="6"/>
+  <text class="t-head-s" x="189" y="168" text-anchor="middle">同步路径 · 能放进上下文预算</text>
+
+  <rect class="box-sync" x="24" y="188" width="330" height="66" rx="7"/>
+  <text class="t-step" x="38" y="210">② 单次生成（SSE 流式）</text>
+  <text class="t-desc" x="38" y="228">与问答同一模型网关，流式返回总结 + 引用</text>
+  <text class="t-desc" x="38" y="244">范围：单文档 / 多文档（总量 ≤ 上下文预算）</text>
+  <path class="a" d="M189,254 L189,266" marker-end="url(#ar)"/>
+
+  <rect class="box-sync" x="24" y="268" width="330" height="66" rx="7"/>
+  <text class="t-step" x="38" y="290">③ 写 summary_task 记录</text>
+  <text class="t-desc" x="38" y="308">status=done · result_content · citations</text>
+  <text class="t-desc" x="38" y="324">「总结记录」里可回看</text>
+  <path class="a" d="M189,334 L189,346" marker-end="url(#ar)"/>
+
+  <rect class="box-sync" x="24" y="348" width="330" height="66" rx="7"/>
+  <text class="t-step" x="38" y="370">④ SSE done，完成</text>
+  <text class="t-desc" x="38" y="388">Flutter 即时展示结果；无需轮询</text>
+  <text class="t-desc" x="38" y="404">失败：SSE error 事件，不标记完成</text>
+
+  <!-- 异步路径 -->
+  <rect class="head-async" x="378" y="148" width="330" height="30" rx="6"/>
+  <text class="t-head-a" x="543" y="168" text-anchor="middle">异步路径 · 大文档 / 多文档（map-reduce）</text>
+
+  <rect class="box-async" x="378" y="188" width="330" height="56" rx="7"/>
+  <text class="t-step" x="392" y="208">② 写 summary_task(pending) + 入队</text>
+  <text class="t-desc" x="392" y="226">Redis Streams；返回 task_id（API 立即返回）</text>
+  <path class="a" d="M543,244 L543,254" marker-end="url(#ar)"/>
+
+  <rect class="box-async" x="378" y="256" width="330" height="56" rx="7"/>
+  <text class="t-step" x="392" y="276">③ Flutter 轮询 GET /app/summaries/{id}</text>
+  <text class="t-desc" x="392" y="294">取状态 / 进度 / 结果；断线重新取即可</text>
+  <path class="a" d="M543,312 L543,322" marker-end="url(#ar)"/>
+
+  <rect class="box-async" x="378" y="324" width="330" height="56" rx="7"/>
+  <text class="t-step" x="392" y="344">④ ai_worker：map 阶段</text>
+  <text class="t-desc" x="392" y="362">按分块并发总结（并发上限 + 逐次记 token 用量）</text>
+  <path class="a" d="M543,380 L543,390" marker-end="url(#ar)"/>
+
+  <rect class="box-async" x="378" y="392" width="330" height="56" rx="7"/>
+  <text class="t-step" x="392" y="412">⑤ reduce 阶段 + 写结果</text>
+  <text class="t-desc" x="392" y="430">汇总为最终总结 + citations → done · progress=100</text>
+  <path class="a" d="M543,448 L543,458" marker-end="url(#ar)"/>
+
+  <rect class="box-async" x="378" y="460" width="330" height="56" rx="7"/>
+  <text class="t-step" x="392" y="480">⑥ 轮询到 done → 展示结果</text>
+  <text class="t-desc" x="392" y="498">「总结记录」可回看；failed → error 可重试</text>
+
+  <!-- 右侧规则 -->
+  <rect class="card" x="724" y="148" width="232" height="368" rx="7"/>
+  <text class="t-card" x="738" y="168">规则</text>
+  <text class="t-li" x="738" y="190">主题总结：检索 + 生成</text>
+  <text class="t-li" x="738" y="210">（与问答同链路，同步 SSE）</text>
+  <text class="t-li" x="738" y="230">两条路径都写 summary_task</text>
+  <text class="t-li" x="738" y="250">异步结果由客户端轮询</text>
+  <text class="t-li" x="738" y="270">不做跨实例推送</text>
+  <text class="t-li" x="738" y="290">progress 0–100 由 worker 更新</text>
+  <text class="t-li" x="738" y="310">失败：status=failed + error</text>
+  <text class="t-li" x="738" y="330">可重试；不重复记完成</text>
+  <text class="t-li" x="738" y="350">map 每块调用都记 token 用量</text>
+  <text class="t-li" x="738" y="370">断线重连只需重新轮询任务</text>
+  <text class="t-li" x="738" y="390">任务幂等键 = summary_task id</text>
+  <text class="t-li" x="738" y="410">结果含 citations，引用照常溯源</text>
+  <text class="t-li" x="738" y="430">取消 / 超时：不标记 done</text>
+  <text class="t-li" x="738" y="450">配额不足：发起时即拒绝</text>
+  <text class="t-li" x="738" y="470">同步路径失败不重试，由用户重发</text>
+  <text class="t-li" x="738" y="490">总结记录支持删除 / 重命名（规划）</text>
+
+  <text class="t-foot" x="24" y="550">ai-knowledge · 业务请求周期 · 总结（同步与异步）</text>
+</svg>

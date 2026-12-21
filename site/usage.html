@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使用说明 · ai-knowledge — 注册登录、提交知识、问答与总结</title>
+<meta name="description" content="ai-knowledge 使用说明：注册登录、创建知识库、四种知识提交方式、解析与分块、检索测试、SSE 流式问答与引用、文档与主题总结、模型配置、组织配额与管理后台。">
+<meta name="keywords" content="ai-knowledge 使用说明, 知识库使用, 上传知识, 混合检索, SSE 问答, 文档总结, 管理后台">
+<meta name="author" content="erik">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#fff9ec">
+<link rel="canonical" href="https://ai-knowledge.erik.xyz/usage.html">
+<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/usage.html">
+<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/usage.html">
+<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/usage.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ai-knowledge">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="使用说明 · ai-knowledge — 注册登录、提交知识、问答与总结">
+<meta property="og:description" content="ai-knowledge 使用说明：注册登录、创建知识库、四种知识提交方式、解析与分块、检索测试、SSE 流式问答与引用、文档与主题总结、模型配置、组织配额与管理后台。">
+<meta property="og:url" content="https://ai-knowledge.erik.xyz/usage.html">
+<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="ai-knowledge 项目预览">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="使用说明 · ai-knowledge — 注册登录、提交知识、问答与总结">
+<meta name="twitter:description" content="ai-knowledge 使用说明：注册登录、创建知识库、四种知识提交方式、解析与分块、检索测试、SSE 流式问答与引用、文档与主题总结、模型配置、组织配额与管理后台。">
+<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/components.css">
+<link rel="stylesheet" href="assets/css/search.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="ai-knowledge 首页">
+      <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="38" height="38">
+      <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="打开导航"><span></span></button>
+    <nav class="nav" id="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="intro.html">项目介绍</a>
+      <a href="features.html">功能迭代</a>
+      <a href="releases.html">版本日志</a>
+      <a href="install.html">安装文档</a>
+      <a href="usage.html">使用说明</a>
+      <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">搜索</button>
+      <a class="nav-lang" href="en/usage.html" hreflang="en" lang="en">EN</a>
+      <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="nav-ext" href="https://erik.xyz" target="_blank" rel="noopener">艾瑞可erik ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="doc-hero">
+  <div class="container">
+    <p class="eyebrow">使用说明</p>
+    <h1>从注册到得到答案</h1>
+    <p class="lead">个人注册即用；企业由 owner 邀请成员加入。终端用户使用 Flutter 客户端，平台运营使用 React 管理后台。</p>
+    <div class="doc-actions">
+      <a class="btn" href="install.html">先看安装文档</a>
+      <a class="btn btn--ghost" href="features.html">看功能迭代</a>
+    </div>
+  </div>
+</section>
+<div class="container"><article class="doc">
+
+<h2 id="roles">角色与入口</h2>
+<table>
+<thead><tr><th>入口</th><th>面向</th><th>能做什么</th></tr></thead>
+<tbody>
+<tr><td><strong>Flutter 客户端</strong>（Android / iOS）</td><td>个人用户、组织成员</td><td>注册登录、知识库、上传、问答、总结、我的</td></tr>
+<tr><td><strong>React 管理后台</strong>（bee-rust-admin）</td><td>平台运营 / 平台管理员</td><td>租户、用户、知识库、模型供应商、任务队列、用量、仪表盘；沿用 RBAC、数据权限与审计</td></tr>
+<tr><td><strong>开放 API</strong>（v1.1）</td><td>外部系统</td><td>API Key + 对外 REST API + OpenAI 兼容端点</td></tr>
+</tbody>
+</table>
+
+<h2 id="auth">1. 注册与登录</h2>
+<ol>
+  <li>打开 Flutter 客户端 → 输入<strong>用户名、密码、图形验证码</strong> → 注册；注册成功自动创建<strong>个人组织</strong>并签发 JWT（有效期 7 天）。</li>
+  <li>校验流程：图形验证码（poster-rust，Redis 存储，TTL 300s）→ 用户名 + 密码（argon2id）→ 失败计数与锁定 → 接口限流（超限 429）。</li>
+  <li>后续请求携带 <code>Authorization: Bearer &lt;token&gt;</code>：服务端校验签名、<code>token_version</code> 与账号状态（缓存）。改密、禁用、登出 → <code>token_version + 1</code>，旧令牌立即失效。</li>
+  <li><strong>企业组织</strong>：登录后创建企业组织（成为 owner）或凭邀请码加入；角色 <code>owner</code> / <code>admin</code> / <code>member</code>；组织隔离贯穿所有知识查询。</li>
+</ol>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/request-auth.svg" alt="ai-knowledge 注册登录与鉴权请求周期时序图" width="980" height="680">
+  <figcaption class="diagram-caption">图形验证码 → 用户名密码 → JWT（token_version）→ 后续请求鉴权；企业组织走邀请码加入。</figcaption>
+</figure>
+
+<h2 id="kb">2. 创建知识库</h2>
+<ul>
+  <li>选择组织 → 新建知识库：名称、描述、<strong>嵌入模型</strong>（决定向量维度，每个嵌入模型在 Qdrant 对应一个 collection）与分块配置（目标 token、重叠、最小 / 最大、策略）。</li>
+  <li><strong>检索参数</strong> = 组织默认（<code>org.default_retrieval_config</code>）+ 单次请求覆盖：<code>top_k</code>、<code>rrf_k</code>、<code>vector_weight</code> / <code>sparse_weight</code>、<code>rerank_enabled</code>、<code>rewrite_enabled</code>、<code>max_context_tokens</code>、<code>no_hit_mode</code>。</li>
+  <li>修改嵌入模型或分块配置会触发<strong>全库重建索引</strong>（所有 ready 文档版本 + 1 入队，换模型时先清理旧 collection 的点）。</li>
+</ul>
+
+<h2 id="submit">3. 提交知识（四种来源）</h2>
+<table>
+<thead><tr><th>来源</th><th>说明</th><th>要点</th></tr></thead>
+<tbody>
+<tr><td><strong>文件</strong></td><td>PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV</td><td>分片上传（aetherupload 2.0：初始化 → 分片追加 → 完成）；断点续传、MD5 秒传、魔数校验</td></tr>
+<tr><td><strong>网页 URL</strong></td><td>抓取网页正文转为 Markdown</td><td>SSRF 防护（只允许公网地址、固定校验通过的 IP 防 DNS 重绑定）</td></tr>
+<tr><td><strong>问答对</strong></td><td>一问一答作为一个 chunk（Q/A）</td><td>适合 FAQ、客服话术</td></tr>
+<tr><td><strong>笔记</strong></td><td>Markdown 文本</td><td>可直接编辑、随时提交</td></tr>
+</tbody>
+</table>
+<ul>
+  <li><strong>去重</strong>：同组织同内容复用解析产物（<code>parse_cache</code>）；同一知识库内重复上传直接拒绝。</li>
+  <li><strong>状态</strong>：<code>pending → parsing → indexing → ready</code>（可检索、可问答）或 <code>failed</code>（带可读原因，可重试）。</li>
+</ul>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/request-ingest.svg" alt="ai-knowledge 知识提交与入库请求周期图：四种来源、server 入队、worker 解析分块嵌入索引" width="980" height="720" loading="lazy">
+  <figcaption class="diagram-caption">提交入口 → server 同步校验与入队（Redis Streams）→ ai_worker 解析 / 分块 / 嵌入 / 写 Qdrant → 文档 ready。</figcaption>
+</figure>
+
+<h2 id="chunks">4. 解析与分块管理</h2>
+<ul>
+  <li>分块策略：<strong>结构感知分块</strong>（标题层级 / 段落，目标 token + 重叠，最小 / 最大阈值）、<strong>QA 分块</strong>、<strong>表格</strong>整表保留（或按行带表头）。</li>
+  <li>扫描件 PDF 不做 OCR（v2 规划），会明确提示「需要 OCR，v1 不支持」。</li>
+  <li>分块可<strong>预览、启用 / 停用、编辑、新增、删除</strong>；文字改动触发<strong>单块重嵌入</strong>；停用的块不参与检索。</li>
+  <li>文档可<strong>重试</strong>或<strong>重建索引</strong>（复用 <code>parse_cache</code> 重切块 + 重嵌入）。</li>
+</ul>
+
+<h2 id="retrieval-test">5. 检索测试</h2>
+<ul>
+  <li>在知识库页输入一条 query，返回 top 片段、分数、来源文档与各阶段耗时（embedding / 检索 / rerank / 取正文）。</li>
+  <li><strong>只读</strong>：不调用对话模型、不计 token 配额、不写 Qdrant / MySQL、不落会话。</li>
+  <li>与正式问答共用同一检索内核（<code>ai_core</code> 混合检索 + RRF），用于调参：top-k、阈值、权重、rerank 开关、查询改写开关。</li>
+  <li>权限：组织管理员只能测本组织 KB；平台管理员可跨租户查看。</li>
+</ul>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/request-retrieval-test.svg" alt="ai-knowledge 检索测试请求周期图" width="980" height="600" loading="lazy">
+  <figcaption class="diagram-caption">输入 query → 鉴权 → 可选改写 / embedding → Qdrant 混合检索 → MySQL 取正文 → RRF / rerank → 返回片段、分数与耗时。</figcaption>
+</figure>
+
+<h2 id="chat">6. 提问（SSE 流式问答）</h2>
+<ol>
+  <li>选择知识库（可多选）→ 输入问题；接口 <code>POST /api/app/chat/sessions/{id}/messages</code>，<code>Accept: text/event-stream</code>。</li>
+  <li>服务端链路：配额 / 限流检查 → 可选查询改写 / 多查询 → embedding → Qdrant 混合检索（filter：<code>org_id</code> / <code>kb_id</code> / <code>enabled</code>）→ 按 <code>chunk_id</code> 从 MySQL 取正文 → RRF 融合 → 可选 rerank → top-k + token 预算 → 组装上下文（引用编号 + 内容隔离）→ 上游模型流式生成。</li>
+  <li>SSE 事件：<code>delta</code>（增量文本）→ <code>citation</code>（引用片段）→ <code>done</code>；可随时<strong>停止生成</strong>（上游取消，不记用量）。</li>
+  <li>回答用 <code>[1][2]</code> 标注引用编号，点引用可<strong>回看原文片段</strong>；会话历史自动保存，可重命名、删除。</li>
+  <li><strong>多知识库联合</strong>：按嵌入模型分组检索，RRF 合并后只 rerank 一次。</li>
+  <li><strong>无命中兜底</strong>：默认回答「知识库中没有找到相关内容」；知识库允许时改用通用模型回答并标注「非知识库内容」。</li>
+</ol>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/request-chat.svg" alt="ai-knowledge 问答请求周期时序图：配额检查、混合检索、流式生成与引用" width="980" height="720" loading="lazy">
+  <figcaption class="diagram-caption">检索增强问答：配额检查 → 查询改写 → 混合检索 → RRF / rerank → 流式生成 → 引用 → 落库与用量。</figcaption>
+</figure>
+
+<h2 id="summary">7. 总结</h2>
+<ul>
+  <li><strong>文档总结</strong>：选文档；<strong>主题总结</strong>：选知识库 + 问题（走检索 + 生成，与问答同一链路，同步 SSE）。</li>
+  <li><strong>同步路径</strong>：估计 token 能放进上下文预算 → 一次性流式返回总结 + 引用，客户端即时展示、无需轮询。</li>
+  <li><strong>异步路径</strong>：大文档 / 多文档 → 写 <code>summary_task(pending)</code> 入队 → worker <strong>map</strong>（按分块并发总结，逐次记 token 用量）→ <strong>reduce</strong>（汇总为最终总结 + citations，progress 0–100）→ 客户端轮询 <code>GET /api/app/summaries/{task_id}</code>，断线重连只需重新轮询。</li>
+  <li>总结记录可回看；失败可重试；取消 / 超时不标记完成。</li>
+</ul>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/request-summary.svg" alt="ai-knowledge 总结请求周期图：同步 SSE 与大文档 map-reduce 异步" width="980" height="570" loading="lazy">
+  <figcaption class="diagram-caption">单文档与小范围多文档同步流式返回；大文档 / 多文档走 worker map-reduce，结果落 summary_task，客户端轮询。</figcaption>
+</figure>
+
+<h2 id="models">8. 模型配置（管理后台）</h2>
+<ul>
+  <li><strong>供应商 / 模型分离</strong>：供应商（OpenAI 兼容 API / Anthropic / Ollama）→ 登记或拉取模型（chat / embedding / rerank）→ 连通性测试 → 启用 / 停用。</li>
+  <li><strong>密钥安全</strong>：供应商 API Key 用 encryptable-rust 加密落库，接口只返回掩码；密钥修改即时生效。</li>
+  <li><strong>组织默认模型</strong>：组织设置里选默认问答模型（<code>default_chat_model</code>）与默认检索参数；平台可对模型全局启用 / 停用。</li>
+  <li><strong>向量维度</strong>：embedding 模型的输出维度决定 Qdrant collection 结构，换嵌入模型会触发该 KB 重建索引。</li>
+</ul>
+
+<h2 id="org">9. 组织、用量与配额</h2>
+<ul>
+  <li><strong>成员与邀请码</strong>：owner / admin 生成邀请码（可设角色与有效期），成员在 Flutter 输入邀请码加入；可调整角色、移除成员。</li>
+  <li><strong>月度配额</strong>：组织每月 token 配额；每次问答、嵌入（入库 / 重嵌入）、rerank 都记录用量并落 <code>usage_daily</code>；超额在发起时即拒绝。</li>
+  <li><strong>用量查看</strong>：Flutter「我的用量」按组织与月份查看；管理后台用量页可按租户 / 用户 / 模型汇总。</li>
+</ul>
+
+<h2 id="admin">10. 管理后台（平台运营）</h2>
+<ul>
+  <li>页面：租户、用户、知识库、文档、分块、任务队列（状态 / 重试）、用量、模型供应商、仪表盘。</li>
+  <li>沿用 bee-rust-admin：RBAC 菜单 + 按钮权限码、部门数据权限、操作审计（POST / PUT / DELETE 自动留痕）；定时任务（备份、日志保留、通知重投等）在多副本下用 Redis 锁互斥。</li>
+  <li>ID 出入 JSON 一律 hashids 短串（非法短串 → 400）；接口统一信封 <code>{code, msg, data}</code>，错误带稳定业务错误码 <code>err</code>（+ <code>args</code>）。</li>
+</ul>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/request-admin.svg" alt="ai-knowledge 管理后台请求周期时序图：security_scan、Auth、权限码与数据权限" width="980" height="710" loading="lazy">
+  <figcaption class="diagram-caption">以「知识库管理列表」GET /api/v1/kbs 为例：security_scan → Auth 提取器 → handler（权限码 + 数据权限）→ bee_orm → MySQL → 统一信封 + 审计。</figcaption>
+</figure>
+
+<h2 id="tips">11. 小贴士</h2>
+<ul>
+  <li>输入长度上限：聊天消息 ≤ 8000 字符；检索测试 / 总结问题 ≤ 2000 字符；聊天与总结接口按用户限流。</li>
+  <li>修改分块或检索参数后，先在「检索测试」看命中，再决定是否重建索引。</li>
+  <li>密钥只写在 <code>app.conf</code>（权限 600）或 <code>deploy/.env</code>，不要入库、不要进 git。</li>
+</ul>
+
+</article></div>
+</main>
+
+<footer class="site-footer" id="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="52" height="52">
+          <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
+        </div>
+        <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
+      </div>
+      <div>
+        <h3>项目</h3>
+        <ul class="footer-links">
+          <li><a href="intro.html">项目介绍</a></li>
+          <li><a href="features.html">功能迭代</a></li>
+          <li><a href="releases.html">版本日志</a></li>
+          <li><a href="index.html#support">打赏支持</a></li>
+          <li><a href="en/index.html" hreflang="en" lang="en">English</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>文档</h3>
+        <ul class="footer-links">
+          <li><a href="install.html">安装文档</a></li>
+          <li><a href="usage.html">使用说明</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">项目文档 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">开发规划 ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>链接</h3>
+        <ul class="footer-links">
+          <li><a href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub 仓库 ↗</a></li>
+          <li><a href="https://erik.xyz" target="_blank" rel="noopener">艾瑞可erik ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">代码许可 Apache-2.0 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> erik · 代码 Apache-2.0</span>
+      <div class="footer-info" id="busuanzi"><script async src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script> <span id="busuanzi_container_page_pv"><span data-i18n="post.readA">阅读</span> <b id="busuanzi_value_page_pv">0</b> <span data-i18n="post.readB">次 👀</span></span></div>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" id="to-top" type="button" aria-label="返回顶部">
+  <img src="assets/img/zh/pet/zhi-onduty.svg" alt="" width="76" height="76">
+</button>
+
+<script src="assets/js/site.js" defer></script>
+<script type="module" src="assets/js/three-bg.js"></script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Releases · ai-knowledge — Design baseline and v1 / v1.1 / v2 plans</title>
+<meta name="description" content="ai-knowledge release notes: v1.0.0 design &amp; planning baseline (2026-12-21), plus planned v1.1.0, v1.2.0 and v2.0.0.">
+<meta name="keywords" content="ai-knowledge releases, changelog, v1.0.0, v1.1.0, v1.2.0, v2.0.0, release plan">
+<meta name="author" content="erik">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#fff9ec">
+<link rel="canonical" href="https://ai-knowledge.erik.xyz/en/releases.html">
+<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/releases.html">
+<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/releases.html">
+<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/releases.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ai-knowledge">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:title" content="Releases · ai-knowledge — Design baseline and v1 / v1.1 / v2 plans">
+<meta property="og:description" content="ai-knowledge release notes: v1.0.0 design &amp; planning baseline (2026-12-21), plus planned v1.1.0, v1.2.0 and v2.0.0.">
+<meta property="og:url" content="https://ai-knowledge.erik.xyz/en/releases.html">
+<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="ai-knowledge preview">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Releases · ai-knowledge — Design baseline and v1 / v1.1 / v2 plans">
+<meta name="twitter:description" content="ai-knowledge release notes: v1.0.0 design &amp; planning baseline (2026-12-21), plus planned v1.1.0, v1.2.0 and v2.0.0.">
+<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<link rel="stylesheet" href="../assets/css/search.css">
+</head>
+<body data-base="../">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="ai-knowledge home">
+      <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="38" height="38">
+      <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open navigation"><span></span></button>
+    <nav class="nav" id="site-nav" aria-label="Main navigation">
+      <a href="../index.html">Home</a>
+      <a href="../intro.html">Overview</a>
+      <a href="../features.html">Features</a>
+      <a href="../releases.html">Releases</a>
+      <a href="../install.html">Install</a>
+      <a href="../usage.html">Usage</a>
+      <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">Search</button>
+      <a class="nav-lang" href="../releases.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+      <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="nav-ext" href="https://erik.xyz" target="_blank" rel="noopener">Erik (艾瑞可) ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="release-hero">
+  <div class="container">
+    <p class="eyebrow">Release notes</p>
+    <h1>Starting from the design baseline</h1>
+    <p class="lead">Currently in design and planning: the platform design, full project docs and 207 development tasks are done. Below are the confirmed versions and plans; they will be replaced with actual release notes as development lands.</p>
+    <div class="release-meta">
+      <span class="badge badge--honey">v1.0.0 · 2026-12-21</span>
+      <span class="badge">Next: v1.1.0 (M1–M4)</span>
+      <span class="badge badge--cyan">Apache-2.0</span>
+    </div>
+  </div>
+</section>
+<div class="container">
+  <div class="release-list">
+
+    <article class="release-item">
+      <div class="release-head"><span class="ver">v1.0.0</span><span class="date">2026-12-21</span><span class="latest">Latest</span></div>
+      <h2 class="rel-title">Design &amp; planning baseline</h2>
+      <p class="rel-summary">Completed the full platform design (data model, API boundaries, settled decisions), 6 project docs and 11 SVG diagrams; split v1 into 4 milestones with 45 tasks, v1.1 with 102 tasks and v2 with 60 tasks (207 in total); ran four rounds of feature / tech / security gap review and built the traceability matrix; launched the bilingual static project site (zoomable architecture diagrams, project pet Zhi, site search and donation QR codes).</p>
+      <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/superpowers/specs/2026-12-21-ai-knowledge-platform-design.md" target="_blank" rel="noopener">Platform design doc ↗</a>
+    </article>
+
+    <article class="release-item">
+      <div class="release-head"><span class="ver">v1.1.0</span><span class="date">Planned</span></div>
+      <h2 class="rel-title">First shippable release</h2>
+      <p class="rel-summary">Four acceptance checks: ① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI. Delivered across M1 skeleton &amp; accounts (9), M2 submission &amp; ingestion (15), M3 Q&amp;A &amp; summaries (12) and M4 launch polish (9). Includes pure-Rust parsing and chunking, dense + BM25 hybrid retrieval with RRF / rerank, SSE streaming chat with citations, document / topic summaries, model provider gateway, usage quotas, admin console and Flutter client; single-host docker compose and distributed replica samples, with self-developed oss (S3-compatible) object storage.</p>
+      <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">Development plan ↗</a>
+    </article>
+
+    <article class="release-item">
+      <div class="release-head"><span class="ver">v1.2.0</span><span class="date">Planned</span></div>
+      <h2 class="rel-title">First iteration</h2>
+      <p class="rel-summary">102 tasks: tag / metadata filters, parent-child chunks and PDF page anchors, suggested questions and custom prompts, feedback and retrieval trace view, share links / public Q&amp;A widget / posters, Open API + API keys + OpenAI-compatible endpoint, knowledge-base-level grants, org audit, email invites and self-service password reset, account deletion and data export, trash, dark mode, k8s manifests; optional scale components Elasticsearch / OpenSearch, ClickHouse and NATS JetStream enabled by condition.</p>
+      <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">Module task list ↗</a>
+    </article>
+
+    <article class="release-item">
+      <div class="release-head"><span class="ver">v2.0.0</span><span class="date">Planned</span></div>
+      <h2 class="rel-title">Roadmap</h2>
+      <p class="rel-summary">60 tasks: third-party connectors and bulk web crawl, optional OCR / layout parsing service, template chunks and image / audio / video knowledge, GraphRAG / Wiki / RAPTOR, agentic retrieval and web search, MCP, IM channels, web client, SSO / OIDC / SAML / SCIM, user MFA, document-level ACL and permission-aware retrieval, eval sets and badcase regression, workflows / agents, more vector stores.</p>
+      <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/scale-infrastructure.md" target="_blank" rel="noopener">Scale components evaluation ↗</a>
+    </article>
+
+  </div>
+</div>
+</main>
+
+<footer class="site-footer" id="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="52" height="52">
+          <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
+        </div>
+        <p>Open-source AI knowledge base: upload and submit knowledge, hybrid retrieval, cited AI answers and summaries. Rust + Flutter + React, Apache-2.0.</p>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <ul class="footer-links">
+          <li><a href="../intro.html">Overview</a></li>
+          <li><a href="../features.html">Features</a></li>
+          <li><a href="../releases.html">Releases</a></li>
+          <li><a href="../index.html#support">Support</a></li>
+          <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Docs</h3>
+        <ul class="footer-links">
+          <li><a href="../install.html">Installation</a></li>
+          <li><a href="../usage.html">User guide</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">Dev plan ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Links</h3>
+        <ul class="footer-links">
+          <li><a href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub repo ↗</a></li>
+          <li><a href="https://erik.xyz" target="_blank" rel="noopener">Erik (艾瑞可) ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">Code: Apache-2.0 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> erik · Code Apache-2.0</span>
+      <div class="footer-info" id="busuanzi"><script async src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script> <span id="busuanzi_container_page_pv"><span data-i18n="post.readA">Views</span> <b id="busuanzi_value_page_pv">0</b> <span data-i18n="post.readB">views 👀</span></span></div>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" id="to-top" type="button" aria-label="Back to top">
+  <img src="../assets/img/en/pet/zhi-onduty.svg" alt="" width="76" height="76">
+</button>
+
+<script src="../assets/js/site.js" defer></script>
+<script type="module" src="../assets/js/three-bg.js"></script>
+</body>
+</html>

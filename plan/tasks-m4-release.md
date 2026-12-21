@@ -1,0 +1,447 @@
+# M4 上线打磨 Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** 安全与限流收口；单机 docker compose 全栈与分布式样例可运行；apidoc 与部署/使用文档齐备；压测基线可复现；发布 v1.0.0。
+
+**Architecture:** 同一 Docker 镜像包含 `bee_admin`、`ai_worker` 两个二进制与 `admin/web` 静态资源，由 nginx 提供站点与 `/api` 反向代理（SSE 关缓冲）。分布式用同镜像多副本：server/worker 各自独立雪花 worker 号（env 覆盖），MySQL/Redis/Qdrant 外置，对象存储切 S3 兼容的**自研 oss**（<https://github.com/erikwang2013/oss>，替代 MinIO）。
+
+**Tech Stack:** Docker 多阶段构建 · docker compose · nginx · apidoc-rust · k6（压测）· 自研 oss（S3 兼容对象存储）· S3 客户端 crate · env 覆盖配置。
+
+**Spec:** `docs/superpowers/specs/2026-12-21-ai-knowledge-platform-design.md`
+
+**继承：** 全局约束与 Review Focus 见 [development-plan.md](development-plan.md)。
+
+---
+
+### Task M4-1: 安全收尾与全接口限流
+
+**Files:**
+- Modify: `admin/src/api/app/{auth.rs,upload.rs,documents.rs,kbs.rs,chunks.rs,chat.rs,summaries.rs}`（接入限流）
+- Modify: `admin/src/redis_ext.rs`（如需要补 `Throttle` 工厂 helper）
+- Modify: `admin/src/audit.rs`（审计请求体脱敏）
+- Create: `admin/tests/platform_security_test.rs`
+
+**Interfaces:**
+- Consumes: `RedisThrottleStore`（M1-4）、`security_scan`（既有中间件）、`ai_llm`/`llm_gate` 的密钥掩码（M3-3）。
+- Produces:
+  - 限流（security-rust `Throttle<RedisThrottleStore>`，超限统一 429 `auth.throttled` + `args:{minutes}`；常量写在 `api/app/mod.rs`）：`GET /api/app/captcha/new` 按 IP 30 次/分钟；`POST /api/app/auth/register` 按 IP 10 次/分钟；`POST /api/app/auth/login` 沿用 `[app_auth] max_fail / lock_minutes`（用户名 + IP 双维，M1-4 已做则只收敛代码位置）；`POST /api/app/kb-upload/preprocess` 与 `/chunk` 按用户 60 次/分钟；`POST /api/app/chat/sessions/{id}/messages` 按用户 30 次/分钟；`POST /api/app/summaries` 按用户 10 次/分钟；`POST /api/app/kbs/{id}/retrieve-test` 按用户 60 次/分钟。
+  - 审计脱敏：审计中间件记录请求体（若现有实现记录）时，对 JSON 中 `api_key`、`password`、`old_password`、`new_password` 键的值替换为 `"***"`；`llm_provider` 的创建/更新审计摘要不得出现明文 key。
+  - 输入长度上限：聊天消息 `content` ≤ 8000 字符、检索测试 query ≤ 2000 字符、总结 `question` ≤ 2000 字符，超限 400 `common.too_long`（在保存消息 / 发起检索与模型调用之前拦截）。
+  - URL 抓取防 DNS 重绑定：只连接**已校验通过的 IP**——用 `reqwest::ClientBuilder::resolve(host, checked_ip)` 固定解析结果（或直连 IP + Host 头），校验后不得再次解析域名；重定向策略仍为 `none()`。
+  - 扫描覆盖确认：`/api/app/*` 路由挂在既有 `security_scan::scan_mw` 层之内（如果 `main.rs` 挂载顺序导致未被扫描，调整到同一 router 内）。
+
+- [ ] **Step 1: 写失败的集成测试 `platform_security_test.rs`**
+
+1. **验证码/注册/登录限流**：在 `app.conf.test` 不改配置的前提下用循环打 `GET /api/app/captcha/new` 31 次（或把限流常量做成 `#[cfg(test)]` 可调/按配置项 `[app_auth] rate_*` 读取并在测试 patch 成 2）→ 第 N+1 次 429 `auth.throttled`。**采用配置化**：限流阈值读取 `[app_auth] rate_captcha_per_min`、`rate_register_per_min`、`rate_upload_per_min`、`rate_chat_per_min`、`rate_summary_per_min`、`rate_retrieve_per_min`（默认按上面数值），测试用 `start_server_conf` 把这些值调小再验证。
+2. **扫描覆盖**：`start_server_conf` 把 `[security] scan` 设为高危拦截（参照 `api_security_test.rs` 的配置写法与攻击 payload），向 `/api/app/kbs/{id}` 发注入 payload → 403（证明 `/api/app` 在扫描层内）。
+3. **密钥不泄露**：超管创建 provider（api_key `sk-leak-test-9999`）→ 查 `audit_log` 表最近记录：序列化文本不包含 `sk-leak-test-9999`；查 `llm_provider` 列表响应也不包含。
+4. **SSRF 回归**：`url_fetch` 的 `is_blocked_ip` 单测仍全绿；重定向拒绝集成用例仍 400 `doc.url_blocked`。
+5. **上传限流**：`rate_upload_per_min = 1` 时连续两次 preprocess → 第二次 429。
+6. **输入长度**：聊天消息 8001 字符 → 400 `common.too_long`（不进入 SSE、不落消息）；检索测试 query 2001 字符 → 400；总结 question 2001 字符 → 400。
+7. **DNS 重绑定**：单测注入解析函数——首次返回被放行 IP、后续返回私网 IP，断言实际连接目标仍是首次放行 IP（不二次解析）；集成侧确认重定向仍被拒。
+
+- [ ] **Step 2: 跑测试确认失败**
+
+Run: `BEE_ADMIN_DB_DSN=… AK_TEST_REDIS_URL=… cargo test -p bee_admin --test platform_security_test`
+Expected: FAIL。
+
+- [ ] **Step 3: 实现限流配置、入口限流与审计脱敏**
+
+- `[app_auth]` 增加 `rate_captcha_per_min / rate_register_per_min / rate_upload_per_min / rate_chat_per_min / rate_summary_per_min / rate_retrieve_per_min`（默认 30/10/60/30/10/60），`config.rs` 解析并在 `app.conf.example` 写明。
+- 限流 key 带 `redis_key_prefix`：如 `{prefix}rl:captcha:{ip}:{minute}`、`{prefix}rl:chat:{user_id}:{minute}`；用 security-rust `Throttle`（若其窗口语义与按分钟不同，按 M1-4 既有 `RedisThrottleStore` 的实现方式包装固定窗口计数）。
+- 审计脱敏放在 `audit.rs` 生成 `request` 字段前（保留其余字段原文，仅替换敏感 key 的值为 `"***"`）。
+
+- [ ] **Step 4: 跑测试确认通过 + 既有安全测试**
+
+Run: 同上 + `cargo test -p bee_admin --test api_security_test` + `cargo test -p ai_core`
+Expected: PASS。
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add admin/src admin/conf admin/tests/platform_security_test.rs
+git commit -m "feat: add app endpoint rate limits and audit secret redaction"
+```
+
+---
+
+### Task M4-2: 可观测——指标、关键日志与 worker 生命周期
+
+**Files:**
+- Modify: `admin/src/metrics.rs`（按现有指标实现风格增加计数器）
+- Modify: `admin/src/llm_gate.rs`、`admin/src/api/app/chat.rs`（埋点与结构化日志）
+- Modify: `crates/ai_worker/src/main.rs`、`crates/ai_worker/src/pipeline.rs`（任务生命周期日志）
+- Create: `admin/tests/platform_metrics_test.rs`
+
+**Interfaces:**
+- Consumes: 既有 `metrics` 中间件与 `/metrics` 端点。
+- Produces:
+  - `/metrics` 新增计数（prometheus 文本或现有格式，按 `metrics.rs` 现有样式）：
+    - `ak_llm_calls_total{kind}`（chat/embedding/rerank）
+    - `ak_llm_upstream_errors_total`
+    - `ak_llm_tokens_total`（prompt + completion 合计）
+    - `ak_chat_requests_total`、`ak_chat_errors_total`
+    - `ak_quota_rejected_total`
+  - 就绪探针 `GET /api/v1/ready`（免登录，不进审计噪音）：MySQL `SELECT 1`、Redis `PING`、Qdrant `GET /collections` 各 1s 超时；全部通过 200 信封 `{code:0, data:{ok:true, checks:{mysql:true, redis:true, qdrant:true}}}`；任一失败 503 信封（`code:503`、`data.ok=false` 并列出失败依赖名，不泄露连接串 / 密钥）。
+  - 日志（tracing 结构化字段）：聊天完成/失败日志含 `org_id, user_id, session_id, kb_count, retrieved, prompt_tokens, completion_tokens, duration_ms`；LLM 错误日志只含 `provider_id, model, status/kind`，**不含密钥与完整请求头**；worker 每条任务开始/结束日志含 `job_id, kind, attempts, duration_ms, outcome(done/retry/fatal)`。
+
+- [ ] **Step 1: 写失败的测试 `platform_metrics_test.rs`**
+
+触发一次问答（mock provider，同 M3-7 的测试基建）后 `GET /metrics` → 文本包含 `ak_chat_requests_total`、`ak_llm_calls_total`、`ak_llm_tokens_total` 且数值 > 0；触发一次配额拒绝后包含 `ak_quota_rejected_total`。（测试重复依赖较重时可改为对 metrics 模块的单元测试 + 一个最小 `/metrics` 断言。）
+
+就绪探针：正常配置下 `GET /api/v1/ready` → 200 且 `data.checks` 三项均 true；用 `start_server_conf` 把 `[redis] url` 改成 `redis://127.0.0.1:1/0` 另起进程 → 503 且 `data.checks.redis == false`、其余两项 true（1s 超时内返回）。
+
+- [ ] **Step 2: 跑测试确认失败**
+
+Run: `BEE_ADMIN_DB_DSN=… AK_TEST_REDIS_URL=… AK_TEST_QDRANT_URL=… cargo test -p bee_admin --test platform_metrics_test`
+Expected: FAIL。
+
+- [ ] **Step 3: 实现指标与日志**
+
+- 指标用进程内原子计数（沿用 `metrics.rs` 现有存储方式），在 `chat.rs` / `llm_gate.rs` 相应成功/失败分支自增。
+- worker 日志在 `pipeline::handle` 外层（main 循环）记录开始/结束，不改变 `handle` 返回类型。
+
+- [ ] **Step 4: 跑测试确认通过**
+
+Run: 同上
+Expected: PASS。
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add admin/src crates/ai_worker admin/tests/platform_metrics_test.rs
+git commit -m "feat: add platform metrics and structured lifecycle logs"
+```
+
+---
+
+### Task M4-3: Dockerfile 与单机全栈 docker compose（server + worker + nginx）
+
+**Files:**
+- Create: `Dockerfile`（仓库根，多阶段构建）
+- Update: `deploy/docker-compose.yml`（在 M1-8 基础上加 server、worker、nginx）
+- Create: `deploy/nginx.conf`、`deploy/app.conf.template`
+- Create: `deploy/compose-up.sh`（生成密钥 → 渲染 app.conf 与 .env → `docker compose up -d --build`）
+- Update: `deploy/.env.example`、`deploy/README.md`
+
+**Interfaces:**
+- Consumes: 构建入口 `cargo build --release -p bee_admin -p ai_worker`；前端 `admin/web` 打包（`npm run build`/pnpm，按 lockfile）；运行时配置 `conf/app.conf`（`BEE_ADMIN_CONF` / `AK_CONF` 指向同一文件）。
+- Produces:
+  - 镜像：多阶段 —— builder 1（rust:1.85+ 或项目 MSRV，`cargo build --release` 产出 `/out/bee_admin`、`/out/ai_worker`）；builder 2（node:22，`admin/web` 构建产物 `dist/`）；runtime 阶段基于 `debian:bookworm-slim`（ca-certificates + 时区数据），含两个二进制、`admin/web/dist`、nginx 不放进应用镜像（nginx 用官方镜像挂载静态与配置）。**镜像同一份**，server 入口 `/app/bee_admin`，worker 入口 `/app/ai_worker`。
+  - 单机 compose 服务：`mysql`、`redis`、`qdrant`（M1-8）、`server`（依赖 mysql/redis/qdrant healthy；挂载 `uploads/` 数据卷；`BEE_ADMIN_CONF=/app/conf/app.conf`）、`worker`（同镜像 `command: ["/app/ai_worker"]`，`AK_CONF=/app/conf/app.conf`）、`nginx`（80 映射宿主机 `${HTTP_PORT:-8081}`；挂载 `admin/web/dist` 与 `nginx.conf`；`/api/` 反代 `server:8080`）。
+  - **暴露面与组件安全**：只有 `nginx` 发布到宿主机（`${HTTP_PORT:-8081}`）；`server` / `worker` 不 publish 任何端口；`mysql` / `redis` / `qdrant` 的端口只绑定 `127.0.0.1`（供本机开发测试直连，不对外网可达）。`redis` 启动命令：`--requirepass ${REDIS_PASSWORD} --appendonly yes --maxmemory-policy noeviction`；`app.conf.template` 的 Redis URL 写成 `redis://:${REDIS_PASSWORD}@redis:6379/0`。
+  - `deploy/nginx.conf`：`client_max_body_size 50m`；`location /api/ { proxy_pass http://server:8080; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; }`；静态 `try_files $uri /index.html`；**安全响应头**（全局或 location 级）：`X-Content-Type-Options nosniff`、`X-Frame-Options DENY`、`Referrer-Policy strict-origin-when-cross-origin`、`Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"`（如前端资源需要再放宽并注释原因）。另附 `deploy/nginx-tls.conf` 示例（443 + 证书 + HSTS，沿用 bee-rust-admin 的 TLS 做法），compose-up 在提供证书与域名时启用。
+  - `deploy/compose-up.sh`：若 `deploy/.env` 不存在则生成随机 `MYSQL_ROOT_PASSWORD / MYSQL_PASSWORD / REDIS_PASSWORD / JWT_SECRET / APP_JWT_SECRET / HASHIDS_SALT / ENCRYPT_KEY / INITIAL_ADMIN_PASSWORD`（`openssl rand -base64 32`，encrypt_key 形如 `base64:…`；`APP_JWT_SECRET` 与 `JWT_SECRET` 不同）；由 `app.conf.template` 渲染 `deploy/conf/app.conf`（权限 600，db dsn 指向 `mysql:3306`、redis 带 `REDIS_PASSWORD`、qdrant `http://qdrant:6333`、`[storage] driver=local dir=/app/uploads/kb`、`[app_auth] jwt_secret` 取 `APP_JWT_SECRET`）；执行 `docker compose up -d --build`。
+  - 首次启动自动建表/种子/超管（沿用 admin 启动流程）；平台管理员默认账号沿用 bee-rust-admin 的初始超管（`admin` / 首次启动打印一次 `INITIAL_ADMIN_PASSWORD`）。
+
+- [ ] **Step 1: 编写 Dockerfile、nginx.conf、app.conf.template 与 compose 扩展**
+
+- `.dockerignore` 排除 `target/`、`admin/web/node_modules`、`app/`、`.git/`、`deploy/.env`。
+- 构建上下文为仓库根；确保 `admin/conf` 不被打进镜像的密钥文件（compose 挂载渲染后的 conf）。
+
+- [ ] **Step 2: 验证**
+
+```bash
+cd deploy
+docker compose config >/dev/null && echo compose-ok
+./compose-up.sh        # 构建并启动全套
+curl -sf http://127.0.0.1:8081/api/v1/health          # 期望 OK
+curl -sf http://127.0.0.1:8081/api/v1/ready           # 期望 200，data.ok=true，checks 三项 true
+curl -sf http://127.0.0.1:8081/api/app/captcha/new    # 期望 JSON 信封（enabled:true 或 false）
+curl -sI http://127.0.0.1:8081/ | grep -iE 'x-content-type-options|x-frame-options|referrer-policy|content-security-policy'  # 四个安全头都在
+curl -sf http://127.0.0.1:8081/ | head -5             # 期望管理后台 index.html
+docker compose ps                                      # server/worker/mysql/redis/qdrant 均运行，healthcheck 通过
+docker compose ps --format json | grep -c '"published"' | head -1   # 只应有 nginx 及 loopback 绑定的基础设施端口
+docker compose exec redis redis-cli -a "$REDIS_PASSWORD" ping        # 期望 PONG（不带密码应 NOAUTH）
+```
+
+再用 `curl` 走一遍注册 → 登录（验证码按响应处理或临时在渲染 conf 里设 `[app_auth] captcha=false` 做冒烟）→ 管理后台登录。记录实际输出到 `deploy/README.md` 的「冒烟记录」一节。
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add Dockerfile .dockerignore deploy
+git commit -m "chore: add dockerfile and single-machine full-stack compose"
+```
+
+---
+
+### Task M4-4: 分布式部署样例、S3 对象存储（自研 oss）与副本版雪花号
+
+**Files:**
+- Create: `deploy/docker-compose.distributed.yml`
+- Create: `deploy/nginx-lb.conf`
+- Create: `deploy/oss/oss.toml.template`（自研 oss 的配置模板：监听、数据目录、管理员/密钥占位；按 oss 仓库 `docker/oss.toml` 的字段写）
+- Create: `crates/ai_index/src/storage_s3.rs`（`S3Store` 实现 `ObjectStore`，S3 协议客户端：SigV4 + path-style）
+- Modify: `crates/ai_index/Cargo.toml`（加 S3 客户端 crate，如 `rust-s3`；`[storage] driver=s3` 时启用）
+- Modify: `admin/src/config.rs`、`admin/src/state.rs`、`crates/ai_worker/src/conf.rs`
+- Modify: `admin/src/state.rs` / `admin/src/api/app/upload.rs`（aetherupload 的 S3 驱动配置：按 crate 文档开启 s3 特性并注入同一组 endpoint / AK / SK / bucket；若该版本不支持则文档写明用共享卷并留待升级）
+- Modify: `deploy/README.md`
+- Create: `crates/ai_index/tests/storage_s3_test.rs`（守卫：`AK_TEST_S3_ENDPOINT` 未设置则跳过）
+
+**Interfaces:**
+- Consumes: `ObjectStore` trait（M2-6）、`AppState`/`WorkerConf`。
+- Produces:
+  - **环境变量覆盖**（优先级高于 INI）：`AK_DB_DSN`、`AK_REDIS_URL`、`AK_QDRANT_URL`、`AK_SNOWFLAKE_WORKER`、`AK_SNOWFLAKE_DC`、`AK_STORAGE_DRIVER`（admin 的 `config.rs` 与 worker 的 `conf.rs` 同时支持；`AK_SNOWFLAKE_WORKER` 让每个副本在 compose 里用同一份 conf 但不同号）。
+  - `ai_index::storage_s3::S3Store::new(endpoint, bucket, access_key, secret_key, region) -> Result<Self, IndexError>`；配置段 `[storage]` 增加 `endpoint / bucket / access_key / secret_key / region`（`driver = s3` 时必填，缺失拒绝启动）。**S3 兼容服务统一使用自研 oss（<https://github.com/erikwang2013/oss>，Apache-2.0，S3 兼容，Rust）**，替代 MinIO：oss 未发布到 crates.io，作为**部署组件**集成（不在 Cargo 依赖里），ai-knowledge 只通过 S3 协议访问它（path-style + SigV4）。
+  - `docker-compose.distributed.yml` 样例：
+    - `oss` 服务：镜像 `ai-knowledge-oss:1.33.0`（`docker compose` 外部构建；compose-up.sh 在镜像不存在时执行 `docker build -t ai-knowledge-oss:1.33.0 "https://github.com/erikwang2013/oss.git#v1.33.0"`，或本地克隆该仓库 `docker build` —— 文档写明两者）；环境 `OSS_ADMIN_USER` / `OSS_ADMIN_PASSWORD` / `OSS_SECRETS_FILE=/secrets/generated.env`；只读挂载渲染后的 `/app/oss.toml`（compose 内网监听 `0.0.0.0:9000`）；卷 `oss-data:/data`、`oss-staging:/staging`、`oss-secrets:/secrets`；健康检查 `curl -fsS http://127.0.0.1:9000/health/live`；**不向宿主机发布 9000**（冒烟时可用 `docker compose exec` 或临时 `127.0.0.1:9000` 映射）。
+    - `mysql`、`redis`、`qdrant`（样例内或注释说明外置集群）。
+    - `server-1` / `server-2`（同镜像，`AK_SNOWFLAKE_WORKER=1/2`，`AK_STORAGE_DRIVER=s3`，以及 `[storage]` s3 配置由 env 或渲染 conf 注入）。
+    - `worker-1` / `worker-2`（`AK_SNOWFLAKE_WORKER=3/4`）。
+    - `nginx`（`nginx-lb.conf` 反代到 `server-1:8080`、`server-2:8080`；SSE 关缓冲；无粘性会话）。
+  - **oss 初始化（compose-up.sh / 文档步骤）**：启动 oss 后，用控制面 API 登录（`POST /api/v1/login`，admin 账号来自 OSS_ADMIN_*）→ `POST /api/v1/access-keys` 创建专用 AK/SK（如 `AKIA_AI_KNOWLEDGE` / 随机 SK）→ 创建桶 `ai-knowledge`（控制台 / S3 `CreateBucket`，按 oss 文档）→ 把 `endpoint=http://oss:9000`、`bucket=ai-knowledge`、`access_key`、`secret_key`、`region`（如 `us-east-1`）写入渲染后的 `app.conf` `[storage]`（以及 aetherupload S3 配置）。密钥只落在 `deploy/.env` / 渲染 conf（0600），不入库不入 git。
+  - `AK_TEST_S3_ENDPOINT` 守卫测试：对运行中的 oss 做 put/get/delete 往返（`AK_TEST_S3_BUCKET` / `AK_TEST_S3_ACCESS_KEY` / `AK_TEST_S3_SECRET_KEY` 同组 env；桶不存在时测试跳过或返回明确错误）。
+
+- [ ] **Step 1: 写配置覆盖与 S3 存储测试**
+
+- `config/tests.rs` 追加：设 `AK_SNOWFLAKE_WORKER=7`、`AK_REDIS_URL=redis://x:6380/1`（用 `std::env::set_var` 后构造配置，注意测试间串行——用单独的 `#[test]` 或先从 env 读取的函数参数化）→ 断言覆盖生效、INI 原值被替换；空值不覆盖。
+- `conf.rs` 的 `WorkerConf::from_ini` 同样断言 `AK_SNOWFLAKE_WORKER` 覆盖。
+- S3 测试用守卫（见 Interfaces）。
+
+- [ ] **Step 2: 实现 env 覆盖、S3Store 与分布式 compose（含 oss）**
+
+- env 覆盖函数集中在 admin `config.rs` 与 worker `conf.rs` 各自的加载入口，读取上述变量后再应用。
+- `S3Store` 用 path-style 访问（oss 兼容，也与 S3 协议一致；SigV4 签名含 region，path-style 形如 `{endpoint}/{bucket}/{key}`）；错误映射到 `IndexError::Http/Status/Io`；`put` 幂等覆盖、`get` 404 → 错误、`delete` 幂等。
+- `admin/src/state.rs` 按 `driver` 选择 `LocalStore` / `S3Store` 构造 `storage`。
+- `deploy/oss/oss.toml.template` 与 `deploy/README.md` 写清：镜像构建（固定 oss tag）、管理员账号、AK/SK 创建、桶创建、最小权限（只给 `ai-knowledge` 桶读写）、数据卷备份（oss 数据 + 控制根）。
+
+- [ ] **Step 3: 验证**
+
+```bash
+cargo test -p bee_admin --bins config && cargo test -p ai_worker --test conf_test && cargo check --workspace
+docker compose -f deploy/docker-compose.distributed.yml config >/dev/null && echo dist-ok
+# 若本机可构建 oss 镜像：
+docker build -t ai-knowledge-oss:1.33.0 "https://github.com/erikwang2013/oss.git#v1.33.0"
+# 可选整跑（需本机 Docker 资源）：
+#   docker compose -f deploy/docker-compose.distributed.yml up -d
+#   curl 两次 http://127.0.0.1:8081/api/v1/health   # LB 到两个 server 副本均 200
+#   curl -sf http://127.0.0.1:8081/api/v1/ready    # ok=true
+#   注册用户 → 上传文档 → 在 oss 侧确认对象已落桶（aws-cli --endpoint-url http://127.0.0.1:9000 ls s3://ai-knowledge 或 oss 控制台）
+# 若 oss 已起：AK_TEST_S3_ENDPOINT=http://127.0.0.1:9000 AK_TEST_S3_BUCKET=… AK_TEST_S3_ACCESS_KEY=… AK_TEST_S3_SECRET_KEY=… cargo test -p ai_index --test storage_s3_test
+```
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add deploy crates/ai_index crates/ai_worker admin/src
+git commit -m "feat: add distributed compose sample with oss s3 storage and env overrides"
+```
+
+---
+
+### Task M4-5: apidoc 注解补全与部署 / 使用文档
+
+**Files:**
+- Modify: `admin/src/api/app/*.rs`、`admin/src/api/v1/{tenant.rs,app_user.rs,llm.rs,kb_admin.rs,kb_job.rs,usage.rs}`（补 `#[apidoc::title/desc/url/method/tag]` 注解）
+- Modify: `admin/src/main.rs`（如 apidoc 配置里的描述需要更新）
+- Create: `docs/deploy.md`、`docs/usage.md`
+- Create: `SECURITY.md`（漏洞披露流程：私下报告方式 / 响应时限 / 支持版本）、`CONTRIBUTING.md`（开发环境、测试命令、提交规范、DCO）、`.github/ISSUE_TEMPLATE/*`、`.github/pull_request_template.md`
+- Modify: `docs/README.md`、`README.md`（把「设计与规划阶段」更新为可运行说明与快速开始）
+
+**Interfaces:**
+- Consumes: apidoc-rust（admin 既有 `api_apidoc_test.rs` 校验方式）。
+- Produces: 所有新增接口在 `/apidoc` 可见；`docs/deploy.md`（单机 / 分布式 / 配置项 / 升级与备份）；`docs/usage.md`（管理员如何配模型、用户如何建库/传知识/问答/总结）；README 快速开始为可执行命令（`deploy/compose-up.sh` → 访问地址 → 初始管理员/平台用户入口）；开源治理文件（`SECURITY.md` / `CONTRIBUTING.md` / issue 与 PR 模板）就位。
+
+- [ ] **Step 1: 补注解并跑 apidoc 测试**
+
+- 参照 admin 既有 handler 的注解写法逐模块补齐（`/api/app/*` 用 tag「平台用户」、`/api/v1/*` 新接口按模块打 tag）；`cargo test -p bee_admin --test api_apidoc_test` 通过并补一条断言：apidoc JSON 里包含 `/api/app/auth/login` 与 `/api/v1/llm-providers`。
+
+- [ ] **Step 2: 写部署与使用文档、更新 README**
+
+- `docs/deploy.md` 覆盖：单机 compose（`deploy/compose-up.sh`、端口、第一次登录、停/启/重置）、分布式样例（副本、雪花号、外置组件、**自研 oss 对象存储**：镜像构建 / 管理员账号 / AK-SK 创建 / 桶创建 / 配置写入 / 最小权限 / 数据卷备份）、配置项表（新增段落）、**备份与恢复**（MySQL：沿用 admin `db_backup` 任务；uploads 或 oss 数据；Qdrant 向量为派生数据，可从 MySQL `kb_chunk` 全量重建——写明重建命令/流程；Redis 为队列/缓存层，开启 AOF，崩溃后由 `kb_job` + reclaim 恢复）、**升级与迁移**（启动只建表 / 加列；破坏性变更需停服 + 备份 + 手工 SQL；升级步骤）、**加密密钥**（`encrypt_key` 必须与备份一起保管；更换 = 重录各供应商 api_key，无自动解密）、**安全部署**（仅暴露 nginx；基础设施端口只绑 127.0.0.1 或内网；Redis 密码；TLS 示例与安全头；只信任 nginx 的 `X-Real-IP`；对象存储原件未经静态站点暴露）、**生产注意**：各节点 NTP 时钟同步（雪花 ID 依赖时钟）、组件间 TLS / 内网隔离（MySQL / Redis / Qdrant / oss）；常见故障（Redis/Qdrant/oss 未起、SSE 被缓冲、`/ready` 503 排查）。
+- `docs/usage.md` 覆盖：管理后台配供应商/模型并做连通性测试、平台用户注册登录、建知识库、四种提交方式、分块查看与编辑、检索测试、问答与引用、总结与记录、成员/邀请码、用量查看。
+- `README.md`：更新「当前状态」为 v1 可用，加「快速开始」命令行与「验收对照」表。
+- 开源治理：`SECURITY.md`（漏洞披露联系方式与响应约定）、`CONTRIBUTING.md`、issue / PR 模板。
+
+- [ ] **Step 3: 验证**
+
+Run: `cargo test -p bee_admin --test api_apidoc_test`
+Expected: PASS；人工核对 README 中的每条命令都能在上一步的单机环境执行（记录在 deploy/README.md）。
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add admin/src docs README.md
+git commit -m "docs: annotate APIs for apidoc and add deploy and usage guides"
+```
+
+---
+
+### Task M4-6: 压测脚本与基线
+
+**Files:**
+- Create: `scripts/loadtest/README.md`、`scripts/loadtest/k6-retrieval.js`（或 `bench.sh`，按本机可用工具二选一；脚本注明依赖）
+- Create: `docs/loadtest.md`（方法论、环境、脚本、基线表、瓶颈与扩展建议）
+
+**Interfaces:**
+- Consumes: 运行中的单机环境（M4-3）；mock/真实模型配置由 env 传入（`BASE_URL`、`USERNAME`、`PASSWORD`、`KB_ID`）。
+- Produces: 场景与门槛：
+  1. `GET /api/v1/health` 基线（HTTP 层容量）。
+  2. `POST /api/app/auth/login`（含/不含验证码说明）。
+  3. `POST /api/app/kbs/{kb}/retrieve-test`（向量 + BM25 + RRF，不含 rerank）：目标单机环境 p95 ≤ 800ms @ 20 并发（embedding 走外部 provider 时以 provider 延迟为准，文档写明）。
+  4. SSE 问答：并发 10 的连接保持，观察内存/队列/错误率（LLM 由上游限流，记录实际吞吐与 429 行为）。
+  记录压测机配置、服务端资源、结果表与已知瓶颈（模型推理/嵌入吞吐）。
+
+- [ ] **Step 1: 写脚本与文档骨架**
+
+- k6 脚本按 `options { scenarios; thresholds }` 组织，`thresholds` 设置 `http_req_failed rate<0.01` 与 `http_req_duration p(95)<800`（retrieve 场景）；提供 `--vus/--duration` 覆盖；`bench.sh` 版本用 `wrk`/`hey` 二选一并注释。
+
+- [ ] **Step 2: 在本机验证脚本可执行并填基线**
+
+- 若无 k6/hey：`scripts/loadtest/README.md` 写明安装方式或降级为 `curl` 循环脚本并实际跑通一次，把最小基线数字写入 `docs/loadtest.md`（注明环境与日期；数字不可编造，跑多少写多少）。
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add scripts/loadtest docs/loadtest.md
+git commit -m "chore: add load test scripts and baseline methodology"
+```
+
+---
+
+### Task M4-7: v1.0.0 发布检查
+
+**Files:**
+- Create: `CHANGELOG.md`、`docs/release-checklist.md`
+- Modify: `deploy/docker-compose.yml`、`deploy/docker-compose.distributed.yml`（固定 Qdrant / oss（自建镜像 tag）/ MySQL / Redis / nginx 镜像 tag）
+- Modify: `README.md`（版本/状态）
+
+**Interfaces:**
+- Consumes: M1–M4 全部产物。
+- Produces: 发布 tag `v1.0.0`；发布检查清单（可重复勾选）。
+
+- [ ] **Step 1: 固定镜像 tag 与版本信息**
+
+- `docker compose pull` 后把实际使用到的 tag（qdrant、oss 自建镜像 tag `ai-knowledge-oss:1.33.0`、mysql、redis、nginx）写回两个 compose 文件；把 `admin` / `ai_worker` 版本注入沿用 admin `BRA_VERSION` 构建参数（Dockerfile `ARG BRA_VERSION=dev`），compose-up.sh 传 `v1.0.0`。
+
+- [ ] **Step 2: 写 CHANGELOG 与发布清单**
+
+`docs/release-checklist.md` 至少包含：
+- [ ] `cargo check --workspace` 通过
+- [ ] `cargo test --workspace`（含 DB/Redis/Qdrant 环境变量）全绿；既有 admin 测试全绿
+- [ ] `cd app && flutter analyze && flutter test` 通过
+- [ ] `cd admin/web && npm run build` 通过（或仓库实际包管理器命令）
+- [ ] 单机 compose `./deploy/compose-up.sh` 起全套，v1 验收四项走通（可 docker 部署 / 注册登录 / 提交知识 / 使用 AI 得到知识）
+- [ ] 分布式 compose `config` 通过并完成冒烟（或注明未在 CI 运行）
+- [ ] 仓库中无密钥/真实 token（`git grep -nE "sk-[A-Za-z0-9]{10,}|password\\s*=\\s*[^c]" -- deploy admin/conf` 人工复核）
+- [ ] `LICENSE` 与 `ASSETS-LICENSE.md` 就位；README 与 docs 索引无死链
+- [ ] `git status` 干净，打 tag
+
+- [ ] **Step 3: 运行全量验证并打 tag**
+
+```bash
+cargo check --workspace
+cargo test --workspace
+git status --short
+git tag -a v1.0.0 -m "ai-knowledge v1.0.0"
+```
+
+Expected: 全部通过；无未提交改动。
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add CHANGELOG.md docs/release-checklist.md deploy README.md
+git commit -m "chore(release): v1.0.0"
+```
+
+---
+
+### Task M4-8: CI 流水线与质量门禁
+
+**Files:**
+- Create: `.github/workflows/ci.yml`
+- Create: `rustfmt.toml`（从 bee-rust-admin 复制）
+- Create: `.dockerignore` 检查（M4-3 已加）
+
+**Interfaces:**
+- Consumes: 仓库全部代码与测试；测试环境变量约定（`BEE_ADMIN_DB_DSN`、`AK_TEST_REDIS_URL`、`AK_TEST_QDRANT_URL`）。
+- Produces: GitHub Actions 工作流，4 个 job：
+  - `rust`：services `mysql:8.4`（`MYSQL_DATABASE=bee_admin_test`、test 账号）与 `redis:7`；步骤里 `docker run -d -p 6333:6333 qdrant/qdrant:<固定 tag>`（或 service container）；env `BEE_ADMIN_DB_DSN=mysql://root:root@127.0.0.1:3306/bee_admin_test`、`AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15`、`AK_TEST_QDRANT_URL=http://127.0.0.1:6333`；执行 `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`cargo audit`（安装 `cargo-audit` 或 `EmbarkStudios/cargo-deny-action`）。
+  - `web`：`actions/setup-node` → `cd admin/web && npm ci && npm run build`（或仓库实际锁文件对应的 pnpm/yarn 命令）。
+  - `flutter`：`subosito/flutter-action` → `cd app && flutter pub get && flutter analyze && flutter test`。
+  - `docker`：`docker build -t ai-knowledge:ci .`（验证 Dockerfile 可构建；不 push）。
+- 触发：`push` 到 main 与 `pull_request`。
+
+- [ ] **Step 1: 写工作流与 rustfmt 配置**
+
+```bash
+cp /home/wwwroot/project/bee-rust-admin/rustfmt.toml ./rustfmt.toml
+```
+
+`.github/workflows/ci.yml` 按上面的 job 编写（MySQL service 加 healthcheck 选项：`--health-cmd="mysqladmin ping" --health-interval=5s --health-retries=20`；Qdrant 用 `docker run` 后 `curl -sf localhost:6333/collections` 等就绪）。在仓库根 `Cargo.toml` 不改动。
+
+- [ ] **Step 2: 本地验证 CI 会跑的每条命令**
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' AK_TEST_REDIS_URL='redis://127.0.0.1:6379/15' AK_TEST_QDRANT_URL='http://127.0.0.1:6333' cargo test --workspace
+cd admin/web && npm run build
+cd ../../app && flutter analyze && flutter test
+cd .. && docker build -t ai-knowledge:ci .
+```
+
+Expected: 全部成功。若 clippy 暴露既有 admin 代码告警，只修复被本次改动引入或影响编译的，其他按现状 `#![allow]` 不扩大改动面；在 PR 说明里记录。
+
+- [ ] **Step 3: 校验 YAML 并提交**
+
+Run: `python3 -c "import yaml,sys; yaml.safe_load(open('.github/workflows/ci.yml')); print('yaml ok')"`
+Expected: `yaml ok`。
+
+```bash
+git add .github/workflows/ci.yml rustfmt.toml
+git commit -m "ci: add github actions pipeline for rust, web, flutter and docker"
+```
+
+---
+
+### Task M4-9: 定时任务分布式互斥（多副本只执行一次）
+
+**Files:**
+- Create: `admin/src/jobs/lock.rs`（Redis 互斥锁：`try_job_lock(state, code, ttl_secs) -> Result<Option<JobLock>, ApiError>`；`JobLock::release()` 用 Lua / WATCH 比较 token 后 DEL）
+- Modify: `admin/src/jobs/mod.rs`（调度循环在触发每个 job 前拿锁；拿不到跳过；锁 TTL 取该 job 间隔或兜底 60s，任务结束提前释放）
+- Modify: `admin/src/config.rs`、`admin/conf/app.conf.example`（新增 `[job] distributed_lock = true`；false 时保持原行为）
+- Modify: `admin/src/state.rs`（如需要暴露锁 helper 所需 Redis）
+- Create: `admin/tests/platform_job_lock_test.rs`
+
+**Interfaces:**
+- Consumes: `AppState::redis()`（M1-2）、既有 jobs 调度注册表与 `job_log`。
+- Produces:
+  - `jobs::lock::{JobLock, try_job_lock}`：键 `{prefix}lock:job:{code}`，`SET key token NX EX ttl`；成功返回带 token 的 `JobLock`（Drop 时尽力释放 / 显式 `release().await`）；失败返回 `Ok(None)`。
+  - 调度循环（`jobs/mod.rs`）：`distributed_lock = true` 且 Redis 可用时 → 每个调度 tick 对每个到期 job 先 `try_job_lock`，拿到才执行并在结束时 `release`；拿不到锁 → 跳过该 job 本次（不写 `job_log`）。Redis 不可用（单机 / 未配置）→ `tracing::warn!` 并本地继续执行（保持现有单机行为与既有测试兼容）。
+  - 手动触发 `POST /api/v1/jobs/{id}/run` **不**走该锁（保留既有「同 job 运行中拒绝」的保护）。
+
+- [ ] **Step 1: 写失败的集成/单元测试 `platform_job_lock_test.rs`**
+
+- 守卫：`AK_TEST_REDIS_URL` 未设置则跳过 Redis 相关用例。
+- 用例：
+  1. `try_job_lock(null_state, "log_retention", 60)` 第一次 `Some`，同 key 立即第二次 `None`；第一次 `release()` 后可再次 `Some`。
+  2. 两个不同 code（`log_retention` 与 `db_backup`）互不阻塞。
+  3. 用两个 `start_server` 进程共享同一 Redis 配置：手动把某内置任务间隔调为 1 秒、等两个调度周期，`job_log` 中该任务每个周期最多 1 条（若跨进程调度时序难稳定，可退化为对锁 helper 的并发 `tokio::join!` 测试 + 文档里的双进程手动验收步骤）。
+  4. `distributed_lock = false`（`start_server_conf` patch）时行为与现状一致（既有 jobs 测试全绿）。
+
+- [ ] **Step 2: 跑测试确认失败**
+
+Run: `BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15 cargo test -p bee_admin --test platform_job_lock_test`
+Expected: 编译/断言失败。
+
+- [ ] **Step 3: 实现 `jobs/lock.rs` 并接入调度循环**
+
+- 锁 TTL：`job.interval_secs().max(60)`（或任务预计执行上限），任务结束无论成功失败都释放；进程崩溃时靠 TTL 过期恢复。
+- 不改动既有 job 的注册方式与执行函数签名；只在调度触发处加锁。
+- 在 `docs/deploy.md` 分布式章节注明：多副本下定时任务依赖 Redis 锁；Redis 不可用时 `distributed_lock=true` 的副本会降级本地执行（多副本可能重复），因此分布式部署必须保证 Redis 高可用。
+
+- [ ] **Step 4: 跑测试确认通过 + 既有 jobs 测试回归**
+
+Run: 同上 + `cargo test -p bee_admin --test api_job_gate_test` + `cargo test -p bee_admin`
+Expected: PASS。
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add admin/src/jobs admin/src/config.rs admin/conf/app.conf.example admin/tests/platform_job_lock_test.rs
+git commit -m "feat: add distributed lock for scheduled jobs across replicas"
+```

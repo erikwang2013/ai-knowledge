@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 740" width="980" height="740" role="img" aria-label="ai-knowledge 项目规划路线图">
+  <title>ai-knowledge — 项目规划</title>
+  <desc>v1 四个里程碑（M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨），之后是 v1.1 与 v2 路线，以及 v1 验收口径</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .band { fill: #f7f8fa; stroke: #e5e7eb; stroke-width: 1; }
+    .band-v11 { fill: #faf9ff; stroke: #e5e0f7; stroke-width: 1; }
+    .band-label { font: 600 12px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #4b5563; letter-spacing: .04em; }
+    .card { fill: #ffffff; stroke: #8b5cf6; stroke-width: 1.3; }
+    .card-hot { fill: #ffffff; stroke: #22c55e; stroke-width: 1.5; }
+    .chip { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1; }
+    .chip-v11 { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 1.1; }
+    .chip-v2 { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.1; }
+    .accept { fill: #f0fdf4; stroke: #22c55e; stroke-width: 1.3; }
+    .t-title { font: 700 16px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #0f172a; }
+    .t-sub { font: 10.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-m { font: 600 10px "JetBrains Mono", "Noto Sans Mono", "Cascadia Code", "Roboto Mono", "DejaVu Sans Mono", ui-monospace, monospace; fill: #7c3aed; }
+    .t-card { font: 600 12.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #111827; }
+    .t-line { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #4b5563; }
+    .t-chip { font: 10.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #374151; }
+    .t-acc { font: 600 11px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #166534; }
+    .t-foot { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #9ca3af; }
+    .a { stroke: #94a3b8; stroke-width: 1.5; fill: none; }
+  </style>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="740"/>
+  <text class="t-title" x="24" y="32">ai-knowledge · 项目规划</text>
+  <text class="t-sub" x="24" y="52">v1 四个里程碑 → v1.1 第一批迭代 → v2 路线图（开源 AI 知识库平台）</text>
+
+  <!-- v1 里程碑 -->
+  <rect class="band" x="24" y="74" width="932" height="214" rx="8"/>
+  <text class="band-label" x="40" y="98">v1 · 可上线版本 —— 按里程碑推进，每个里程碑都可运行、可演示</text>
+
+  <rect class="card" x="40" y="114" width="204" height="158" rx="8"/>
+  <text class="t-m" x="54" y="134">M1</text>
+  <text class="t-card" x="54" y="153">骨架与账号</text>
+  <text class="t-line" x="54" y="175">仓库与 workspace、admin 接入</text>
+  <text class="t-line" x="54" y="194">单机 compose：MySQL/Redis/Qdrant</text>
+  <text class="t-line" x="54" y="213">注册登录（验证码 / JWT / 限流）</text>
+  <text class="t-line" x="54" y="232">组织 / 成员 / 邀请码</text>
+  <text class="t-line" x="54" y="251">Flutter 登录注册壳</text>
+
+  <path class="a" d="M246,193 L262,193" marker-end="url(#ar)"/>
+
+  <rect class="card" x="264" y="114" width="204" height="158" rx="8"/>
+  <text class="t-m" x="278" y="134">M2</text>
+  <text class="t-card" x="278" y="153">知识提交与入库</text>
+  <text class="t-line" x="278" y="175">文件分片上传 + 秒传 / 续传</text>
+  <text class="t-line" x="278" y="194">URL / 问答对 / 笔记提交</text>
+  <text class="t-line" x="278" y="213">worker 解析→分块→嵌入→Qdrant</text>
+  <text class="t-line" x="278" y="232">文档状态、失败重试、重建索引</text>
+  <text class="t-line" x="278" y="251">分块预览 / 启停 / 编辑、检索测试</text>
+
+  <path class="a" d="M470,193 L486,193" marker-end="url(#ar)"/>
+
+  <rect class="card" x="488" y="114" width="204" height="158" rx="8"/>
+  <text class="t-m" x="502" y="134">M3</text>
+  <text class="t-card" x="502" y="153">问答与总结</text>
+  <text class="t-line" x="502" y="175">混合检索 + RRF + rerank</text>
+  <text class="t-line" x="502" y="194">SSE 流式问答与引用溯源</text>
+  <text class="t-line" x="502" y="213">会话历史与原文查看</text>
+  <text class="t-line" x="502" y="232">文档总结 / 主题总结</text>
+  <text class="t-line" x="502" y="251">模型管理、用量配额、管理后台页面</text>
+
+  <path class="a" d="M694,193 L710,193" marker-end="url(#ar)"/>
+
+  <rect class="card-hot" x="712" y="114" width="228" height="158" rx="8"/>
+  <text class="t-m" x="726" y="134">M4</text>
+  <text class="t-card" x="726" y="153">上线打磨</text>
+  <text class="t-line" x="726" y="175">安全收尾与全接口限流</text>
+  <text class="t-line" x="726" y="194">单机 + 分布式 compose</text>
+  <text class="t-line" x="726" y="213">apidoc / 部署 / 开源文档</text>
+  <text class="t-line" x="726" y="232">跨租户负向测试与压测基线</text>
+  <text class="t-line" x="726" y="251">发布 v1.0</text>
+
+  <!-- v1.1 -->
+  <rect class="band-v11" x="24" y="302" width="932" height="126" rx="8"/>
+  <text class="band-label" x="40" y="325">v1.1 · 第一批迭代（v1 之后）</text>
+  <rect class="chip-v11" x="40" y="338" width="214" height="28" rx="14"/>
+  <text class="t-chip" x="147" y="356" text-anchor="middle">标签 / 元数据 + 检索过滤</text>
+  <rect class="chip-v11" x="266" y="338" width="214" height="28" rx="14"/>
+  <text class="t-chip" x="373" y="356" text-anchor="middle">父子分块 · PDF 页码定位</text>
+  <rect class="chip-v11" x="492" y="338" width="214" height="28" rx="14"/>
+  <text class="t-chip" x="599" y="356" text-anchor="middle">建议问题 · 自定义提示词</text>
+  <rect class="chip-v11" x="718" y="338" width="214" height="28" rx="14"/>
+  <text class="t-chip" x="825" y="356" text-anchor="middle">赞踩反馈 · 检索过程展示</text>
+  <rect class="chip-v11" x="40" y="376" width="214" height="28" rx="14"/>
+  <text class="t-chip" x="147" y="394" text-anchor="middle">分享链接 / 公开问答窗 / 海报</text>
+  <rect class="chip-v11" x="266" y="376" width="214" height="28" rx="14"/>
+  <text class="t-chip" x="373" y="394" text-anchor="middle">对外 API + API Key + OpenAI 兼容</text>
+  <rect class="chip-v11" x="492" y="376" width="214" height="28" rx="14"/>
+  <text class="t-chip" x="599" y="394" text-anchor="middle">知识库级授权 · 组织审计</text>
+  <rect class="chip-v11" x="718" y="376" width="214" height="28" rx="14"/>
+  <text class="t-chip" x="825" y="394" text-anchor="middle">回收站 · 暗色模式 · k8s manifests</text>
+
+  <!-- v2 -->
+  <rect class="band" x="24" y="442" width="932" height="158" rx="8"/>
+  <text class="band-label" x="40" y="465">v2 · 路线图</text>
+  <rect class="chip-v2" x="40" y="480" width="290" height="28" rx="6"/>
+  <text class="t-chip" x="185" y="498" text-anchor="middle">第三方连接器 · 批量网页爬取</text>
+  <rect class="chip-v2" x="334" y="480" width="290" height="28" rx="6"/>
+  <text class="t-chip" x="479" y="498" text-anchor="middle">OCR / 版面解析可选服务</text>
+  <rect class="chip-v2" x="628" y="480" width="314" height="28" rx="6"/>
+  <text class="t-chip" x="785" y="498" text-anchor="middle">模板分块 · 图片 / 音视频知识</text>
+  <rect class="chip-v2" x="40" y="516" width="290" height="28" rx="6"/>
+  <text class="t-chip" x="185" y="534" text-anchor="middle">GraphRAG / Wiki / RAPTOR</text>
+  <rect class="chip-v2" x="334" y="516" width="290" height="28" rx="6"/>
+  <text class="t-chip" x="479" y="534" text-anchor="middle">Agentic 检索 · 联网搜索</text>
+  <rect class="chip-v2" x="628" y="516" width="314" height="28" rx="6"/>
+  <text class="t-chip" x="785" y="534" text-anchor="middle">MCP · IM 渠道 · Web 用户端</text>
+  <rect class="chip-v2" x="40" y="552" width="290" height="28" rx="6"/>
+  <text class="t-chip" x="185" y="570" text-anchor="middle">SSO / OIDC · 文档级 ACL</text>
+  <rect class="chip-v2" x="334" y="552" width="290" height="28" rx="6"/>
+  <text class="t-chip" x="479" y="570" text-anchor="middle">评测集 · badcase 回归</text>
+  <rect class="chip-v2" x="628" y="552" width="314" height="28" rx="6"/>
+  <text class="t-chip" x="785" y="570" text-anchor="middle">工作流 / Agent · 更多向量库</text>
+
+  <!-- v1 验收 -->
+  <rect class="accept" x="24" y="614" width="932" height="80" rx="8"/>
+  <text class="band-label" x="40" y="637">v1 验收口径（用户定的）</text>
+  <text class="t-acc" x="40" y="660">① 可 docker 部署</text>
+  <text class="t-acc" x="266" y="660">② 登录注册</text>
+  <text class="t-acc" x="492" y="660">③ 提交知识</text>
+  <text class="t-acc" x="718" y="660">④ 使用 AI 得到知识</text>
+  <text class="t-sub" x="40" y="682">四个里程碑完成、四项验收通过后打 v1.0 tag；每个里程碑的详细任务见 plan/ 目录。</text>
+
+  <text class="t-foot" x="24" y="726">ai-knowledge · 项目规划 · 2026-12-21</text>
+</svg>

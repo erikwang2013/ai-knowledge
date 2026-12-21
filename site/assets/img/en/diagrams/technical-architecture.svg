@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 720" width="980" height="720" role="img" aria-label="ai-knowledge technical architecture diagram">
+  <title>ai-knowledge — Technical architecture</title>
+  <desc>Flutter / React clients → nginx ingress → Rust services (bee_admin server + ai_worker) → domain crates (ai_core / ai_llm / ai_index) → data layer (MySQL, Redis, Qdrant, object storage) and external model services</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .band { fill: #f7f8fa; stroke: #e5e7eb; stroke-width: 1; }
+    .band-label { font: 600 11.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #4b5563; letter-spacing: .04em; }
+    .box-frontend { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.5; }
+    .box-plain { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.2; }
+    .box-backend { fill: #f0fdf4; stroke: #22c55e; stroke-width: 1.5; }
+    .box-ai { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 1.4; }
+    .box-db { fill: #fefce8; stroke: #eab308; stroke-width: 1.5; }
+    .box-queue { fill: #ecfeff; stroke: #06b6d4; stroke-width: 1.4; }
+    .box-external { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.4; }
+    .box-security { fill: #fff1f2; stroke: #f43f5e; stroke-width: 1.3; }
+    .chip { fill: #ffffff; stroke: #86efac; stroke-width: 1.1; }
+    .chip-ai { fill: #ffffff; stroke: #c4b5fd; stroke-width: 1.1; }
+    .t-title { font: 700 16px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #0f172a; }
+    .t-sub { font: 10.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-name { font: 600 11.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #111827; }
+    .t-small { font: 9.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-chip { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #166534; }
+    .t-chip-ai { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #5b21b6; }
+    .t-mono { font: 600 11px "JetBrains Mono", "Noto Sans Mono", "Cascadia Code", "Roboto Mono", "DejaVu Sans Mono", ui-monospace, monospace; fill: #5b21b6; }
+    .t-foot { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #9ca3af; }
+    .a { stroke: #94a3b8; stroke-width: 1.5; fill: none; }
+    .a-hot { stroke: #22c55e; stroke-width: 1.8; fill: none; }
+    .a-ai { stroke: #8b5cf6; stroke-width: 1.5; fill: none; }
+
+    .t-desc { font-size: 9px; }
+    .t-li, .t-li11, .t-li2 { font-size: 9.6px; }
+    .t-line { font-size: 9.2px; }
+    .t-chip { font-size: 9.6px; }
+    .t-msg { font-size: 9.2px; }
+    .t-note, .t-box { font-size: 9.2px; }
+    .t-small { font-size: 9.2px; }
+    .t-sub { font-size: 9.6px; }
+    .t-edge { font-size: 8.6px; }
+  </style>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="ar-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22c55e"/>
+    </marker>
+    <marker id="ar-ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b5cf6"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="720"/>
+  <text class="t-title" x="24" y="32">ai-knowledge · Technical architecture</text>
+  <text class="t-sub" x="24" y="52">Rust modular monolith (server + worker binaries) + React admin + Flutter client</text>
+
+  <!-- 客户端层 -->
+  <rect class="band" x="24" y="68" width="932" height="70" rx="8"/>
+  <text class="band-label" x="40" y="86">Client layer</text>
+  <rect class="box-frontend" x="40" y="94" width="440" height="42" rx="7"/>
+  <text class="t-name" x="260" y="112" text-anchor="middle">Flutter 3.x (Android / iOS)</text>
+  <text class="t-small" x="260" y="128" text-anchor="middle">Riverpod · go_router · dio · SSE · flutter_secure_storage · flutter_markdown</text>
+  <rect class="box-frontend" x="496" y="94" width="452" height="42" rx="7"/>
+  <text class="t-name" x="722" y="112" text-anchor="middle">React 19 + Ant Design 6 admin console</text>
+  <text class="t-small" x="722" y="128" text-anchor="middle">Vite 8 · bee-rust-admin frontend · new tenant / KB / model / usage pages</text>
+
+  <!-- 接入层 -->
+  <rect class="band" x="24" y="148" width="932" height="56" rx="8"/>
+  <text class="band-label" x="40" y="166">Ingress</text>
+  <rect class="box-plain" x="40" y="174" width="908" height="26" rx="6"/>
+  <text class="t-name" x="494" y="192" text-anchor="middle">nginx / LB — static assets · /api proxy · SSE proxy_buffering off · TLS · stateless replicas</text>
+
+  <!-- Rust 服务层 -->
+  <rect class="band" x="24" y="214" width="932" height="166" rx="8"/>
+  <text class="band-label" x="40" y="232">Rust services (modular monolith)</text>
+
+  <rect class="box-backend" x="40" y="240" width="540" height="132" rx="8"/>
+  <text class="t-name" x="54" y="261">bee_admin · server (replicas · stateless)</text>
+  <rect class="chip" x="54" y="272" width="164" height="32" rx="6"/>
+  <text class="t-chip" x="136" y="292" text-anchor="middle">bee_router (axum 0.8)</text>
+  <rect class="chip" x="226" y="272" width="164" height="32" rx="6"/>
+  <text class="t-chip" x="308" y="292" text-anchor="middle">Auth JWT extractor</text>
+  <rect class="chip" x="398" y="272" width="164" height="32" rx="6"/>
+  <text class="t-chip" x="480" y="292" text-anchor="middle">Admin API (RBAC)</text>
+  <rect class="chip" x="54" y="310" width="164" height="32" rx="6"/>
+  <text class="t-chip" x="136" y="330" text-anchor="middle">KB / docs / chat</text>
+  <rect class="chip" x="226" y="310" width="164" height="32" rx="6"/>
+  <text class="t-chip" x="308" y="330" text-anchor="middle">security_scan</text>
+  <rect class="chip" x="398" y="310" width="164" height="32" rx="6"/>
+  <text class="t-chip" x="480" y="330" text-anchor="middle">Envelope · audit · data scope</text>
+  <text class="t-small" x="54" y="362">bee_config INI · bee_logs tracing · per-replica snowflake_worker</text>
+
+  <rect class="box-backend" x="592" y="240" width="356" height="132" rx="8"/>
+  <text class="t-name" x="606" y="261">ai_worker · worker (replicas · async)</text>
+  <rect class="chip" x="606" y="270" width="158" height="28" rx="6"/>
+  <text class="t-chip" x="685" y="288" text-anchor="middle">Redis Streams group</text>
+  <rect class="chip" x="776" y="270" width="158" height="28" rx="6"/>
+  <text class="t-chip" x="855" y="288" text-anchor="middle">Parse → chunk</text>
+  <rect class="chip" x="606" y="302" width="158" height="28" rx="6"/>
+  <text class="t-chip" x="685" y="320" text-anchor="middle">Embed batch</text>
+  <rect class="chip" x="776" y="302" width="158" height="28" rx="6"/>
+  <text class="t-chip" x="855" y="320" text-anchor="middle">Qdrant write</text>
+  <rect class="chip" x="606" y="334" width="158" height="28" rx="6"/>
+  <text class="t-chip" x="685" y="352" text-anchor="middle">Map-reduce summary</text>
+  <rect class="chip" x="776" y="334" width="158" height="28" rx="6"/>
+  <text class="t-chip" x="855" y="352" text-anchor="middle">Idempotent · retry · DLQ</text>
+
+  <!-- 领域库 -->
+  <rect class="band" x="24" y="390" width="932" height="96" rx="8"/>
+  <text class="band-label" x="40" y="408">Domain crates (shared · pure Rust)</text>
+  <rect class="box-ai" x="40" y="416" width="296" height="60" rx="7"/>
+  <text class="t-mono" x="52" y="436">ai_core</text>
+  <text class="t-small" x="52" y="452">Parsers · chunking · RRF fusion</text>
+  <text class="t-small" x="52" y="467">Context assembly · prompts · citation types</text>
+  <rect class="box-ai" x="342" y="416" width="298" height="60" rx="7"/>
+  <text class="t-mono" x="354" y="436">ai_llm</text>
+  <text class="t-small" x="354" y="452">OpenAI-compatible · Anthropic · Ollama adapters</text>
+  <text class="t-small" x="354" y="467">chat streaming · embedding · rerank · throttle · usage</text>
+  <rect class="box-ai" x="652" y="416" width="296" height="60" rx="7"/>
+  <text class="t-mono" x="664" y="436">ai_index</text>
+  <text class="t-small" x="664" y="452">Qdrant adapter (dense + sparse)</text>
+  <text class="t-small" x="664" y="467">Object storage: local volume / oss (S3-compatible)</text>
+
+  <!-- 数据与外部 -->
+  <rect class="band" x="24" y="496" width="932" height="190" rx="8"/>
+  <text class="band-label" x="40" y="514">Data layer &amp; external services</text>
+
+  <rect class="box-db" x="40" y="522" width="218" height="68" rx="7"/>
+  <text class="t-name" x="149" y="545" text-anchor="middle">MySQL 8.4</text>
+  <text class="t-small" x="149" y="561" text-anchor="middle">bee_orm pool · schema auto-sync</text>
+  <text class="t-small" x="149" y="576" text-anchor="middle">Business data / chunk truth / usage / audit</text>
+  <rect class="box-queue" x="270" y="522" width="218" height="68" rx="7"/>
+  <text class="t-name" x="379" y="545" text-anchor="middle">Redis 7</text>
+  <text class="t-small" x="379" y="561" text-anchor="middle">bee_cache / bee_kv clients</text>
+  <text class="t-small" x="379" y="576" text-anchor="middle">Cache · queue · captcha · token bucket</text>
+  <rect class="box-db" x="500" y="522" width="218" height="68" rx="7"/>
+  <text class="t-name" x="609" y="545" text-anchor="middle">Qdrant</text>
+  <text class="t-small" x="609" y="561" text-anchor="middle">One collection per embedding model</text>
+  <text class="t-small" x="609" y="576" text-anchor="middle">dense+sparse · filter org/kb/enabled</text>
+  <rect class="box-db" x="730" y="522" width="218" height="68" rx="7"/>
+  <text class="t-name" x="839" y="545" text-anchor="middle">Object storage</text>
+  <text class="t-small" x="839" y="561" text-anchor="middle">Originals (MD5 names) + parsed output</text>
+  <text class="t-small" x="839" y="576" text-anchor="middle">Local disk volume / oss / cloud S3</text>
+
+  <rect class="box-external" x="40" y="600" width="560" height="72" rx="7"/>
+  <text class="t-name" x="54" y="622">Model service</text>
+  <text class="t-small" x="54" y="639">OpenAI-compatible API (mainstream models / Ollama) · Anthropic</text>
+  <text class="t-small" x="54" y="655">ai_llm gateway: timeout / retry / circuit-break / cancel / usage metering</text>
+  <rect class="box-security" x="612" y="600" width="336" height="72" rx="7"/>
+  <text class="t-name" x="626" y="622">Cross-cutting security &amp; encryption</text>
+  <text class="t-small" x="626" y="639">security-rust scan / Throttle · SSRF guard</text>
+  <text class="t-small" x="626" y="655">encryptable-rust encrypts API keys · hashids for public IDs</text>
+
+  <!-- 连线 -->
+  <path class="a" d="M260,136 L260,172" marker-end="url(#ar)"/>
+  <path class="a" d="M722,136 L722,172" marker-end="url(#ar)"/>
+  <path class="a-hot" d="M310,200 L310,238" marker-end="url(#ar-hot)"/>
+  <path class="a" d="M310,372 L310,414" marker-end="url(#ar)"/>
+  <path class="a" d="M770,372 L770,414" marker-end="url(#ar)"/>
+  <path class="a-ai" d="M800,476 L800,520" marker-end="url(#ar-ai)"/>
+  <path class="a-ai" d="M494,476 L494,598" marker-end="url(#ar-ai)"/>
+
+  <text class="t-foot" x="24" y="704">ai-knowledge · Technical architecture · 2026-12-21</text>
+</svg>

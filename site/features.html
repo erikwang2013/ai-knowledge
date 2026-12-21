@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>功能迭代 · ai-knowledge — 功能地图、v1 里程碑与 v1.1 / v2 路线</title>
+<meta name="description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 102 项、v2 路线图 60 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
+<meta name="keywords" content="ai-knowledge 功能迭代, 功能地图, v1 里程碑, v1.1, v2 路线图, 知识库功能, RAG 功能规划">
+<meta name="author" content="erik">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#fff9ec">
+<link rel="canonical" href="https://ai-knowledge.erik.xyz/features.html">
+<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/features.html">
+<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/features.html">
+<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/features.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ai-knowledge">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="功能迭代 · ai-knowledge — 功能地图、v1 里程碑与 v1.1 / v2 路线">
+<meta property="og:description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 102 项、v2 路线图 60 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
+<meta property="og:url" content="https://ai-knowledge.erik.xyz/features.html">
+<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="ai-knowledge 项目预览">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="功能迭代 · ai-knowledge — 功能地图、v1 里程碑与 v1.1 / v2 路线">
+<meta name="twitter:description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 102 项、v2 路线图 60 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
+<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/components.css">
+<link rel="stylesheet" href="assets/css/search.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="ai-knowledge 首页">
+      <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="38" height="38">
+      <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="打开导航"><span></span></button>
+    <nav class="nav" id="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="intro.html">项目介绍</a>
+      <a href="features.html">功能迭代</a>
+      <a href="releases.html">版本日志</a>
+      <a href="install.html">安装文档</a>
+      <a href="usage.html">使用说明</a>
+      <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">搜索</button>
+      <a class="nav-lang" href="en/features.html" hreflang="en" lang="en">EN</a>
+      <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="nav-ext" href="https://erik.xyz" target="_blank" rel="noopener">艾瑞可erik ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="doc-hero">
+  <div class="container">
+    <p class="eyebrow">功能迭代</p>
+    <h1>功能地图与三个版本段</h1>
+    <p class="lead">v1 四个里程碑 45 项任务；v1.1 第一批迭代 102 项；v2 路线图 60 项。合计 207 项开发任务，按 A–N 十四个模块深拆。</p>
+    <div class="doc-actions">
+      <a class="btn" href="releases.html">看版本日志</a>
+      <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks.md" target="_blank" rel="noopener">开发任务总清单 ↗</a>
+    </div>
+  </div>
+</section>
+<div class="container"><article class="doc">
+
+<h2 id="map">1. 功能地图</h2>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/features.svg" alt="ai-knowledge 功能地图：六大功能域，紫色为 v1.1，灰色为 v2" width="980" height="760">
+  <figcaption class="diagram-caption">每个功能域对应服务端 API、管理后台页面与 Flutter 页面；紫色条目属于 v1.1，灰色条目属于 v2。</figcaption>
+</figure>
+
+<h2 id="v1">2. v1 · 四个里程碑（45 项）</h2>
+<table>
+<thead><tr><th>里程碑</th><th>任务数</th><th>交付物</th></tr></thead>
+<tbody>
+<tr><td><strong>M1 骨架与账号</strong></td><td>9</td><td>workspace 与 admin 接入；单机 compose（MySQL / Redis / Qdrant）；注册登录（图形验证码 / JWT / 限流 / 登录日志）；个人与企业组织、成员与邀请码；管理后台租户 / 用户 API；Flutter 登录注册壳</td></tr>
+<tr><td><strong>M2 知识提交与入库</strong></td><td>15</td><td>文件分片上传（断点续传 / MD5 秒传 / 魔数校验）；URL / 问答对 / 笔记提交；worker 解析 → 分块 → 嵌入 → Qdrant；文档状态与重试；分块预览 / 启停 / 编辑与单块重嵌入；检索测试；Flutter 知识库与上传页</td></tr>
+<tr><td><strong>M3 问答与总结</strong></td><td>12</td><td>混合检索 + RRF + rerank；SSE 流式问答与引用溯源；会话历史与原文查看；文档总结（大文档 map-reduce）与主题总结；模型供应商 / 模型管理；用量与组织月度配额；管理后台页面；Flutter 聊天与总结页</td></tr>
+<tr><td><strong>M4 上线打磨</strong></td><td>9</td><td>安全收尾与全接口限流；就绪探针与指标；单机 + 分布式 compose；自研 oss（S3 兼容）对象存储接入；apidoc 与部署 / 使用文档；压测基线；CI 流水线；定时任务分布式互斥；v1.0 发布检查</td></tr>
+</tbody>
+</table>
+<figure class="diagram-frame">
+  <img src="assets/img/zh/diagrams/planning.svg" alt="ai-knowledge 项目规划路线图：v1 四个里程碑、v1.1 第一批迭代、v2 路线图与 v1 验收口径" width="980" height="740" loading="lazy">
+  <figcaption class="diagram-caption">v1 验收口径：① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。</figcaption>
+</figure>
+
+<h2 id="modules">3. 模块深拆（A–N）</h2>
+<table>
+<thead><tr><th>模块</th><th>名称</th><th>范围</th><th>v1.1</th><th>v2</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>账号与身份</td><td>注册、登录、验证码、令牌、找回、设备、注销</td><td>6</td><td>2</td></tr>
+<tr><td>B</td><td>组织与权限</td><td>组织、成员、邀请码、角色、KB 授权、组织审计</td><td>6</td><td>3</td></tr>
+<tr><td>C</td><td>知识库与文档</td><td>KB 管理、提交、导入导出、批量、回收站</td><td>7</td><td>9</td></tr>
+<tr><td>D</td><td>解析与分块</td><td>解析器、分块器、父子分块、标签、OCR、多模态、图谱</td><td>5</td><td>6</td></tr>
+<tr><td>E</td><td>检索</td><td>混合检索、改写、rerank、模式、高亮、缓存、Agentic</td><td>6</td><td>5</td></tr>
+<tr><td>F</td><td>问答与会话</td><td>SSE、多轮、生成操作、建议、提示词、反馈、分享</td><td>15</td><td>4</td></tr>
+<tr><td>G</td><td>总结与报告</td><td>文档 / 主题总结、总结记录、模板、报告形态</td><td>2</td><td>2</td></tr>
+<tr><td>H</td><td>模型管理</td><td>供应商 / 模型、发现、维度、白名单、定价、降级</td><td>8</td><td>3</td></tr>
+<tr><td>I</td><td>用量与配额</td><td>用量、配额、限流、预警、计费</td><td>5</td><td>2</td></tr>
+<tr><td>J</td><td>开放平台与集成</td><td>对外 API、API Key、OpenAI 兼容、外部知识库、Webhook、通知、MCP、IM</td><td>10</td><td>6</td></tr>
+<tr><td>K</td><td>管理后台（React）</td><td>运营页面、监控、读审计、评测中心</td><td>6</td><td>2</td></tr>
+<tr><td>L</td><td>客户端 Flutter</td><td>登录、KB、聊天、总结、我的、i18n、暗色、断线、推送</td><td>10</td><td>3</td></tr>
+<tr><td>M</td><td>平台技术与运维</td><td>队列、Qdrant、存储、可观测、CI、备份、k8s、可选规模组件、多区域</td><td>11</td><td>3</td></tr>
+<tr><td>N</td><td>安全与合规</td><td>令牌隔离、登录日志、审计脱敏、端口、TLS、密钥、合规</td><td>5</td><td>10</td></tr>
+</tbody>
+</table>
+<p>合计：v1.1 共 <strong>102</strong> 项、v2 共 <strong>60</strong> 项；每项任务的实现要点与验收见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>。</p>
+
+<h2 id="v11">4. v1.1 · 第一批迭代（102 项）</h2>
+<ul>
+  <li><strong>知识增强</strong>：标签 / 元数据与检索过滤；父子分块；PDF 页码定位；文档导入导出、批量操作与全局文档搜索；批量问答 / 笔记导入与回收站。</li>
+  <li><strong>问答体验</strong>：建议问题、自定义提示词、赞踩反馈、检索过程展示；会话搜索与导出、长对话压缩；分享链接 / 公开问答窗 / 海报。</li>
+  <li><strong>开放与集成</strong>：对外 API + API Key + OpenAI 兼容端点；外部知识库 API；Webhook 与通知；统一邮件通道（SMTP）与邮件模板。</li>
+  <li><strong>组织与治理</strong>：知识库级授权；组织审计日志；邮件邀请成员、批量导入、所有权转让与组织解散；密码策略强化；账号注销与数据导出；平台公告。</li>
+  <li><strong>账号安全</strong>：邮箱绑定与验证、自助找回密码、设备与会话管理、新设备登录提醒、密码策略强化。</li>
+  <li><strong>平台与运维</strong>：可观测与指标、优雅停机、备份恢复、k8s manifests、Redis 哨兵样例、CI 与依赖审计；暗色模式与无障碍深链；Mock 模型 Provider。</li>
+  <li><strong>可选规模组件</strong>：Elasticsearch / OpenSearch 全文检索、ClickHouse 用量分析、NATS JetStream 事件总线（按需启用，见下表）。</li>
+</ul>
+
+<h2 id="v2">5. v2 · 路线图（60 项）</h2>
+<ul>
+  <li><strong>更多知识来源</strong>：第三方连接器（Notion / Confluence / 飞书 / 语雀等）与批量网页爬取；OCR / 版面解析可选服务；图片与音视频知识。</li>
+  <li><strong>更强的检索与推理</strong>：GraphRAG / Wiki / RAPTOR；Agentic 检索；联网搜索；多模型对比；评测集与 badcase 回归。</li>
+  <li><strong>开放与集成</strong>：MCP；IM 渠道（企业微信 / 钉钉 / 飞书 / Slack）；Web 用户端；对外知识库同步。</li>
+  <li><strong>企业与合规</strong>：SSO / OIDC / SAML / SCIM；用户 MFA；文档级 ACL 与权限感知检索；自定义角色；部门 / 用户组授权；IP 访问控制；审计合规。</li>
+  <li><strong>平台能力</strong>：工作流 / Agent；更多向量库；知识库克隆与模板；多区域部署；上传病毒扫描；prompt caching / batch API。</li>
+</ul>
+
+<h2 id="scale">6. 可选规模组件</h2>
+<p>v1 默认只用 MySQL / Redis / Qdrant 与本地或 S3 对象存储即可跑起来；当数据量与并发上来后，按启用条件接入下面三个可选组件（均为 v1.1 任务，默认不启用）：</p>
+<table>
+<thead><tr><th>组件</th><th>解决什么</th><th>启用条件</th><th>任务</th></tr></thead>
+<tbody>
+<tr><td>Elasticsearch / OpenSearch</td><td>全文检索（BM25）与高亮，替代/补充 Qdrant sparse 路径</td><td>文档量达到千万级、需要复杂全文查询与高亮时，配置开启 <code>fulltext</code> 驱动</td><td>V11-E-05</td></tr>
+<tr><td>ClickHouse</td><td>用量明细与多维聚合（看板 / 计费 / 成本中心）</td><td>明细查询变慢或需要按组织 / 模型 / 日期多维分析时，<code>[analytics]</code> 启用，compose profile <code>analytics</code></td><td>V11-I-04、V11-M-13</td></tr>
+<tr><td>NATS JetStream</td><td>事件总线（领域事件、异步解耦、跨模块通知）</td><td>多实例事件扇出或需要跨服务事件流时，替换 <code>ai_bus</code> 的 Redis Streams 默认实现</td><td>V11-M-12、V11-M-13</td></tr>
+</tbody>
+</table>
+<p>选型与启用细节见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a>。</p>
+
+<h2 id="review">7. 复核与追溯</h2>
+<p>规划经过四轮「功能 / 技术 / 安全」缺口复核（<a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/gap-review.md" target="_blank" rel="noopener">plan/gap-review.md</a>），全部建议已拆成具体任务并登记到 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a> 的「建议 → 任务」对照总表，207 项任务全量索引、无遗漏。</p>
+
+</article></div>
+</main>
+
+<footer class="site-footer" id="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="52" height="52">
+          <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
+        </div>
+        <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
+      </div>
+      <div>
+        <h3>项目</h3>
+        <ul class="footer-links">
+          <li><a href="intro.html">项目介绍</a></li>
+          <li><a href="features.html">功能迭代</a></li>
+          <li><a href="releases.html">版本日志</a></li>
+          <li><a href="index.html#support">打赏支持</a></li>
+          <li><a href="en/index.html" hreflang="en" lang="en">English</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>文档</h3>
+        <ul class="footer-links">
+          <li><a href="install.html">安装文档</a></li>
+          <li><a href="usage.html">使用说明</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">项目文档 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">开发规划 ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>链接</h3>
+        <ul class="footer-links">
+          <li><a href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub 仓库 ↗</a></li>
+          <li><a href="https://erik.xyz" target="_blank" rel="noopener">艾瑞可erik ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">代码许可 Apache-2.0 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> erik · 代码 Apache-2.0</span>
+      <div class="footer-info" id="busuanzi"><script async src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script> <span id="busuanzi_container_page_pv"><span data-i18n="post.readA">阅读</span> <b id="busuanzi_value_page_pv">0</b> <span data-i18n="post.readB">次 👀</span></span></div>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" id="to-top" type="button" aria-label="返回顶部">
+  <img src="assets/img/zh/pet/zhi-onduty.svg" alt="" width="76" height="76">
+</button>
+
+<script src="assets/js/site.js" defer></script>
+<script type="module" src="assets/js/three-bg.js"></script>
+</body>
+</html>

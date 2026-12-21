@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 680" width="980" height="680" role="img" aria-label="ai-knowledge sign-up / login / auth sequence diagram">
+  <title>ai-knowledge — Request cycle · Sign up / in / auth</title>
+  <desc>Flutter app → nginx → bee_router → poster-rust captcha / security-rust throttle → MySQL user_account → jwt-rust token → request auth</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .head-frontend { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.5; }
+    .head-external { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
+    .head-backend { fill: #f0fdf4; stroke: #22c55e; stroke-width: 1.5; }
+    .head-security { fill: #fff1f2; stroke: #f43f5e; stroke-width: 1.5; }
+    .head-db { fill: #fefce8; stroke: #eab308; stroke-width: 1.5; }
+    .head-queue { fill: #ecfeff; stroke: #06b6d4; stroke-width: 1.5; }
+    .life { stroke: #cbd5e1; stroke-width: 1; stroke-dasharray: 4 4; }
+    .t-head { font: 600 11.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #111827; }
+    .t-sub { font: 9.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-msg { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #374151; }
+    .t-note { font: 9.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #4b5563; }
+    .t-title { font: 700 16px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #0f172a; }
+    .t-foot { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #9ca3af; }
+    .msg { stroke: #64748b; stroke-width: 1.5; fill: none; }
+    .msg-hot { stroke: #22c55e; stroke-width: 2; fill: none; }
+    .msg-ret { stroke: #94a3b8; stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; }
+    .msg-sec { stroke: #f43f5e; stroke-width: 1.5; fill: none; }
+    .notebox { fill: #f8fafc; stroke: #e5e7eb; stroke-width: 1.2; }
+
+    .t-desc { font-size: 9px; }
+    .t-li, .t-li11, .t-li2 { font-size: 9.6px; }
+    .t-line { font-size: 9.2px; }
+    .t-chip { font-size: 9.6px; }
+    .t-msg { font-size: 9.2px; }
+    .t-note, .t-box { font-size: 9.2px; }
+    .t-small { font-size: 9.2px; }
+    .t-sub { font-size: 9.6px; }
+    .t-edge { font-size: 8.6px; }
+  </style>
+  <defs>
+    <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <marker id="m-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22c55e"/>
+    </marker>
+    <marker id="m-ret" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="m-sec" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#f43f5e"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="680"/>
+  <text class="t-title" x="24" y="32">ai-knowledge · Request cycle · Sign up / in / auth</text>
+  <text class="t-sub" x="24" y="50">Image captcha → username/password → JWT (token_version) → request auth; enterprise orgs join by invite code</text>
+
+  <!-- 生命线 -->
+  <line class="life" x1="90" y1="98" x2="90" y2="546"/>
+  <line class="life" x1="240" y1="98" x2="240" y2="546"/>
+  <line class="life" x1="390" y1="98" x2="390" y2="546"/>
+  <line class="life" x1="540" y1="98" x2="540" y2="546"/>
+  <line class="life" x1="690" y1="98" x2="690" y2="546"/>
+  <line class="life" x1="840" y1="98" x2="840" y2="546"/>
+
+  <!-- 参与者 -->
+  <rect class="head-frontend" x="30" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="90" y="85" text-anchor="middle">Flutter app</text>
+  <rect class="head-external" x="180" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="240" y="85" text-anchor="middle">nginx / LB</text>
+  <rect class="head-backend" x="330" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="390" y="85" text-anchor="middle">bee_router</text>
+  <rect class="head-queue" x="480" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="540" y="85" text-anchor="middle">Redis 7</text>
+  <rect class="head-db" x="630" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="690" y="85" text-anchor="middle">MySQL</text>
+  <rect class="head-security" x="780" y="64" width="120" height="34" rx="6"/>
+  <text class="t-head" x="840" y="85" text-anchor="middle">jwt-rust</text>
+
+  <!-- 步骤 -->
+  <path class="msg" d="M90,130 L240,130" marker-end="url(#m)"/>
+  <text class="t-msg" x="96" y="124">① GET /auth/captcha/new (image captcha)</text>
+
+  <path class="msg" d="M240,168 L390,168" marker-end="url(#m)"/>
+  <text class="t-msg" x="246" y="162">② Reverse proxy · pass X-Real-IP</text>
+
+  <path class="msg" d="M390,206 L540,206" marker-end="url(#m)"/>
+  <text class="t-msg" x="396" y="200">③ Generate captcha → Redis (TTL 300s) + throttle</text>
+
+  <path class="msg-ret" d="M390,244 L90,244" marker-end="url(#m-ret)"/>
+  <text class="t-msg" x="250" y="238" text-anchor="middle">④ Return captcha_id + challenge image</text>
+
+  <path class="msg" d="M90,282 L390,282" marker-end="url(#m)"/>
+  <text class="t-msg" x="96" y="276">⑤ POST /auth/register or /auth/login (with captcha answer)</text>
+
+  <path class="msg-sec" d="M390,320 L540,320" marker-end="url(#m-sec)"/>
+  <text class="t-msg" x="396" y="314">⑥ Captcha check + throttle (security-rust Throttle)</text>
+
+  <path class="msg" d="M390,358 L690,358" marker-end="url(#m)"/>
+  <text class="t-msg" x="396" y="352">⑦ Query user_account (unique username; fail count / lockout)</text>
+
+  <path class="msg-hot" d="M390,396 L690,396" marker-end="url(#m-hot)"/>
+  <text class="t-msg" x="396" y="390">⑧ Signup: argon2id hash + personal org (tx) · Login: argon2 verify</text>
+
+  <path class="msg-sec" d="M390,434 L840,434" marker-end="url(#m-sec)"/>
+  <text class="t-msg" x="396" y="428">⑨ Issue JWT (uid + token_version, exp 7 days)</text>
+
+  <path class="msg-ret" d="M390,472 L90,472" marker-end="url(#m-ret)"/>
+  <text class="t-msg" x="250" y="466" text-anchor="middle">⑩ Envelope: token + user info → flutter_secure_storage</text>
+
+  <path class="msg" d="M90,510 L390,510" marker-end="url(#m)"/>
+  <text class="t-msg" x="96" y="504">⑪ Later requests Bearer &lt;token&gt;: verify signature / ver / status (cached)</text>
+
+  <!-- 旁注 -->
+  <rect class="notebox" x="24" y="560" width="932" height="88" rx="6"/>
+  <text class="t-note" x="38" y="580">Failures: wrong captcha 400 · throttled 429 · wrong-password lockout · invalid/expired token 401 (sign in again); password change / disable / sign-out → token_version+1, old tokens die at once.</text>
+  <text class="t-note" x="38" y="600">Enterprise orgs: after sign-in, create one in Flutter (become owner) or join by invite code; roles owner / admin / member; org isolation applies to every knowledge query.</text>
+  <text class="t-note" x="38" y="620">Implementation: poster-rust captcha (Redis store for multiple instances) · security-rust Throttle (shared Redis store) · jwt-rust + token_version · argon2id.</text>
+  <text class="t-note" x="38" y="640">Sign-in methods: v1 ships username + password + image captcha only; email / SMS / SSO are on the roadmap.</text>
+  <text class="t-foot" x="24" y="668">ai-knowledge · Request cycle · Sign up / in / auth</text>
+</svg>

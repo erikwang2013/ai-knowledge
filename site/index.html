@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ai-knowledge — 开源 AI 知识库平台 · 上传知识，用 AI 查询与总结</title>
+<meta name="description" content="ai-knowledge 是开源的 AI 知识库平台：个人与企业上传或提交知识，平台解析、分块、向量化；向量 + BM25 混合检索让 AI 带着引用回答并总结文档。Rust + Flutter + React，Docker 单机与分布式部署。">
+<meta name="keywords" content="AI 知识库, 开源知识库, RAG, 知识库平台, Dify, FastGPT, RAGFlow, Rust, bee_rust, Flutter, Qdrant, 混合检索, 文档问答, 文档总结">
+<meta name="author" content="erik">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#fff9ec">
+<link rel="canonical" href="https://ai-knowledge.erik.xyz/">
+<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/">
+<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/">
+<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ai-knowledge">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="ai-knowledge — 开源 AI 知识库平台 · 上传知识，用 AI 查询与总结">
+<meta property="og:description" content="ai-knowledge 是开源的 AI 知识库平台：个人与企业上传或提交知识，平台解析、分块、向量化；向量 + BM25 混合检索让 AI 带着引用回答并总结文档。Rust + Flutter + React，Docker 单机与分布式部署。">
+<meta property="og:url" content="https://ai-knowledge.erik.xyz/">
+<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="ai-knowledge 项目预览">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ai-knowledge — 开源 AI 知识库平台 · 上传知识，用 AI 查询与总结">
+<meta name="twitter:description" content="ai-knowledge 是开源的 AI 知识库平台：个人与企业上传或提交知识，平台解析、分块、向量化；向量 + BM25 混合检索让 AI 带着引用回答并总结文档。Rust + Flutter + React，Docker 单机与分布式部署。">
+<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ai-knowledge",
+  "alternateName": "ai-knowledge 开源 AI 知识库平台",
+  "url": "https://ai-knowledge.erik.xyz/",
+  "description": "开源 AI 知识库平台：个人与企业上传或提交知识，平台解析、分块、向量化；用向量 + BM25 混合检索让 AI 带引用回答并总结文档。Rust + Flutter + React，支持 Docker 单机与分布式部署。",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Linux",
+  "softwareVersion": "1.0.0",
+  "inLanguage": "zh-CN",
+  "license": "https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE",
+  "codeRepository": "https://github.com/erikwang2013/ai-knowledge",
+  "image": "https://ai-knowledge.erik.xyz/assets/img/zh/og.png",
+  "author": {
+    "@type": "Person",
+    "name": "erik",
+    "url": "https://erik.xyz"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "CNY"
+  }
+}
+</script>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/components.css">
+<link rel="stylesheet" href="assets/css/search.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="ai-knowledge 首页">
+      <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="38" height="38">
+      <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="打开导航"><span></span></button>
+    <nav class="nav" id="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="intro.html">项目介绍</a>
+      <a href="features.html">功能迭代</a>
+      <a href="releases.html">版本日志</a>
+      <a href="install.html">安装文档</a>
+      <a href="usage.html">使用说明</a>
+      <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">搜索</button>
+      <a class="nav-lang" href="en/index.html" hreflang="en" lang="en">EN</a>
+      <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="nav-ext" href="https://erik.xyz" target="_blank" rel="noopener">艾瑞可erik ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <canvas id="hive-canvas" aria-hidden="true"></canvas>
+    <div class="container">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">Rust · RAG · 开源自部署</p>
+          <h1>上传你的知识，<br><em>让 AI 来回答。</em></h1>
+          <p class="lead">ai-knowledge 是开源的 AI 知识库平台：个人和企业把 PDF、Word、网页、问答对和笔记提交进来，平台自动解析、切块、向量化；提问时用「向量 + 全文」混合检索找到最相关片段，让 AI 带着引用回答，也能对文档做总结。</p>
+          <div class="btn-row">
+            <a class="btn" href="install.html">快速开始 <span aria-hidden="true">→</span></a>
+            <a class="btn btn--ghost" href="intro.html">了解项目</a>
+          </div>
+          <ul class="badges">
+            <li class="badge badge--honey">Apache-2.0</li>
+            <li class="badge">Rust 2024 · bee_rust</li>
+            <li class="badge">Flutter 3.x</li>
+            <li class="badge badge--cyan">Docker 单机 / 分布式</li>
+          </ul>
+          <p class="hero-note">一条 docker compose 命令起单机全套；同一套镜像可拆成分布式多副本。</p>
+        </div>
+        <div class="pet-stage">
+          <div class="pet-stage__platform" aria-hidden="true"></div>
+          <div class="pet-stage__pet">
+            <img src="assets/img/zh/pet/zhi-onduty.svg" alt="阿知（Zhi），ai-knowledge 项目宠物，值守状态" width="512" height="512">
+          </div>
+          <span class="pet-chip pet-chip--1" aria-hidden="true">RAG</span>
+          <span class="pet-chip pet-chip--2" aria-hidden="true">SSE</span>
+          <span class="pet-chip pet-chip--3" aria-hidden="true">RRF</span>
+          <button class="pet-stage__hint" type="button" data-pet-next>换一种表情 ↻</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><b>207</b><span>规划任务</span></div>
+        <div class="stat"><b>14</b><span>功能模块</span></div>
+        <div class="stat"><b>8</b><span>文档格式</span></div>
+        <div class="stat"><b>12</b><span>阿知表情</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="intro">
+    <div class="container intro-grid">
+      <div class="intro-copy reveal">
+        <p class="eyebrow">项目介绍</p>
+        <h2>把散落的资料，变成可以对话的知识</h2>
+        <p>它解决的问题很实际：<strong>资料散落在 PDF、Word、网页和聊天记录里，找起来慢、答起来更慢</strong>。ai-knowledge 把文档、网页、问答对和笔记解析、切块、向量化，变成可以提问的知识库。</p>
+        <p>功能与实现方式参考 Dify、FastGPT、RAGFlow 取长补短：学 FastGPT 的混合检索与命中测试、RAGFlow 的解析与分块、Dify 的知识运营思路。服务端是 Rust（<a href="https://github.com/erikwang2013/bee-rust" target="_blank" rel="noopener">bee-rust</a> 框架），管理后台基于 <a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin</a> 扩展，客户端用 Flutter。</p>
+        <p>回答有据可查：检索到的正文是不可信数据，<strong>提示词只要求基于给定资料回答并标注 [1][2] 引用编号</strong>；无命中时明确说「未找到」，不编造。</p>
+        <p><a href="intro.html">看项目介绍</a> · <a href="features.html">看功能迭代</a> · <a href="install.html">看安装文档</a></p>
+      </div>
+      <ul class="fact-list">
+        <li class="fact reveal"><span class="fact__icon">01</span><div><h3>个人即用</h3><p>注册即拥有个人组织与知识库，在 Flutter 客户端随手传、随手问。</p></div></li>
+        <li class="fact reveal"><span class="fact__icon">02</span><div><h3>企业多租户</h3><p>创建企业组织，用邀请码把成员拉进来，按 owner / admin / member 管理；组织隔离贯穿所有知识查询。</p></div></li>
+        <li class="fact reveal"><span class="fact__icon">03</span><div><h3>带引用的回答</h3><p>dense 向量 + BM25 sparse 混合检索，RRF 融合与可选 rerank；回答用 [1][2] 标注来源，可回看原文。</p></div></li>
+        <li class="fact reveal"><span class="fact__icon">04</span><div><h3>开源自部署</h3><p>一条 <code>docker compose</code> 起单机全套；同一套镜像可拆成分布式多副本；代码 Apache-2.0。</p></div></li>
+      </ul>
+    </div>
+    <div class="container" style="margin-top:40px">
+      <div class="tech-strip" aria-label="技术栈">
+        <span>Rust 2024</span><span>bee_rust 1.6.2</span><span>axum 0.8</span><span>bee_orm</span><span>MySQL 8.4</span><span>Redis 7</span><span>Qdrant</span><span>Flutter 3.x</span><span>React 19</span><span>Ant Design 6</span><span>OpenAI 兼容</span><span>Anthropic</span><span>Ollama</span><span>Docker</span><span>oss (S3)</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--paper" id="features">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">核心能力（v1）</p>
+        <h2>上传、解析、检索、问答、总结，一条链路走通</h2>
+        <p class="lead">v1 验收口径只有四条：可 docker 部署、登录注册、提交知识、使用 AI 得到知识。下面是支撑这四条的能力模块。</p>
+      </div>
+      <div class="features">
+        <article class="feature reveal"><span class="feature__num">01 / ACCOUNT</span><h3>账号与组织</h3><p>用户名 + 密码 + 图形验证码注册登录；个人组织自动创建，企业组织 + 邀请码 + 角色；JWT 7 天 + token_version 失效。</p><div class="chips"><code>poster-rust</code><code>jwt-rust</code><code>org_member</code></div></article>
+        <article class="feature reveal"><span class="feature__num">02 / INGEST</span><h3>知识提交</h3><p>文件分片上传（断点续传、MD5 秒传、魔数校验）、网页 URL、问答对、笔记；同组织解析产物去重，同 KB 拒绝重复。</p><div class="chips"><code>aetherupload-rust</code><code>parse_cache</code><code>kb_document</code></div></article>
+        <article class="feature reveal"><span class="feature__num">03 / PARSE</span><h3>解析与分块</h3><p>纯 Rust 解析器；结构感知 / QA / 表格分块；分块预览、启停、编辑增删并单块重嵌入；失败重试与重建索引。</p><div class="chips"><code>PDF/DOCX/XLSX/PPTX</code><code>chunk_config</code><code>kb_chunk</code></div></article>
+        <article class="feature reveal"><span class="feature__num">04 / RETRIEVE</span><h3>混合检索</h3><p>dense 向量 + BM25 sparse → RRF → 可选 rerank；多知识库按嵌入模型分组联合查询；查询改写开关；检索测试可调参。</p><div class="chips"><code>Qdrant</code><code>RRF</code><code>rerank</code></div></article>
+        <article class="feature reveal"><span class="feature__num">05 / CHAT</span><h3>问答与总结</h3><p>SSE 流式回答、停止生成、会话历史、[1][2] 引用溯源与原文查看；文档总结（大文档 map-reduce）与主题总结；无命中明确说「未找到」。</p><div class="chips"><code>SSE</code><code>citations</code><code>summary_task</code></div></article>
+        <article class="feature reveal"><span class="feature__num">06 / MODEL</span><h3>模型接入</h3><p>供应商 / 模型分离（chat / embedding / rerank）；OpenAI 兼容、Anthropic、Ollama；密钥加密存储；组织默认模型。</p><div class="chips"><code>ai_llm</code><code>encryptable-rust</code><code>Ollama</code></div></article>
+        <article class="feature reveal"><span class="feature__num">07 / OPS</span><h3>用量与配额</h3><p>逐次 token 用量、组织月度配额；平台管理员管理租户、用户、知识库、任务队列、用量与仪表盘。</p><div class="chips"><code>usage_daily</code><code>quota</code><code>bee-rust-admin</code></div></article>
+        <article class="feature reveal"><span class="feature__num">08 / CLIENT</span><h3>Flutter 客户端</h3><p>Android / iOS；登录注册、知识库、分片上传、聊天、总结、我的；令牌存 flutter_secure_storage，回答用 flutter_markdown 安全渲染。</p><div class="chips"><code>Riverpod</code><code>dio</code><code>flutter_markdown</code></div></article>
+        <article class="feature reveal"><span class="feature__num">09 / DEPLOY</span><h3>部署与扩展</h3><p>单机 docker compose 一键起；分布式多副本（server 无状态、worker 同组扩容）；对象存储本地卷默认，分布式用自研 oss（S3 兼容）。</p><div class="chips"><code>Docker</code><code>nginx</code><code>oss (S3)</code></div></article>
+      </div>
+      <div class="btn-row" style="margin-top:24px"><a class="btn btn--ghost" href="features.html">查看完整功能地图与迭代计划 →</a></div>
+    </div>
+  </section>
+
+  <section class="section" id="architecture">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">架构设计</p>
+        <h2>两个二进制，一条请求走到底</h2>
+        <p class="lead">Flutter / React → nginx → Rust 服务（server + worker 两个二进制）→ MySQL / Redis / Qdrant / 对象存储 → 外部模型服务。server 无状态多副本，worker 异步消费 Redis Streams。</p>
+      </div>
+      <div class="tabs reveal" role="tablist" aria-label="架构图切换">
+        <button class="tab" type="button" role="tab" id="tab-arch" aria-selected="true" aria-controls="diagram-arch" data-diagram="diagram-arch">项目架构</button>
+        <button class="tab" type="button" role="tab" id="tab-tech" aria-selected="false" aria-controls="diagram-tech" data-diagram="diagram-tech" tabindex="-1">技术架构</button>
+        <button class="tab" type="button" role="tab" id="tab-chat" aria-selected="false" aria-controls="diagram-chat" data-diagram="diagram-chat" tabindex="-1">问答 SSE</button>
+        <button class="tab" type="button" role="tab" id="tab-test" aria-selected="false" aria-controls="diagram-test" data-diagram="diagram-test" tabindex="-1">检索测试</button>
+      </div>
+      <div class="diagram-panel is-active reveal" id="diagram-arch" role="tabpanel" aria-labelledby="tab-arch">
+        <div class="diagram-frame"><img src="assets/img/zh/diagrams/architecture.svg" alt="ai-knowledge 项目架构图：客户端、接入层、应用服务、数据层与外部模型服务" width="980" height="700"></div>
+        <p class="diagram-caption">客户端（Flutter / React 管理后台）→ 接入层（nginx / LB、SSE 透传）→ 应用服务（server bee_admin、ai_worker）→ 数据层（MySQL、Redis、Qdrant、对象存储）与外部模型服务。</p>
+      </div>
+      <div class="diagram-panel" id="diagram-tech" role="tabpanel" aria-labelledby="tab-tech">
+        <div class="diagram-frame"><img src="assets/img/zh/diagrams/technical-architecture.svg" alt="ai-knowledge 技术架构图：客户端、nginx、Rust 服务层、领域库、数据层与外部服务" width="980" height="720" loading="lazy"></div>
+        <p class="diagram-caption">Rust 模块化单体：server + worker 共用同一镜像；ai_core / ai_llm / ai_index 三个纯 Rust 领域库；MySQL 是分块真源，Qdrant 存 dense + sparse 向量。</p>
+      </div>
+      <div class="diagram-panel" id="diagram-chat" role="tabpanel" aria-labelledby="tab-chat">
+        <div class="diagram-frame"><img src="assets/img/zh/diagrams/request-chat.svg" alt="ai-knowledge 问答请求周期时序图：配额检查、混合检索、RRF 融合、流式生成与引用" width="980" height="720" loading="lazy"></div>
+        <p class="diagram-caption">POST …/messages（Accept: text/event-stream）：配额 / 限流 → 查询改写 → embedding → Qdrant 混合检索 → MySQL 取正文 → RRF / rerank → 流式生成 → SSE delta / citation / done → 落库与用量。</p>
+      </div>
+      <div class="diagram-panel" id="diagram-test" role="tabpanel" aria-labelledby="tab-test">
+        <div class="diagram-frame"><img src="assets/img/zh/diagrams/request-retrieval-test.svg" alt="ai-knowledge 检索测试请求周期图：输入 query、混合检索、融合排序，不调用对话模型" width="980" height="600" loading="lazy"></div>
+        <p class="diagram-caption">检索测试与正式问答共用同一检索内核：返回 top 片段、分数与各阶段耗时；只读、不调用对话模型、不计 token 配额。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--paper" id="timeline">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">功能迭代</p>
+        <h2>从规划基线到 v1、v1.1 与 v2</h2>
+        <p class="lead">当前处于设计与规划阶段：v1 拆成 4 个里程碑 45 项任务，v1.1 102 项，v2 60 项，合计 207 项开发任务。</p>
+      </div>
+      <ol class="timeline">
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.0.0</span><span class="tl-date">2026-12-21</span></div><h3>设计与规划基线</h3><p>定位与取舍、架构与数据模型、6 份项目文档与 11 张 SVG；207 项开发任务、4 轮功能 / 技术 / 安全复核与需求追溯矩阵；中英双语项目站点上线。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M1</span><span class="tl-date">骨架与账号 · 9 项</span></div><h3>仓库、部署骨架与账号</h3><p>workspace、单机 compose（MySQL / Redis / Qdrant）、注册登录（图形验证码 / JWT / 限流）、组织 / 成员 / 邀请码、Flutter 登录注册壳。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M2</span><span class="tl-date">知识提交与入库 · 15 项</span></div><h3>把知识送进知识库</h3><p>文件分片上传（续传 / 秒传 / 魔数校验）、URL / 问答对 / 笔记提交、worker 解析→分块→嵌入→Qdrant、分块管理与检索测试。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M3</span><span class="tl-date">问答与总结 · 12 项</span></div><h3>让 AI 带着引用回答</h3><p>混合检索 + RRF + rerank、SSE 流式问答与引用溯源、会话历史、文档 / 主题总结、模型管理、用量配额与管理后台页面。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M4</span><span class="tl-date">上线打磨 · 9 项</span></div><h3>发布 v1.1.0</h3><p>安全收尾与全接口限流、单机 + 分布式 compose（含自研 oss 对象存储）、apidoc 与部署文档、跨租户负向测试与压测基线。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.2.0</span><span class="tl-date">第一批迭代 · 102 项</span></div><h3>更好用、更开放</h3><p>标签元数据过滤、父子分块、PDF 页码定位、建议问题、赞踩反馈、分享链接 / 海报、对外 API + API Key + OpenAI 兼容、知识库级授权、组织审计、回收站、暗色模式、k8s manifests，以及 ES/OpenSearch、ClickHouse、NATS 可选规模组件。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v2.0.0</span><span class="tl-date">路线图 · 60 项</span></div><h3>更多知识与更多入口</h3><p>第三方连接器与批量爬取、OCR、多模态知识、GraphRAG / Wiki / RAPTOR、Agentic 检索、联网搜索、MCP、IM 渠道、SSO / OIDC、文档级 ACL、评测集、Web 用户端、工作流 / Agent。</p></li>
+      </ol>
+      <div class="btn-row" style="margin-top:24px"><a class="btn btn--ghost" href="releases.html">查看版本日志 →</a><a class="btn btn--ghost" href="features.html">查看功能迭代 →</a></div>
+    </div>
+  </section>
+
+  <section class="section" id="pet">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">项目宠物 · 阿知</p>
+        <h2>知识蜂巢里，阿知当值</h2>
+        <p class="lead">蜂巢的值守蜂：管钥匙、核引用、守知识库。五种状态跟着平台场景切换，十二种表情跟着你点。</p>
+      </div>
+      <div class="pet-states">
+        <div class="pet-state reveal"><img src="assets/img/zh/pet/zhi-onduty.svg" alt="阿知值守状态" loading="lazy"><b>值守</b><code>(⌐■_■)</code><span>知识库待命，分块真源与索引一致</span></div>
+        <div class="pet-state reveal"><img src="assets/img/zh/pet/zhi-verifying.svg" alt="阿知查证状态" loading="lazy"><b>查证</b><code>(・_・)?</code><span>逐条核对引用出处，回看原文</span></div>
+        <div class="pet-state reveal"><img src="assets/img/zh/pet/zhi-superuser.svg" alt="阿知超管状态" loading="lazy"><b>超管</b><code>(＾▽＾)</code><span>平台管理员入场，跨租户巡检</span></div>
+        <div class="pet-state reveal"><img src="assets/img/zh/pet/zhi-dozing.svg" alt="阿知打盹状态" loading="lazy"><b>打盹</b><code>(-_-)zZ</code><span>深夜问答归零，worker 也闲了</span></div>
+        <div class="pet-state reveal"><img src="assets/img/zh/pet/zhi-alarmed.svg" alt="阿知竖针状态" loading="lazy"><b>竖针</b><code>(#°益°)</code><span>检出提示注入，当场拦下</span></div>
+      </div>
+      <div class="mood-layout">
+        <div class="mood-stage reveal">
+          <img data-mood-img src="assets/img/zh/pet/expressions/smile.svg" alt="阿知的笑表情" width="512" height="512">
+          <p class="mood-name">当前形态：<b data-mood-name>笑</b></p>
+        </div>
+        <div class="reveal">
+          <p>点小图放大；点图片下方的名字切换形态。每个 SVG 自带表情、情绪特效与整体动效，并遵循 <code>prefers-reduced-motion</code>。</p>
+          <div class="expression-grid">
+            <button class="expression" type="button" data-mood="smile" data-mood-name="笑" aria-pressed="true"><img src="assets/img/zh/pet/expressions/smile.svg" alt="" loading="lazy" width="88" height="88"><b>笑</b><code>:emoji-smile:</code></button>
+            <button class="expression" type="button" data-mood="joy" data-mood-name="欢乐" aria-pressed="false"><img src="assets/img/zh/pet/expressions/joy.svg" alt="" loading="lazy" width="88" height="88"><b>欢乐</b><code>:emoji-joy:</code></button>
+            <button class="expression" type="button" data-mood="cry" data-mood-name="哭" aria-pressed="false"><img src="assets/img/zh/pet/expressions/cry.svg" alt="" loading="lazy" width="88" height="88"><b>哭</b><code>:emoji-cry:</code></button>
+            <button class="expression" type="button" data-mood="depressed" data-mood-name="沮丧" aria-pressed="false"><img src="assets/img/zh/pet/expressions/depressed.svg" alt="" loading="lazy" width="88" height="88"><b>沮丧</b><code>:emoji-depressed:</code></button>
+            <button class="expression" type="button" data-mood="terrified" data-mood-name="惊恐" aria-pressed="false"><img src="assets/img/zh/pet/expressions/terrified.svg" alt="" loading="lazy" width="88" height="88"><b>惊恐</b><code>:emoji-terrified:</code></button>
+            <button class="expression" type="button" data-mood="angry" data-mood-name="愤怒" aria-pressed="false"><img src="assets/img/zh/pet/expressions/angry.svg" alt="" loading="lazy" width="88" height="88"><b>愤怒</b><code>:emoji-angry:</code></button>
+            <button class="expression" type="button" data-mood="coquettish" data-mood-name="撒娇" aria-pressed="false"><img src="assets/img/zh/pet/expressions/coquettish.svg" alt="" loading="lazy" width="88" height="88"><b>撒娇</b><code>:emoji-coquettish:</code></button>
+            <button class="expression" type="button" data-mood="cute" data-mood-name="卖萌" aria-pressed="false"><img src="assets/img/zh/pet/expressions/cute.svg" alt="" loading="lazy" width="88" height="88"><b>卖萌</b><code>:emoji-cute:</code></button>
+            <button class="expression" type="button" data-mood="pleasing" data-mood-name="讨好" aria-pressed="false"><img src="assets/img/zh/pet/expressions/pleasing.svg" alt="" loading="lazy" width="88" height="88"><b>讨好</b><code>:emoji-pleasing:</code></button>
+            <button class="expression" type="button" data-mood="knocking" data-mood-name="敲打" aria-pressed="false"><img src="assets/img/zh/pet/expressions/knocking.svg" alt="" loading="lazy" width="88" height="88"><b>敲打</b><code>:emoji-knocking:</code></button>
+            <button class="expression" type="button" data-mood="facepalm" data-mood-name="捂脸" aria-pressed="false"><img src="assets/img/zh/pet/expressions/facepalm.svg" alt="" loading="lazy" width="88" height="88"><b>捂脸</b><code>:emoji-facepalm:</code></button>
+            <button class="expression" type="button" data-mood="tongue" data-mood-name="吐舌头" aria-pressed="false"><img src="assets/img/zh/pet/expressions/tongue.svg" alt="" loading="lazy" width="88" height="88"><b>吐舌头</b><code>:emoji-tongue:</code></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--paper" id="quickstart">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">快速开始</p>
+        <h2>一条命令起单机，或者手工三步</h2>
+        <p class="lead">首次启动自动建表、写入种子数据；需要 MySQL 8.4、Redis 7、Qdrant 与一个可用的模型服务（OpenAI 兼容 / Anthropic / Ollama）。</p>
+      </div>
+      <div class="quick-grid">
+        <div class="quick-card quick-card--steps reveal">
+          <h3>手动路径</h3>
+          <ol class="steps">
+            <li><div><b>克隆仓库</b><br><code>git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git</code></div></li>
+            <li><div><b>生成配置</b><br>进入 <code>deploy/</code> 运行 <code>./compose-up.sh</code>：自动生成密钥、渲染 <code>app.conf</code>（权限 600）并按模板启动服务。</div></li>
+            <li><div><b>检查就绪并登录</b><br><code>curl http://127.0.0.1:8080/api/v1/ready</code> 三项依赖全绿后，打开管理后台配置模型与租户。</div></li>
+          </ol>
+          <div class="quick-links"><a class="btn" href="install.html">完整安装文档</a><a class="btn btn--ghost" href="usage.html">使用说明</a></div>
+        </div>
+        <div class="quick-card quick-card--term reveal">
+          <h3>单机一键起</h3>
+          <p>脚本会生成随机密钥与 <code>.env</code>、渲染配置、构建镜像并启动 MySQL / Redis / Qdrant / server / worker / nginx。</p>
+          <pre class="terminal"><span class="c"># 单机一键部署（生成密钥 → 渲染配置 → 构建并启动）</span>
+git clone --depth 1   https://github.com/erikwang2013/ai-knowledge.git
+cd ai-knowledge/deploy
+less compose-up.sh && ./compose-up.sh</pre>
+          <p>分布式样例：<code>docker compose -f deploy/docker-compose.distributed.yml up -d</code>，对象存储切到自研 <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a>（S3 兼容）。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="support">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">支持项目</p>
+        <h2>请阿知吃罐蜂蜜</h2>
+        <p class="lead">如果 ai-knowledge 帮你省了时间，欢迎随缘打赏。二维码点一下可放大。</p>
+      </div>
+      <div class="donate-grid">
+        <figure class="donate-card donate-card--wechat reveal">
+          <img src="assets/img/zh/donate/weixinpay.png" alt="微信支付打赏二维码" width="386" height="423" loading="lazy">
+          <figcaption><b>微信支付</b><span>扫码打赏，金额随意</span></figcaption>
+        </figure>
+        <figure class="donate-card donate-card--alipay reveal">
+          <img src="assets/img/zh/donate/alipay.png" alt="支付宝打赏二维码" width="412" height="450" loading="lazy">
+          <figcaption><b>支付宝</b><span>扫码打赏，金额随意</span></figcaption>
+        </figure>
+      </div>
+      <p class="donate-note">打赏完全自愿，不影响项目许可与功能。</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="52" height="52">
+          <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
+        </div>
+        <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
+      </div>
+      <div>
+        <h3>项目</h3>
+        <ul class="footer-links">
+          <li><a href="intro.html">项目介绍</a></li>
+          <li><a href="features.html">功能迭代</a></li>
+          <li><a href="releases.html">版本日志</a></li>
+          <li><a href="index.html#support">打赏支持</a></li>
+          <li><a href="en/index.html" hreflang="en" lang="en">English</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>文档</h3>
+        <ul class="footer-links">
+          <li><a href="install.html">安装文档</a></li>
+          <li><a href="usage.html">使用说明</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">项目文档 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">开发规划 ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>链接</h3>
+        <ul class="footer-links">
+          <li><a href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub 仓库 ↗</a></li>
+          <li><a href="https://erik.xyz" target="_blank" rel="noopener">艾瑞可erik ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">代码许可 Apache-2.0 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> erik · 代码 Apache-2.0</span>
+      <div class="footer-info" id="busuanzi"><script async src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script> <span id="busuanzi_container_page_pv"><span data-i18n="post.readA">阅读</span> <b id="busuanzi_value_page_pv">0</b> <span data-i18n="post.readB">次 👀</span></span></div>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" id="to-top" type="button" aria-label="返回顶部">
+  <img src="assets/img/zh/pet/zhi-onduty.svg" alt="" width="76" height="76">
+</button>
+
+<script src="assets/js/site.js" defer></script>
+<script type="module" src="assets/js/three-bg.js"></script>
+</body>
+</html>
