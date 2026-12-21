@@ -4,30 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Features · ai-knowledge — Feature map, v1 milestones and v1.1 / v2 roadmap</title>
-<meta name="description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 102 tasks, v2 roadmap with 60 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
+<meta name="description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 119 tasks, v2 roadmap with 65 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
 <meta name="keywords" content="ai-knowledge features, feature map, v1 milestones, v1.1, v2 roadmap, knowledge base features, RAG roadmap">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
-<link rel="canonical" href="https://ai-knowledge.erik.xyz/en/features.html">
-<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/features.html">
-<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/features.html">
-<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/features.html">
+<link rel="canonical" href="https://package.erik.xyz/ai-knowledge/en/features.html">
+<link rel="alternate" hreflang="zh-CN" href="https://package.erik.xyz/ai-knowledge/features.html">
+<link rel="alternate" hreflang="en" href="https://package.erik.xyz/ai-knowledge/en/features.html">
+<link rel="alternate" hreflang="x-default" href="https://package.erik.xyz/ai-knowledge/features.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
 <meta property="og:title" content="Features · ai-knowledge — Feature map, v1 milestones and v1.1 / v2 roadmap">
-<meta property="og:description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 102 tasks, v2 roadmap with 60 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
-<meta property="og:url" content="https://ai-knowledge.erik.xyz/en/features.html">
-<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<meta property="og:description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 119 tasks, v2 roadmap with 65 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
+<meta property="og:url" content="https://package.erik.xyz/ai-knowledge/en/features.html">
+<meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge preview">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Features · ai-knowledge — Feature map, v1 milestones and v1.1 / v2 roadmap">
-<meta name="twitter:description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 102 tasks, v2 roadmap with 60 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
-<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<meta name="twitter:description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 119 tasks, v2 roadmap with 65 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
+<meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/css/base.css">
 <link rel="stylesheet" href="../assets/css/components.css">
@@ -39,7 +39,7 @@
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="../index.html" aria-label="ai-knowledge home">
-      <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="38" height="38">
+      <img src="../assets/img/en/pet/mingmou-head.svg" alt="" width="38" height="38">
       <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
     </a>
     <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open navigation"><span></span></button>
@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">Feature iterations</p>
     <h1>Feature map and three release stages</h1>
-    <p class="lead">v1 has four milestones with 45 tasks; v1.1 first iteration has 102 tasks; v2 roadmap has 60. In total 207 development tasks across 14 modules A–N.</p>
+    <p class="lead">v1 has four milestones with 45 tasks; v1.1 first iteration has 119 tasks; v2 roadmap has 65. In total 229 development tasks across 14 modules A–N.</p>
     <div class="doc-actions">
       <a class="btn" href="releases.html">Release notes</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks.md" target="_blank" rel="noopener">Task list ↗</a>
@@ -97,26 +97,28 @@
 <table>
 <thead><tr><th>Module</th><th>Name</th><th>Scope</th><th>v1.1</th><th>v2</th></tr></thead>
 <tbody>
-<tr><td>A</td><td>Accounts &amp; identity</td><td>Signup, login, captcha, tokens, recovery, devices, account deletion</td><td>6</td><td>2</td></tr>
+<tr><td>A</td><td>Accounts &amp; identity</td><td>Signup, login, captcha, tokens, recovery, devices, account deletion, registration control</td><td>7</td><td>2</td></tr>
 <tr><td>B</td><td>Orgs &amp; permissions</td><td>Orgs, members, invite codes, roles, KB grants, org audit</td><td>6</td><td>3</td></tr>
-<tr><td>C</td><td>Knowledge bases &amp; documents</td><td>KB management, submission, import / export, batch ops, trash</td><td>7</td><td>9</td></tr>
-<tr><td>D</td><td>Parsing &amp; chunking</td><td>Parsers, chunkers, parent-child chunks, tags, OCR, multimodal, graph</td><td>5</td><td>6</td></tr>
-<tr><td>E</td><td>Retrieval</td><td>Hybrid retrieval, rewrite, rerank, modes, highlight, cache, agentic</td><td>6</td><td>5</td></tr>
-<tr><td>F</td><td>Q&amp;A &amp; sessions</td><td>SSE, multi-turn, generation actions, suggestions, prompts, feedback, sharing</td><td>15</td><td>4</td></tr>
+<tr><td>C</td><td>Knowledge bases &amp; documents</td><td>KB management, submission, import / export, batch ops, trash, KB trash, portal, cross-org migration</td><td>8</td><td>12</td></tr>
+<tr><td>D</td><td>Parsing &amp; chunking</td><td>Parsers, chunkers, parent-child chunks, tags, dictionary, auto tags, OCR, multimodal, graph</td><td>8</td><td>6</td></tr>
+<tr><td>E</td><td>Retrieval</td><td>Hybrid retrieval, rewrite, rerank, modes, highlight, cache, degradation and circuit breaker, feedback rerank, agentic</td><td>7</td><td>6</td></tr>
+<tr><td>F</td><td>Q&amp;A &amp; sessions</td><td>SSE, multi-turn, generation actions, suggestions, prompts, feedback, analytics, sharing</td><td>17</td><td>4</td></tr>
 <tr><td>G</td><td>Summaries &amp; reports</td><td>Document / topic summaries, history, templates, report formats</td><td>2</td><td>2</td></tr>
-<tr><td>H</td><td>Model management</td><td>Providers / models, discovery, dimensions, allowlists, pricing, fallback</td><td>8</td><td>3</td></tr>
-<tr><td>I</td><td>Usage &amp; quotas</td><td>Usage, quotas, rate limits, alerts, billing</td><td>5</td><td>2</td></tr>
-<tr><td>J</td><td>Open platform &amp; integrations</td><td>Open API, API keys, OpenAI-compatible, external KB, webhooks, notifications, MCP, IM</td><td>10</td><td>6</td></tr>
+<tr><td>H</td><td>Model management</td><td>Providers / models, discovery, dimensions, allowlists, pricing, fallback, reasoning models</td><td>9</td><td>3</td></tr>
+<tr><td>I</td><td>Usage &amp; quotas</td><td>Usage, quotas, rate limits, alerts, storage quota, billing</td><td>6</td><td>2</td></tr>
+<tr><td>J</td><td>Open platform &amp; integrations</td><td>Open API, API keys, OpenAI-compatible, external KB, webhooks, notifications, MCP, IM</td><td>11</td><td>6</td></tr>
 <tr><td>K</td><td>Admin console (React)</td><td>Operations pages, monitoring, audit reader, eval center</td><td>6</td><td>2</td></tr>
-<tr><td>L</td><td>Flutter client</td><td>Sign in, KB, chat, summaries, me, i18n, dark mode, offline, push</td><td>10</td><td>3</td></tr>
-<tr><td>M</td><td>Platform &amp; operations</td><td>Queue, Qdrant, storage, observability, CI, backup, k8s, optional scale components, multi-region</td><td>11</td><td>3</td></tr>
-<tr><td>N</td><td>Security &amp; compliance</td><td>Token isolation, login log, audit redaction, ports, TLS, keys, compliance</td><td>5</td><td>10</td></tr>
+<tr><td>L</td><td>Flutter client</td><td>Sign in, KB, chat, summaries, me, i18n, dark mode, offline, push, update check, system share</td><td>12</td><td>4</td></tr>
+<tr><td>M</td><td>Platform &amp; operations</td><td>Queue, Qdrant, storage, observability, CI, backup, k8s, idempotency, zero-downtime reindex, fair queue, optional scale components, multi-region</td><td>14</td><td>3</td></tr>
+<tr><td>N</td><td>Security &amp; compliance</td><td>Token isolation, login log, audit redaction, ports, TLS, keys, outbound links, compliance</td><td>6</td><td>10</td></tr>
 </tbody>
 </table>
-<p>Totals: v1.1 has <strong>102</strong> tasks, v2 has <strong>60</strong>; implementation notes and acceptance for every task live in <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>.</p>
+<p>Totals: v1.1 has <strong>119</strong> tasks, v2 has <strong>65</strong>; implementation notes and acceptance for every task live in <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>.</p>
 
-<h2 id="v11">4. v1.1 · first iteration (102 tasks)</h2>
+<h2 id="v11">4. v1.1 · first iteration (119 tasks)</h2>
 <ul>
+  <li><strong>Added in round 7</strong>: registration controls (open / invite-only / closed + email domain lists), knowledge base delete protection and trash, retrieval degradation and circuit breaker, mobile system share intake; plus URL document refresh, zip / RTF parsing safety limits, per-member usage, offsite backups, SBOM and image signing, audit log forwarding to SIEM, MASVS baseline, and global search filters with highlighting.</li>
+  <li><strong>Added in rounds 5 / 6</strong>: domain dictionary / synonyms / stopwords, auto tags and summary on ingest, Q&amp;A analytics and knowledge-gap reports, feedback loop to QA, storage and document caps, API key call logs, write-API idempotency keys, zero-downtime reindex, public base URL (Host header protection), more formats (EPUB / RTF / ODT / EML), reasoning model support, client version check and upgrade prompt, fair queueing per org, prompt-injection regression suite, and more.</li>
   <li><strong>Knowledge enhancements</strong>: tags / metadata and retrieval filters; parent-child chunks; PDF page anchors; KB export, batch operations and global document search; batch Q&amp;A / note import and trash.</li>
   <li><strong>Chat experience</strong>: suggested questions, custom prompts, thumbs up / down feedback, retrieval trace view; session search and export, long-chat compression; share links / public Q&amp;A widget / posters.</li>
   <li><strong>Openness &amp; integrations</strong>: Open API + API keys + OpenAI-compatible endpoint; external knowledge base API; webhooks and notifications; unified email channel (SMTP) and templates.</li>
@@ -126,8 +128,9 @@
   <li><strong>Optional scale components</strong>: Elasticsearch / OpenSearch full-text, ClickHouse usage analytics, NATS JetStream event bus (enabled on demand, see the table below).</li>
 </ul>
 
-<h2 id="v2">5. v2 · roadmap (60 tasks)</h2>
+<h2 id="v2">5. v2 · roadmap (65 tasks)</h2>
 <ul>
+  <li><strong>Added in rounds 5 / 6</strong>: public read-only KB portal, KB folders / favorites / pinning, cross-org KB migration, feedback-driven rerank, mobile security hardening.</li>
   <li><strong>More knowledge sources</strong>: third-party connectors (Notion / Confluence / Feishu / Yuque, etc.) and bulk web crawl; optional OCR / layout parsing service; image, audio and video knowledge.</li>
   <li><strong>Stronger retrieval and reasoning</strong>: GraphRAG / Wiki / RAPTOR; agentic retrieval; web search; multi-model comparison; eval sets and badcase regression.</li>
   <li><strong>Openness &amp; integrations</strong>: MCP; IM channels (WeCom / DingTalk / Feishu / Slack); web client; external knowledge base sync.</li>
@@ -148,7 +151,7 @@
 <p>Selection and enablement details: <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a>.</p>
 
 <h2 id="review">7. Review and traceability</h2>
-<p>Planning went through four rounds of feature / tech / security gap review (<a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/gap-review.md" target="_blank" rel="noopener">plan/gap-review.md</a>). Every suggestion was split into concrete tasks and recorded in the suggestion → task matrix in <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a>, with all 207 tasks indexed and nothing missing.</p>
+<p>Planning went through seven rounds of feature / tech / security gap review (<a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/gap-review.md" target="_blank" rel="noopener">plan/gap-review.md</a>). Every suggestion was split into concrete tasks and recorded in the suggestion → task matrix in <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a>, with all 229 tasks indexed and nothing missing.</p>
 
 </article></div>
 </main>
@@ -158,7 +161,7 @@
     <div class="footer-grid">
       <div>
         <div class="footer-brand">
-          <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="52" height="52">
+          <img src="../assets/img/en/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
         <p>Open-source AI knowledge base: upload and submit knowledge, hybrid retrieval, cited AI answers and summaries. Rust + Flutter + React, Apache-2.0.</p>
@@ -200,7 +203,7 @@
 </footer>
 
 <button class="to-top" id="to-top" type="button" aria-label="Back to top">
-  <img src="../assets/img/en/pet/zhi-onduty.svg" alt="" width="76" height="76">
+  <img src="../assets/img/en/pet/mingmou-onduty.svg" alt="" width="76" height="76">
 </button>
 
 <script src="../assets/js/site.js" defer></script>

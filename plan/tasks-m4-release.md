@@ -30,6 +30,7 @@
   - 输入长度上限：聊天消息 `content` ≤ 8000 字符、检索测试 query ≤ 2000 字符、总结 `question` ≤ 2000 字符，超限 400 `common.too_long`（在保存消息 / 发起检索与模型调用之前拦截）。
   - URL 抓取防 DNS 重绑定：只连接**已校验通过的 IP**——用 `reqwest::ClientBuilder::resolve(host, checked_ip)` 固定解析结果（或直连 IP + Host 头），校验后不得再次解析域名；重定向策略仍为 `none()`。
   - 扫描覆盖确认：`/api/app/*` 路由挂在既有 `security_scan::scan_mw` 层之内（如果 `main.rs` 挂载顺序导致未被扫描，调整到同一 router 内）。
+  - 限流补全（第六轮复核）：`[app_auth]` 增 `rate_join_per_min`（默认 10）、`rate_org_create_per_min`（默认 10）、`rate_write_per_min`（默认 120，覆盖文档提交 / 删除 / 分块写 / 创建邀请码）；`POST /api/app/orgs/join` 另按用户名 + IP 计失败次数（连续失败 10 次 / 10 分钟短时锁定，沿用 `lock_minutes` 或独立配置）；测试：join 连续失败触发锁定；写接口第 N+1 次 429。
 
 - [ ] **Step 1: 写失败的集成测试 `platform_security_test.rs`**
 
@@ -132,6 +133,8 @@ git commit -m "feat: add platform metrics and structured lifecycle logs"
   - 单机 compose 服务：`mysql`、`redis`、`qdrant`（M1-8）、`server`（依赖 mysql/redis/qdrant healthy；挂载 `uploads/` 数据卷；`BEE_ADMIN_CONF=/app/conf/app.conf`）、`worker`（同镜像 `command: ["/app/ai_worker"]`，`AK_CONF=/app/conf/app.conf`）、`nginx`（80 映射宿主机 `${HTTP_PORT:-8081}`；挂载 `admin/web/dist` 与 `nginx.conf`；`/api/` 反代 `server:8080`）。
   - **暴露面与组件安全**：只有 `nginx` 发布到宿主机（`${HTTP_PORT:-8081}`）；`server` / `worker` 不 publish 任何端口；`mysql` / `redis` / `qdrant` 的端口只绑定 `127.0.0.1`（供本机开发测试直连，不对外网可达）。`redis` 启动命令：`--requirepass ${REDIS_PASSWORD} --appendonly yes --maxmemory-policy noeviction`；`app.conf.template` 的 Redis URL 写成 `redis://:${REDIS_PASSWORD}@redis:6379/0`。
   - `deploy/nginx.conf`：`client_max_body_size 50m`；`location /api/ { proxy_pass http://server:8080; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; }`；静态 `try_files $uri /index.html`；**安全响应头**（全局或 location 级）：`X-Content-Type-Options nosniff`、`X-Frame-Options DENY`、`Referrer-Policy strict-origin-when-cross-origin`、`Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"`（如前端资源需要再放宽并注释原因）。另附 `deploy/nginx-tls.conf` 示例（443 + 证书 + HSTS，沿用 bee-rust-admin 的 TLS 做法），compose-up 在提供证书与域名时启用。
+  - **访问日志脱敏（第五轮复核）**：nginx `http` 块用 `map $request_uri $loggable_uri { default $request_uri; ~^/api/public/shares/([^/?]+) /api/public/shares/***; }`，`log_format main '... "$request_method $loggable_uri $server_protocol" ...'`，不记录 `Authorization` 头与 query 中的 `token` / `api_key`；测试：请求分享接口后 access log 不含明文 token。
+  - **资源与重启策略（第六轮复核）**：compose 为 server / worker（及 mysql / redis / qdrant）配置 `deploy.resources.limits`（memory / cpus，按机器规格调整）与 `restart: unless-stopped`；文档写明 OOM 时重启与调参方法。
   - `deploy/compose-up.sh`：若 `deploy/.env` 不存在则生成随机 `MYSQL_ROOT_PASSWORD / MYSQL_PASSWORD / REDIS_PASSWORD / JWT_SECRET / APP_JWT_SECRET / HASHIDS_SALT / ENCRYPT_KEY / INITIAL_ADMIN_PASSWORD`（`openssl rand -base64 32`，encrypt_key 形如 `base64:…`；`APP_JWT_SECRET` 与 `JWT_SECRET` 不同）；由 `app.conf.template` 渲染 `deploy/conf/app.conf`（权限 600，db dsn 指向 `mysql:3306`、redis 带 `REDIS_PASSWORD`、qdrant `http://qdrant:6333`、`[storage] driver=local dir=/app/uploads/kb`、`[app_auth] jwt_secret` 取 `APP_JWT_SECRET`）；执行 `docker compose up -d --build`。
   - 首次启动自动建表/种子/超管（沿用 admin 启动流程）；平台管理员默认账号沿用 bee-rust-admin 的初始超管（`admin` / 首次启动打印一次 `INITIAL_ADMIN_PASSWORD`）。
 
@@ -192,6 +195,7 @@ git commit -m "chore: add dockerfile and single-machine full-stack compose"
     - `worker-1` / `worker-2`（`AK_SNOWFLAKE_WORKER=3/4`）。
     - `nginx`（`nginx-lb.conf` 反代到 `server-1:8080`、`server-2:8080`；SSE 关缓冲；无粘性会话）。
   - **oss 初始化（compose-up.sh / 文档步骤）**：启动 oss 后，用控制面 API 登录（`POST /api/v1/login`，admin 账号来自 OSS_ADMIN_*）→ `POST /api/v1/access-keys` 创建专用 AK/SK（如 `AKIA_AI_KNOWLEDGE` / 随机 SK）→ 创建桶 `ai-knowledge`（控制台 / S3 `CreateBucket`，按 oss 文档）→ 把 `endpoint=http://oss:9000`、`bucket=ai-knowledge`、`access_key`、`secret_key`、`region`（如 `us-east-1`）写入渲染后的 `app.conf` `[storage]`（以及 aetherupload S3 配置）。密钥只落在 `deploy/.env` / 渲染 conf（0600），不入库不入 git。
+  - 副本与组件同样配置 `deploy.resources.limits` 与 `restart: unless-stopped`（与 M4-3 一致，第六轮复核）。
   - `AK_TEST_S3_ENDPOINT` 守卫测试：对运行中的 oss 做 put/get/delete 往返（`AK_TEST_S3_BUCKET` / `AK_TEST_S3_ACCESS_KEY` / `AK_TEST_S3_SECRET_KEY` 同组 env；桶不存在时测试跳过或返回明确错误）。
 
 - [ ] **Step 1: 写配置覆盖与 S3 存储测试**
@@ -327,6 +331,7 @@ git commit -m "chore: add load test scripts and baseline methodology"
 - [ ] 分布式 compose `config` 通过并完成冒烟（或注明未在 CI 运行）
 - [ ] 仓库中无密钥/真实 token（`git grep -nE "sk-[A-Za-z0-9]{10,}|password\\s*=\\s*[^c]" -- deploy admin/conf` 人工复核）
 - [ ] `LICENSE` 与 `ASSETS-LICENSE.md` 就位；README 与 docs 索引无死链
+- [ ] 并发删除 / 取消回归：文档入库处理中删除，完成后无残留 `kb_chunk` / Qdrant 点（M2-12 用例）
 - [ ] `git status` 干净，打 tag
 
 - [ ] **Step 3: 运行全量验证并打 tag**

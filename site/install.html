@@ -9,25 +9,25 @@
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
-<link rel="canonical" href="https://ai-knowledge.erik.xyz/install.html">
-<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/install.html">
-<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/install.html">
-<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/install.html">
+<link rel="canonical" href="https://package.erik.xyz/ai-knowledge/install.html">
+<link rel="alternate" hreflang="zh-CN" href="https://package.erik.xyz/ai-knowledge/install.html">
+<link rel="alternate" hreflang="en" href="https://package.erik.xyz/ai-knowledge/en/install.html">
+<link rel="alternate" hreflang="x-default" href="https://package.erik.xyz/ai-knowledge/install.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:title" content="安装文档 · ai-knowledge — Docker 单机与分布式部署">
 <meta property="og:description" content="ai-knowledge 安装文档：前置要求、单机 docker compose 一键部署、app.conf 配置说明、就绪检查、分布式多副本与自研 oss 对象存储、可选规模组件、备份升级安全、本站静态部署与性能。">
-<meta property="og:url" content="https://ai-knowledge.erik.xyz/install.html">
-<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<meta property="og:url" content="https://package.erik.xyz/ai-knowledge/install.html">
+<meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge 项目预览">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="安装文档 · ai-knowledge — Docker 单机与分布式部署">
 <meta name="twitter:description" content="ai-knowledge 安装文档：前置要求、单机 docker compose 一键部署、app.conf 配置说明、就绪检查、分布式多副本与自研 oss 对象存储、可选规模组件、备份升级安全、本站静态部署与性能。">
-<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css">
@@ -39,7 +39,7 @@
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="index.html" aria-label="ai-knowledge 首页">
-      <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="38" height="38">
+      <img src="assets/img/zh/pet/mingmou-head.svg" alt="" width="38" height="38">
       <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
     </a>
     <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="打开导航"><span></span></button>
@@ -215,12 +215,12 @@ curl -fsS http://127.0.0.1/api/v1/ready
 
 <h2 id="site">7. 本站（项目静态站点）部署与性能</h2>
 <p>本站是纯静态站点（本仓库 <code>site/</code> 目录）：手写 HTML、3 个 CSS、<code>site.js</code> 与懒加载的 <code>three-bg.js</code>；没有框架运行时、没有外部字体、没有阻塞渲染的第三方脚本。three.js（672 KB）只在首页存在 <code>#hive-canvas</code> 且未开启 <code>prefers-reduced-motion</code> 时按需加载；搜索索引 <code>search-index.json</code> 只在打开搜索时请求。</p>
+<p>部署地址：<code>https://package.erik.xyz/ai-knowledge/</code>（英文 <code>/ai-knowledge/en/</code>）。把 <code>site/</code> 目录内容复制到 <code>/var/www/package/ai-knowledge/</code>，nginx 子路径配置如下（页面内链接均为相对路径；404 页与搜索索引基准 <code>data-base</code> 为 <code>/ai-knowledge/</code>）：</p>
 <pre><code class="language-nginx">server {
   listen 80;
-  server_name ai-knowledge.erik.xyz;
-  root /var/www/ai-knowledge/site;
+  server_name package.erik.xyz;
+  root /var/www/package;           # 站点内容位于 /var/www/package/ai-knowledge/
   index index.html;
-  error_page 404 /404.html;
 
   sendfile on;
   tcp_nopush on;
@@ -228,18 +228,23 @@ curl -fsS http://127.0.0.1/api/v1/ready
   gzip_comp_level 6;
   gzip_types text/css application/javascript application/json image/svg+xml;
 
+  location = /ai-knowledge { return 301 /ai-knowledge/; }
+
+  location /ai-knowledge/ {
+    error_page 404 /ai-knowledge/404.html;
+  }
+  location /ai-knowledge/en/ {
+    error_page 404 /ai-knowledge/en/404.html;
+  }
   # 静态资源长缓存（文件名带目录，更新时可换名或清缓存）
-  location /assets/ {
+  location /ai-knowledge/assets/ {
     expires 30d;
     add_header Cache-Control "public, max-age=2592000";
   }
   # HTML / JSON / XML 短缓存，便于发布新页面
-  location ~* \.(html|json|xml|txt)$ {
+  location ~ ^/ai-knowledge/.*\.(html|json|xml|txt)$ {
     expires 5m;
     add_header Cache-Control "public, max-age=300";
-  }
-  location /en/ {
-    error_page 404 /en/404.html;
   }
 }
 </code></pre>
@@ -266,7 +271,7 @@ curl -fsS http://127.0.0.1/api/v1/ready
     <div class="footer-grid">
       <div>
         <div class="footer-brand">
-          <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="52" height="52">
+          <img src="assets/img/zh/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
         <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
@@ -308,7 +313,7 @@ curl -fsS http://127.0.0.1/api/v1/ready
 </footer>
 
 <button class="to-top" id="to-top" type="button" aria-label="返回顶部">
-  <img src="assets/img/zh/pet/zhi-onduty.svg" alt="" width="76" height="76">
+  <img src="assets/img/zh/pet/mingmou-onduty.svg" alt="" width="76" height="76">
 </button>
 
 <script src="assets/js/site.js" defer></script>

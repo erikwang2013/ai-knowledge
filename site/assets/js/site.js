@@ -97,7 +97,7 @@
     });
   });
 
-  /* 阿知表情：点「换一种表情」切换；点图片放大 */
+  /* 明眸表情：点「换一种表情」切换；点图片放大 */
   var petNext = document.querySelector("[data-pet-next]");
   var petImg = document.querySelector(".pet-stage__pet img");
   var moods = Array.prototype.slice.call(document.querySelectorAll(".expression[data-mood]"));
@@ -132,7 +132,7 @@
     if (!petImg) return;
     faceIndex = (faceIndex + 1) % faces.length;
     petImg.src = expressionPath(faces[faceIndex][0]);
-    petImg.alt = isEn ? "Zhi's " + faces[faceIndex][1] + " expression" : "阿知的" + faces[faceIndex][1] + "表情";
+    petImg.alt = isEn ? "Mingmou's " + faces[faceIndex][1] + " expression" : "明眸的" + faces[faceIndex][1] + "表情";
     pop(petImg);
   }
   if (petNext) petNext.addEventListener("click", cyclePet);
@@ -145,7 +145,7 @@
       var label = btn.dataset.moodName;
       if (moodStageImg) {
         moodStageImg.src = expressionPath(name);
-        moodStageImg.alt = isEn ? "Zhi's " + label + " expression" : "阿知的" + label + "表情";
+        moodStageImg.alt = isEn ? "Mingmou's " + label + " expression" : "明眸的" + label + "表情";
         pop(moodStageImg);
       }
       if (moodName) moodName.textContent = label;
@@ -158,7 +158,7 @@
     });
   });
 
-  /* 返回顶部：按钮里只有阿知，没有文字 */
+  /* 返回顶部：按钮里只有明眸，没有文字 */
   if (toTop) {
     toTop.addEventListener("click", function () {
       window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
@@ -207,7 +207,7 @@
       if (img.alt) return img.alt;
       var btn = img.closest("button");
       if (btn) {
-        if (btn.dataset.moodName) return isEn ? "Zhi's " + btn.dataset.moodName + " expression" : "阿知的" + btn.dataset.moodName + "表情";
+        if (btn.dataset.moodName) return isEn ? "Mingmou's " + btn.dataset.moodName + " expression" : "明眸的" + btn.dataset.moodName + "表情";
         return btn.textContent.trim().replace(/\s+/g, " ");
       }
       return "";

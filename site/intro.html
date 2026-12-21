@@ -9,25 +9,25 @@
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
-<link rel="canonical" href="https://ai-knowledge.erik.xyz/intro.html">
-<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/intro.html">
-<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/intro.html">
-<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/intro.html">
+<link rel="canonical" href="https://package.erik.xyz/ai-knowledge/intro.html">
+<link rel="alternate" hreflang="zh-CN" href="https://package.erik.xyz/ai-knowledge/intro.html">
+<link rel="alternate" hreflang="en" href="https://package.erik.xyz/ai-knowledge/en/intro.html">
+<link rel="alternate" hreflang="x-default" href="https://package.erik.xyz/ai-knowledge/intro.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:title" content="项目介绍 · ai-knowledge — 开源 AI 知识库平台">
 <meta property="og:description" content="ai-knowledge 项目介绍：面向个人与企业的开源 AI 知识库平台，聚合 Dify / FastGPT / RAGFlow 的最优功能与实现方式，Rust + Flutter + React，支持 Docker 单机与分布式部署。">
-<meta property="og:url" content="https://ai-knowledge.erik.xyz/intro.html">
-<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<meta property="og:url" content="https://package.erik.xyz/ai-knowledge/intro.html">
+<meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge 项目预览">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="项目介绍 · ai-knowledge — 开源 AI 知识库平台">
 <meta name="twitter:description" content="ai-knowledge 项目介绍：面向个人与企业的开源 AI 知识库平台，聚合 Dify / FastGPT / RAGFlow 的最优功能与实现方式，Rust + Flutter + React，支持 Docker 单机与分布式部署。">
-<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css">
@@ -39,7 +39,7 @@
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="index.html" aria-label="ai-knowledge 首页">
-      <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="38" height="38">
+      <img src="assets/img/zh/pet/mingmou-head.svg" alt="" width="38" height="38">
       <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
     </a>
     <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="打开导航"><span></span></button>
@@ -141,7 +141,7 @@
 <p>v1 的验收口径只有四条：<strong>① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。</strong>拆成四个里程碑（M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨），每个里程碑都可运行、可演示，全部完成后打 v1.0 标签。</p>
 <figure class="diagram-frame">
   <img src="assets/img/zh/diagrams/planning.svg" alt="ai-knowledge 项目规划路线图：v1 四个里程碑、v1.1 第一批迭代、v2 路线图与 v1 验收口径" width="980" height="740" loading="lazy">
-  <figcaption class="diagram-caption">v1 四个里程碑 → v1.1 第一批迭代（102 项）→ v2 路线图（60 项）。</figcaption>
+  <figcaption class="diagram-caption">v1 四个里程碑 → v1.1 第一批迭代（119 项）→ v2 路线图（65 项）。</figcaption>
 </figure>
 
 <h2 id="docs">7. 文档与规划位置</h2>
@@ -155,7 +155,7 @@
 <tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/request-flows.md" target="_blank" rel="noopener">docs/request-flows.md</a></td><td>业务请求周期：登录鉴权、知识入库、检索测试、问答 SSE、总结、管理后台</td></tr>
 <tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/technology.md" target="_blank" rel="noopener">docs/technology.md</a></td><td>使用的技术：每项技术用在哪、为什么选它、复用了哪些 crate</td></tr>
 <tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">plan/development-plan.md</a></td><td>开发规划总纲：里程碑、任务契约（API / SSE / 错误码 / 表结构）</td></tr>
-<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks.md" target="_blank" rel="noopener">plan/tasks.md</a></td><td>开发任务总清单（v1 45 项 + v1.1 102 项 + v2 60 项）</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks.md" target="_blank" rel="noopener">plan/tasks.md</a></td><td>开发任务总清单（v1 45 项 + v1.1 119 项 + v2 65 项）</td></tr>
 <tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a></td><td>功能按模块深拆（A–N 模块）</td></tr>
 <tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a></td><td>复核建议 → 任务对照总表</td></tr>
 </tbody>
@@ -172,7 +172,7 @@
     <div class="footer-grid">
       <div>
         <div class="footer-brand">
-          <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="52" height="52">
+          <img src="assets/img/zh/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
         <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
@@ -214,7 +214,7 @@
 </footer>
 
 <button class="to-top" id="to-top" type="button" aria-label="返回顶部">
-  <img src="assets/img/zh/pet/zhi-onduty.svg" alt="" width="76" height="76">
+  <img src="assets/img/zh/pet/mingmou-onduty.svg" alt="" width="76" height="76">
 </button>
 
 <script src="assets/js/site.js" defer></script>

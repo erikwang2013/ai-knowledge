@@ -4,30 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>功能迭代 · ai-knowledge — 功能地图、v1 里程碑与 v1.1 / v2 路线</title>
-<meta name="description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 102 项、v2 路线图 60 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
+<meta name="description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 119 项、v2 路线图 65 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
 <meta name="keywords" content="ai-knowledge 功能迭代, 功能地图, v1 里程碑, v1.1, v2 路线图, 知识库功能, RAG 功能规划">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
-<link rel="canonical" href="https://ai-knowledge.erik.xyz/features.html">
-<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/features.html">
-<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/features.html">
-<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/features.html">
+<link rel="canonical" href="https://package.erik.xyz/ai-knowledge/features.html">
+<link rel="alternate" hreflang="zh-CN" href="https://package.erik.xyz/ai-knowledge/features.html">
+<link rel="alternate" hreflang="en" href="https://package.erik.xyz/ai-knowledge/en/features.html">
+<link rel="alternate" hreflang="x-default" href="https://package.erik.xyz/ai-knowledge/features.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:title" content="功能迭代 · ai-knowledge — 功能地图、v1 里程碑与 v1.1 / v2 路线">
-<meta property="og:description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 102 项、v2 路线图 60 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
-<meta property="og:url" content="https://ai-knowledge.erik.xyz/features.html">
-<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<meta property="og:description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 119 项、v2 路线图 65 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
+<meta property="og:url" content="https://package.erik.xyz/ai-knowledge/features.html">
+<meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge 项目预览">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="功能迭代 · ai-knowledge — 功能地图、v1 里程碑与 v1.1 / v2 路线">
-<meta name="twitter:description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 102 项、v2 路线图 60 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
-<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/zh/og.png">
+<meta name="twitter:description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 119 项、v2 路线图 65 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
+<meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css">
@@ -39,7 +39,7 @@
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="index.html" aria-label="ai-knowledge 首页">
-      <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="38" height="38">
+      <img src="assets/img/zh/pet/mingmou-head.svg" alt="" width="38" height="38">
       <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
     </a>
     <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="打开导航"><span></span></button>
@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">功能迭代</p>
     <h1>功能地图与三个版本段</h1>
-    <p class="lead">v1 四个里程碑 45 项任务；v1.1 第一批迭代 102 项；v2 路线图 60 项。合计 207 项开发任务，按 A–N 十四个模块深拆。</p>
+    <p class="lead">v1 四个里程碑 45 项任务；v1.1 第一批迭代 119 项；v2 路线图 65 项。合计 229 项开发任务，按 A–N 十四个模块深拆。</p>
     <div class="doc-actions">
       <a class="btn" href="releases.html">看版本日志</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks.md" target="_blank" rel="noopener">开发任务总清单 ↗</a>
@@ -97,26 +97,28 @@
 <table>
 <thead><tr><th>模块</th><th>名称</th><th>范围</th><th>v1.1</th><th>v2</th></tr></thead>
 <tbody>
-<tr><td>A</td><td>账号与身份</td><td>注册、登录、验证码、令牌、找回、设备、注销</td><td>6</td><td>2</td></tr>
+<tr><td>A</td><td>账号与身份</td><td>注册、登录、验证码、令牌、找回、设备、注销、注册控制</td><td>7</td><td>2</td></tr>
 <tr><td>B</td><td>组织与权限</td><td>组织、成员、邀请码、角色、KB 授权、组织审计</td><td>6</td><td>3</td></tr>
-<tr><td>C</td><td>知识库与文档</td><td>KB 管理、提交、导入导出、批量、回收站</td><td>7</td><td>9</td></tr>
-<tr><td>D</td><td>解析与分块</td><td>解析器、分块器、父子分块、标签、OCR、多模态、图谱</td><td>5</td><td>6</td></tr>
-<tr><td>E</td><td>检索</td><td>混合检索、改写、rerank、模式、高亮、缓存、Agentic</td><td>6</td><td>5</td></tr>
-<tr><td>F</td><td>问答与会话</td><td>SSE、多轮、生成操作、建议、提示词、反馈、分享</td><td>15</td><td>4</td></tr>
+<tr><td>C</td><td>知识库与文档</td><td>KB 管理、提交、导入导出、批量、回收站、知识库回收站、门户、跨组织迁移</td><td>8</td><td>12</td></tr>
+<tr><td>D</td><td>解析与分块</td><td>解析器、分块器、父子分块、标签、词典、自动标签、OCR、多模态、图谱</td><td>8</td><td>6</td></tr>
+<tr><td>E</td><td>检索</td><td>混合检索、改写、rerank、模式、高亮、缓存、降级与熔断、反馈重排、Agentic</td><td>7</td><td>6</td></tr>
+<tr><td>F</td><td>问答与会话</td><td>SSE、多轮、生成操作、建议、提示词、反馈、分析、分享</td><td>17</td><td>4</td></tr>
 <tr><td>G</td><td>总结与报告</td><td>文档 / 主题总结、总结记录、模板、报告形态</td><td>2</td><td>2</td></tr>
-<tr><td>H</td><td>模型管理</td><td>供应商 / 模型、发现、维度、白名单、定价、降级</td><td>8</td><td>3</td></tr>
-<tr><td>I</td><td>用量与配额</td><td>用量、配额、限流、预警、计费</td><td>5</td><td>2</td></tr>
-<tr><td>J</td><td>开放平台与集成</td><td>对外 API、API Key、OpenAI 兼容、外部知识库、Webhook、通知、MCP、IM</td><td>10</td><td>6</td></tr>
+<tr><td>H</td><td>模型管理</td><td>供应商 / 模型、发现、维度、白名单、定价、降级、推理模型</td><td>9</td><td>3</td></tr>
+<tr><td>I</td><td>用量与配额</td><td>用量、配额、限流、预警、存储配额、计费</td><td>6</td><td>2</td></tr>
+<tr><td>J</td><td>开放平台与集成</td><td>对外 API、API Key、OpenAI 兼容、外部知识库、Webhook、通知、MCP、IM</td><td>11</td><td>6</td></tr>
 <tr><td>K</td><td>管理后台（React）</td><td>运营页面、监控、读审计、评测中心</td><td>6</td><td>2</td></tr>
-<tr><td>L</td><td>客户端 Flutter</td><td>登录、KB、聊天、总结、我的、i18n、暗色、断线、推送</td><td>10</td><td>3</td></tr>
-<tr><td>M</td><td>平台技术与运维</td><td>队列、Qdrant、存储、可观测、CI、备份、k8s、可选规模组件、多区域</td><td>11</td><td>3</td></tr>
-<tr><td>N</td><td>安全与合规</td><td>令牌隔离、登录日志、审计脱敏、端口、TLS、密钥、合规</td><td>5</td><td>10</td></tr>
+<tr><td>L</td><td>客户端 Flutter</td><td>登录、KB、聊天、总结、我的、i18n、暗色、断线、推送、升级检查、系统分享</td><td>12</td><td>4</td></tr>
+<tr><td>M</td><td>平台技术与运维</td><td>队列、Qdrant、存储、可观测、CI、备份、k8s、幂等、不停服重建、公平队列、可选规模组件、多区域</td><td>14</td><td>3</td></tr>
+<tr><td>N</td><td>安全与合规</td><td>令牌隔离、登录日志、审计脱敏、端口、TLS、密钥、外发链接、合规</td><td>6</td><td>10</td></tr>
 </tbody>
 </table>
-<p>合计：v1.1 共 <strong>102</strong> 项、v2 共 <strong>60</strong> 项；每项任务的实现要点与验收见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>。</p>
+<p>合计：v1.1 共 <strong>119</strong> 项、v2 共 <strong>65</strong> 项；每项任务的实现要点与验收见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>。</p>
 
-<h2 id="v11">4. v1.1 · 第一批迭代（102 项）</h2>
+<h2 id="v11">4. v1.1 · 第一批迭代（119 项）</h2>
 <ul>
+  <li><strong>新增（第七轮复核）</strong>：注册控制（开放 / 仅邀请 / 关闭 + 邮箱域名单）、知识库删除保护与回收站、检索降级与熔断、移动端系统分享接入；并补强 URL 文档定时刷新、解析 zip / RTF 安全边界、成员维度用量、异地备份目标、SBOM 与镜像签名、审计日志外送 SIEM、MASVS 基线与全局搜索筛选高亮。</li>
+  <li><strong>新增（第五 / 六轮复核）</strong>：领域词典 / 同义词 / 停用词、入库自动标签与摘要、问答分析与知识缺口报表、反馈闭环转 QA、存储与文档上限、API Key 调用日志、写接口幂等键、重建索引不停服、外发链接基准地址（Host 头防护）、更多文档格式（EPUB / RTF / ODT / EML）、推理模型支持、客户端版本检查与升级提示、队列公平性与按组织并发上限、提示注入对抗用例集等。</li>
   <li><strong>知识增强</strong>：标签 / 元数据与检索过滤；父子分块；PDF 页码定位；文档导入导出、批量操作与全局文档搜索；批量问答 / 笔记导入与回收站。</li>
   <li><strong>问答体验</strong>：建议问题、自定义提示词、赞踩反馈、检索过程展示；会话搜索与导出、长对话压缩；分享链接 / 公开问答窗 / 海报。</li>
   <li><strong>开放与集成</strong>：对外 API + API Key + OpenAI 兼容端点；外部知识库 API；Webhook 与通知；统一邮件通道（SMTP）与邮件模板。</li>
@@ -126,8 +128,9 @@
   <li><strong>可选规模组件</strong>：Elasticsearch / OpenSearch 全文检索、ClickHouse 用量分析、NATS JetStream 事件总线（按需启用，见下表）。</li>
 </ul>
 
-<h2 id="v2">5. v2 · 路线图（60 项）</h2>
+<h2 id="v2">5. v2 · 路线图（65 项）</h2>
 <ul>
+  <li><strong>新增（第五 / 六轮复核）</strong>：公开知识库只读门户、知识库目录 / 收藏 / 置顶、知识库跨组织迁移、反馈驱动重排、移动端安全加固。</li>
   <li><strong>更多知识来源</strong>：第三方连接器（Notion / Confluence / 飞书 / 语雀等）与批量网页爬取；OCR / 版面解析可选服务；图片与音视频知识。</li>
   <li><strong>更强的检索与推理</strong>：GraphRAG / Wiki / RAPTOR；Agentic 检索；联网搜索；多模型对比；评测集与 badcase 回归。</li>
   <li><strong>开放与集成</strong>：MCP；IM 渠道（企业微信 / 钉钉 / 飞书 / Slack）；Web 用户端；对外知识库同步。</li>
@@ -148,7 +151,7 @@
 <p>选型与启用细节见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a>。</p>
 
 <h2 id="review">7. 复核与追溯</h2>
-<p>规划经过四轮「功能 / 技术 / 安全」缺口复核（<a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/gap-review.md" target="_blank" rel="noopener">plan/gap-review.md</a>），全部建议已拆成具体任务并登记到 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a> 的「建议 → 任务」对照总表，207 项任务全量索引、无遗漏。</p>
+<p>规划经过七轮「功能 / 技术 / 安全」缺口复核（<a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/gap-review.md" target="_blank" rel="noopener">plan/gap-review.md</a>），全部建议已拆成具体任务并登记到 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a> 的「建议 → 任务」对照总表，229 项任务全量索引、无遗漏。</p>
 
 </article></div>
 </main>
@@ -158,7 +161,7 @@
     <div class="footer-grid">
       <div>
         <div class="footer-brand">
-          <img src="assets/img/zh/pet/zhi-head.svg" alt="" width="52" height="52">
+          <img src="assets/img/zh/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
         <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
@@ -200,7 +203,7 @@
 </footer>
 
 <button class="to-top" id="to-top" type="button" aria-label="返回顶部">
-  <img src="assets/img/zh/pet/zhi-onduty.svg" alt="" width="76" height="76">
+  <img src="assets/img/zh/pet/mingmou-onduty.svg" alt="" width="76" height="76">
 </button>
 
 <script src="assets/js/site.js" defer></script>

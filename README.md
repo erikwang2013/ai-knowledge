@@ -50,15 +50,15 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 | 开源二次开发 | Apache-2.0；后端 Rust（bee-rust）+ React 管理后台 + Flutter 客户端；优先复用 erikwang2013 的 crates |
 | 后续扩展（v1.1 / v2） | 对外 API + API Key（含 OpenAI 兼容）、分享链接 / 嵌入 / 海报、标签元数据过滤、父子分块、连接器、OCR 解析、GraphRAG、MCP、工作流 / Agent 等 |
 
-## 项目宠物 · 阿知（Zhi）
+## 项目宠物 · 明眸（Mingmou）
 
-<img src="site/assets/img/zh/pet/zhi-onduty.svg" width="150" alt="阿知（Zhi）值守形态">
+<img src="site/assets/img/zh/pet/mingmou-onduty.svg" width="150" alt="明眸（Mingmou）值守形态">
 
-**阿知（Zhi）** 是 ai-knowledge 的知识蜂巢值守蜂：管钥匙、核引用、守知识库。五种状态跟着平台场景切换，十二种表情跟着你点；在[项目站点](site/index.html)里它还担任首屏主角、404 页的查证员，以及「只有宠物、没有文字」的返回顶部按钮。中英文各有一套独立图集（`site/assets/img/zh/pet/` 与 `site/assets/img/en/pet/`）。
+**明眸（Mingmou）** 是 ai-knowledge 的守夜猫头鹰：一双明眸盯住引用与原文，索引缺了哪块它先看见。五种状态跟着平台场景切换，十二种表情跟着你点；在[项目站点](site/index.html)里它还担任首屏主角、404 页的查证员，以及「只有宠物、没有文字」的返回顶部按钮。中英文各有一套独立图集（`site/assets/img/zh/pet/` 与 `site/assets/img/en/pet/`）。
 
-| 值守 `(⌐■_■)` | 查证 `(・_・)?` | 超管 `(＾▽＾)` | 打盹 `(-_-)zZ` | 竖针 `(#°益°)` |
+| 值守 `(⌐■_■)` | 查证 `(・_・)?` | 超管 `(＾▽＾)` | 打盹 `(-_-)zZ` | 警觉 `(⊙_⊙)!` |
 |---|---|---|---|---|
-| <img src="site/assets/img/zh/pet/zhi-onduty.svg" width="80" alt="值守"> | <img src="site/assets/img/zh/pet/zhi-verifying.svg" width="80" alt="查证"> | <img src="site/assets/img/zh/pet/zhi-superuser.svg" width="80" alt="超管"> | <img src="site/assets/img/zh/pet/zhi-dozing.svg" width="80" alt="打盹"> | <img src="site/assets/img/zh/pet/zhi-alarmed.svg" width="80" alt="竖针"> |
+| <img src="site/assets/img/zh/pet/mingmou-onduty.svg" width="80" alt="值守"> | <img src="site/assets/img/zh/pet/mingmou-verifying.svg" width="80" alt="查证"> | <img src="site/assets/img/zh/pet/mingmou-superuser.svg" width="80" alt="超管"> | <img src="site/assets/img/zh/pet/mingmou-dozing.svg" width="80" alt="打盹"> | <img src="site/assets/img/zh/pet/mingmou-alarmed.svg" width="80" alt="警觉"> |
 | 知识库待命 | 核对引用出处 | 跨租户巡检 | 深夜无事 | 拦下提示注入 |
 
 完整设定、十二种表情表、资产清单与替换约定见 [docs/pet.md](docs/pet.md)。
@@ -83,12 +83,12 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 | [docs/request-flows.md](docs/request-flows.md) | 业务请求周期：登录鉴权、知识入库、检索测试、问答 SSE、总结、管理后台请求 |
 | [docs/technology.md](docs/technology.md) | 使用的技术说明：每项技术用在哪、为什么选它、复用了哪些 crate |
 | [docs/README.md](docs/README.md) | 文档索引与 SVG 图目录 |
-| [docs/pet.md](docs/pet.md) | 项目宠物阿知：形象设定、五种状态、十二种表情、资产清单与替换约定 |
+| [docs/pet.md](docs/pet.md) | 项目宠物明眸：形象设定、五种状态、十二种表情、资产清单与替换约定 |
 | [plan/development-plan.md](plan/development-plan.md) | 开发规划总纲：里程碑、任务契约（API / SSE / 错误码 / 表结构）、Review Focus |
-| [plan/tasks.md](plan/tasks.md) | 开发任务总清单（M1–M4 v1 + v1.1 102 项 + v2 60 项，依赖与验收） |
+| [plan/tasks.md](plan/tasks.md) | 开发任务总清单（M1–M4 v1 + v1.1 119 项 + v2 65 项，依赖与验收） |
 | [plan/modules.md](plan/modules.md) | 功能按模块深拆的开发任务（A–N 模块：v1 映射、v1.1 实现要点与验收、v2 交付与前置） |
 | [plan/scale-infrastructure.md](plan/scale-infrastructure.md) | 可选规模组件评估：Elasticsearch/OpenSearch（全文检索）、ClickHouse（用量分析）、NATS JetStream（事件总线）的业务需求、选型与启用条件 |
-| [plan/traceability.md](plan/traceability.md) | 复核建议 → 具体功能任务对照总表（三轮复核、邮件、规模组件 → 任务 ID；205 个任务全量索引） |
+| [plan/traceability.md](plan/traceability.md) | 复核建议 → 具体功能任务对照总表（七轮复核、邮件、规模组件 → 任务 ID；229 个任务全量索引） |
 | [plan/feature-aggregation.md](plan/feature-aggregation.md) | Dify / FastGPT / RAGFlow 最优功能与实现方式聚合 |
 | [plan/feature-inventory.md](plan/feature-inventory.md) | 市场功能盘点（Dify / FastGPT / RAGFlow / MaxKB / AnythingLLM / Onyx / WeKnora / NotebookLM）与取舍 |
 | [设计文档](docs/superpowers/specs/2026-12-21-ai-knowledge-platform-design.md) | 平台完整设计（数据模型、接口边界、既定决定） |

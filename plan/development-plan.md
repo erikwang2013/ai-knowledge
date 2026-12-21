@@ -53,8 +53,8 @@
 | M2 知识提交与入库 | [tasks-m2-ingest.md](tasks-m2-ingest.md) | M2-1 … M2-15 | 文件 / URL / QA / 笔记可提交；worker 异步入库到 Qdrant；分块管理与检索测试可用；Flutter 知识库页可用 |
 | M3 问答与总结 | [tasks-m3-qa-summary.md](tasks-m3-qa-summary.md) | M3-1 … M3-12 | 混合检索 + rerank + SSE 带引用问答；同步/异步总结；模型管理、用量配额、管理后台页面、Flutter 聊天与总结 |
 | M4 上线打磨 | [tasks-m4-release.md](tasks-m4-release.md) | M4-1 … M4-9 | 安全/限流收尾（含输入长度上限、DNS 重绑定防护）；就绪探针与指标；单机 + 分布式 compose；定时任务分布式互斥；apidoc/部署文档；压测基线；CI 流水线；v1.0 发布检查 |
-| v1.1 第一批迭代 | [modules.md](modules.md)（A–N 各模块 v1.1 表） | V11-*（102 个，清单见 [tasks.md](tasks.md)） | 账号与组织增强（转让 / 解散 / 成员批量导入 / 设备 / 注销）、批量导入导出与回收站、父子分块 / 标签 / 页码、会话搜索与长对话压缩、文档范围问答与引用校验、检索去重与多样性、建议问题 / 提示词 / 反馈 / 分享海报、对外 API + API Key + OpenAI 兼容（含文档写入）、邮件通知体系、模型发现 / 健康检查 / 预设 / 兼容扩展、可选规模组件（ES/OpenSearch 全文检索、ClickHouse 分析、NATS 事件总线）、可观测 / 告警 / 备份 / k8s / 优雅停机 / Mock Provider、安全与合规等 |
-| v2 路线图 | [modules.md](modules.md)（A–N 各模块 v2 表） | V2-*（60 个，清单见 [tasks.md](tasks.md)） | 连接器与爬取、第三方知识库迁移、邮箱入库、文档在线预览、组织部门 / 用户组、OCR / 模板分块 / 图片音视频 / GraphRAG、Agentic 检索 / 自动路由、工作流 / Agent / 临时文件问答、多模型对比、MCP / IM 渠道、SSO / 文档 ACL / 评测、IP 访问控制 / 病毒扫描 / PII 脱敏、多区域 / 多向量库等 |
+| v1.1 第一批迭代 | [modules.md](modules.md)（A–N 各模块 v1.1 表） | V11-*（119 个，清单见 [tasks.md](tasks.md)） | 账号与组织增强（转让 / 解散 / 成员批量导入 / 设备 / 注销）、批量导入导出与回收站、父子分块 / 标签 / 页码、会话搜索与长对话压缩、文档范围问答与引用校验、检索去重与多样性、建议问题 / 提示词 / 反馈 / 分享海报、对外 API + API Key + OpenAI 兼容（含文档写入）、邮件通知体系、模型发现 / 健康检查 / 预设 / 兼容扩展、可选规模组件（ES/OpenSearch 全文检索、ClickHouse 分析、NATS 事件总线）、可观测 / 告警 / 备份 / k8s / 优雅停机 / Mock Provider、安全与合规等 |
+| v2 路线图 | [modules.md](modules.md)（A–N 各模块 v2 表） | V2-*（65 个，清单见 [tasks.md](tasks.md)） | 连接器与爬取、第三方知识库迁移、邮箱入库、文档在线预览、组织部门 / 用户组、OCR / 模板分块 / 图片音视频 / GraphRAG、Agentic 检索 / 自动路由、工作流 / Agent / 临时文件问答、多模型对比、MCP / IM 渠道、SSO / 文档 ACL / 评测、IP 访问控制 / 病毒扫描 / PII 脱敏、多区域 / 多向量库等 |
 
 任务总清单（ID、依赖、验收）见 [tasks.md](tasks.md)。
 
@@ -230,6 +230,13 @@ group = kb-workers
 max_retries = 3
 # 每个 worker 进程并发处理的任务数
 worker_concurrency = 2
+# 长任务租约心跳间隔（秒）与 pending 回收阈值（毫秒，必须大于心跳间隔）
+heartbeat_secs = 60
+reclaim_idle_ms = 900000
+# 每个组织同时在途（running）的任务上限，0 = 不限
+max_inflight_per_org = 2
+# 失败重试指数退避（秒，逗号分隔；第七轮复核）
+retry_backoff_secs = 5,30,120
 
 [rag]
 # 新建组织的 default_retrieval_config 初始值
@@ -247,6 +254,14 @@ chunk_target_tokens = 500
 chunk_overlap_tokens = 50
 chunk_min_tokens = 100
 chunk_max_tokens = 1000
+# 解析资源边界（第六轮复核）
+parse_timeout_secs = 120
+pdf_max_pages = 2000
+# 单文档上限（第五轮复核）：分块数 / 估算 token 数
+max_chunks_per_doc = 2000
+max_doc_tokens = 2000000
+# Qdrant 检索超时（毫秒，超时触发降级 / 熔断；第七轮复核）
+qdrant_timeout_ms = 1500
 # 仅测试用：允许抓取回环地址（SSRF 集成测试用，生产保持 false）
 allow_loopback_fetch = false
 
@@ -258,7 +273,17 @@ jwt_expire_hours = 168
 # 平台用户 JWT 独立密钥（≥32 字符，不能是占位符、不能与 [jwt] secret 相同；
 # 缺失 / 占位符 / 过短 / 与 admin 相同 → 拒绝启动）
 jwt_secret = change-me-to-another-random-string-of-32-chars
+# 新增限流（第六轮复核）
+rate_join_per_min = 10
+rate_org_create_per_min = 10
+rate_write_per_min = 120
+# 注册控制（第七轮复核，V11-A-07）：open / invite_only / closed
+registration_mode = open
+# email_domains_allow = example.com
+# email_domains_deny =
 ```
+
+- 新增 `[app]` 现有段的键（第五、六轮复核）：`public_base_url`（外发链接统一基准，忽略请求 Host 头，V11-N-06）、`client_latest_version` / `client_min_version`（客户端升级检查，V11-L-11）；组织配额列 `max_documents` / `max_storage_bytes` / `max_chunks`（V11-I-06）。
 
 测试配置 `conf/app.conf.test`：`[app_auth] captcha = false`、`[app_auth] jwt_secret = test-app-secret-0123456789abcdefghij`；`[redis] url = redis://127.0.0.1:6379/15`；`[qdrant] url = http://127.0.0.1:6333`。测试辅助函数 `redis_url()` / `qdrant_url()` 读取环境变量 `AK_TEST_REDIS_URL` / `AK_TEST_QDRANT_URL`，未设置则跳过。
 
@@ -334,6 +359,12 @@ jwt_secret = change-me-to-another-random-string-of-32-chars
 第三轮复核（[gap-review.md](gap-review.md) §6）：**v1 范围冻结，无新增 v1 任务**；v1.1 96 → **101**（新增成员批量导入 V11-B-06、检索去重与多样性 V11-E-06、文档范围问答 V11-F-14、引用校验与无依据提示 V11-F-15、客户端构建与发布流水线 V11-L-10；补强 API 文档写入 scope、发信限流、ES 跨租户过滤、LaTeX/代码高亮、告警规则、大表分区、孤儿对象清理、NATS 鉴权、镜像扫描等）；v2 53 → **59**（组织部门 / 用户组、第三方知识库迁移导入、文档在线预览、知识库自动路由、会话级临时文件问答、调用外部模型前 PII 脱敏）。
 
 第四轮复核（[gap-review.md](gap-review.md) §7）：v1 核心范围不变（45 个任务），但补上 2 处**用量计量遗漏**——M2-12 记录嵌入（ingestion / 重嵌入）用量、M3-5/M3-7 记录 rerank 用量（`charge_usage` 区分聊天与检索测试），另补 M3-4 回答语言跟随、M4-5 开源治理文件（SECURITY / CONTRIBUTING / issue 与 PR 模板）；v1.1 101 → **102**（新增 V11-I-05 高并发用量计数，Redis 聚合 + 批量落库；补强 CSV 公式转义、Webhook 时间戳防重放、按用途 token 预算）；v2 59 → **60**（新增 V2-C-09 文档相似 / 重复检测）。
+
+第五轮复核（[gap-review.md](gap-review.md) §8）：新增 v1 并发一致性**缺陷修复**——M2-12 加入版本守卫（阶段 1 / 5 / 9 / 10 校验 `version` 未变、条件回写 `WHERE id=? AND version=?`、失败只清理本次插入的 chunk）、M2-10 删除文档 / KB 直接删行或 `version+1` 令在途任务守卫失败；v1.1 新增 9 项（V11-D-06 领域词典 / 同义词 / 停用词、V11-D-07 入库自动标签与摘要、V11-F-16 问答分析与知识缺口报表、V11-F-17 反馈闭环转 QA、V11-I-06 存储与文档上限、V11-J-11 API Key 调用日志与统计、V11-M-14 写接口幂等键、V11-M-15 重建索引不停服、V11-N-06 外发链接基准地址与 Host 头防护）；v2 新增 2 项（V2-C-10 公开知识库只读门户、V2-C-11 知识库目录 / 收藏 / 置顶）；另补强 V11-A-01/02、B-03、C-01/03/04、D-04、F-02/08/15、I-01/02、J-01/02/03/05/08、K-02/06、L-03/05/08、M-01、N-01 等。v1.1 102 → **111**、v2 60 → **62**。
+
+第六轮复核（[gap-review.md](gap-review.md) §9）：v1 补强——M2-9 / M2-12 / M3-8 长任务租约心跳（60s 续锁 + 更新 `kb_job.updated_at`、reclaim 阈值 15 分钟、拿不到锁不 ACK）、M1-5 邀请码默认单次 / 过期必填 / 原子消费、M4-1 补 `/orgs/join` 等限流与加入失败锁定、M2-4 PDF 页数上限、M2-12 解析超时、M4-3 / M4-4 compose 资源 limits 与 restart 策略、M4-3 nginx 访问日志脱敏、M3-7 `finish_reason` 透传；v1.1 新增 4 项（V11-D-08 更多文档格式、V11-H-09 推理模型支持、V11-L-11 客户端版本检查与升级提示、V11-M-16 队列公平性与按组织并发上限）；v2 新增 3 项（V2-C-12 知识库跨组织迁移、V2-E-06 反馈驱动重排、V2-L-04 移动端安全加固）；另补强 V11-F-15（提示注入对抗用例集）、V11-J-01/03（文件上传、`/v1/embeddings`、安全继承）、V11-D-04（SPA 提示）、V2-C-02（无头渲染）、V2-N-03（LLM 测试项）、V2-J-03（微信生态 / 收藏入知识库）、V11-B-03/A-01/A-02（token 策略）。v1.1 111 → **115**、v2 62 → **65**；累计 v1 45 + v1.1 115 + v2 65 = **225**。
+
+第七轮复核（[gap-review.md](gap-review.md) §10）：v1 补强——M2-9 / M2-12 队列重试退避（`kb_job.next_attempt_at` + `[queue] retry_backoff_secs` 指数退避 5s / 30s / 120s，`enqueue_due_delayed` 到期重投，reclaim 尊重退避窗口）；v1.1 新增 4 项（V11-A-07 注册控制、V11-C-08 知识库删除保护与回收站、V11-E-07 检索降级与熔断、V11-L-12 移动端系统分享接入）；另补强 V11-C-07（筛选与高亮）、V11-D-08（zip / RTF 解析安全边界）、V11-I-02（成员维度用量）、V11-M-05（异地备份目标）、V11-N-05（SBOM 与镜像签名）、V2-C-03（URL 文档定时刷新）、V2-N-04（审计日志外送 SIEM）、V2-L-04（MASVS 基线）。v1.1 115 → **119**、v2 65 不变；累计 v1 45 + v1.1 119 + v2 65 = **229**。
 
 ## 7. 可选规模组件（v1.1，默认关闭）
 

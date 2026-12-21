@@ -32,14 +32,14 @@
 "page": "首页",
 "url": "index.html",
 "title": "功能迭代",
-"text": "v1.0.0 设计与规划基线；v1 四个里程碑 45 项；v1.1 第一批迭代 102 项；v2 路线图 60 项；合计 207 项开发任务，14 个功能模块 A–N。"
+"text": "v1.0.0 设计与规划基线；v1 四个里程碑 45 项；v1.1 第一批迭代 119 项；v2 路线图 65 项；合计 229 项开发任务，14 个功能模块 A–N。"
 },
 {
 "lang": "zh",
 "page": "首页",
 "url": "index.html",
-"title": "项目宠物 · 阿知",
-"text": "阿知是 ai-knowledge 的项目宠物（值守蜂）。五种状态：值守、查证、超管、打盹、竖针。十二种表情：笑、欢乐、哭、沮丧、惊恐、愤怒、撒娇、卖萌、讨好、敲打、捂脸、吐舌头。返回顶部按钮也是阿知。"
+"title": "项目宠物 · 明眸",
+"text": "明眸是 ai-knowledge 的项目宠物——一只守夜的猫头鹰：名字取「明眸善睐」，一双大眼睛盯住引用与原文。五种状态：值守、查证、超管、打盹、警觉。十二种表情：笑、欢乐、哭、沮丧、惊恐、愤怒、撒娇、卖萌、讨好、敲打、捂脸、吐舌头。返回顶部按钮也是明眸。"
 },
 {
 "lang": "zh",
@@ -53,7 +53,7 @@
 "page": "首页",
 "url": "index.html",
 "title": "打赏支持",
-"text": "请阿知吃罐蜂蜜。微信支付、支付宝打赏二维码，点击可放大。打赏完全自愿，不影响项目许可与功能。"
+"text": "请明眸吃条小鱼干。微信支付、支付宝打赏二维码，点击可放大。打赏完全自愿，不影响项目许可与功能。"
 },
 {
 "lang": "zh",
@@ -116,21 +116,21 @@
 "page": "功能迭代",
 "url": "features.html",
 "title": "模块深拆 A–N",
-"text": "A 账号与身份 6/2；B 组织与权限 6/3；C 知识库与文档 7/9；D 解析与分块 5/6；E 检索 6/5；F 问答与会话 15/4；G 总结与报告 2/2；H 模型管理 8/3；I 用量与配额 5/2；J 开放平台与集成 10/6；K 管理后台 6/2；L 客户端 Flutter 10/3；M 平台技术与运维 11/3；N 安全与合规 5/10。"
+"text": "A 账号与身份 7/2；B 组织与权限 6/3；C 知识库与文档 8/12；D 解析与分块 8/6；E 检索 7/6；F 问答与会话 17/4；G 总结与报告 2/2；H 模型管理 9/3；I 用量与配额 6/2；J 开放平台与集成 11/6；K 管理后台 6/2；L 客户端 Flutter 12/4；M 平台技术与运维 14/3；N 安全与合规 6/10。"
 },
 {
 "lang": "zh",
 "page": "功能迭代",
 "url": "features.html",
-"title": "v1.1 第一批迭代 102 项",
-"text": "标签 / 元数据与检索过滤；父子分块；PDF 页码定位；文档导入导出、批量操作与全局文档搜索；建议问题、自定义提示词、赞踩反馈、检索过程展示；分享链接 / 公开问答窗 / 海报；对外 API + API Key + OpenAI 兼容；知识库级授权；组织审计；邮件邀请、自助找回、设备与会话管理、账号注销；回收站、暗色模式、k8s manifests。"
+"title": "v1.1 第一批迭代 119 项",
+"text": "标签 / 元数据与检索过滤；父子分块；PDF 页码定位；文档导入导出、批量操作与全局文档搜索；建议问题、自定义提示词、赞踩反馈、检索过程展示；分享链接 / 公开问答窗 / 海报；对外 API + API Key + OpenAI 兼容；知识库级授权；组织审计；邮件邀请、自助找回、设备与会话管理、账号注销；回收站、暗色模式、k8s manifests；领域词典、自动标签、问答分析、反馈闭环、写接口幂等、重建不停服、推理模型、版本检查、更多文档格式等；注册控制、知识库删除保护与回收站、检索降级与熔断、移动端系统分享接入；URL 文档定时刷新、解析安全边界、成员维度用量、异地备份、SBOM 与镜像签名、SIEM 外送、MASVS 基线。"
 },
 {
 "lang": "zh",
 "page": "功能迭代",
 "url": "features.html",
-"title": "v2 路线图 60 项",
-"text": "第三方连接器与批量网页爬取；OCR / 版面解析；图片 / 音视频知识；GraphRAG / Wiki / RAPTOR；Agentic 检索与联网搜索；MCP；IM 渠道；Web 用户端；SSO / OIDC / SAML / SCIM；用户 MFA；文档级 ACL；评测集；工作流 / Agent。"
+"title": "v2 路线图 65 项",
+"text": "第三方连接器与批量网页爬取；OCR / 版面解析；图片 / 音视频知识；GraphRAG / Wiki / RAPTOR；Agentic 检索与联网搜索；MCP；IM 渠道；Web 用户端；SSO / OIDC / SAML / SCIM；用户 MFA；文档级 ACL；评测集；工作流 / Agent；公开知识库只读门户；知识库目录 / 收藏 / 置顶；知识库跨组织迁移；反馈驱动重排；移动端安全加固。"
 },
 {
 "lang": "zh",
@@ -144,14 +144,14 @@
 "page": "功能迭代",
 "url": "features.html",
 "title": "复核与追溯",
-"text": "四轮功能 / 技术 / 安全缺口复核，全部建议拆成具体任务并登记到 plan/traceability.md 的建议 → 任务对照总表，207 项任务全量索引。"
+"text": "七轮功能 / 技术 / 安全缺口复核，全部建议拆成具体任务并登记到 plan/traceability.md 的建议 → 任务对照总表，229 项任务全量索引。"
 },
 {
 "lang": "zh",
 "page": "版本日志",
 "url": "releases.html",
 "title": "v1.0.0 设计与规划基线",
-"text": "2026-12-21：完成平台完整设计与 6 份项目文档、11 张 SVG；v1 4 个里程碑 45 项，v1.1 102 项，v2 60 项，合计 207 项；四轮复核与追溯矩阵；中英双语项目静态站点上线。"
+"text": "2026-12-21：完成平台完整设计与 6 份项目文档、11 张 SVG；v1 4 个里程碑 45 项，v1.1 119 项，v2 65 项，合计 229 项；六轮复核与追溯矩阵；中英双语项目静态站点上线。"
 },
 {
 "lang": "zh",
@@ -165,14 +165,14 @@
 "page": "版本日志",
 "url": "releases.html",
 "title": "v1.2.0 第一批迭代（计划中）",
-"text": "102 项：标签元数据过滤、父子分块、PDF 页码定位、建议问题、反馈、分享链接 / 海报、对外 API + API Key + OpenAI 兼容、知识库级授权、组织审计、回收站、暗色模式、k8s manifests、可选规模组件。"
+"text": "119 项：标签元数据过滤、父子分块、PDF 页码定位、建议问题、反馈、分享链接 / 海报、对外 API + API Key + OpenAI 兼容、知识库级授权、组织审计、回收站、暗色模式、k8s manifests、领域词典 / 自动标签、问答分析与反馈闭环、写接口幂等键、重建索引不停服、推理模型、版本检查与升级提示、更多文档格式、外发链接基准地址、队列公平性、存储与文档上限、API Key 调用日志、注册控制、知识库删除保护与回收站、检索降级与熔断、移动端系统分享接入、可选规模组件。"
 },
 {
 "lang": "zh",
 "page": "版本日志",
 "url": "releases.html",
 "title": "v2.0.0 路线图（计划中）",
-"text": "60 项：连接器、OCR、多模态、GraphRAG、Agentic 检索、MCP、IM、Web 客户端、SSO / OIDC、MFA、文档级 ACL、评测集、工作流 / Agent。"
+"text": "65 项：连接器、OCR、多模态、GraphRAG、Agentic 检索、MCP、IM、Web 客户端、SSO / OIDC、MFA、文档级 ACL、评测集、工作流 / Agent、公开知识库只读门户、知识库目录 / 收藏 / 置顶、知识库跨组织迁移、反馈驱动重排、移动端安全加固。"
 },
 {
 "lang": "zh",
@@ -354,14 +354,14 @@
 "page": "Home",
 "url": "en/index.html",
 "title": "Feature iterations",
-"text": "v1.0.0 baseline; v1 four milestones with 45 tasks; v1.1 first iteration with 102 tasks; v2 roadmap with 60 tasks; 207 development tasks across 14 modules A–N."
+"text": "v1.0.0 baseline; v1 four milestones with 45 tasks; v1.1 first iteration with 119 tasks; v2 roadmap with 65 tasks; 229 development tasks across 14 modules A–N."
 },
 {
 "lang": "en",
 "page": "Home",
 "url": "en/index.html",
-"title": "Project pet · Zhi",
-"text": "Zhi is the ai-knowledge project pet, the hive keeper. Five states: on duty, verifying, superuser, dozing, stinger. Twelve expressions: smile, joy, cry, depressed, terrified, angry, coquettish, cute, pleasing, knocking, facepalm, tongue out. The back-to-top button is Zhi too."
+"title": "Project pet · Mingmou",
+"text": "Mingmou is the ai-knowledge project pet — a night owl whose bright eyes stay on every citation and source. Five states: on duty, verifying, superuser, dozing, alert. Twelve expressions: smile, joy, cry, depressed, terrified, angry, coquettish, cute, pleasing, knocking, facepalm, tongue out. The back-to-top button is Mingmou too."
 },
 {
 "lang": "en",
@@ -375,7 +375,7 @@
 "page": "Home",
 "url": "en/index.html",
 "title": "Support the project",
-"text": "Buy Zhi a jar of honey. WeChat Pay and Alipay donation QR codes; click to zoom in. Tipping is optional and never affects the license or features."
+"text": "Buy Mingmou a fish treat. WeChat Pay and Alipay donation QR codes; click to zoom in. Tipping is optional and never affects the license or features."
 },
 {
 "lang": "en",
@@ -438,21 +438,21 @@
 "page": "Features",
 "url": "en/features.html",
 "title": "Module breakdown A–N",
-"text": "A accounts & identity 6/2; B orgs & permissions 6/3; C knowledge bases & documents 7/9; D parsing & chunking 5/6; E retrieval 6/5; F Q&A & sessions 15/4; G summaries & reports 2/2; H model management 8/3; I usage & quotas 5/2; J open platform & integrations 10/6; K admin console 6/2; L Flutter client 10/3; M platform & operations 11/3; N security & compliance 5/10."
+"text": "A accounts & identity 7/2; B orgs & permissions 6/3; C knowledge bases & documents 8/12; D parsing & chunking 8/6; E retrieval 7/6; F Q&A & sessions 17/4; G summaries & reports 2/2; H model management 9/3; I usage & quotas 6/2; J open platform & integrations 11/6; K admin console 6/2; L Flutter client 12/4; M platform & operations 14/3; N security & compliance 6/10."
 },
 {
 "lang": "en",
 "page": "Features",
 "url": "en/features.html",
-"title": "v1.1 first iteration (102 tasks)",
-"text": "Tag / metadata filters; parent-child chunks; PDF page anchors; KB export, batch operations and global document search; suggested questions, custom prompts, feedback, retrieval trace view; share links / public Q&A widget / posters; Open API + API keys + OpenAI-compatible endpoint; KB-level grants; org audit; email invites, self-service password reset, device and session management, account deletion; trash, dark mode, k8s manifests."
+"title": "v1.1 first iteration (119 tasks)",
+"text": "Tag / metadata filters; parent-child chunks; PDF page anchors; KB export, batch operations and global document search; suggested questions, custom prompts, feedback, retrieval trace view; share links / public Q&A widget / posters; Open API + API keys + OpenAI-compatible endpoint; KB-level grants; org audit; email invites, self-service password reset, device and session management, account deletion; trash, dark mode, k8s manifests. Domain dictionary, auto tags, Q&A analytics, feedback loop, write-API idempotency, zero-downtime reindex, reasoning models, client version check, more formats, and more; registration controls, KB delete protection and trash, retrieval degradation and circuit breaker, mobile system share intake; URL document refresh, parsing safety limits, per-member usage, offsite backups, SBOM and image signing, SIEM forwarding, MASVS baseline."
 },
 {
 "lang": "en",
 "page": "Features",
 "url": "en/features.html",
-"title": "v2 roadmap (60 tasks)",
-"text": "Third-party connectors and bulk web crawl; OCR / layout parsing; image / audio / video knowledge; GraphRAG / Wiki / RAPTOR; agentic retrieval and web search; MCP; IM channels; web client; SSO / OIDC / SAML / SCIM; user MFA; document-level ACL; eval sets; workflows / agents."
+"title": "v2 roadmap (65 tasks)",
+"text": "Third-party connectors and bulk web crawl; OCR / layout parsing; image / audio / video knowledge; GraphRAG / Wiki / RAPTOR; agentic retrieval and web search; MCP; IM channels; web client; SSO / OIDC / SAML / SCIM; user MFA; document-level ACL; eval sets; workflows / agents. Public read-only KB portal; KB folders / favorites / pinning; cross-org KB migration; feedback-driven rerank; mobile security hardening."
 },
 {
 "lang": "en",
@@ -466,14 +466,14 @@
 "page": "Features",
 "url": "en/features.html",
 "title": "Review and traceability",
-"text": "Four rounds of feature / tech / security gap review; every suggestion split into concrete tasks in the suggestion → task matrix in plan/traceability.md, all 207 tasks indexed."
+"text": "Seven rounds of feature / tech / security gap review; every suggestion split into concrete tasks in the suggestion → task matrix in plan/traceability.md, all 229 tasks indexed."
 },
 {
 "lang": "en",
 "page": "Releases",
 "url": "en/releases.html",
 "title": "v1.0.0 design & planning baseline",
-"text": "2026-12-21: complete platform design, 6 project docs and 11 SVG diagrams; v1 4 milestones 45 tasks, v1.1 102 tasks, v2 60 tasks (207 total); four review rounds and traceability matrix; bilingual static project site launched."
+"text": "2026-12-21: complete platform design, 6 project docs and 11 SVG diagrams; v1 4 milestones 45 tasks, v1.1 119 tasks, v2 65 tasks (229 total); seven review rounds and traceability matrix; bilingual static project site launched."
 },
 {
 "lang": "en",
@@ -487,14 +487,14 @@
 "page": "Releases",
 "url": "en/releases.html",
 "title": "v1.2.0 first iteration (planned)",
-"text": "102 tasks: tag / metadata filters, parent-child chunks, PDF page anchors, suggested questions, feedback, share links / posters, Open API + API keys + OpenAI-compatible, KB-level grants, org audit, trash, dark mode, k8s manifests, optional scale components."
+"text": "119 tasks: tag / metadata filters, parent-child chunks, PDF page anchors, suggested questions, feedback, share links / posters, Open API + API keys + OpenAI-compatible, KB-level grants, org audit, trash, dark mode, k8s manifests, domain dictionary / auto tags, Q&A analytics and feedback loop, write-API idempotency keys, zero-downtime reindex, reasoning model support, client version check and upgrade prompt, more formats, public base URL, fair queueing, storage and document caps, API key call logs, registration controls, KB delete protection and trash, retrieval degradation and circuit breaker, mobile system share intake, optional scale components."
 },
 {
 "lang": "en",
 "page": "Releases",
 "url": "en/releases.html",
 "title": "v2.0.0 roadmap (planned)",
-"text": "60 tasks: connectors, OCR, multimodal, GraphRAG, agentic retrieval, MCP, IM, web client, SSO / OIDC, MFA, document-level ACL, eval sets, workflows / agents."
+"text": "65 tasks: connectors, OCR, multimodal, GraphRAG, agentic retrieval, MCP, IM, web client, SSO / OIDC, MFA, document-level ACL, eval sets, workflows / agents, public read-only KB portal, KB folders / favorites / pinning, cross-org KB migration, feedback-driven rerank, mobile security hardening."
 },
 {
 "lang": "en",

@@ -9,25 +9,25 @@
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
-<link rel="canonical" href="https://ai-knowledge.erik.xyz/en/install.html">
-<link rel="alternate" hreflang="zh-CN" href="https://ai-knowledge.erik.xyz/install.html">
-<link rel="alternate" hreflang="en" href="https://ai-knowledge.erik.xyz/en/install.html">
-<link rel="alternate" hreflang="x-default" href="https://ai-knowledge.erik.xyz/install.html">
+<link rel="canonical" href="https://package.erik.xyz/ai-knowledge/en/install.html">
+<link rel="alternate" hreflang="zh-CN" href="https://package.erik.xyz/ai-knowledge/install.html">
+<link rel="alternate" hreflang="en" href="https://package.erik.xyz/ai-knowledge/en/install.html">
+<link rel="alternate" hreflang="x-default" href="https://package.erik.xyz/ai-knowledge/install.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
 <meta property="og:title" content="Installation · ai-knowledge — Docker single-host and distributed deployment">
 <meta property="og:description" content="ai-knowledge installation guide: prerequisites, one-shot single-host docker compose deployment, app.conf settings, readiness checks, distributed replicas with self-developed oss object storage, optional scale components, backup / upgrade / security, and static site deployment and performance.">
-<meta property="og:url" content="https://ai-knowledge.erik.xyz/en/install.html">
-<meta property="og:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<meta property="og:url" content="https://package.erik.xyz/ai-knowledge/en/install.html">
+<meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge preview">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Installation · ai-knowledge — Docker single-host and distributed deployment">
 <meta name="twitter:description" content="ai-knowledge installation guide: prerequisites, one-shot single-host docker compose deployment, app.conf settings, readiness checks, distributed replicas with self-developed oss object storage, optional scale components, backup / upgrade / security, and static site deployment and performance.">
-<meta name="twitter:image" content="https://ai-knowledge.erik.xyz/assets/img/en/og.png">
+<meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/css/base.css">
 <link rel="stylesheet" href="../assets/css/components.css">
@@ -39,7 +39,7 @@
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="../index.html" aria-label="ai-knowledge home">
-      <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="38" height="38">
+      <img src="../assets/img/en/pet/mingmou-head.svg" alt="" width="38" height="38">
       <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
     </a>
     <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open navigation"><span></span></button>
@@ -215,12 +215,12 @@ curl -fsS http://127.0.0.1/api/v1/ready
 
 <h2 id="site">7. This site (static project site) deployment and performance</h2>
 <p>This site is fully static (the <code>site/</code> directory in this repository): hand-written HTML, three CSS files, <code>site.js</code> and a lazy-loaded <code>three-bg.js</code> — no framework runtime, no external fonts, no render-blocking third-party scripts. three.js (672 KB) is loaded on demand only on the homepage when <code>#hive-canvas</code> exists and <code>prefers-reduced-motion</code> is not set; the search index <code>search-index.json</code> is requested only when search is opened.</p>
+<p>Deployed at <code>https://package.erik.xyz/ai-knowledge/</code> (English: <code>/ai-knowledge/en/</code>). Copy the contents of <code>site/</code> to <code>/var/www/package/ai-knowledge/</code>; nginx sub-path configuration (in-page links are relative; the 404 pages and the search index base <code>data-base</code> use <code>/ai-knowledge/</code>):</p>
 <pre><code class="language-nginx">server {
   listen 80;
-  server_name ai-knowledge.erik.xyz;
-  root /var/www/ai-knowledge/site;
+  server_name package.erik.xyz;
+  root /var/www/package;           # site files live in /var/www/package/ai-knowledge/
   index index.html;
-  error_page 404 /404.html;
 
   sendfile on;
   tcp_nopush on;
@@ -228,18 +228,23 @@ curl -fsS http://127.0.0.1/api/v1/ready
   gzip_comp_level 6;
   gzip_types text/css application/javascript application/json image/svg+xml;
 
+  location = /ai-knowledge { return 301 /ai-knowledge/; }
+
+  location /ai-knowledge/ {
+    error_page 404 /ai-knowledge/404.html;
+  }
+  location /ai-knowledge/en/ {
+    error_page 404 /ai-knowledge/en/404.html;
+  }
   # Long cache for static assets (rename on update or purge the cache)
-  location /assets/ {
+  location /ai-knowledge/assets/ {
     expires 30d;
     add_header Cache-Control "public, max-age=2592000";
   }
   # Short cache for HTML / JSON / XML so new pages publish quickly
-  location ~* \.(html|json|xml|txt)$ {
+  location ~ ^/ai-knowledge/.*\.(html|json|xml|txt)$ {
     expires 5m;
     add_header Cache-Control "public, max-age=300";
-  }
-  location /en/ {
-    error_page 404 /en/404.html;
   }
 }
 </code></pre>
@@ -266,7 +271,7 @@ curl -fsS http://127.0.0.1/api/v1/ready
     <div class="footer-grid">
       <div>
         <div class="footer-brand">
-          <img src="../assets/img/en/pet/zhi-head.svg" alt="" width="52" height="52">
+          <img src="../assets/img/en/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
         <p>Open-source AI knowledge base: upload and submit knowledge, hybrid retrieval, cited AI answers and summaries. Rust + Flutter + React, Apache-2.0.</p>
@@ -308,7 +313,7 @@ curl -fsS http://127.0.0.1/api/v1/ready
 </footer>
 
 <button class="to-top" id="to-top" type="button" aria-label="Back to top">
-  <img src="../assets/img/en/pet/zhi-onduty.svg" alt="" width="76" height="76">
+  <img src="../assets/img/en/pet/mingmou-onduty.svg" alt="" width="76" height="76">
 </button>
 
 <script src="../assets/js/site.js" defer></script>

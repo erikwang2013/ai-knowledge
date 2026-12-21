@@ -362,6 +362,7 @@ Expected: FAIL。
 - [ ] **Step 3: 实现 `pdf.rs`**
 
 `pdf_extract::extract_text_from_mem(bytes)`：`Ok(text)` → 规整空白（折叠多空格、段落换行保留）、统计非空白字符；`< 8` → `NeedsOcr`；`Err(e)` → 若错误文本含 "password"/"encrypt" 归 `Unsupported("PDF 已加密")`，其余 `Corrupt(e.to_string())`。
+- 资源边界（第六轮复核）：解析前检查 PDF 页数上限（`[rag] pdf_max_pages` 默认 2000，超出返回新增 `ParseError::TooLarge("PDF 页数超过上限")` → 文档 `failed` + 可读原因）；`ParseError` 在 M2-2 枚举中加 `TooLarge(String)` 变体；测试覆盖超页数用例。
 
 - [ ] **Step 4: 跑测试确认通过**
 
@@ -634,7 +635,7 @@ git commit -m "feat(ai_store): add kb, document, chunk, parse-cache and llm mode
 ### Task M2-9: Redis Streams 队列、`ai_worker` 配置与 `kb_job`
 
 **Files:**
-- Create: `crates/ai_store/src/models/kb_job.rs`（表 `kb_job`：`id, org_id, kind: String, ref_id: i64, status: i8(0 queued/1 running/2 done/3 failed), attempts: i32, error: String, payload: String, idempotency_key: String, created_at, updated_at`；索引 `idx_job_status (status)`、`idx_job_kind_ref (kind, ref_id)`）
+- Create: `crates/ai_store/src/models/kb_job.rs`（表 `kb_job`：`id, org_id, kind: String, ref_id: i64, status: i8(0 queued/1 running/2 done/3 failed), attempts: i32, error: String, payload: String, idempotency_key: String, next_attempt_at: Option<NaiveDateTime>, created_at, updated_at`；索引 `idx_job_status (status)`、`idx_job_kind_ref (kind, ref_id)`）
 - Modify: `crates/ai_store/src/models/mod.rs`、`crates/ai_store/src/schema.rs`
 - Create: `crates/ai_worker/src/queue.rs`、`crates/ai_worker/src/conf.rs`
 - Modify: `crates/ai_worker/src/lib.rs`、`crates/ai_worker/Cargo.toml`（加 `redis = { version = "0.27", features = ["tokio-comp", "streams"] }`、`tracing-subscriber`）
@@ -657,6 +658,7 @@ git commit -m "feat(ai_store): add kb, document, chunk, parse-cache and llm mode
 2. `ack` 后该消息不再被 `read_next` 读到；
 3. `retry_or_dead`：`attempts=0, max_retries=2` → 第一次 `Retried` 且新消息 `attempts=1`；第二次 `Retried`（attempts=2）；第三次 `Dead`，且 `{stream}:dead` 里有该消息；
 4. `reclaim_stale`：消费者 A `read_next` 拿到消息但不 ack（模拟崩溃）→ 消费者 B `reclaim_stale(0)`（测试用 0ms 阈值）能拿回同一 entry_id 与 Job，随后 `ack` 后不再出现。
+5. 重试退避（第七轮复核）：`retry_backoff_secs = 5,30,120` 时第一次 `Retry` 后 `kb_job.next_attempt_at` ≈ now+5s 且不立即重新入队；把 `next_attempt_at` 改到过去后到期扫描 `enqueue_due_delayed` 才重新 `XADD`；重试耗尽进入 `{stream}:dead`。
 
 `crates/ai_worker/tests/conf_test.rs`：内联 INI 文本包含 M1-2 测试配置的完整段落 → 断言字段值（如 `max_retries == 3`、`snowflake_worker == 1`、`encrypt_key` 非空）；缺 `[db] dsn` → `Err`。
 
@@ -669,7 +671,9 @@ Expected: 编译失败。
 
 - 队列错误统一 `QueueError { Redis(String), Json(String) }`；`read_next` 把空结果（超时）映射为 `Ok(None)`；解析 Redis 嵌套数组时兼容单/多消息形态。
 - `admin/src/main.rs` 增加 `mod job_queue;`。
-- `kb_job` 模型与 DDL 按 Files 中字段。
+- `kb_job` 模型与 DDL 按 Files 中字段；增 `(org_id, status)` 索引（供 V11-M-16 在途计数）。
+- 租约回收语义（第六轮复核）：`reclaim_stale(min_idle_ms)` 只回收心跳过期的消息——生产阈值 15 分钟（`[queue] reclaim_idle_ms` 默认 900000，必须大于心跳间隔 `heartbeat_secs` 默认 60）；`kb_job.updated_at` 作为任务心跳（M2-12 每 60s 刷新）；`ack` 约定：持锁者正常 / 重试 / 死信路径照常 ACK，**拿不到锁的重复投递不 ACK**（保留 pending，仅当 `kb_job.status=2` 已完成时 ACK）。
+- 失败重试退避（第七轮复核）：`[queue] retry_backoff_secs`（默认 `5,30,120` 秒，超出取最后一项）；`RetryOutcome` 增 `Delayed { next_attempt_at }`——`retry_or_dead` 在未耗尽时不再立即 `XADD`，而是写 `kb_job.next_attempt_at = NOW() + delay` 并 `XACK`；`enqueue_due_delayed(state, now)` 由 worker 空闲循环（每 5s）把 `status=0 AND next_attempt_at <= NOW()` 的到期任务重新 `XADD`（重置 next_attempt_at）；`reclaim_stale` / 处理循环跳过未到期任务；耗尽后写死信。
 
 - [ ] **Step 4: 跑测试确认通过**
 
@@ -703,7 +707,7 @@ git commit -m "feat: add redis streams job queue and kb_job tracking"
   - `POST /api/app/kbs/{kb_id}/reindex`（admin）：对全部 `ready` 文档执行同样的版本 +1、置 pending 并入队 `Reindex`；返回 `{queued: N}`。
   - 提交 QA：`title = question`（截断 128 字符）；把 `{"question":…,"answer":…}` 写到对象存储 `raw/{org_id}/{md5}.json`；`content_md5 = md5(question + "\n" + answer)`；`source_key` 指向该对象；插 `kb_document(status=0)` → `enqueue_job(Ingest, org_id, doc_id, payload={"doc_id":doc_id}, idempotency_key="doc:{doc_id}:v1")`。
   - 提交笔记：同上，`raw/{org_id}/{md5}.txt` 存正文，`source_type=note`。
-  - 删除文档（`DELETE /api/app/documents/{doc_id}`）：要求 admin 角色；删 `kb_chunk` 行；调 `QdrantIndex::delete_points(embedding_model_id, filter{org_id, kb_ids:[kb_id], doc_id:Some(doc)})`；删 `kb_document`；若同 org 无其他文档引用该 `content_md5` → 删 `parse_cache` 行、对象存储原件与解析产物。Qdrant 不可用时返回 500 且不删库行（先删向量后删库）。
+  - 删除文档（`DELETE /api/app/documents/{doc_id}`）：要求 admin 角色；删 `kb_chunk` 行；调 `QdrantIndex::delete_points(embedding_model_id, filter{org_id, kb_ids:[kb_id], doc_id:Some(doc)})`；删 `kb_document`；若同 org 无其他文档引用该 `content_md5` → 删 `parse_cache` 行、对象存储原件与解析产物。Qdrant 不可用时返回 500 且不删库行（先删向量后删库）。 **删除与在途任务竞态（第五轮复核）**：删除文档 / 删除 KB 不需要抢 `lock:doc:{id}`，直接删行即可让在途 worker 的版本守卫失败（M2-12 在阶段 1 / 5 / 9 / 10 前校验文档存在且 `version` 未变，失败则放弃并不写数据）；删除后不得遗留 worker 写回的 `kb_chunk` 与 Qdrant 点（由 M2-12 清理本次插入的 chunk 与点）。
   - `retry`：仅 `status == failed(4)` 允许，置 `status=0, error=""`，清 `kb_job` 旧失败记录后重新入队（同 version，`idempotency_key` 保持一致）；`reindex`：`version += 1`、`status=0`，入队 `Reindex`。
 
 - [ ] **Step 1: 写失败的集成测试 `platform_kb_test.rs`**
@@ -809,22 +813,23 @@ git commit -m "feat: add chunked document upload and ssrf-safe url submission"
     - `pub struct WorkerCtx { pub db: bee_orm::pool::mysql::Pool, pub redis: redis::aio::ConnectionManager, pub gateway: ai_llm::Gateway, pub index: ai_index::QdrantIndex, pub store: Arc<dyn ObjectStore>, pub conf: WorkerConf }`
     - `pub enum JobError { Retry(String), Fatal(String) }`
     - `pub async fn handle(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError>`
-  - 并发锁：`handle` 入口按任务取 Redis 锁 `{prefix}lock:{doc|chunk|summary}:{ref_id}`（`SET key token NX EX 600`）；拿不到锁 → 直接 `Ok(())` 跳过（交由持锁者完成，`kb_job` 保持由对方更新）；处理结束 / 失败时用 token 校验后释放（`DEL`，或留待 TTL 过期）。
+  - 并发锁：`handle` 入口按任务取 Redis 锁 `{prefix}lock:{doc|chunk|summary}:{ref_id}`（`SET key token NX EX 600`）；拿不到锁 → 直接 `Ok(())` 跳过并**不 ACK 该消息**（保留 pending，仅当 `kb_job.status=2` 已完成时 ACK，交由持锁者完成）；处理结束 / 失败时用 token 校验后释放（`DEL`，或留待 TTL 过期）。
+  - 租约心跳（第六轮复核）：处理期间启动心跳任务，每 `[queue] heartbeat_secs`（默认 60）执行：Lua 校验锁 token 后 `PEXPIRE` 锁续期 + `UPDATE kb_job SET updated_at = NOW() WHERE id = ? AND status = 1`；完成 / 失败停止心跳；解析与嵌入可能超过 reclaim 阈值时靠心跳保持存活。
   - 处理 `Ingest` / `Reindex`：
     1. 读 `kb_document`、`knowledge_base`、`llm_model(kind=embedding)`、`llm_provider`；解密 `api_key_enc`（照 admin `crypto.rs` 的 encryptable Guard 用法，密钥 `conf.encrypt_key`）。
     2. 取原文：`file` → `store.get(source_key)` + `kind_from_filename(title, mime)`；`note` → 文本；`qa` → 解析 JSON `{question, answer}` → `chunk_qa`（跳过 parse_cache）；`url` → 查 `parse_cache` 取解析产物。
-    3. 解析（非 qa）：查 `parse_cache(org_id, content_md5)` status=ready → 读 `parsed_object_key` 的 Markdown；否则 `parse_bytes` → 写 `parsed/{org_id}/{content_md5}.md` → upsert parse_cache ready；`ParseError::NeedsOcr` → 文档 `status=4, error="需要 OCR，v1 不支持"` 并返回 `Fatal`；其余解析错误 → `status=4, error=可读原因` + `Fatal`。**解析在 `tokio::task::spawn_blocking` 中执行**（CPU 密集，不阻塞 tokio 线程）。
+    3. 解析（非 qa）：查 `parse_cache(org_id, content_md5)` status=ready → 读 `parsed_object_key` 的 Markdown；（解析步骤外层包 `tokio::time::timeout`，超时取 `[rag] parse_timeout_secs` 默认 120 秒，超时 → `Fatal("解析超时")`，第六轮复核）；否则 `parse_bytes` → 写 `parsed/{org_id}/{content_md5}.md` → upsert parse_cache ready；`ParseError::NeedsOcr` → 文档 `status=4, error="需要 OCR，v1 不支持"` 并返回 `Fatal`；其余解析错误 → `status=4, error=可读原因` + `Fatal`。**解析在 `tokio::task::spawn_blocking` 中执行**（CPU 密集，不阻塞 tokio 线程）。
     4. 文档 `status=1 parsing`；分块（`ChunkConfig` 来自 KB `chunk_config`，`chunk_document` 也放进 `spawn_blocking`）；空结果 → `status=4, error="文档没有可索引的文本"` + `Fatal`。
-    5. 替换旧数据：删该文档旧 `kb_chunk` 行 + `index.delete_points`（org_id + kb_id + doc_id）；插新 `kb_chunk`（`content_hash = md5(content)` 十六进制）；文档 `status=2 indexing, chunk_count=…`。
+    5. **版本守卫（第五轮复核）**：阶段 1 / 5 / 9 / 10 前重读 `kb_document`，要求存在、`version ==` job payload 的 `version` 且 `status IN (1,2)`，否则直接返回 `Ok(())` 放弃（不写任何数据）；记录本次插入的 chunk_id 集合用于回滚清理。替换旧数据：删该文档旧 `kb_chunk` 行 + `index.delete_points`（org_id + kb_id + doc_id）；插新 `kb_chunk`（`content_hash = md5(content)` 十六进制）；文档 `status=2 indexing, chunk_count=…`。
     6. 嵌入前截断：若模型 `context_length > 0` 且 `estimate_tokens(content) > model.context_length`，按字符截断到不超过该上限（记 `tracing::warn`）再送去嵌入，避免上游 400 / 隐式截断。
     7. 嵌入：按 32 块一批；单块先查 Redis 缓存 `{prefix}emb:{model_id}:{content_hash}`（存 JSON `[f32]`，TTL 7 天），未命中调用 `gateway.embed`（批内未命中文本），回填缓存。
     8. 用量记账：每篇文档嵌入完成后写 embedding 用量（与 admin `llm_gate::record_usage` 同语义：插 `usage_log(kind='embedding', org_id, user_id=doc.created_by, model_id, prompt_tokens=Σ estimate_tokens(实际送去嵌入的文本，截断后), completion_tokens=0, ref_id=doc_id)` + upsert `usage_daily` 同键累加 requests / prompt_tokens）；上游不返回 token 时按估算记账，使嵌入消耗进入组织月度配额与费用统计。
     9. `ensure_collection(model_id, model.dimension)`；构建点 `{id: chunk_id, dense, sparse: sparse_encode(content)（在 spawn_blocking 里算）, payload:{org_id, kb_id, doc_id, chunk_id, enabled:true, content_hash}}` 批量 upsert（每批 64）。
-    10. 文档 `status=3 ready, error="", token_count=Σ`。
+    10. 文档终态（条件回写）：`UPDATE kb_document SET status=3, error='', chunk_count=?, token_count=?, updated_at=NOW() WHERE id=? AND version=? AND status IN (1,2)`；受影响 0 行或守卫失败 → 只按**本次插入的 chunk_id** 清理 MySQL `kb_chunk` 行与 Qdrant 点（按点 id，不按 `doc_id`，避免误删新版本）后返回 `Ok(())`。
     - 上游 / Redis / Qdrant / DB 瞬时错误 → 返回 `JobError::Retry(msg)`（文档状态保留当前值）；`Reindex` 与 `Ingest` 共用同一实现。
-  - 处理 `ChunkReembed`（payload `{"chunk_id":…}`）：查 chunk + doc + kb + 模型；按模型上限截断后嵌入该块 → `sparse_encode` → upsert 同 id 点（payload `enabled` 取 chunk.enabled）；同时记一条 `kind='embedding'` 的用量（`ref_id=chunk_id`，tokens 估算）。
+  - 处理 `ChunkReembed`（payload `{"chunk_id":…}`）：查 chunk + doc + kb + 模型；按模型上限截断后嵌入该块 → **upsert 前确认 `kb_chunk` 仍存在且所属文档版本未变（第五轮复核）** → `sparse_encode` → upsert 同 id 点（payload `enabled` 取 chunk.enabled）；同时记一条 `kind='embedding'` 的用量（`ref_id=chunk_id`，tokens 估算）。
   - 处理 `Summarize`：M3-8 实现（本任务对 `Summarize` 返回 `Err(JobError::Fatal("summarize 未实现".into()))` 会在 M3-8 被替换——**不允许**保留此分支到 M3-8 之后；M2 期间队列里不会出现 Summarize）。
-  - `ai_worker/src/main.rs`：读取 `AK_CONF`（默认 `conf/app.conf`）→ `WorkerConf::from_ini` → `tracing_subscriber` 初始化 → `ai_store::snowflake::init(conf.snowflake_worker, conf.snowflake_dc)`（worker 插入 `kb_chunk` 等行需要发号）→ 连 MySQL（bee_orm Pool，参照 admin 建池方式）/Redis/Qdrant/LocalStore → `QueueConsumer::new` → 启动恢复：把 `kb_job` 中 `status=1 AND updated_at < NOW() - INTERVAL 10 MINUTE` 的行重置为 `status=0` 并按 `payload/idempotency_key` 重新 `XADD` → 循环：`read_next(5000)` → 以 `[queue] worker_concurrency`（默认 2）的信号量并发处理任务（每任务独立 tokio task）→ 成功 `handle` → 更新 `kb_job(status=2)`（或 `3`+error）并 `ack`；`Retry` → `retry_or_dead`；`Dead` 时把 `kb_job` 置 `status=3, error=…, attempts=…`；每空闲约 30 秒调一次 `reclaim_stale(5 * 60 * 1000)` 收回崩溃消费者的 pending 消息并同样处理；收到 `Ctrl-C` 退出循环。
+  - `ai_worker/src/main.rs`：读取 `AK_CONF`（默认 `conf/app.conf`）→ `WorkerConf::from_ini` → `tracing_subscriber` 初始化 → `ai_store::snowflake::init(conf.snowflake_worker, conf.snowflake_dc)`（worker 插入 `kb_chunk` 等行需要发号）→ 连 MySQL（bee_orm Pool，参照 admin 建池方式）/Redis/Qdrant/LocalStore → `QueueConsumer::new` → 启动恢复：把 `kb_job` 中 `status=1 AND updated_at < NOW() - INTERVAL 10 MINUTE` 的行重置为 `status=0` 并按 `payload/idempotency_key` 重新 `XADD` → 循环：`read_next(5000)` → 以 `[queue] worker_concurrency`（默认 2）的信号量并发处理任务（每任务独立 tokio task）→ 成功 `handle` → 更新 `kb_job(status=2)`（或 `3`+error）并 `ack`；`Retry` → `retry_or_dead`（带退避：按 `next_attempt_at` 延迟经 `enqueue_due_delayed` 重投，第七轮复核）；`Dead` 时把 `kb_job` 置 `status=3, error=…, attempts=…`；每空闲约 30 秒调一次 `reclaim_stale(5 * 60 * 1000)` 收回崩溃消费者的 pending 消息并同样处理；收到 `Ctrl-C` 退出循环。
 
 - [ ] **Step 1: 写失败的集成测试 `pipeline_test.rs`（守卫：`BEE_ADMIN_DB_DSN` 指向 `_test` 库、`AK_TEST_REDIS_URL`、`AK_TEST_QDRANT_URL` 全部设置，否则 `return`）**
 
@@ -837,7 +842,13 @@ git commit -m "feat: add chunked document upload and ssrf-safe url submission"
 6. 去掉 mock 服务（base_url 指向未监听端口）→ 返回 `Retry`。
 7. 嵌入缓存：第二次 `handle` 同内容时 mock embedding 请求计数不增加（用 `AtomicUsize`）。
 8. 并发锁：对同一新文档 `tokio::join!` 并发调用两次 `handle`（mock embedding 延迟 100ms）→ 只有一份 `kb_chunk` 与一套 Qdrant 点，另一次快速返回 `Ok(())`（拿到锁前跳过）。
-9. **嵌入用量记账**：第一次 `handle` 完成后 `usage_log` 存在 `kind='embedding'` 行（`prompt_tokens` = 估算嵌入输入 token 之和、`completion_tokens=0`、`model_id / org_id / ref_id` 正确）且 `usage_daily` 对应键 `requests+1`；再跑一次 `Reindex` 用量继续累加。
+9. **删除中处理**：mock embedding 阻塞期间删除文档行 → handle 返回后该 `doc_id` 无 `kb_chunk` 行、无 Qdrant 点（第五轮复核）。
+10. **旧版本 reindex 晚到**：文档 `version+1` 并完成新版本后，用旧 version 的 job 调 `handle` → 新块 / 点数与 `status` 不被覆盖。
+11. **换配置期间旧任务**：旧模型 job 晚到不写回旧 collection、不改状态。
+12. **慢任务心跳**：把测试心跳 / reclaim 阈值调小、mock embedding 耗时超过阈值 → 锁被续期、`kb_job.updated_at` 刷新、重复投递拿不到锁且消息保持 pending（未 ACK）。
+13. **解析超时**：`parse_timeout_secs=0`（或极短）→ 文档 failed 且原因含「解析超时」。
+14a. **失败退避（第七轮复核）**：mock embedding 返回 500 触发 `Retry` → 第一次失败后 `kb_job.next_attempt_at` 在 `now + retry_backoff_secs[0]` 附近，退避窗口内 `enqueue_due_delayed` 不投递；把 `next_attempt_at` 拨到过去后到期扫描重新入队，重试耗尽后 `kb_job.status=3` 且 `{stream}:dead` 有记录。
+14. **嵌入用量记账**：第一次 `handle` 完成后 `usage_log` 存在 `kind='embedding'` 行（`prompt_tokens` = 估算嵌入输入 token 之和、`completion_tokens=0`、`model_id / org_id / ref_id` 正确）且 `usage_daily` 对应键 `requests+1`；再跑一次 `Reindex` 用量继续累加。
 
 - [ ] **Step 2: 跑测试确认失败**
 

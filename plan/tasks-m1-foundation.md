@@ -411,6 +411,7 @@ git commit -m "feat: add app user auth with captcha, redis throttle and jwt"
 3. B（member）调 `POST /orgs/{id}/invites` → 403 `org.role_denied`。
 4. A 把 B 设为 admin → B 再生成邀请码 → 200。
 5. 无效邀请码 → 400 `org.invite_invalid`；过期邀请码（用 sqlx 把 `expires_at` 改成过去）→ 400 `org.invite_expired`。
+5b. 单次邀请码并发加入两次 → 只有一次成功（另一请求 400 `org.invite_invalid`）；`max_uses=0` 时可多次使用。
 6. A 是唯一 owner 时不能移除/降级自己 → 409 `org.last_owner`。
 7. 非成员 C 访问 `GET /orgs/{id}/members` → 404；非法 hashid → 400。
 8. `PUT /orgs/{id}/settings {default_retrieval_config:{"top_k":3}}` → `GET` 回读 top_k=3 且未提供的字段保持默认（与 `[rag]` 默认合并后存回）；member 改设置 → 403。
@@ -424,6 +425,7 @@ Expected: FAIL。
 
 - 角色判定一律经 `require_member` / `require_admin`；`owner` 才能改成员角色到 owner / 移除 admin？简化为：`require_admin` 可管理普通成员与邀请码；只有 owner 能设置/移除 admin 角色；最后一个 owner 不可降级 / 移除（`org.last_owner` 409）。
 - 邀请码生成：8 位随机串（使用 `rand` 或 admin 既有随机源），唯一键冲突时重试 3 次。
+- 邀请码使用策略（第六轮复核）：`max_uses` 默认 1（仅显式传 0 表示不限次）、`expires_at` 必填（默认 168 小时）；加入时用条件更新 `UPDATE org_invite SET used_count = used_count + 1 WHERE id = ? AND status = 1 AND (expires_at IS NULL OR expires_at > NOW()) AND (max_uses = 0 OR used_count < max_uses)` 原子消费，受影响 0 行按过期 / 无效返回 `org.invite_expired` / `org.invite_invalid`；`POST /api/app/orgs/join` 失败按用户名 + IP 计数（M4-1 接入限流与短时锁定）。
 - 组织设置：`PUT` 时 `default_retrieval_config` 用 `ai_core::RetrievalConfig`（M2-5 才定义——**本任务先以 `serde_json::Value` 原样校验为对象并合并默认值存储**，M2-5 落地后改为强类型校验，见 M2-5 Step 的衔接说明）；`default_chat_model_id` 接受 hashid 或 0（M3-3 起校验模型存在且启用）。
 
 - [ ] **Step 4: 跑测试确认通过**
