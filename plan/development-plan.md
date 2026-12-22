@@ -40,6 +40,7 @@
 3. **不可解析 / 不可信输入**：扫描件 PDF、损坏 zip/xlsx/pdf、空文档、超大文件、恶意 URL（私网 / 重定向 / DNS 复查）、非 UTF-8 乱码文本；必须失败为 `failed` + 可读原因，不产生半截分块 / 重复任务（M2-2/3/4、M2-11、M2-12）。
 4. **上游模型与 SSE 断流**：上游超时 / 限流 / 断流、客户端中途断开 / 停止生成；必须释放并发许可、落库消息状态、按实际用量记账（失败不计），worker 不被单个坏任务卡死（M3-1、M3-2、M3-7、M3-8）。
 5. **幂等与重试**：同一文档重复入队、任务重试、分块编辑后重嵌入、重建索引、相同内容同 KB 重复上传 / 跨 KB 上传；不得产生重复 chunk / 向量，不得丢旧索引（M2-10、M2-12、M2-13）。
+6. **防呆（误操作保护）**：破坏性操作先预览影响再确认、危险按钮默认取消（KB 改配置 / 重建索引需 `confirm_reindex`、删库需 `confirm_name`）；配置交叉校验（启动 / KB `chunk_config` / 模型字段）；被引用模型不可停用 / 改 kind / 改 dimension（`llm.model_in_use`），有模型的供应商不可删（`llm.provider_in_use`）；分块编辑带 `expected_content_hash` 防并发覆盖（`chunk.version_conflict`）；表单防重复提交、未保存保护、上传预检；批量 / 导入 / 回收站与运维危险命令的 dry-run / 二次确认；管理后台与 Flutter 确认框显示目标名称、危险操作默认焦点取消（M1-5、M1-6、M1-7、M2-10、M2-13、M2-14、M2-15、M3-3、M3-10、M3-11、M4-3、M4-4、M4-5、M4-7，v1.1 见 V11-K-07 / L-13 / M-19 / N-07）。
 
 ---
 
@@ -53,8 +54,8 @@
 | M2 知识提交与入库 | [tasks-m2-ingest.md](tasks-m2-ingest.md) | M2-1 … M2-15 | 文件 / URL / QA / 笔记可提交；worker 异步入库到 Qdrant；分块管理与检索测试可用；Flutter 知识库页可用 |
 | M3 问答与总结 | [tasks-m3-qa-summary.md](tasks-m3-qa-summary.md) | M3-1 … M3-12 | 混合检索 + rerank + SSE 带引用问答；同步/异步总结；模型管理、用量配额、管理后台页面、Flutter 聊天与总结 |
 | M4 上线打磨 | [tasks-m4-release.md](tasks-m4-release.md) | M4-1 … M4-9 | 安全/限流收尾（含输入长度上限、DNS 重绑定防护）；就绪探针与指标；单机 + 分布式 compose；定时任务分布式互斥；apidoc/部署文档；压测基线；CI 流水线；v1.0 发布检查 |
-| v1.1 第一批迭代 | [modules.md](modules.md)（A–N 各模块 v1.1 表） | V11-*（119 个，清单见 [tasks.md](tasks.md)） | 账号与组织增强（转让 / 解散 / 成员批量导入 / 设备 / 注销）、批量导入导出与回收站、父子分块 / 标签 / 页码、会话搜索与长对话压缩、文档范围问答与引用校验、检索去重与多样性、建议问题 / 提示词 / 反馈 / 分享海报、对外 API + API Key + OpenAI 兼容（含文档写入）、邮件通知体系、模型发现 / 健康检查 / 预设 / 兼容扩展、可选规模组件（ES/OpenSearch 全文检索、ClickHouse 分析、NATS 事件总线）、可观测 / 告警 / 备份 / k8s / 优雅停机 / Mock Provider、安全与合规等 |
-| v2 路线图 | [modules.md](modules.md)（A–N 各模块 v2 表） | V2-*（65 个，清单见 [tasks.md](tasks.md)） | 连接器与爬取、第三方知识库迁移、邮箱入库、文档在线预览、组织部门 / 用户组、OCR / 模板分块 / 图片音视频 / GraphRAG、Agentic 检索 / 自动路由、工作流 / Agent / 临时文件问答、多模型对比、MCP / IM 渠道、SSO / 文档 ACL / 评测、IP 访问控制 / 病毒扫描 / PII 脱敏、多区域 / 多向量库等 |
+| v1.1 第一批迭代 | [modules.md](modules.md)（A–N 各模块 v1.1 表） | V11-*（130 个，清单见 [tasks.md](tasks.md)） | 账号与组织增强（转让 / 解散 / 成员批量导入 / 设备 / 注销）、批量导入导出与回收站、父子分块 / 标签 / 页码、会话搜索与长对话压缩、文档范围问答与引用校验、检索去重与多样性、建议问题 / 提示词 / 反馈 / 分享海报、对外 API + API Key + OpenAI 兼容（含文档写入）、邮件通知体系、模型发现 / 健康检查 / 预设 / 兼容扩展、可选规模组件（ES/OpenSearch 全文检索、ClickHouse 分析、NATS 事件总线）、可观测 / 告警 / 备份 / k8s / 优雅停机 / Mock Provider、安全与合规、防呆交互 / 敏感操作二次验证 / 配置自检等 |
+| v2 路线图 | [modules.md](modules.md)（A–N 各模块 v2 表） | V2-*（67 个，清单见 [tasks.md](tasks.md)） | 连接器与爬取、第三方知识库迁移、邮箱入库、文档在线预览、组织部门 / 用户组 / 高危操作审批流、OCR / 模板分块 / 图片音视频 / GraphRAG、Agentic 检索 / 自动路由、工作流 / Agent / 临时文件问答、多模型对比、MCP / IM 渠道、SSO / 文档 ACL / 评测、IP 访问控制 / 病毒扫描 / PII 脱敏、多区域 / 多向量库等 |
 
 任务总清单（ID、依赖、验收）见 [tasks.md](tasks.md)。
 
@@ -128,8 +129,8 @@ GET  /api/app/kbs?org_id=
 POST /api/app/kbs                  {org_id, name, description?, embedding_model_id, chunk_config}
 GET  /api/app/kbs/{kb_id}
 PUT  /api/app/kbs/{kb_id}          {name?, description?}
-PUT  /api/app/kbs/{kb_id}/config   {embedding_model_id?, chunk_config?}   （变更即触发全库重建索引）
-DELETE /api/app/kbs/{kb_id}
+PUT  /api/app/kbs/{kb_id}/config   {embedding_model_id?, chunk_config?, confirm_reindex?}   （变更触发重建时需 confirm_reindex=true，否则 409 kb.reindex_confirm_required）
+DELETE /api/app/kbs/{kb_id}        （body 需 {confirm_name} 与 KB 名称一致）
 POST /api/app/kbs/{kb_id}/reindex
 POST /api/app/kbs/{kb_id}/retrieve-test   {query, top_k?, config_override?}
 
@@ -146,7 +147,7 @@ POST /api/app/documents/{doc_id}/retry
 POST /api/app/documents/{doc_id}/reindex
 GET  /api/app/documents/{doc_id}/chunks?page&size
 POST /api/app/documents/{doc_id}/chunks   {content, heading_path?}
-PUT  /api/app/chunks/{chunk_id}           {content}
+PUT  /api/app/chunks/{chunk_id}           {content, expected_content_hash}
 PUT  /api/app/chunks/{chunk_id}/enabled   {enabled}
 DELETE /api/app/chunks/{chunk_id}
 
@@ -165,7 +166,7 @@ POST /api/app/summaries/{task_id}/retry
 DELETE /api/app/summaries/{task_id}
 ```
 
-- `PUT /api/app/kbs/{kb_id}/config`（owner/admin）：`embedding_model_id` 必须是启用的 embedding 模型；任一字段有变化 → 若换嵌入模型先按**旧模型 collection** 删除该 KB 的全部点，更新 KB 行，所有 `ready` 文档 `version+1, status=0` 并入队 `Reindex`（幂等键 `doc:{id}:v{version}`）。`POST /kbs/{kb_id}/reindex` 对全部 `ready` 文档做同样的版本 +1 与入队。
+- `PUT /api/app/kbs/{kb_id}/config`（owner/admin）：`embedding_model_id` 必须是启用的 embedding 模型；任一字段有变化 → 若换嵌入模型先按**旧模型 collection** 删除该 KB 的全部点，更新 KB 行，所有 `ready` 文档 `version+1, status=0` 并入队 `Reindex`（幂等键 `doc:{id}:v{version}`）。`POST /kbs/{kb_id}/reindex` 对全部 `ready` 文档做同样的版本 +1 与入队。**防呆**：触发重建时请求体需带 `confirm_reindex: true`，否则 409 `kb.reindex_confirm_required` 并返回影响预览 `data:{ready_docs,total_chunks,embedding_model_changed,chunk_config_changed}`；`chunk_config` 非法 → 400 `kb.invalid_chunk_config`；`DELETE /api/app/kbs/{kb_id}` 需请求体 `{confirm_name}` 与 KB 名称一致（否则 400 `kb.confirm_mismatch`）；`GET /documents/{doc_id}/chunks` 返回 `content_hash`，`PUT /chunks/{chunk_id}` 需带 `expected_content_hash`（不一致 409 `chunk.version_conflict`），内容为空 400、内容未变 200 no-op。
 - `GET /api/app/captcha/new` → `{enabled:false}`（验证码关闭时）或 `{enabled:true, captcha_id, image}`（image 为 data URL，结构同 admin 现有 `/api/v1/captcha/new`）。
 - 上传二段路由（aetherupload 内核）：`POST /api/app/kb-upload/preprocess`（表单带 `kb_id`、`filename`、`size`）→ `POST /api/app/kb-upload/chunk`；上传完成后调用 `POST /api/app/kbs/{kb_id}/documents`（`source_type:"file"`）登记文档并入队。
 - 同步总结（`mode=doc` 且能放进上下文，或 `mode=topic`）直接返回 `text/event-stream`（事件同上）；异步总结返回普通 JSON 信封 `{task_id, async:true}`，客户端据 `Content-Type` 与 `async` 区分。
@@ -179,7 +180,7 @@ PUT  /api/v1/tenants/{id}/status      {status}          kb:tenant:edit
 PUT  /api/v1/tenants/{id}/quota       {monthly_token_quota}  kb:tenant:edit
 GET  /api/v1/app-users?page&size&keyword                kb:user:list
 PUT  /api/v1/app-users/{id}/status    {status}          kb:user:edit
-PUT  /api/v1/app-users/{id}/password  {new_password}    kb:user:edit   （管理员重置，token_version+1，写审计）
+PUT  /api/v1/app-users/{id}/password  {new_password, confirm_username}    kb:user:edit   （管理员重置；须确认目标用户名，token_version+1，写审计）
 GET  /api/v1/kbs?page&size&org_id&keyword               kb:kb:list
 GET  /api/v1/kbs/{id}                                   kb:kb:list
 PUT  /api/v1/kbs/{id}/status          {status}          kb:kb:edit
@@ -203,7 +204,7 @@ GET  /api/v1/usage/stats?from&to&org_id&model_id        kb:usage:list
 GET  /api/v1/dashboard/kb-stats                         登录即可（与 dashboard/stats 同口径）
 ```
 
-所有新增管理接口返回统一信封、使用 admin 的权限码 / 审计 / 数据权限；入参出参 id 为 hashids 短串。
+所有新增管理接口返回统一信封、使用 admin 的权限码 / 审计 / 数据权限；入参出参 id 为 hashids 短串。高危操作防呆（第十五轮复核）：重置密码必须带与目标用户名一致的 `confirm_username`；`PUT /tenants/{id}/quota` 拒绝负数（`0` = 不限）；`status` 仅 0/1；被 KB 或组织默认模型引用的模型不可停用 / 改 `kind` / 改 `dimension`（409 `llm.model_in_use`）；有模型的供应商不可删（409 `llm.provider_in_use`）。
 
 另加免登录就绪探针 `GET /api/v1/ready`（M4-2）：MySQL `SELECT 1`、Redis `PING`、Qdrant `GET /collections`（各 1s 超时）全部通过 200 `{ok:true, checks:{…}}`，否则 503 返回失败依赖名（不含密钥）。
 
@@ -237,6 +238,8 @@ reclaim_idle_ms = 900000
 max_inflight_per_org = 2
 # 失败重试指数退避（秒，逗号分隔；第七轮复核）
 retry_backoff_secs = 5,30,120
+# 队列定期安全裁剪（第十三轮复核）：早于安全窗口（默认 24h）且非 pending 的消息才裁
+stream_trim_secs = 86400
 
 [rag]
 # 新建组织的 default_retrieval_config 初始值
@@ -245,6 +248,22 @@ score_threshold = 0.0
 rrf_k = 60
 vector_weight = 1.0
 sparse_weight = 1.0
+# 召回排序参数（第九轮复核，V11-E-08）
+recall_k = 50
+rerank_top_n = 20
+rerank_score_threshold = 0.0
+rerank_timeout_ms = 5000
+# rerank 输入约束（第十二轮复核，V11-E-08）
+rerank_max_doc_tokens = 512
+rerank_max_batch = 20
+hyde_enabled = false
+multi_query_max = 3
+# SSE 并发与生命周期上限（第十一轮复核，V11-I-01）
+max_streams_per_user = 3
+max_streams_per_org = 20
+stream_max_duration_secs = 300
+# 回答后追问建议（第十二轮复核，V11-F-04）
+followup_enabled = false
 rerank_enabled = false
 rewrite_enabled = false
 max_context_tokens = 6000
@@ -265,6 +284,11 @@ qdrant_timeout_ms = 1500
 # 仅测试用：允许抓取回环地址（SSRF 集成测试用，生产保持 false）
 allow_loopback_fetch = false
 
+[llm]
+# 供应商 base_url SSRF 校验（第十一轮复核，V11-H-01）：默认拒绝回环 / 私网 / 链路本地；
+# 自建 Ollama / 内网网关时显式开启
+allow_private_endpoints = false
+
 [app_auth]
 captcha = true
 max_fail = 5
@@ -273,6 +297,8 @@ jwt_expire_hours = 168
 # 平台用户 JWT 独立密钥（≥32 字符，不能是占位符、不能与 [jwt] secret 相同；
 # 缺失 / 占位符 / 过短 / 与 admin 相同 → 拒绝启动）
 jwt_secret = change-me-to-another-random-string-of-32-chars
+# 密钥轮换宽限期（第十轮复核，V11-N-03）：轮换期间旧密钥仍可验签，留空或过期后旧 token 401
+# jwt_secret_previous =
 # 新增限流（第六轮复核）
 rate_join_per_min = 10
 rate_org_create_per_min = 10
@@ -283,17 +309,17 @@ registration_mode = open
 # email_domains_deny =
 ```
 
-- 新增 `[app]` 现有段的键（第五、六轮复核）：`public_base_url`（外发链接统一基准，忽略请求 Host 头，V11-N-06）、`client_latest_version` / `client_min_version`（客户端升级检查，V11-L-11）；组织配额列 `max_documents` / `max_storage_bytes` / `max_chunks`（V11-I-06）。
+- 新增 `[app]` 现有段的键（第五、六轮复核）：`public_base_url`（外发链接统一基准，忽略请求 Host 头，V11-N-06）、`client_latest_version` / `client_min_version`（客户端升级检查，V11-L-11）、`metrics_token`（`/metrics` Bearer 令牌，缺省只开内网端口，V11-M-01）、`apidoc_enabled`（生产关闭 `/apidoc`，M4-5）；组织配额列 `max_documents` / `max_storage_bytes` / `max_chunks`（V11-I-06）。启动时校验上述 `[queue]` / `[rag]` 交叉约束（第十五轮复核，见 M1-2），违规拒绝启动并在错误信息中点名配置键；`bee_admin config check`（V11-M-19）复用同一校验器。
 
 测试配置 `conf/app.conf.test`：`[app_auth] captcha = false`、`[app_auth] jwt_secret = test-app-secret-0123456789abcdefghij`；`[redis] url = redis://127.0.0.1:6379/15`；`[qdrant] url = http://127.0.0.1:6333`。测试辅助函数 `redis_url()` / `qdrant_url()` 读取环境变量 `AK_TEST_REDIS_URL` / `AK_TEST_QDRANT_URL`，未设置则跳过。
 
 ### 3.4 共享 Rust 类型（跨 crate 命名一致）
 
 - `ai_core::parse`：`SourceKind { Pdf, Docx, Xlsx, Pptx, Markdown, Text, Html, Csv }`；`ParsedDoc { markdown: String, title: Option<String>, warnings: Vec<String> }`；`ParseError { NeedsOcr, Unsupported(String), Corrupt(String) }`；`parse_bytes(kind, bytes) -> Result<ParsedDoc, ParseError>`；`kind_from_filename(name, mime) -> Option<SourceKind>`。
-- `ai_core::chunk`：`ChunkStrategy { Structural, Qa }`；`ChunkConfig { target_tokens, overlap_tokens, min_tokens, max_tokens, strategy }`（serde，默认值来自 `[rag]`）；`Chunk { ordinal: usize, content: String, heading_path: String, token_count: usize }`；`estimate_tokens(&str) -> usize`；`chunk_document(&str, &ChunkConfig) -> Vec<Chunk>`。
+- `ai_core::chunk`：`ChunkStrategy { Structural, Qa }`；`ChunkConfig { target_tokens, overlap_tokens, min_tokens, max_tokens, strategy }`（serde，默认值来自 `[rag]`）；`Chunk { ordinal: usize, content: String, heading_path: String, token_count: usize }`；`estimate_tokens(&str) -> usize`；`chunk_document(&str, &ChunkConfig) -> Vec<Chunk>`；`ChunkConfig::validate(&self) -> Result<(), String>`（min ≥ 1、min ≤ target ≤ max、overlap < target，M1-2 / M2-10 复用）。
 - `ai_core::sparse`：`SparseVector { indices: Vec<u32>, values: Vec<f32> }`；`sparse_encode(&str) -> SparseVector`。
 - `ai_core::fusion`：`Scored { chunk_id: i64, score: f32 }`；`rrf_merge(lists: &[Vec<Scored>], k: f32, weights: &[f32]) -> Vec<Scored>`。
-- `ai_core::retrieval`：`RetrievalConfig { top_k, score_threshold, rrf_k, vector_weight, sparse_weight, rerank_enabled, rewrite_enabled, max_context_tokens, no_hit_mode }`；`NoHitMode { Strict, General }`。
+- `ai_core::retrieval`：`RetrievalConfig { top_k, score_threshold, rrf_k, vector_weight, sparse_weight, rerank_enabled, rewrite_enabled, max_context_tokens, no_hit_mode }`；`NoHitMode { Strict, General }`；`RetrievalConfig::validate(&self) -> Result<(), String>`（top_k ≥ 1、rrf_k > 0、权重非负且不同时为 0、max_context_tokens > 0，M1-2 / V11-E-08 复用）。
 - `ai_core::context`：`RetrievedChunk { chunk_id, doc_id, doc_title, content, heading_path, score }`；`Citation { index, chunk_id, doc_id, doc_title, snippet, heading_path }`；`build_context(&[RetrievedChunk], max_tokens) -> (String, Vec<Citation>)`（`RetrievedChunk`/`Citation` 字段按此顺序，id 为 i64 内部值，API 出参转 hashids）。
 - `ai_core::prompt::build_rewrite_input(history: &[(String, String)], question: &str) -> String`：把最近对话历史（`(role, content)`，由调用方截取最近 6 条）与当前问题拼成改写输入；M3-4 / M3-5 使用。
 - `ai_llm`：`ProviderKind { OpenAiCompatible, Anthropic, Ollama }`；`ProviderConfig { id, kind, base_url, api_key, rate_limit_rps: u32, max_concurrency: u32 }`（后两项 M3-2 加入，0 = 默认）；`ChatMessage { role, content }`；`TokenUsage { prompt_tokens: u32, completion_tokens: u32 }`；`ChatDelta { delta: String, usage: Option<TokenUsage> }`；`LlmError { Upstream(String), Timeout, RateLimited, Config(String) }`；`Gateway::new(reqwest::Client)` 提供 `embed / rerank / chat_stream / test_connectivity / embedding_probe`（M3-1/M3-3：`embedding_probe(&self, provider, model) -> Result<usize, LlmError>` 返回探测到的向量维度）。
@@ -304,7 +330,7 @@ registration_mode = open
 
 ### 3.5 新错误码（`err`）
 
-`auth.captcha_invalid` · `auth.locked` · `auth.invalid_credentials` · `auth.username_taken` · `org.role_denied` · `org.invite_invalid` · `org.invite_expired` · `org.last_owner` · `kb.not_found` · `kb.embedding_model_invalid` · `kb.duplicate_document` · `doc.not_found` · `doc.not_ready` · `doc.unsupported_type` · `doc.needs_ocr` · `doc.url_blocked` · `doc.url_fetch_failed` · `chunk.not_found` · `llm.model_not_found` · `llm.model_in_use` · `llm.upstream` · `llm.timeout` · `llm.rate_limited` · `quota.exceeded` · `summary.not_found` · `summary.failed`。复用现有 `common.too_long`、`auth.forbidden`、`auth.throttled` 等。
+`auth.captcha_invalid` · `auth.locked` · `auth.invalid_credentials` · `auth.username_taken` · `auth.reauth_required` · `org.role_denied` · `org.invite_invalid` · `org.invite_expired` · `org.last_owner` · `kb.not_found` · `kb.embedding_model_invalid` · `kb.duplicate_document` · `kb.invalid_chunk_config` · `kb.confirm_mismatch` · `kb.reindex_confirm_required` · `doc.not_found` · `doc.not_ready` · `doc.unsupported_type` · `doc.needs_ocr` · `doc.url_blocked` · `doc.url_fetch_failed` · `chunk.not_found` · `chunk.version_conflict` · `llm.model_not_found` · `llm.model_in_use` · `llm.provider_in_use` · `llm.upstream` · `llm.timeout` · `llm.rate_limited` · `quota.exceeded` · `summary.not_found` · `summary.failed` · `chat.session_busy` · `chat.stream_limit` · `llm.context_too_long` · `open.kb_forbidden` · `common.internal` · `common.dependency_unavailable`。复用现有 `common.too_long`、`auth.forbidden`、`auth.throttled` 等。
 
 ### 3.6 数据库表（新表，i64 雪花主键）
 
@@ -365,6 +391,22 @@ registration_mode = open
 第六轮复核（[gap-review.md](gap-review.md) §9）：v1 补强——M2-9 / M2-12 / M3-8 长任务租约心跳（60s 续锁 + 更新 `kb_job.updated_at`、reclaim 阈值 15 分钟、拿不到锁不 ACK）、M1-5 邀请码默认单次 / 过期必填 / 原子消费、M4-1 补 `/orgs/join` 等限流与加入失败锁定、M2-4 PDF 页数上限、M2-12 解析超时、M4-3 / M4-4 compose 资源 limits 与 restart 策略、M4-3 nginx 访问日志脱敏、M3-7 `finish_reason` 透传；v1.1 新增 4 项（V11-D-08 更多文档格式、V11-H-09 推理模型支持、V11-L-11 客户端版本检查与升级提示、V11-M-16 队列公平性与按组织并发上限）；v2 新增 3 项（V2-C-12 知识库跨组织迁移、V2-E-06 反馈驱动重排、V2-L-04 移动端安全加固）；另补强 V11-F-15（提示注入对抗用例集）、V11-J-01/03（文件上传、`/v1/embeddings`、安全继承）、V11-D-04（SPA 提示）、V2-C-02（无头渲染）、V2-N-03（LLM 测试项）、V2-J-03（微信生态 / 收藏入知识库）、V11-B-03/A-01/A-02（token 策略）。v1.1 111 → **115**、v2 62 → **65**；累计 v1 45 + v1.1 115 + v2 65 = **225**。
 
 第七轮复核（[gap-review.md](gap-review.md) §10）：v1 补强——M2-9 / M2-12 队列重试退避（`kb_job.next_attempt_at` + `[queue] retry_backoff_secs` 指数退避 5s / 30s / 120s，`enqueue_due_delayed` 到期重投，reclaim 尊重退避窗口）；v1.1 新增 4 项（V11-A-07 注册控制、V11-C-08 知识库删除保护与回收站、V11-E-07 检索降级与熔断、V11-L-12 移动端系统分享接入）；另补强 V11-C-07（筛选与高亮）、V11-D-08（zip / RTF 解析安全边界）、V11-I-02（成员维度用量）、V11-M-05（异地备份目标）、V11-N-05（SBOM 与镜像签名）、V2-C-03（URL 文档定时刷新）、V2-N-04（审计日志外送 SIEM）、V2-L-04（MASVS 基线）。v1.1 115 → **119**、v2 65 不变；累计 v1 45 + v1.1 119 + v2 65 = **229**。
+
+第八轮复核（[gap-review.md](gap-review.md) §11）：v1 补强——M2-10 / M2-12 删除文档 / KB 时按分块 `content_hash` 清理 Redis embedding 缓存；v1.1 新增 3 项（V11-H-10 供应商多密钥池与轮换、V11-M-17 删除清理与缓存一致性、V11-M-18 索引对账与修复工具）；另补强 V11-C-01（多文件 / ZIP 批量导入）、V11-F-09（分享页 Markdown 清洗验收）、V11-J-08（邮件退信处理与抑制名单）、V11-M-07（KEDA / HPA / PDB / 拓扑打散 / 探针分离）、V11-N-05（三端许可证清单与周扫）、V2-A-01（邮箱域自动加入）、V2-D-03（移动端拍照 / 相册多选）、V2-J-03（群机器人通知渠道）。v1.1 119 → **122**、v2 65 不变；累计 v1 45 + v1.1 122 + v2 65 = **232**。
+
+第九轮复核 · 能力需求核对（[gap-review.md](gap-review.md) §12）：按向量存储 / 语义检索 / 召回排序 / 主流文档解析逐项补齐——v1.1 新增 V11-D-09（文本编码自动探测、CSV 分隔符嗅探、XLSX 多工作表）、V11-E-08（召回排序参数 `recall_k` / `rerank_top_n` / `rerank_score_threshold` / `multi_query_max` + HyDE + rerank 失败回退 RRF）；v2 新增 V2-D-07（LibreOffice headless 格式转换服务）；补强 V11-M-04（Qdrant 集群 / 容量 / snapshot）、V11-H-08（embedding / rerank 模型预设）、V2-D-01（公式 / 表格 / 标题规范化）、V2-E-04（named vectors 多向量）。v1.1 122 → **124**、v2 65 → **66**；累计 v1 45 + v1.1 124 + v2 66 = **235**。
+
+第十轮复核（[gap-review.md](gap-review.md) §13）：v1 补强——M4-3 容器非 root（uid 10001）+ compose 只读 rootfs / `cap_drop: ALL` / `no-new-privileges`（M4-5 文档）；v1.1 新增 1 项（V11-C-09 文档投稿审核队列）；另补强 V11-J-02 / J-01（API Key 按 `kb_ids` 白名单）、V11-C-03（批量 tag / untag）、V11-F-09（欢迎语 / 建议问题 + `X-Robots-Tag: noindex` + `Referrer-Policy: no-referrer`）、V11-A-04（注销个人数据清理口径）、V11-J-06（`X-Event-Id` / `X-Event-Attempt`）、V11-M-07（k8s `securityContext`）、V11-N-03（`reencrypt --dry-run` 全加密列 + `jwt_secret_previous` 双密钥宽限）、V11-N-05（三端 `osv-scanner` 漏洞扫描）、V2-C-08（引用跳预览并高亮）、V2-D-03（图片入库安全边界）。v1.1 124 → **125**、v2 66 不变；累计 v1 45 + v1.1 125 + v2 66 = **236**。
+
+第十一轮复核（[gap-review.md](gap-review.md) §14）：v1 补强——M3-7 会话并发锁 / `seq` 排序与上下文总额守卫（2 处）、M2-3 XML 安全解析（拒绝 DOCTYPE / 实体膨胀 / 嵌套限制）、M4-3 nginx 边缘加固（`server_tokens off`、`limit_req` / `limit_conn`、客户端超时、TRACE 405）；v1.1 补强 10 处：V11-F-08 分享管理列表（`token_enc` / `PATCH`）、V11-J-06 投递查询与重发、V11-D-02 标签重命名 / 合并 / 删除、V11-F-05 提示词模板 CRUD 与版本恢复、V11-M-09 `schema_migrations` 版本化迁移、V11-M-05 备份 manifest 与 sha256 校验、V11-I-01 SSE 并发与生命周期上限、V11-H-01 / H-07 供应商 `base_url` SSRF 与 `allow_private_endpoints`、V11-D-08 XML 安全解析、V11-B-02 审计哈希链与 verify；v2 补强 V2-C-08 预览沙箱 / CSP。计数不变（当时 v1.1 125 / v2 66 / 合计 236）。
+
+第十二轮复核（[gap-review.md](gap-review.md) §15）：v1 补强——M4-2 `X-Request-Id` 全链路与全局 panic 隔离 / 错误净化、M2-12 worker 任务级 panic 捕获、M4-5 `/apidoc` 访问控制；v1.1 补强：V11-F-04 追问建议、V11-A-04 / B-01 / J-02 / J-06 成员移除 / 注销资产处置与 `created_by`、V11-C-03 异步批量任务与取消、V11-M-04 Redis 故障降级矩阵（fail-closed / fail-open）、V11-M-01 请求 ID / `/metrics` 访问控制、V11-I-05 配额预占与结算、V11-E-08 rerank 截断与分批、V11-E-04 回答缓存键补全（模型 / 提示词版本 / 模式）、V11-N-01 日志字段白名单与 `kb_job` 保留、V11-F-08 `log_questions` 隐私开关、V11-A-01 / A-02 / B-03 邮件链接防扫描器预取、V11-J-06 Webhook 密钥轮换宽限。计数不变（当时 v1.1 125 / v2 66 / 合计 236）。
+
+第十三轮复核（[gap-review.md](gap-review.md) §16）：v1 补强——M2-9 队列定期安全裁剪（`XTRIM MINID ~` 非 pending 条目）、M4-3 按 location 包体限制（上传 50m / 其余 2m）、M4-1 `Cache-Control: no-store` 与 `DefaultBodyLimit` / 分页上限 / `sort` 白名单；v1.1 新增 1 项（V11-C-10 文档有效期与复审提醒）；另补强 V11-F-08 / F-09 公开分享多轮追问（`anon_session_id` 短期上下文）、V11-C-04 文档列表筛选与排序、V11-N-01 `kb_job` 终态 / 死信保留期、V11-J-01 OpenAPI 契约漂移检查与弃用策略、V11-E-03 / E-04 singleflight 与 stale-while-revalidate、V11-A-04 / B-05 / M-05 / N-01 `deletion_ledger` 与恢复重放、V11-K-05 导出与批量读取审计。v1.1 125 → **126**、v2 66 不变；累计 v1 45 + v1.1 126 + v2 66 = **237**。
+
+第十四轮复核记录见 [gap-review.md](gap-review.md) §17（待拆分，不改变任务数）。
+
+第十五轮复核 · 防呆设计（[gap-review.md](gap-review.md) §18）：v1 补强 15 处——M1-2 配置交叉校验、M1-5 邀请 / 角色防呆、M1-6 重置密码 `confirm_username` 与配额 / 状态校验、M1-7 表单防呆、M2-10 `confirm_reindex` / `confirm_name` 与 `chunk_config` 校验、M2-13 分块 `expected_content_hash` 并发保护、M2-14 / M2-15 上传预检 / 确认框 / 冲突处理、M3-3 模型停用 / 改维度引用保护与字段校验、M3-10 / M3-11 管理后台与 Flutter 交互防呆、M4-3 / M4-4 compose-up 覆盖保护与占位密钥拦截、M4-5 部署防误清单、M4-7 防呆回归；v1.1 新增 4 项（**V11-K-07** 管理后台防呆交互组件、**V11-L-13** Flutter 防呆交互与草稿保护、**V11-M-19** 配置自检与运维防呆护栏、**V11-N-07** 敏感操作二次验证 step-up），补强 22 处（批量导入 dry-run、批量 / 回收站二次确认、分享默认 7 天与暴露范围、API Key 最小权限与一次性展示、Webhook / 外部源默认禁用并先测连通、危险运维命令 dry-run + `--yes` 等）；v2 新增 1 项（**V2-B-04** 高危操作审批流 / 四眼原则）。v1.1 126 → **130**、v2 66 → **67**；累计 v1 45 + v1.1 130 + v2 67 = **242**。
 
 ## 7. 可选规模组件（v1.1，默认关闭）
 

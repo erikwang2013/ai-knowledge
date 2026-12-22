@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Features · ai-knowledge — Feature map, v1 milestones and v1.1 / v2 roadmap</title>
-<meta name="description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 119 tasks, v2 roadmap with 65 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
+<meta name="description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 130 tasks, v2 roadmap with 67 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
 <meta name="keywords" content="ai-knowledge features, feature map, v1 milestones, v1.1, v2 roadmap, knowledge base features, RAG roadmap">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
@@ -18,7 +18,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
 <meta property="og:title" content="Features · ai-knowledge — Feature map, v1 milestones and v1.1 / v2 roadmap">
-<meta property="og:description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 119 tasks, v2 roadmap with 65 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
+<meta property="og:description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 130 tasks, v2 roadmap with 67 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/en/features.html">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <meta property="og:image:width" content="1280">
@@ -26,7 +26,7 @@
 <meta property="og:image:alt" content="ai-knowledge preview">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Features · ai-knowledge — Feature map, v1 milestones and v1.1 / v2 roadmap">
-<meta name="twitter:description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 119 tasks, v2 roadmap with 65 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
+<meta name="twitter:description" content="ai-knowledge feature iterations: v1 four milestones with 45 tasks, v1.1 first iteration with 130 tasks, v2 roadmap with 67 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/css/base.css">
@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">Feature iterations</p>
     <h1>Feature map and three release stages</h1>
-    <p class="lead">v1 has four milestones with 45 tasks; v1.1 first iteration has 119 tasks; v2 roadmap has 65. In total 229 development tasks across 14 modules A–N.</p>
+    <p class="lead">v1 has four milestones with 45 tasks; v1.1 first iteration has 130 tasks; v2 roadmap has 67. In total 242 development tasks across 14 modules A–N.</p>
     <div class="doc-actions">
       <a class="btn" href="releases.html">Release notes</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks.md" target="_blank" rel="noopener">Task list ↗</a>
@@ -98,25 +98,32 @@
 <thead><tr><th>Module</th><th>Name</th><th>Scope</th><th>v1.1</th><th>v2</th></tr></thead>
 <tbody>
 <tr><td>A</td><td>Accounts &amp; identity</td><td>Signup, login, captcha, tokens, recovery, devices, account deletion, registration control</td><td>7</td><td>2</td></tr>
-<tr><td>B</td><td>Orgs &amp; permissions</td><td>Orgs, members, invite codes, roles, KB grants, org audit</td><td>6</td><td>3</td></tr>
-<tr><td>C</td><td>Knowledge bases &amp; documents</td><td>KB management, submission, import / export, batch ops, trash, KB trash, portal, cross-org migration</td><td>8</td><td>12</td></tr>
-<tr><td>D</td><td>Parsing &amp; chunking</td><td>Parsers, chunkers, parent-child chunks, tags, dictionary, auto tags, OCR, multimodal, graph</td><td>8</td><td>6</td></tr>
-<tr><td>E</td><td>Retrieval</td><td>Hybrid retrieval, rewrite, rerank, modes, highlight, cache, degradation and circuit breaker, feedback rerank, agentic</td><td>7</td><td>6</td></tr>
+<tr><td>B</td><td>Orgs &amp; permissions</td><td>Orgs, members, invite codes, roles, KB grants, org audit, approval workflow</td><td>6</td><td>4</td></tr>
+<tr><td>C</td><td>Knowledge bases &amp; documents</td><td>KB management, submission, submission review, import / export, batch ops, trash, KB trash, portal, cross-org migration, expiry review</td><td>10</td><td>12</td></tr>
+<tr><td>D</td><td>Parsing &amp; chunking</td><td>Parsers, chunkers, parent-child chunks, tags, dictionary, auto tags, encoding detection, OCR, format conversion, multimodal, graph</td><td>9</td><td>7</td></tr>
+<tr><td>E</td><td>Retrieval</td><td>Hybrid retrieval, rewrite, rerank, recall/ranking params, modes, highlight, cache, degradation and circuit breaker, feedback rerank, agentic</td><td>8</td><td>6</td></tr>
 <tr><td>F</td><td>Q&amp;A &amp; sessions</td><td>SSE, multi-turn, generation actions, suggestions, prompts, feedback, analytics, sharing</td><td>17</td><td>4</td></tr>
 <tr><td>G</td><td>Summaries &amp; reports</td><td>Document / topic summaries, history, templates, report formats</td><td>2</td><td>2</td></tr>
-<tr><td>H</td><td>Model management</td><td>Providers / models, discovery, dimensions, allowlists, pricing, fallback, reasoning models</td><td>9</td><td>3</td></tr>
+<tr><td>H</td><td>Model management</td><td>Providers / models, discovery, dimensions, allowlists, pricing, fallback, reasoning models, key pool</td><td>10</td><td>3</td></tr>
 <tr><td>I</td><td>Usage &amp; quotas</td><td>Usage, quotas, rate limits, alerts, storage quota, billing</td><td>6</td><td>2</td></tr>
 <tr><td>J</td><td>Open platform &amp; integrations</td><td>Open API, API keys, OpenAI-compatible, external KB, webhooks, notifications, MCP, IM</td><td>11</td><td>6</td></tr>
-<tr><td>K</td><td>Admin console (React)</td><td>Operations pages, monitoring, audit reader, eval center</td><td>6</td><td>2</td></tr>
-<tr><td>L</td><td>Flutter client</td><td>Sign in, KB, chat, summaries, me, i18n, dark mode, offline, push, update check, system share</td><td>12</td><td>4</td></tr>
-<tr><td>M</td><td>Platform &amp; operations</td><td>Queue, Qdrant, storage, observability, CI, backup, k8s, idempotency, zero-downtime reindex, fair queue, optional scale components, multi-region</td><td>14</td><td>3</td></tr>
-<tr><td>N</td><td>Security &amp; compliance</td><td>Token isolation, login log, audit redaction, ports, TLS, keys, outbound links, compliance</td><td>6</td><td>10</td></tr>
+<tr><td>K</td><td>Admin console (React)</td><td>Operations pages, monitoring, audit reader, foolproof UX, eval center</td><td>7</td><td>2</td></tr>
+<tr><td>L</td><td>Flutter client</td><td>Sign in, KB, chat, summaries, me, i18n, dark mode, offline, push, update check, system share, foolproof UX and drafts</td><td>13</td><td>4</td></tr>
+<tr><td>M</td><td>Platform &amp; operations</td><td>Queue, Qdrant, storage, observability, CI, backup, k8s, idempotency, zero-downtime reindex, fair queue, config self-check, optional scale components, multi-region</td><td>17</td><td>3</td></tr>
+<tr><td>N</td><td>Security &amp; compliance</td><td>Token isolation, login log, audit redaction, ports, TLS, keys, outbound links, sensitive-operation step-up, compliance</td><td>7</td><td>10</td></tr>
 </tbody>
 </table>
-<p>Totals: v1.1 has <strong>119</strong> tasks, v2 has <strong>65</strong>; implementation notes and acceptance for every task live in <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>.</p>
+<p>Totals: v1.1 has <strong>130</strong> tasks, v2 has <strong>67</strong>; implementation notes and acceptance for every task live in <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>.</p>
 
-<h2 id="v11">4. v1.1 · first iteration (119 tasks)</h2>
+<h2 id="v11">4. v1.1 · first iteration (130 tasks)</h2>
 <ul>
+  <li><strong>Added in round 15 · foolproofing</strong>: admin / Flutter foolproof interaction and draft protection (V11-K-07 / V11-L-13), sensitive-operation step-up re-auth (V11-N-07), config self-check and ops guards (V11-M-19); impact preview and strong confirmation for destructive actions, config cross-validation, model reference protection, chunk edit conflict guard, batch import dry-run, secure defaults and one-time secrets for public surfaces, dry-run and placeholder-secret guards for ops commands.</li>
+  <li><strong>Added in round 13</strong>: document expiry and review reminders, anonymous multi-turn follow-ups on public shares, document list filters and sorting, queue trimming and job retention, request body and pagination limits, OpenAPI contract drift check and deprecation policy, cache singleflight and stale-while-revalidate, deletion ledger and restore replay, no-store on sensitive API responses, admin export read audit.</li>
+  <li><strong>Added in round 12</strong>: follow-up suggestions, member offboarding asset handling, async batch jobs and cancel, Redis failure degradation matrix, end-to-end request ID, panic isolation and sanitized errors, quota reserve / settle, rerank input truncation and batching, answer cache key completeness, log field allowlist, share-log privacy switch, email link scanner-prefetch protection, webhook secret rotation grace window.</li>
+  <li><strong>Added in round 11</strong>: share link management list and reset, webhook delivery list and redeliver, batch tag / untag and tag rename / merge / delete, prompt template management and version restore, per-session concurrency lock, context window guard, versioned schema migrations, backup manifest and checksums, SSE concurrency and lifetime caps, provider base_url SSRF guard, XML safe parsing, preview sandbox, audit hash chain, nginx edge hardening.</li>
+  <li><strong>Added in round 10</strong>: document submission review queue (submit approval), API key per-KB allowlist (kb_ids), batch tag / untag, share-page welcome message and suggested questions + noindex / no-referrer, account deletion personal-data cleanup policy, webhook event idempotency ID (X-Event-Id), non-root containers and read-only rootfs hardening, full re-encryption of all encrypted columns and JWT dual-key grace window, three-stack dependency vulnerability scanning (osv-scanner), citation-to-preview highlight, image ingestion security boundaries.</li>
+  <li><strong>Added in round 9 · capability additions</strong>: automatic text encoding detection (UTF-8 / UTF-16 / GB18030), CSV delimiter sniffing and multi-sheet XLSX output; recall/ranking params (recall_k / rerank_top_n / rerank score threshold / rerank fallback) and HyDE query expansion; Qdrant cluster / capacity / snapshot and named multi-vectors; LibreOffice format conversion service; layout-parsing formula / table / heading normalization; embedding / rerank model presets.</li>
+  <li><strong>Added in round 8</strong>: provider key pool and rotation, deletion cache consistency, index reconcile and repair tool; plus multi-file / ZIP batch import, share-page rendering sanitization, email bounce suppression, k8s elasticity (KEDA / HPA / PDB), three-stack license inventory, email-domain auto-join, mobile camera upload, and IM group-bot notifications.</li>
   <li><strong>Added in round 7</strong>: registration controls (open / invite-only / closed + email domain lists), knowledge base delete protection and trash, retrieval degradation and circuit breaker, mobile system share intake; plus URL document refresh, zip / RTF parsing safety limits, per-member usage, offsite backups, SBOM and image signing, audit log forwarding to SIEM, MASVS baseline, and global search filters with highlighting.</li>
   <li><strong>Added in rounds 5 / 6</strong>: domain dictionary / synonyms / stopwords, auto tags and summary on ingest, Q&amp;A analytics and knowledge-gap reports, feedback loop to QA, storage and document caps, API key call logs, write-API idempotency keys, zero-downtime reindex, public base URL (Host header protection), more formats (EPUB / RTF / ODT / EML), reasoning model support, client version check and upgrade prompt, fair queueing per org, prompt-injection regression suite, and more.</li>
   <li><strong>Knowledge enhancements</strong>: tags / metadata and retrieval filters; parent-child chunks; PDF page anchors; KB export, batch operations and global document search; batch Q&amp;A / note import and trash.</li>
@@ -128,8 +135,9 @@
   <li><strong>Optional scale components</strong>: Elasticsearch / OpenSearch full-text, ClickHouse usage analytics, NATS JetStream event bus (enabled on demand, see the table below).</li>
 </ul>
 
-<h2 id="v2">5. v2 · roadmap (65 tasks)</h2>
+<h2 id="v2">5. v2 · roadmap (67 tasks)</h2>
 <ul>
+  <li><strong>Added in round 15 · foolproofing</strong>: high-risk operation approval workflow (four-eyes principle) (V2-B-04).</li>
   <li><strong>Added in rounds 5 / 6</strong>: public read-only KB portal, KB folders / favorites / pinning, cross-org KB migration, feedback-driven rerank, mobile security hardening.</li>
   <li><strong>More knowledge sources</strong>: third-party connectors (Notion / Confluence / Feishu / Yuque, etc.) and bulk web crawl; optional OCR / layout parsing service; image, audio and video knowledge.</li>
   <li><strong>Stronger retrieval and reasoning</strong>: GraphRAG / Wiki / RAPTOR; agentic retrieval; web search; multi-model comparison; eval sets and badcase regression.</li>
@@ -151,7 +159,7 @@
 <p>Selection and enablement details: <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a>.</p>
 
 <h2 id="review">7. Review and traceability</h2>
-<p>Planning went through seven rounds of feature / tech / security gap review (<a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/gap-review.md" target="_blank" rel="noopener">plan/gap-review.md</a>). Every suggestion was split into concrete tasks and recorded in the suggestion → task matrix in <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a>, with all 229 tasks indexed and nothing missing.</p>
+<p>Planning went through fifteen rounds of feature / tech / security gap review (<a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/gap-review.md" target="_blank" rel="noopener">plan/gap-review.md</a>). Every suggestion was split into concrete tasks and recorded in the suggestion → task matrix in <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a>, with all 242 tasks indexed and nothing missing.</p>
 
 </article></div>
 </main>

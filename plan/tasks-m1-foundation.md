@@ -107,6 +107,7 @@ git commit -m "chore: init ai-knowledge workspace with bee-rust-admin base"
 - Produces:
   - `config::AppConfig` 读取新增段：`[redis] url/key_prefix`、`[qdrant] url`、`[storage] driver/dir`、`[queue] stream/group/max_retries/worker_concurrency`、`[rag]`（`top_k / score_threshold / rrf_k / vector_weight / sparse_weight / rerank_enabled / rewrite_enabled / max_context_tokens / no_hit_mode / chunk_target_tokens / chunk_overlap_tokens / chunk_min_tokens / chunk_max_tokens / allow_loopback_fetch`）、`[app_auth] captcha/max_fail/lock_minutes/jwt_expire_hours/jwt_secret`。访问方法：`cfg.redis_url() -> &str`、`cfg.redis_key_prefix() -> &str`、`cfg.qdrant_url() -> &str`、`cfg.storage_driver() -> &str`、`cfg.storage_dir() -> &str`、`cfg.queue_stream() -> &str`、`cfg.queue_group() -> &str`、`cfg.queue_max_retries() -> u32`、`cfg.queue_worker_concurrency() -> usize`、`cfg.rag() -> &RagConf`、`cfg.app_auth() -> &AppAuthConf`（字段 `pub`，含 `jwt_secret`）。
   - 启动校验：`[app_auth] jwt_secret` 少于 32 字符、为占位符（含 `change-me`）或与 `[jwt] secret` 相同 → **拒绝启动**（沿用 admin 对 `[jwt] secret` 的校验方式）。
+  - 配置交叉校验（第十五轮复核：防呆）：启动时校验 `[queue] reclaim_idle_ms > heartbeat_secs * 1000`、`retry_backoff_secs` 每项可解析为非负数、`worker_concurrency >= 1`、`stream_trim_secs > 0`；`[rag]` `chunk_min_tokens <= chunk_target_tokens <= chunk_max_tokens`、`chunk_overlap_tokens < chunk_target_tokens`、`top_k >= 1`、`rrf_k > 0`、`vector_weight >= 0 && sparse_weight >= 0` 且不同时为 0、`max_context_tokens > 0`、`max_chunks_per_doc > 0`、`max_doc_tokens > 0`、`qdrant_timeout_ms > 0`、`parse_timeout_secs > 0`；违规返回 `Err` 并在消息中点名配置键（如 `invalid config: [rag] chunk_overlap_tokens must be < chunk_target_tokens`），拒绝启动。
   - `state::AppState::redis(&self) -> Result<redis::aio::ConnectionManager, ApiError>`：首次调用按 `cfg.redis_url()` 建连接（`ConnectionManager` 内部可重连），之后复用；连接失败返回 `ApiError::internal("redis 连接失败: …")`，**服务启动不因 Redis 不可达而失败**（既有 admin 测试不受影响）。
   - `redis_ext::connect(url: &str) -> Result<redis::aio::ConnectionManager, redis::RedisError>`。
 
@@ -145,6 +146,8 @@ key_prefix = ak:
 
 并在同一测试文件加一条：`[app_auth] jwt_secret` 与 `[jwt] secret` 相同 / 过短 / 含 `change-me` → `AppConfig` 构造返回 `Err`。
 
+再加一组交叉校验测试（第十五轮复核）：`[rag] chunk_overlap_tokens = 600`（>= target 500）、`chunk_min_tokens = 600`（> target）、`vector_weight = 0` 且 `sparse_weight = 0`、`[queue] reclaim_idle_ms = 1000`（< heartbeat_secs * 1000）→ 构造返回 `Err` 且错误消息包含对应配置键名；合法边界值通过。
+
 （若现有 `AppConfig` 没有 `from_str_for_test`，按 `admin/src/config/tests.rs` 现有构造方式补一个 `#[cfg(test)] pub(crate) fn from_str_for_test`，只供测试。）
 
 - [ ] **Step 2: 跑测试确认失败**
@@ -154,7 +157,7 @@ Expected: 编译失败或断言失败（字段/方法尚不存在）。
 
 - [ ] **Step 3: 实现配置段、`redis_ext.rs` 与 `AppState::redis()`**
 
-- 配置段默认值与 [development-plan.md](development-plan.md) §3.3 一致；`[app_auth]` 的 `captcha` 默认 `true`、`max_fail` 5、`lock_minutes` 10、`jwt_expire_hours` 168、`jwt_secret` 必填；`[queue] worker_concurrency` 默认 2。
+- 配置段默认值与 [development-plan.md](development-plan.md) §3.3 一致；`[app_auth]` 的 `captcha` 默认 `true`、`max_fail` 5、`lock_minutes` 10、`jwt_expire_hours` 168、`jwt_secret` 必填；`[queue] worker_concurrency` 默认 2。交叉校验集中在 `AppConfig::validate()`，`[rag]` / `[queue]` / `[app_auth]` 任一不变量不满足即返回带配置键名的 `Err`（M2-10 的 `chunk_config` 与 V11-M-19 的 `config check` 复用同一规则）。
 - `redis_ext.rs`：`pub async fn connect(url: &str) -> Result<ConnectionManager, redis::RedisError>`（`redis::Client::open(url)` + `ConnectionManager::new(client).await`）；`AppState` 增加 `redis_cell: Arc<tokio::sync::OnceCell<ConnectionManager>>` 字段并在构造处初始化，`redis()` 在 cell 为空时调用 `connect`。
 - `conf/app.conf.example` 与 `conf/app.conf.test` 新增 §3.3 的段落；测试配置 `[app_auth] captcha = false`、`[app_auth] jwt_secret = test-app-secret-0123456789abcdefghij`、`[redis] url = redis://127.0.0.1:6379/15`、`[rag] allow_loopback_fetch = true`。
 
@@ -415,6 +418,7 @@ git commit -m "feat: add app user auth with captcha, redis throttle and jwt"
 6. A 是唯一 owner 时不能移除/降级自己 → 409 `org.last_owner`。
 7. 非成员 C 访问 `GET /orgs/{id}/members` → 404；非法 hashid → 400。
 8. `PUT /orgs/{id}/settings {default_retrieval_config:{"top_k":3}}` → `GET` 回读 top_k=3 且未提供的字段保持默认（与 `[rag]` 默认合并后存回）；member 改设置 → 403。
+9. 角色防呆（第十五轮复核）：创建邀请码 `role="owner"` → 400；admin 将成员设为 admin → 403，owner 操作 → 200。
 
 - [ ] **Step 2: 跑测试确认失败**
 
@@ -424,6 +428,7 @@ Expected: FAIL。
 - [ ] **Step 3: 实现 `api/app/orgs.rs` 与路由**
 
 - 角色判定一律经 `require_member` / `require_admin`；`owner` 才能改成员角色到 owner / 移除 admin？简化为：`require_admin` 可管理普通成员与邀请码；只有 owner 能设置/移除 admin 角色；最后一个 owner 不可降级 / 移除（`org.last_owner` 409）。
+- 角色防呆（第十五轮复核）：创建邀请码 `role` 只接受 `admin` / `member`，传 `owner` 返回 400（所有权只能经 V11-B-04 转让）；`PUT /orgs/{id}/members/{uid}` 改角色时只有 owner 能授予 / 收回 `admin` 与 `owner`（admin 操作 403）；所有角色变更写审计。
 - 邀请码生成：8 位随机串（使用 `rand` 或 admin 既有随机源），唯一键冲突时重试 3 次。
 - 邀请码使用策略（第六轮复核）：`max_uses` 默认 1（仅显式传 0 表示不限次）、`expires_at` 必填（默认 168 小时）；加入时用条件更新 `UPDATE org_invite SET used_count = used_count + 1 WHERE id = ? AND status = 1 AND (expires_at IS NULL OR expires_at > NOW()) AND (max_uses = 0 OR used_count < max_uses)` 原子消费，受影响 0 行按过期 / 无效返回 `org.invite_expired` / `org.invite_invalid`；`POST /api/app/orgs/join` 失败按用户名 + IP 计数（M4-1 接入限流与短时锁定）。
 - 组织设置：`PUT` 时 `default_retrieval_config` 用 `ai_core::RetrievalConfig`（M2-5 才定义——**本任务先以 `serde_json::Value` 原样校验为对象并合并默认值存储**，M2-5 落地后改为强类型校验，见 M2-5 Step 的衔接说明）；`default_chat_model_id` 接受 hashid 或 0（M3-3 起校验模型存在且启用）。
@@ -452,7 +457,7 @@ git commit -m "feat: add org, member, invite and org settings APIs"
 
 **Interfaces:**
 - Consumes: admin 既有的 `Auth`、`auth.require("kb:tenant:list")`、`datascope`、`hid`、审计中间件；`ai_store::models::{Org, UserAccount}`。
-- Produces: 路由按 [development-plan.md](development-plan.md) §3.2 的 `tenants` / `app-users` 段（含 `PUT /api/v1/app-users/{id}/password` 重置密码）；权限码 `kb:tenant:list`、`kb:tenant:edit`、`kb:user:list`、`kb:user:edit`；菜单：`租户管理`（`/kb/tenant`，组件 `kb/tenant/index`）、`平台用户`（`/kb/user`，组件 `kb/user/index`）。
+- Produces: 路由按 [development-plan.md](development-plan.md) §3.2 的 `tenants` / `app-users` 段（含 `PUT /api/v1/app-users/{id}/password` 重置密码）；权限码 `kb:tenant:list`、`kb:tenant:edit`、`kb:user:list`、`kb:user:edit`；菜单：`租户管理`（`/kb/tenant`，组件 `kb/tenant/index`）、`平台用户`（`/kb/user`，组件 `kb/user/index`）。高危操作入参校验（第十五轮复核：防呆）：重置密码请求体为 `{new_password, confirm_username}`，`confirm_username` 必须与目标用户名完全一致（否则 400 且不重置）；`PUT /tenants/{id}/quota` 拒绝 `monthly_token_quota < 0`（400，`0` = 不限并写进文档）与超过 i64 上限；`PUT /tenants/{id}/status` 与 `PUT /app-users/{id}/status` 只接受 `0/1`（其他 400）。
 
 - [ ] **Step 1: 写失败的集成测试 `admin/tests/api_platform_admin_test.rs`**
 
@@ -461,7 +466,8 @@ git commit -m "feat: add org, member, invite and org settings APIs"
 3. `PUT /api/v1/tenants/{id}/quota {monthly_token_quota: 1000}` → `GET /api/v1/tenants/{id}` 回读 1000。
 4. `PUT /api/v1/tenants/{id}/status {status: 0}` → 该组织 owner 访问 `/api/app/me` 仍可（用户级禁用独立）；`PUT /api/v1/app-users/{uid}/status {status:0}` → 该用户 `/api/app/me` 返回 401；再启用可恢复。
 5. `GET /api/v1/app-users` 分页 + 关键字筛选。
-6. **管理员重置密码**：`PUT /api/v1/app-users/{uid}/password {new_password:"resetpass123"}` → 200；该用户旧 token 访问 `/api/app/me` → 401；用新密码走 `/api/app/auth/login` → 200；审计日志有该操作记录（不含明文密码）。
+6. **管理员重置密码**：`PUT /api/v1/app-users/{uid}/password {new_password:"resetpass123", confirm_username:"<目标用户名>"}` → 200；该用户旧 token 访问 `/api/app/me` → 401；用新密码走 `/api/app/auth/login` → 200；审计日志有该操作记录（不含明文密码）。
+6b. **高危入参防误（第十五轮复核）**：`confirm_username` 不匹配 → 400 且旧密码仍可登录、旧 token 仍有效；`monthly_token_quota: -1` → 400；`status: 9` → 400。
 7. 未登录 → 401；删除/非法 id → 400。
 
 - [ ] **Step 2: 跑测试确认失败**
@@ -472,7 +478,8 @@ Expected: FAIL。
 - [ ] **Step 3: 实现两个 v1 模块与菜单种子**
 
 - 列表分页沿用 `api::page_size` + `PagingExt::fetch_page`；id 用 `hid` 序列化为短串；写操作自动进审计（现有中间件即可）。
-- `PUT /api/v1/app-users/{id}/password`：长度规则与注册一致（8–1024）；argon2id 重哈希；`token_version += 1`；不把新密码写入响应或审计摘要。
+- `PUT /api/v1/app-users/{id}/password`：请求体 `{new_password, confirm_username}`，先比对 `confirm_username == 目标用户名` 否则 400；长度规则与注册一致（8–1024）；argon2id 重哈希；`token_version += 1`；不把新密码写入响应或审计摘要。
+- 租户配额 / 状态校验：`monthly_token_quota < 0` 返回 400 `common.bad_request`；status 非 0/1 返回 400；更新前读取当前值用于审计摘要。
 - `seed/menus.rs` 按现有结构追加两条（注意数组长度与 `permissions` 后缀）；菜单图标用 AntD 已有图标名（如 `ShopOutlined` / `UserSwitchOutlined`）。
 
 - [ ] **Step 4: 跑测试 + 既有菜单测试**
@@ -516,7 +523,7 @@ flutter pub add flutter_riverpod go_router dio flutter_secure_storage flutter_ma
 
 - [ ] **Step 2: 写失败的测试**
 
-`app/test/api_client_test.dart`：用 `dio` 的 `HttpClientAdapter` 拦截（或注入自定义 `Dio`）模拟三种响应——`{"code":0,"data":{"x":1}}` 返回 data；`{"code":400,"msg":"无效的 id","err":"x","args":null}` 抛 `ApiException`（`err == "x"`）；401 触发会话清理。`app/test/login_page_test.dart`：pump 登录页，空用户名校验失败提示；mock repository 登录成功后跳转首页。
+`app/test/api_client_test.dart`：用 `dio` 的 `HttpClientAdapter` 拦截（或注入自定义 `Dio`）模拟三种响应——`{"code":0,"data":{"x":1}}` 返回 data；`{"code":400,"msg":"无效的 id","err":"x","args":null}` 抛 `ApiException`（`err == "x"`）；401 触发会话清理。`app/test/login_page_test.dart`：pump 登录页，空用户名校验失败提示；mock repository 登录成功后跳转首页；注册页两次密码不一致时拦截提交，连续点击登录按钮只发一次请求。
 
 - [ ] **Step 3: 运行确认失败**
 
@@ -527,6 +534,7 @@ Expected: FAIL（文件/实现缺失）。
 
 - 登录页：用户名/密码；进入页面先 `GET /api/app/captcha/new`：`enabled=true` 时展示 `image`（data URL）并提交 `captcha_id`+`captcha`，`enabled=false` 时不显示验证码字段（测试配置即此情形）。
 - 注册页：用户名/密码/确认密码 + 同上验证码逻辑；注册成功即存 token 进入首页。
+- 表单防呆（第十五轮复核）：注册页两次密码输入并校验一致；用户名提交前 trim；密码显隐切换与 Caps Lock 提示；请求中禁用提交按钮并显示 loading（防连点）；错误按字段内联展示（`auth.*` 错误码映射为可读文案）；密码不写入日志。
 - 首页：展示 `GET /api/app/me` 的组织列表，可切换当前组织（仅切换客户端当前上下文，v1 首页展示当前组织名）。
 - 状态管理用 Riverpod Provider；路由用 go_router 重定向（未登录 → `/login`）。
 

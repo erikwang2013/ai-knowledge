@@ -271,3 +271,13 @@ v1 四种提交方式：
 - **接受的风险**：JWT 7 天无 refresh、无工具调用下的 prompt injection 影响面、管理员配置 provider 可探测内网（可信 + 审计）、无第三方内容审核、Redis 为平台侧单点（详见 gap-review §3.4）。
 - **对象存储**：S3 兼容对象存储统一使用自研 oss（erikwang2013/oss，替代 MinIO），v1 的 M4-4 落地；v1.1 的 V11-M-08 做生产化部署样例（多节点 / 纠删码 / 版本控制 / 生命周期 / 最小权限）。
 - **可选规模组件（v1.1，默认关闭，profile / 配置启用）**：全文检索后端 Elasticsearch / OpenSearch（v1 用 Qdrant sparse + MySQL 关键词，`keyword_backend = es` 可切，优先复用 `bee_search`）；分析型存储 ClickHouse（用量明细 / 看板 / 计费聚合；配额检查仍读 MySQL `usage_daily`）；事件总线 NATS JetStream（领域事件扇出 / 回放 / DLQ，默认仍 Redis Streams）。均不进 v1 必选栈，详见 `plan/scale-infrastructure.md`。
+
+## 12. 防呆设计补充（2026-12-22）
+
+完整复核记录见 `plan/gap-review.md` §18（第十五轮复核：防呆设计），任务落点见 `plan/development-plan.md` §6 与各里程碑任务。
+
+- **破坏性操作**：影响预览 + 强确认——`PUT /kbs/{id}/config` 触发重建需 `confirm_reindex: true`（否则 409 `kb.reindex_confirm_required` 并返回受影响文档 / 分块数）；`DELETE /kbs/{id}` 需 `confirm_name` 与 KB 名一致（否则 400 `kb.confirm_mismatch`）；Flutter / 管理后台危险按钮红色、默认焦点取消、请求中禁用；v1.1 批量 / 导入 / 回收站先 dry-run / 输入名称确认。
+- **配置与模型**：启动与写入时交叉校验（`chunk_config`、`[rag]`、`[queue]`、模型字段 `max_output <= context_length` 等），违规点名配置键；被 KB 或组织默认引用的模型不可停用 / 改 `kind` / 改 `dimension`（409 `llm.model_in_use`），有模型的供应商不可删（409 `llm.provider_in_use`）。
+- **编辑并发与表单**：分块编辑带 `expected_content_hash`（冲突 409 `chunk.version_conflict`）；客户端防重复提交、未保存离开确认、上传前预检、草稿保留、组织切换清空路由与缓存；重置用户密码需 `confirm_username`。
+- **暴露面与敏感操作**：分享默认 7 天过期并展示公开范围；API Key `scopes` 必填、默认最小权限、明文仅展示一次；Webhook / 外部知识源默认禁用、测试通过后再启用；v1.1 敏感操作统一 step-up 二次验证（`POST /api/app/me/reauth`，`X-Sudo-Token` 15 分钟，缺失 403 `auth.reauth_required`）。
+- **运维**：`compose-up.sh` 不覆盖已有 `.env` / conf 与密钥（`--force-reinit` 才轮换并先备份），拒绝占位密钥上线，`--reset` 需确认词；`reconcile --fix` / `reencrypt` / 破坏性迁移先 `--dry-run` 再 `--yes`；`bee_admin config check` 做配置自检。

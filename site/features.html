@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>功能迭代 · ai-knowledge — 功能地图、v1 里程碑与 v1.1 / v2 路线</title>
-<meta name="description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 119 项、v2 路线图 65 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
+<meta name="description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 130 项、v2 路线图 67 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
 <meta name="keywords" content="ai-knowledge 功能迭代, 功能地图, v1 里程碑, v1.1, v2 路线图, 知识库功能, RAG 功能规划">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
@@ -18,7 +18,7 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:title" content="功能迭代 · ai-knowledge — 功能地图、v1 里程碑与 v1.1 / v2 路线">
-<meta property="og:description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 119 项、v2 路线图 65 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
+<meta property="og:description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 130 项、v2 路线图 67 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/features.html">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <meta property="og:image:width" content="1280">
@@ -26,7 +26,7 @@
 <meta property="og:image:alt" content="ai-knowledge 项目预览">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="功能迭代 · ai-knowledge — 功能地图、v1 里程碑与 v1.1 / v2 路线">
-<meta name="twitter:description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 119 项、v2 路线图 65 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
+<meta name="twitter:description" content="ai-knowledge 功能迭代：v1 四个里程碑 45 项任务、v1.1 第一批迭代 130 项、v2 路线图 67 项，A–N 十四个模块深拆，含可选规模组件 Elasticsearch / ClickHouse / NATS JetStream。">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/css/base.css">
@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">功能迭代</p>
     <h1>功能地图与三个版本段</h1>
-    <p class="lead">v1 四个里程碑 45 项任务；v1.1 第一批迭代 119 项；v2 路线图 65 项。合计 229 项开发任务，按 A–N 十四个模块深拆。</p>
+    <p class="lead">v1 四个里程碑 45 项任务；v1.1 第一批迭代 130 项；v2 路线图 67 项。合计 242 项开发任务，按 A–N 十四个模块深拆。</p>
     <div class="doc-actions">
       <a class="btn" href="releases.html">看版本日志</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks.md" target="_blank" rel="noopener">开发任务总清单 ↗</a>
@@ -98,25 +98,32 @@
 <thead><tr><th>模块</th><th>名称</th><th>范围</th><th>v1.1</th><th>v2</th></tr></thead>
 <tbody>
 <tr><td>A</td><td>账号与身份</td><td>注册、登录、验证码、令牌、找回、设备、注销、注册控制</td><td>7</td><td>2</td></tr>
-<tr><td>B</td><td>组织与权限</td><td>组织、成员、邀请码、角色、KB 授权、组织审计</td><td>6</td><td>3</td></tr>
-<tr><td>C</td><td>知识库与文档</td><td>KB 管理、提交、导入导出、批量、回收站、知识库回收站、门户、跨组织迁移</td><td>8</td><td>12</td></tr>
-<tr><td>D</td><td>解析与分块</td><td>解析器、分块器、父子分块、标签、词典、自动标签、OCR、多模态、图谱</td><td>8</td><td>6</td></tr>
-<tr><td>E</td><td>检索</td><td>混合检索、改写、rerank、模式、高亮、缓存、降级与熔断、反馈重排、Agentic</td><td>7</td><td>6</td></tr>
+<tr><td>B</td><td>组织与权限</td><td>组织、成员、邀请码、角色、KB 授权、组织审计、审批流</td><td>6</td><td>4</td></tr>
+<tr><td>C</td><td>知识库与文档</td><td>KB 管理、提交、投稿审核、导入导出、批量、回收站、知识库回收站、门户、跨组织迁移、有效期复审</td><td>10</td><td>12</td></tr>
+<tr><td>D</td><td>解析与分块</td><td>解析器、分块器、父子分块、标签、词典、自动标签、编码探测、OCR、格式转换、多模态、图谱</td><td>9</td><td>7</td></tr>
+<tr><td>E</td><td>检索</td><td>混合检索、改写、rerank、召回排序参数、模式、高亮、缓存、降级与熔断、反馈重排、Agentic</td><td>8</td><td>6</td></tr>
 <tr><td>F</td><td>问答与会话</td><td>SSE、多轮、生成操作、建议、提示词、反馈、分析、分享</td><td>17</td><td>4</td></tr>
 <tr><td>G</td><td>总结与报告</td><td>文档 / 主题总结、总结记录、模板、报告形态</td><td>2</td><td>2</td></tr>
-<tr><td>H</td><td>模型管理</td><td>供应商 / 模型、发现、维度、白名单、定价、降级、推理模型</td><td>9</td><td>3</td></tr>
+<tr><td>H</td><td>模型管理</td><td>供应商 / 模型、发现、维度、白名单、定价、降级、推理模型、多密钥池</td><td>10</td><td>3</td></tr>
 <tr><td>I</td><td>用量与配额</td><td>用量、配额、限流、预警、存储配额、计费</td><td>6</td><td>2</td></tr>
 <tr><td>J</td><td>开放平台与集成</td><td>对外 API、API Key、OpenAI 兼容、外部知识库、Webhook、通知、MCP、IM</td><td>11</td><td>6</td></tr>
-<tr><td>K</td><td>管理后台（React）</td><td>运营页面、监控、读审计、评测中心</td><td>6</td><td>2</td></tr>
-<tr><td>L</td><td>客户端 Flutter</td><td>登录、KB、聊天、总结、我的、i18n、暗色、断线、推送、升级检查、系统分享</td><td>12</td><td>4</td></tr>
-<tr><td>M</td><td>平台技术与运维</td><td>队列、Qdrant、存储、可观测、CI、备份、k8s、幂等、不停服重建、公平队列、可选规模组件、多区域</td><td>14</td><td>3</td></tr>
-<tr><td>N</td><td>安全与合规</td><td>令牌隔离、登录日志、审计脱敏、端口、TLS、密钥、外发链接、合规</td><td>6</td><td>10</td></tr>
+<tr><td>K</td><td>管理后台（React）</td><td>运营页面、监控、读审计、防呆交互、评测中心</td><td>7</td><td>2</td></tr>
+<tr><td>L</td><td>客户端 Flutter</td><td>登录、KB、聊天、总结、我的、i18n、暗色、断线、推送、升级检查、系统分享、防呆交互与草稿</td><td>13</td><td>4</td></tr>
+<tr><td>M</td><td>平台技术与运维</td><td>队列、Qdrant、存储、可观测、CI、备份、k8s、幂等、不停服重建、公平队列、配置自检、可选规模组件、多区域</td><td>17</td><td>3</td></tr>
+<tr><td>N</td><td>安全与合规</td><td>令牌隔离、登录日志、审计脱敏、端口、TLS、密钥、外发链接、敏感操作二次验证、合规</td><td>7</td><td>10</td></tr>
 </tbody>
 </table>
-<p>合计：v1.1 共 <strong>119</strong> 项、v2 共 <strong>65</strong> 项；每项任务的实现要点与验收见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>。</p>
+<p>合计：v1.1 共 <strong>130</strong> 项、v2 共 <strong>67</strong> 项；每项任务的实现要点与验收见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>。</p>
 
-<h2 id="v11">4. v1.1 · 第一批迭代（119 项）</h2>
+<h2 id="v11">4. v1.1 · 第一批迭代（130 项）</h2>
 <ul>
+  <li><strong>新增（第十五轮复核 · 防呆设计）</strong>：管理后台 / Flutter 防呆交互与草稿保护（V11-K-07 / V11-L-13）、敏感操作二次验证 step-up（V11-N-07）、配置自检与运维防呆护栏（V11-M-19）；破坏性操作影响预览与强确认、配置交叉校验、模型引用保护、分块并发防误、批量导入 dry-run、暴露面安全默认值与一次性密钥、运维危险命令 dry-run 与占位密钥拦截。</li>
+  <li><strong>新增（第十三轮复核）</strong>：文档有效期与复审提醒、公开分享匿名多轮追问、文档列表筛选与排序、队列安全裁剪与作业保留期、请求体与分页上限、OpenAPI 契约漂移检查与弃用策略、缓存 singleflight 防击穿、备份删除清单与恢复重放、敏感响应 no-store、管理后台导出读审计。</li>
+  <li><strong>新增（第十二轮复核）</strong>：追问建议、成员移除 / 注销资产处置、异步批量任务与取消、Redis 故障降级矩阵、全链路请求 ID、panic 隔离与错误净化、配额预占结算、rerank 输入截断与分批、回答缓存键补全、日志字段白名单、公开分享日志隐私开关、邮件链接防扫描器预取、Webhook 密钥轮换宽限。</li>
+  <li><strong>新增（第十一轮复核）</strong>：分享链接管理列表与重置、Webhook 投递查询与重发、批量加 / 去标签与标签重命名 / 合并 / 删除、提示词模板管理与版本恢复、会话并发互斥、上下文总额守卫、数据库版本化迁移、备份 manifest 与校验、SSE 并发上限、供应商 base_url SSRF 校验、XML 安全解析、在线预览沙箱、审计哈希链、nginx 边缘加固。</li>
+  <li><strong>新增（第十轮复核）</strong>：文档投稿审核队列（提交审批）、API Key 按知识库白名单（kb_ids）、批量加 / 去标签、分享页欢迎语与建议问题 + noindex / no-referrer、账号注销个人数据清理口径、Webhook 事件幂等 ID（X-Event-Id）、容器非 root 与只读 rootfs 加固、密钥全量重加密与 JWT 双密钥宽限、三端依赖漏洞扫描（osv-scanner）、引用跳转预览高亮、图片入库安全边界。</li>
+  <li><strong>新增（第九轮 · 能力补充）</strong>：文本编码自动探测（UTF-8 / UTF-16 / GB18030）、CSV 分隔符嗅探与 XLSX 多工作表输出；召回排序参数（recall_k / rerank_top_n / rerank 分数阈值 / rerank 失败回退）与 HyDE 查询扩展；Qdrant 集群 / 容量 / snapshot 与命名多向量；LibreOffice 格式转换服务；版面解析公式 / 表格 / 标题规范；embedding / rerank 模型预设。</li>
+  <li><strong>新增（第八轮复核）</strong>：供应商多密钥池与轮换、删除清理与缓存一致性、索引对账与修复工具；并补强多文件 / ZIP 批量导入、分享页渲染清洗、邮件退信抑制、k8s 弹性（KEDA / HPA / PDB）、三端许可证清单、邮箱域自动加入、移动端拍照上传、IM 群机器人通知。</li>
   <li><strong>新增（第七轮复核）</strong>：注册控制（开放 / 仅邀请 / 关闭 + 邮箱域名单）、知识库删除保护与回收站、检索降级与熔断、移动端系统分享接入；并补强 URL 文档定时刷新、解析 zip / RTF 安全边界、成员维度用量、异地备份目标、SBOM 与镜像签名、审计日志外送 SIEM、MASVS 基线与全局搜索筛选高亮。</li>
   <li><strong>新增（第五 / 六轮复核）</strong>：领域词典 / 同义词 / 停用词、入库自动标签与摘要、问答分析与知识缺口报表、反馈闭环转 QA、存储与文档上限、API Key 调用日志、写接口幂等键、重建索引不停服、外发链接基准地址（Host 头防护）、更多文档格式（EPUB / RTF / ODT / EML）、推理模型支持、客户端版本检查与升级提示、队列公平性与按组织并发上限、提示注入对抗用例集等。</li>
   <li><strong>知识增强</strong>：标签 / 元数据与检索过滤；父子分块；PDF 页码定位；文档导入导出、批量操作与全局文档搜索；批量问答 / 笔记导入与回收站。</li>
@@ -128,8 +135,9 @@
   <li><strong>可选规模组件</strong>：Elasticsearch / OpenSearch 全文检索、ClickHouse 用量分析、NATS JetStream 事件总线（按需启用，见下表）。</li>
 </ul>
 
-<h2 id="v2">5. v2 · 路线图（65 项）</h2>
+<h2 id="v2">5. v2 · 路线图（67 项）</h2>
 <ul>
+  <li><strong>新增（第十五轮复核 · 防呆设计）</strong>：高危操作审批流（四眼原则）（V2-B-04）。</li>
   <li><strong>新增（第五 / 六轮复核）</strong>：公开知识库只读门户、知识库目录 / 收藏 / 置顶、知识库跨组织迁移、反馈驱动重排、移动端安全加固。</li>
   <li><strong>更多知识来源</strong>：第三方连接器（Notion / Confluence / 飞书 / 语雀等）与批量网页爬取；OCR / 版面解析可选服务；图片与音视频知识。</li>
   <li><strong>更强的检索与推理</strong>：GraphRAG / Wiki / RAPTOR；Agentic 检索；联网搜索；多模型对比；评测集与 badcase 回归。</li>
@@ -151,7 +159,7 @@
 <p>选型与启用细节见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a>。</p>
 
 <h2 id="review">7. 复核与追溯</h2>
-<p>规划经过七轮「功能 / 技术 / 安全」缺口复核（<a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/gap-review.md" target="_blank" rel="noopener">plan/gap-review.md</a>），全部建议已拆成具体任务并登记到 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a> 的「建议 → 任务」对照总表，229 项任务全量索引、无遗漏。</p>
+<p>规划经过十五轮「功能 / 技术 / 安全」缺口复核（<a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/gap-review.md" target="_blank" rel="noopener">plan/gap-review.md</a>），全部建议已拆成具体任务并登记到 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a> 的「建议 → 任务」对照总表，242 项任务全量索引、无遗漏。</p>
 
 </article></div>
 </main>

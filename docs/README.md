@@ -21,7 +21,7 @@
   - [开发规划总纲](../plan/development-plan.md)
   - [开发任务总清单](../plan/tasks.md)
   - 里程碑详细计划：[M1 骨架与账号](../plan/tasks-m1-foundation.md) · [M2 知识提交与入库](../plan/tasks-m2-ingest.md) · [M3 问答与总结](../plan/tasks-m3-qa-summary.md) · [M4 上线打磨](../plan/tasks-m4-release.md)
-  - [模块功能深拆与开发任务（v1 映射 · v1.1 119 项 · v2 65 项）](../plan/modules.md)
+  - [模块功能深拆与开发任务（v1 映射 · v1.1 130 项 · v2 67 项）](../plan/modules.md)
   - [可选规模组件评估（Elasticsearch/OpenSearch · ClickHouse · NATS JetStream）](../plan/scale-infrastructure.md)
   - [复核建议 → 具体功能任务对照总表（Traceability）](../plan/traceability.md)
   - [三家最优功能与实现方式聚合](../plan/feature-aggregation.md)（Dify / FastGPT / RAGFlow）

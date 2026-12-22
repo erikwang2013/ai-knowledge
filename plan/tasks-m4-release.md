@@ -28,6 +28,8 @@
   - 限流（security-rust `Throttle<RedisThrottleStore>`，超限统一 429 `auth.throttled` + `args:{minutes}`；常量写在 `api/app/mod.rs`）：`GET /api/app/captcha/new` 按 IP 30 次/分钟；`POST /api/app/auth/register` 按 IP 10 次/分钟；`POST /api/app/auth/login` 沿用 `[app_auth] max_fail / lock_minutes`（用户名 + IP 双维，M1-4 已做则只收敛代码位置）；`POST /api/app/kb-upload/preprocess` 与 `/chunk` 按用户 60 次/分钟；`POST /api/app/chat/sessions/{id}/messages` 按用户 30 次/分钟；`POST /api/app/summaries` 按用户 10 次/分钟；`POST /api/app/kbs/{id}/retrieve-test` 按用户 60 次/分钟。
   - 审计脱敏：审计中间件记录请求体（若现有实现记录）时，对 JSON 中 `api_key`、`password`、`old_password`、`new_password` 键的值替换为 `"***"`；`llm_provider` 的创建/更新审计摘要不得出现明文 key。
   - 输入长度上限：聊天消息 `content` ≤ 8000 字符、检索测试 query ≤ 2000 字符、总结 `question` ≤ 2000 字符，超限 400 `common.too_long`（在保存消息 / 发起检索与模型调用之前拦截）。
+  - 敏感响应缓存头（第十三轮复核）：响应头中间件对 `/api/app/*`、`/api/v1/*`、`/api/open/*`、`/api/public/shares/*` 以及带身份 / token 的响应统一加 `Cache-Control: no-store` 与 `Pragma: no-cache`（SSE 保持 `no-cache` + `X-Accel-Buffering: no`；静态前端资源不受影响）；错误响应同样带。
+  - 请求体与分页上限（第十三轮复核）：axum 全局 `DefaultBodyLimit` 2MB（上传路由单独放宽 50MB）；分页 `size` 统一上限 100、`page` 上限 10000（或改用 cursor 并在接口文档说明），所有 `sort` / `order` 参数白名单校验；超限 413 / 400 统一 JSON 信封。
   - URL 抓取防 DNS 重绑定：只连接**已校验通过的 IP**——用 `reqwest::ClientBuilder::resolve(host, checked_ip)` 固定解析结果（或直连 IP + Host 头），校验后不得再次解析域名；重定向策略仍为 `none()`。
   - 扫描覆盖确认：`/api/app/*` 路由挂在既有 `security_scan::scan_mw` 层之内（如果 `main.rs` 挂载顺序导致未被扫描，调整到同一 router 内）。
   - 限流补全（第六轮复核）：`[app_auth]` 增 `rate_join_per_min`（默认 10）、`rate_org_create_per_min`（默认 10）、`rate_write_per_min`（默认 120，覆盖文档提交 / 删除 / 分块写 / 创建邀请码）；`POST /api/app/orgs/join` 另按用户名 + IP 计失败次数（连续失败 10 次 / 10 分钟短时锁定，沿用 `lock_minutes` 或独立配置）；测试：join 连续失败触发锁定；写接口第 N+1 次 429。
@@ -41,6 +43,8 @@
 5. **上传限流**：`rate_upload_per_min = 1` 时连续两次 preprocess → 第二次 429。
 6. **输入长度**：聊天消息 8001 字符 → 400 `common.too_long`（不进入 SSE、不落消息）；检索测试 query 2001 字符 → 400；总结 question 2001 字符 → 400。
 7. **DNS 重绑定**：单测注入解析函数——首次返回被放行 IP、后续返回私网 IP，断言实际连接目标仍是首次放行 IP（不二次解析）；集成侧确认重定向仍被拒。
+8. **缓存头（第十三轮复核）**：登录、消息列表、文档详情、分享元信息与一个错误响应均含 `Cache-Control: no-store`；SSE 响应保持 `no-cache`。
+9. **包体 / 分页上限（第十三轮复核）**：向 `/api/app/auth/login` 发 3MB JSON → 413；`GET /api/app/kbs/{id}/documents?size=10000` → 400 或按 100 截断（按实现约定断言）；`sort=id;drop` → 400。
 
 - [ ] **Step 2: 跑测试确认失败**
 
@@ -86,12 +90,16 @@ git commit -m "feat: add app endpoint rate limits and audit secret redaction"
     - `ak_quota_rejected_total`
   - 就绪探针 `GET /api/v1/ready`（免登录，不进审计噪音）：MySQL `SELECT 1`、Redis `PING`、Qdrant `GET /collections` 各 1s 超时；全部通过 200 信封 `{code:0, data:{ok:true, checks:{mysql:true, redis:true, qdrant:true}}}`；任一失败 503 信封（`code:503`、`data.ok=false` 并列出失败依赖名，不泄露连接串 / 密钥）。
   - 日志（tracing 结构化字段）：聊天完成/失败日志含 `org_id, user_id, session_id, kb_count, retrieved, prompt_tokens, completion_tokens, duration_ms`；LLM 错误日志只含 `provider_id, model, status/kind`，**不含密钥与完整请求头**；worker 每条任务开始/结束日志含 `job_id, kind, attempts, duration_ms, outcome(done/retry/fatal)`。
+  - 请求 ID 全链路（第十二轮复核）：`X-Request-Id` 中间件接受客户端 / nginx 传入的合法值 `[A-Za-z0-9_-]{8,64}`（非法则重新生成，防日志注入），响应头回显并写入 tracing span 字段；nginx 使用 `$request_id` 透传；`kb_job` 入队携带 `request_id`，worker 日志与 LLM 调用 span 继承；SSE `error` 事件与 JSON 错误信封附带 `request_id`。
+  - panic 隔离与错误净化（第十二轮复核）：全局 `CatchPanicLayer`（或等价）把 handler panic 转为 500 统一信封 `common.internal` + `request_id`，响应与日志均不含 backtrace / SQL / 上游原文；`llm_gate` 将上游错误归一化为稳定错误码（仅保留状态码与截断 ≤200 字符的安全摘要）；测试故意 panic 的 mock 路径返回 500 信封且服务仍可用。
 
 - [ ] **Step 1: 写失败的测试 `platform_metrics_test.rs`**
 
 触发一次问答（mock provider，同 M3-7 的测试基建）后 `GET /metrics` → 文本包含 `ak_chat_requests_total`、`ak_llm_calls_total`、`ak_llm_tokens_total` 且数值 > 0；触发一次配额拒绝后包含 `ak_quota_rejected_total`。（测试重复依赖较重时可改为对 metrics 模块的单元测试 + 一个最小 `/metrics` 断言。）
 
 就绪探针：正常配置下 `GET /api/v1/ready` → 200 且 `data.checks` 三项均 true；用 `start_server_conf` 把 `[redis] url` 改成 `redis://127.0.0.1:1/0` 另起进程 → 503 且 `data.checks.redis == false`、其余两项 true（1s 超时内返回）。
+
+请求 ID / panic（第十二轮复核）：带合法 `X-Request-Id: req-abc12345` 请求问答 → 响应头 / 聊天日志 / 下游 mock 收到的 worker 上下文引用同一 id；带非法值（含换行 / 超长）被替换为新生成值；mock provider 触发一次 handler panic → 返回 500 统一信封且含 `request_id`，随后正常请求仍成功。
 
 - [ ] **Step 2: 跑测试确认失败**
 
@@ -129,13 +137,15 @@ git commit -m "feat: add platform metrics and structured lifecycle logs"
 **Interfaces:**
 - Consumes: 构建入口 `cargo build --release -p bee_admin -p ai_worker`；前端 `admin/web` 打包（`npm run build`/pnpm，按 lockfile）；运行时配置 `conf/app.conf`（`BEE_ADMIN_CONF` / `AK_CONF` 指向同一文件）。
 - Produces:
-  - 镜像：多阶段 —— builder 1（rust:1.85+ 或项目 MSRV，`cargo build --release` 产出 `/out/bee_admin`、`/out/ai_worker`）；builder 2（node:22，`admin/web` 构建产物 `dist/`）；runtime 阶段基于 `debian:bookworm-slim`（ca-certificates + 时区数据），含两个二进制、`admin/web/dist`、nginx 不放进应用镜像（nginx 用官方镜像挂载静态与配置）。**镜像同一份**，server 入口 `/app/bee_admin`，worker 入口 `/app/ai_worker`。
+  - 镜像：多阶段 —— builder 1（rust:1.85+ 或项目 MSRV，`cargo build --release` 产出 `/out/bee_admin`、`/out/ai_worker`）；builder 2（node:22，`admin/web` 构建产物 `dist/`）；runtime 阶段基于 `debian:bookworm-slim`（ca-certificates + 时区数据），创建非 root 用户 `app`（uid 10001）并 `USER app`，`/app` 与 `uploads` 归 `app` 所有，含两个二进制、`admin/web/dist`，nginx 不放进应用镜像（nginx 用官方镜像挂载静态与配置）。**镜像同一份**，server 入口 `/app/bee_admin`，worker 入口 `/app/ai_worker`。
   - 单机 compose 服务：`mysql`、`redis`、`qdrant`（M1-8）、`server`（依赖 mysql/redis/qdrant healthy；挂载 `uploads/` 数据卷；`BEE_ADMIN_CONF=/app/conf/app.conf`）、`worker`（同镜像 `command: ["/app/ai_worker"]`，`AK_CONF=/app/conf/app.conf`）、`nginx`（80 映射宿主机 `${HTTP_PORT:-8081}`；挂载 `admin/web/dist` 与 `nginx.conf`；`/api/` 反代 `server:8080`）。
   - **暴露面与组件安全**：只有 `nginx` 发布到宿主机（`${HTTP_PORT:-8081}`）；`server` / `worker` 不 publish 任何端口；`mysql` / `redis` / `qdrant` 的端口只绑定 `127.0.0.1`（供本机开发测试直连，不对外网可达）。`redis` 启动命令：`--requirepass ${REDIS_PASSWORD} --appendonly yes --maxmemory-policy noeviction`；`app.conf.template` 的 Redis URL 写成 `redis://:${REDIS_PASSWORD}@redis:6379/0`。
-  - `deploy/nginx.conf`：`client_max_body_size 50m`；`location /api/ { proxy_pass http://server:8080; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; }`；静态 `try_files $uri /index.html`；**安全响应头**（全局或 location 级）：`X-Content-Type-Options nosniff`、`X-Frame-Options DENY`、`Referrer-Policy strict-origin-when-cross-origin`、`Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"`（如前端资源需要再放宽并注释原因）。另附 `deploy/nginx-tls.conf` 示例（443 + 证书 + HSTS，沿用 bee-rust-admin 的 TLS 做法），compose-up 在提供证书与域名时启用。
+  - `deploy/nginx.conf`：`client_max_body_size 50m`，并按 location 收紧（第十三轮复核）：`location /api/app/kb-upload/`、`/api/open/v1/` 文件上传保留 50m，其余 `/api/` 设 `client_max_body_size 2m`（超限返回统一 JSON 413）；`location /api/ { proxy_pass http://server:8080; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Request-Id $request_id; proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; }`；静态 `try_files $uri /index.html`；`server_tokens off`；**边缘加固（第十一轮复核）**：`limit_req_zone` 对 `/api/app/auth/`、`/api/public/shares/` 等做粗粒度限流（阈值宽于应用限流，`limit_req_status 429`）+ `limit_conn_zone $binary_remote_addr`（如 20，`limit_conn_status 429`）；`client_header_timeout 10s; client_body_timeout 30s; send_timeout 30s; keepalive_timeout 65s`；仅放行 GET / POST / PUT / PATCH / DELETE / OPTIONS、拒绝 TRACE；文档注明应用只信 nginx 注入头；**安全响应头**（全局或 location 级）：`X-Content-Type-Options nosniff`、`X-Frame-Options DENY`、`Referrer-Policy strict-origin-when-cross-origin`、`Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"`（如前端资源需要再放宽并注释原因）。另附 `deploy/nginx-tls.conf` 示例（443 + 证书 + HSTS，沿用 bee-rust-admin 的 TLS 做法），compose-up 在提供证书与域名时启用。
   - **访问日志脱敏（第五轮复核）**：nginx `http` 块用 `map $request_uri $loggable_uri { default $request_uri; ~^/api/public/shares/([^/?]+) /api/public/shares/***; }`，`log_format main '... "$request_method $loggable_uri $server_protocol" ...'`，不记录 `Authorization` 头与 query 中的 `token` / `api_key`；测试：请求分享接口后 access log 不含明文 token。
   - **资源与重启策略（第六轮复核）**：compose 为 server / worker（及 mysql / redis / qdrant）配置 `deploy.resources.limits`（memory / cpus，按机器规格调整）与 `restart: unless-stopped`；文档写明 OOM 时重启与调参方法。
+  - **容器加固（第十轮复核）**：compose 为 `server` / `worker` 配置 `read_only: true` + `tmpfs: ["/tmp"]`、`cap_drop: [ALL]`、`security_opt: ["no-new-privileges:true"]`；镜像内进程以 uid 10001 非 root 运行；`uploads` 卷需 `chown 10001`（compose-up 首次生成或 init 容器处理）；文档写明只读 rootfs 下需写盘的位置仅 `/tmp` 与挂载卷。
   - `deploy/compose-up.sh`：若 `deploy/.env` 不存在则生成随机 `MYSQL_ROOT_PASSWORD / MYSQL_PASSWORD / REDIS_PASSWORD / JWT_SECRET / APP_JWT_SECRET / HASHIDS_SALT / ENCRYPT_KEY / INITIAL_ADMIN_PASSWORD`（`openssl rand -base64 32`，encrypt_key 形如 `base64:…`；`APP_JWT_SECRET` 与 `JWT_SECRET` 不同）；由 `app.conf.template` 渲染 `deploy/conf/app.conf`（权限 600，db dsn 指向 `mysql:3306`、redis 带 `REDIS_PASSWORD`、qdrant `http://qdrant:6333`、`[storage] driver=local dir=/app/uploads/kb`、`[app_auth] jwt_secret` 取 `APP_JWT_SECRET`）；执行 `docker compose up -d --build`。
+  - `compose-up.sh` 防误（第十五轮复核）：若 `deploy/.env` 或 `deploy/conf/app.conf` 已存在，默认复用并打印「复用现有配置」提示，不重新生成 / 覆盖密钥；仅显式传入 `--force-reinit` 才重新生成（先把旧文件备份为 `.bak.<ts>`）；启动前校验渲染后的 conf 不含占位 / 测试密钥（`change-me`、`test-`、空值），命中则中止并提示；`INITIAL_ADMIN_PASSWORD` 首次写入 0600 文件并只打印一次，不写入镜像 / git；任何清空数据卷的 `--reset` / `down -v` 路径要求交互输入 `RESET` 或 `--yes`；`docker compose up` 前若检测到已有非空数据卷则提示先做备份。
   - 首次启动自动建表/种子/超管（沿用 admin 启动流程）；平台管理员默认账号沿用 bee-rust-admin 的初始超管（`admin` / 首次启动打印一次 `INITIAL_ADMIN_PASSWORD`）。
 
 - [ ] **Step 1: 编写 Dockerfile、nginx.conf、app.conf.template 与 compose 扩展**
@@ -157,9 +167,14 @@ curl -sf http://127.0.0.1:8081/ | head -5             # 期望管理后台 index
 docker compose ps                                      # server/worker/mysql/redis/qdrant 均运行，healthcheck 通过
 docker compose ps --format json | grep -c '"published"' | head -1   # 只应有 nginx 及 loopback 绑定的基础设施端口
 docker compose exec redis redis-cli -a "$REDIS_PASSWORD" ping        # 期望 PONG（不带密码应 NOAUTH）
+docker compose exec server id -u                                      # 期望 10001（非 root）
+docker compose exec server sh -c "touch /etc/x && echo WRITABLE || echo read-only-ok"   # 期望 read-only-ok
+docker compose exec server sh -c "touch /tmp/x && echo tmp-ok"       # 期望 tmp-ok
+curl -s -o /dev/null -w "%{http_code}\n" -X TRACE http://127.0.0.1:8081/   # 期望 405
+python3 -c "import json;print(json.dumps({'x':'a'*3000000}))" | curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/json" --data-binary @- http://127.0.0.1:8081/api/app/auth/login   # 期望 413
 ```
 
-再用 `curl` 走一遍注册 → 登录（验证码按响应处理或临时在渲染 conf 里设 `[app_auth] captcha=false` 做冒烟）→ 管理后台登录。记录实际输出到 `deploy/README.md` 的「冒烟记录」一节。
+再用 `curl` 走一遍注册 → 登录（验证码按响应处理或临时在渲染 conf 里设 `[app_auth] captcha=false` 做冒烟）→ 管理后台登录。记录实际输出到 `deploy/README.md` 的「冒烟记录」一节。再验证防呆（第十五轮复核）：第二次执行 `./compose-up.sh` 不覆盖 `.env`（对比哈希不变）；把渲染 conf 的 `jwt_secret` 改成 `change-me` 执行 `./compose-up.sh` 应中止并报占位密钥；`--reset` 无确认参数时不执行。
 
 - [ ] **Step 3: Commit**
 
@@ -196,6 +211,7 @@ git commit -m "chore: add dockerfile and single-machine full-stack compose"
     - `nginx`（`nginx-lb.conf` 反代到 `server-1:8080`、`server-2:8080`；SSE 关缓冲；无粘性会话）。
   - **oss 初始化（compose-up.sh / 文档步骤）**：启动 oss 后，用控制面 API 登录（`POST /api/v1/login`，admin 账号来自 OSS_ADMIN_*）→ `POST /api/v1/access-keys` 创建专用 AK/SK（如 `AKIA_AI_KNOWLEDGE` / 随机 SK）→ 创建桶 `ai-knowledge`（控制台 / S3 `CreateBucket`，按 oss 文档）→ 把 `endpoint=http://oss:9000`、`bucket=ai-knowledge`、`access_key`、`secret_key`、`region`（如 `us-east-1`）写入渲染后的 `app.conf` `[storage]`（以及 aetherupload S3 配置）。密钥只落在 `deploy/.env` / 渲染 conf（0600），不入库不入 git。
   - 副本与组件同样配置 `deploy.resources.limits` 与 `restart: unless-stopped`（与 M4-3 一致，第六轮复核）。
+  - 部署防呆（第十五轮复核）：分布式 compose-up 复用 M4-3 的 `.env` / conf 覆盖保护与占位密钥检查；已有数据卷或 `.env` 时默认复用不覆盖，`--force-reinit` 才轮换并先备份。
   - `AK_TEST_S3_ENDPOINT` 守卫测试：对运行中的 oss 做 put/get/delete 往返（`AK_TEST_S3_BUCKET` / `AK_TEST_S3_ACCESS_KEY` / `AK_TEST_S3_SECRET_KEY` 同组 env；桶不存在时测试跳过或返回明确错误）。
 
 - [ ] **Step 1: 写配置覆盖与 S3 存储测试**
@@ -246,7 +262,7 @@ git commit -m "feat: add distributed compose sample with oss s3 storage and env 
 
 **Interfaces:**
 - Consumes: apidoc-rust（admin 既有 `api_apidoc_test.rs` 校验方式）。
-- Produces: 所有新增接口在 `/apidoc` 可见；`docs/deploy.md`（单机 / 分布式 / 配置项 / 升级与备份）；`docs/usage.md`（管理员如何配模型、用户如何建库/传知识/问答/总结）；README 快速开始为可执行命令（`deploy/compose-up.sh` → 访问地址 → 初始管理员/平台用户入口）；开源治理文件（`SECURITY.md` / `CONTRIBUTING.md` / issue 与 PR 模板）就位。
+- Produces: 所有新增接口在 `/apidoc` 可见；**运维端点访问控制（第十二轮复核）**：`/apidoc` 仅管理员登录可访问或 `[app] apidoc_enabled=false` 时生产关闭，`/metrics` 只走内网端口或 `metrics_token`（nginx 不反代），部署文档写明暴露面（详见 V11-M-01）；`docs/deploy.md`（单机 / 分布式 / 配置项 / 升级与备份）；`docs/usage.md`（管理员如何配模型、用户如何建库/传知识/问答/总结）；README 快速开始为可执行命令（`deploy/compose-up.sh` → 访问地址 → 初始管理员/平台用户入口）；开源治理文件（`SECURITY.md` / `CONTRIBUTING.md` / issue 与 PR 模板）就位。
 
 - [ ] **Step 1: 补注解并跑 apidoc 测试**
 
@@ -254,7 +270,7 @@ git commit -m "feat: add distributed compose sample with oss s3 storage and env 
 
 - [ ] **Step 2: 写部署与使用文档、更新 README**
 
-- `docs/deploy.md` 覆盖：单机 compose（`deploy/compose-up.sh`、端口、第一次登录、停/启/重置）、分布式样例（副本、雪花号、外置组件、**自研 oss 对象存储**：镜像构建 / 管理员账号 / AK-SK 创建 / 桶创建 / 配置写入 / 最小权限 / 数据卷备份）、配置项表（新增段落）、**备份与恢复**（MySQL：沿用 admin `db_backup` 任务；uploads 或 oss 数据；Qdrant 向量为派生数据，可从 MySQL `kb_chunk` 全量重建——写明重建命令/流程；Redis 为队列/缓存层，开启 AOF，崩溃后由 `kb_job` + reclaim 恢复）、**升级与迁移**（启动只建表 / 加列；破坏性变更需停服 + 备份 + 手工 SQL；升级步骤）、**加密密钥**（`encrypt_key` 必须与备份一起保管；更换 = 重录各供应商 api_key，无自动解密）、**安全部署**（仅暴露 nginx；基础设施端口只绑 127.0.0.1 或内网；Redis 密码；TLS 示例与安全头；只信任 nginx 的 `X-Real-IP`；对象存储原件未经静态站点暴露）、**生产注意**：各节点 NTP 时钟同步（雪花 ID 依赖时钟）、组件间 TLS / 内网隔离（MySQL / Redis / Qdrant / oss）；常见故障（Redis/Qdrant/oss 未起、SSE 被缓冲、`/ready` 503 排查）。
+- `docs/deploy.md` 覆盖：单机 compose（`deploy/compose-up.sh`、端口、第一次登录、停/启/重置）、分布式样例（副本、雪花号、外置组件、**自研 oss 对象存储**：镜像构建 / 管理员账号 / AK-SK 创建 / 桶创建 / 配置写入 / 最小权限 / 数据卷备份）、配置项表（新增段落）、**备份与恢复**（MySQL：沿用 admin `db_backup` 任务；uploads 或 oss 数据；Qdrant 向量为派生数据，可从 MySQL `kb_chunk` 全量重建——写明重建命令/流程；Redis 为队列/缓存层，开启 AOF，崩溃后由 `kb_job` + reclaim 恢复）、**升级与迁移**（启动只建表 / 加列；破坏性变更需停服 + 备份 + 手工 SQL；升级步骤）、**加密密钥**（`encrypt_key` 必须与备份一起保管；更换 = 重录各供应商 api_key，无自动解密）、**安全部署**（仅暴露 nginx；基础设施端口只绑 127.0.0.1 或内网；Redis 密码；TLS 示例与安全头；只信任 nginx 的 `X-Real-IP`；对象存储原件未经静态站点暴露；**容器加固**：镜像非 root uid 10001、compose `read_only` + `cap_drop: ALL` + `no-new-privileges`、k8s `securityContext` 写法）、**生产注意**：各节点 NTP 时钟同步（雪花 ID 依赖时钟）、组件间 TLS / 内网隔离（MySQL / Redis / Qdrant / oss）；常见故障（Redis/Qdrant/oss 未起、SSE 被缓冲、`/ready` 503 排查）；**防误操作检查清单（第十五轮复核）**：升级 / 迁移前必须备份、不要对生产执行 `docker compose down -v` 或删除数据卷、`encrypt_key` 与备份分开安全保管且轮换需重录 key、恢复演练步骤、危险命令先 `--dry-run` 再执行、初始管理员密码保存与修改、占位密钥禁止上线。
 - `docs/usage.md` 覆盖：管理后台配供应商/模型并做连通性测试、平台用户注册登录、建知识库、四种提交方式、分块查看与编辑、检索测试、问答与引用、总结与记录、成员/邀请码、用量查看。
 - `README.md`：更新「当前状态」为 v1 可用，加「快速开始」命令行与「验收对照」表。
 - 开源治理：`SECURITY.md`（漏洞披露联系方式与响应约定）、`CONTRIBUTING.md`、issue / PR 模板。
@@ -332,6 +348,7 @@ git commit -m "chore: add load test scripts and baseline methodology"
 - [ ] 仓库中无密钥/真实 token（`git grep -nE "sk-[A-Za-z0-9]{10,}|password\\s*=\\s*[^c]" -- deploy admin/conf` 人工复核）
 - [ ] `LICENSE` 与 `ASSETS-LICENSE.md` 就位；README 与 docs 索引无死链
 - [ ] 并发删除 / 取消回归：文档入库处理中删除，完成后无残留 `kb_chunk` / Qdrant 点（M2-12 用例）
+- [ ] 防呆回归（第十五轮复核）：KB 改配置 / 删库缺确认被拒；重置密码错误 `confirm_username` 被拒；占位密钥配置拒绝启动；分块并发编辑 409；被引用模型停用 / 改维度 409；客户端连点只发一次请求
 - [ ] `git status` 干净，打 tag
 
 - [ ] **Step 3: 运行全量验证并打 tag**
