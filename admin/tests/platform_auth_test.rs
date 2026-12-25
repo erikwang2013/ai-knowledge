@@ -29,6 +29,28 @@ async fn register_login_me_logout_and_revocation() {
     let v: serde_json::Value = r.json().await.unwrap();
     assert_eq!(v["err"], "auth.username_taken");
 
+    // 非法用户名 / 密码 → 稳定错误码（不落到 ERR_TABLE 的 admin.* 键）
+    let r = c.post(format!("{base}/api/v1/app/auth/register"))
+        .json(&serde_json::json!({"username":"ab","password":"password123","captcha_id":"","captcha":""}))
+        .send().await.unwrap();
+    assert_eq!(r.status(), 400);
+    let v: serde_json::Value = r.json().await.unwrap();
+    assert_eq!(v["err"], "auth.invalid_username");
+    let r = c.post(format!("{base}/api/v1/app/auth/register"))
+        .json(&serde_json::json!({"username":"bob","password":"short","captcha_id":"","captcha":""}))
+        .send().await.unwrap();
+    assert_eq!(r.status(), 400);
+    let v: serde_json::Value = r.json().await.unwrap();
+    assert_eq!(v["err"], "auth.invalid_password");
+
+    // 非 ASCII 变体不能绕过用户名规则（也不查库）
+    let r = c.post(format!("{base}/api/v1/app/auth/login"))
+        .json(&serde_json::json!({"username":"álice","password":"password123","captcha_id":"","captcha":""}))
+        .send().await.unwrap();
+    assert_eq!(r.status(), 400);
+    let v: serde_json::Value = r.json().await.unwrap();
+    assert_eq!(v["err"], "auth.invalid_credentials");
+
     // me：带个人组织
     let v: serde_json::Value = c.get(format!("{base}/api/v1/app/me")).bearer_auth(&token).send().await.unwrap().json().await.unwrap();
     assert_eq!(v["data"]["orgs"].as_array().unwrap().len(), 1);
@@ -58,6 +80,12 @@ async fn register_login_me_logout_and_revocation() {
         .json(&serde_json::json!({"username":"alice","password":"password123","captcha_id":"","captcha":""}))
         .send().await.unwrap().json().await.unwrap();
     let token2 = v["data"]["token"].as_str().unwrap().to_string();
+    let r = c.put(format!("{base}/api/v1/app/me/password")).bearer_auth(&token2)
+        .json(&serde_json::json!({"old_password":"password123","new_password":"short"}))
+        .send().await.unwrap();
+    assert_eq!(r.status(), 400);
+    let v: serde_json::Value = r.json().await.unwrap();
+    assert_eq!(v["err"], "auth.invalid_password");
     let r = c.put(format!("{base}/api/v1/app/me/password")).bearer_auth(&token2)
         .json(&serde_json::json!({"old_password":"password123","new_password":"newpassword456"}))
         .send().await.unwrap();

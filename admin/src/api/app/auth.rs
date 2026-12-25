@@ -25,6 +25,7 @@ use security_rust::throttle::{Throttle, ThrottleConfig, ThrottleDecision};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
+use tokio::task::spawn_blocking;
 
 /// 平台密码长度上下限（与注册/改密一致）。
 const PASSWORD_MIN: usize = 8;
@@ -32,6 +33,12 @@ const PASSWORD_MAX: usize = 1024;
 /// 平台用户名长度上下限（与注册一致）。
 const USERNAME_MIN: usize = 3;
 const USERNAME_MAX: usize = 64;
+/// `captcha/new` 生成限流（与 admin guard.rs 同值）：单 IP 60 次/分、全局 150 次/分，
+/// `ban_secs = 0` 只限速不封人。
+const CAPTCHA_IP_MAX: u32 = 60;
+const CAPTCHA_GLOBAL_MAX: u32 = 150;
+const CAPTCHA_THROTTLE_WINDOW_SECS: u64 = 60;
+const CAPTCHA_GLOBAL_KEY: &str = "captcha:all";
 
 #[derive(Deserialize)]
 pub struct AuthBody {
@@ -68,6 +75,18 @@ fn coded(status: StatusCode, err: &'static str, msg: &str) -> ApiError {
     }
 }
 
+fn invalid_username() -> ApiError {
+    coded(
+        StatusCode::BAD_REQUEST,
+        "auth.invalid_username",
+        "用户名需为 3-64 位字母、数字或下划线",
+    )
+}
+
+fn invalid_password(msg: &str) -> ApiError {
+    coded(StatusCode::BAD_REQUEST, "auth.invalid_password", msg)
+}
+
 fn invalid_credentials() -> ApiError {
     coded(StatusCode::BAD_REQUEST, "auth.invalid_credentials", "用户名或密码错误")
 }
@@ -96,20 +115,80 @@ fn register_ip_key(ip: &str) -> Option<String> {
     (ip != "unknown").then(|| format!("register:ip:{ip}"))
 }
 
-/// 平台验证码守卫：`[app_auth] captcha = false` → `None`（启动不碰 Redis）。
-pub fn build_captcha(cfg: &AppConfig) -> Result<Option<poster::Guard>, Box<dyn std::error::Error>> {
-    if !cfg.app_auth().captcha {
-        return Ok(None);
-    }
+/// 注册 / 登录统一的用户名规则：trim 后 3-64 位 ASCII 字母、数字或下划线。
+/// 与 admin `validate_username`/`valid_login_username` 同字符集，防 MySQL `_ai_ci`
+/// 下 `ádmin` 之类的变体命中真实账号却落到不同的限流桶。
+fn valid_username(u: &str) -> bool {
+    let u = u.trim();
+    (USERNAME_MIN..=USERNAME_MAX).contains(&u.chars().count())
+        && u.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// 平台验证码：`[app_auth] captcha = false` → `None`；true 时返回空 cell，
+/// 启动阶段不建 RedisStorage、不碰 Redis（首次请求在 spawn_blocking 里懒建）。
+pub fn build_captcha(cfg: &AppConfig) -> Option<Arc<tokio::sync::OnceCell<poster::Guard>>> {
+    cfg.app_auth()
+        .captcha
+        .then(|| Arc::new(tokio::sync::OnceCell::new()))
+}
+
+/// 同步构造 poster 守卫（调用方负责放进 spawn_blocking）。
+fn build_captcha_guard(cfg: &AppConfig) -> Result<poster::Guard, ApiError> {
     let prefix = format!("{}captcha:", cfg.redis_key_prefix());
-    let storage = poster::storage::RedisStorage::new(cfg.redis_url(), &prefix)?;
+    let storage = poster::storage::RedisStorage::new(cfg.redis_url(), &prefix)
+        .map_err(|e| ApiError::internal(format!("初始化平台验证码存储失败: {e}")))?;
     let manager = poster::captcha::CaptchaManager::with_config_and_storage(
         Arc::new(poster::PosterConfig::default()),
         Arc::new(storage),
     );
-    let guard = poster::Guard::from_manager(Arc::new(manager))
-        .map_err(|e| format!("初始化平台验证码存储失败: {e}"))?;
-    Ok(Some(guard))
+    poster::Guard::from_manager(Arc::new(manager))
+        .map_err(|e| ApiError::internal(format!("初始化平台验证码存储失败: {e}")))
+}
+
+/// 取平台验证码守卫；未启用 → None。首次使用时在 blocking 线程里建，
+/// 构造失败不写进 cell（返回 500，Redis 恢复后下次重试）。
+async fn app_captcha_guard(state: &AppState) -> Result<Option<poster::Guard>, ApiError> {
+    let Some(cell) = &state.app_captcha else {
+        return Ok(None);
+    };
+    let cfg = state.cfg.clone();
+    let cell = cell.clone();
+    let guard = cell
+        .get_or_try_init(|| async move {
+            match spawn_blocking(move || build_captcha_guard(&cfg)).await {
+                Ok(r) => r,
+                Err(e) => Err(ApiError::internal(format!("平台验证码初始化任务失败: {e}"))),
+            }
+        })
+        .await?;
+    Ok(Some(guard.clone()))
+}
+
+/// `GET /api/v1/app/captcha/new` 的 Redis 限流闸门（单 IP + 全局，固定阈值不随配置关闭）。
+/// 只用 `RedisThrottleStore::new`（只 open URL，不建连），启动不因 Redis 不可达失败。
+pub fn captcha_throttles(
+    cfg: &AppConfig,
+) -> Result<
+    (
+        Arc<Throttle<RedisThrottleStore>>,
+        Arc<Throttle<RedisThrottleStore>>,
+    ),
+    Box<dyn std::error::Error>,
+> {
+    let make =
+        |threshold: u32| -> Result<Arc<Throttle<RedisThrottleStore>>, Box<dyn std::error::Error>> {
+            let store = RedisThrottleStore::new(cfg.redis_url(), cfg.redis_key_prefix())
+                .map_err(|e| format!("初始化平台验证码限流 Redis 客户端失败: {e}"))?;
+            Ok(Arc::new(Throttle::new(
+                store,
+                ThrottleConfig {
+                    threshold,
+                    window_secs: CAPTCHA_THROTTLE_WINDOW_SECS,
+                    ban_secs: 0,
+                },
+            )))
+        };
+    Ok((make(CAPTCHA_IP_MAX)?, make(CAPTCHA_GLOBAL_MAX)?))
 }
 
 /// 平台限流闸门（登录账号/IP 与注册 IP 共用一套阈值，键前缀不同）。
@@ -134,60 +213,110 @@ pub fn app_throttle(
     ))))
 }
 
-/// 限流检查：Banned / 额度耗尽 → 429 `auth.throttled`；存储不可用失败开放（只告警）。
-fn check_throttle(state: &AppState, keys: &[String]) -> Result<(), ApiError> {
-    let Some(throttle) = &state.app_throttle else {
-        return Ok(());
-    };
-    let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
-    match throttle.check_any(&refs, now_unix()) {
+/// 在 blocking 线程里查限流（同步 Redis），Banned / 额度耗尽 → 429 `auth.throttled`；
+/// 存储不可用失败开放（只告警）。
+async fn check_gate(
+    throttle: Arc<Throttle<RedisThrottleStore>>,
+    keys: Vec<String>,
+    minutes: i64,
+) -> Result<(), ApiError> {
+    let keys_for_log = keys.clone();
+    let decision = spawn_blocking(move || {
+        let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
+        throttle.check_any(&refs, now_unix())
+    })
+    .await
+    .map_err(|e| ApiError::internal(format!("平台限流检查任务失败: {e}")))?;
+    match decision {
         ThrottleDecision::Banned { .. } | ThrottleDecision::Allow { remaining: 0 } => {
-            Err(ApiError::throttled(state.cfg.app_auth().lock_minutes))
+            Err(ApiError::throttled(minutes))
         }
         ThrottleDecision::Unavailable => {
-            tracing::warn!("平台限流存储不可用，本次放行: {keys:?}");
+            tracing::warn!("平台限流存储不可用，本次放行: {keys_for_log:?}");
             Ok(())
         }
         ThrottleDecision::Allow { .. } => Ok(()),
     }
 }
 
-/// 记一次失败；写失败只告警 —— 限流是纵深防御，不是主认证闸门。
-fn record_failure_key(state: &AppState, key: &str) {
-    let Some(throttle) = &state.app_throttle else {
-        return;
+/// 平台登录 / 注册限流检查（`app_throttle` 可在配置里关闭）。
+async fn check_throttle(state: &AppState, keys: &[String]) -> Result<(), ApiError> {
+    let Some(throttle) = state.app_throttle.clone() else {
+        return Ok(());
     };
-    if let Err(e) = throttle.record_failure(key, now_unix()) {
-        tracing::warn!("平台限流计数失败 ({key}): {e}");
+    check_gate(throttle, keys.to_vec(), state.cfg.app_auth().lock_minutes).await
+}
+
+/// 记一次失败（在 blocking 线程里写同步 Redis）；写失败只告警。
+async fn record_failure_on(throttle: Arc<Throttle<RedisThrottleStore>>, key: String) {
+    let key_for_log = key.clone();
+    let res = spawn_blocking(move || throttle.record_failure(&key, now_unix())).await;
+    match res {
+        Ok(Ok(_)) => {}
+        Ok(Err(e)) => tracing::warn!("平台限流计数失败 ({key_for_log}): {e}"),
+        Err(e) => tracing::warn!("平台限流计数任务失败 ({key_for_log}): {e}"),
     }
 }
 
+/// 记一次失败：写 `app_throttle`（未启用则跳过）。
+async fn record_failure_key(state: &AppState, key: &str) {
+    let Some(throttle) = state.app_throttle.clone() else {
+        return;
+    };
+    record_failure_on(throttle, key.to_string()).await;
+}
+
 /// 登录失败计两个维度：账号（谁被猜）+ IP（从哪猜的）。
-fn record_login_failure(state: &AppState, username: &str, ip: &str) {
-    record_failure_key(state, &user_key(username));
+async fn record_login_failure(state: &AppState, username: &str, ip: &str) {
+    record_failure_key(state, &user_key(username)).await;
     if let Some(ik) = ip_key(ip) {
-        record_failure_key(state, &ik);
+        record_failure_key(state, &ik).await;
+    }
+}
+
+/// 登录成功只清账号桶（不清 IP 共享桶）；写失败只告警。
+async fn clear_login_failures(state: &AppState, key: &str) {
+    let Some(throttle) = state.app_throttle.clone() else {
+        return;
+    };
+    let key = key.to_string();
+    let key_for_log = key.clone();
+    match spawn_blocking(move || throttle.record_success(&key)).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(e)) => tracing::warn!("平台登录成功后清零限流计数失败 ({key_for_log}): {e}"),
+        Err(e) => tracing::warn!("平台登录成功后清零限流任务失败 ({key_for_log}): {e}"),
     }
 }
 
 /// 验证码校验（启用时）：未带 / 答错 / 过期一律 400 `auth.captcha_invalid`。
-fn verify_app_captcha(
+async fn verify_app_captcha(
     state: &AppState,
     captcha_id: Option<&str>,
     captcha: &Option<Value>,
     identity: &str,
 ) -> Result<(), ApiError> {
-    let Some(guard) = &state.app_captcha else {
+    let Some(guard) = app_captcha_guard(state).await? else {
         return Ok(());
     };
-    let key = captcha_id.map(str::trim).filter(|s| !s.is_empty());
+    let key = captcha_id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     let answer = captcha
         .as_ref()
         .and_then(|v| serde_json::from_value::<Answer>(v.clone()).ok());
     let (Some(key), Some(answer)) = (key, answer) else {
         return Err(captcha_invalid());
     };
-    match guard.verify_as(key, answer, identity) {
+    let identity = identity.to_string();
+    let outcome = spawn_blocking(move || {
+        guard
+            .verify_as(&key, answer, &identity)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| ApiError::internal(format!("验证码校验任务失败: {e}")))?;
+    match outcome {
         Ok(true) => Ok(()),
         Ok(false) => Err(captcha_invalid()),
         // 存储故障是服务端问题（500），不是「你答错了」
@@ -196,6 +325,7 @@ fn verify_app_captcha(
 }
 
 /// 写平台登录日志；失败只告警，不阻断登录 / 登出本身。
+/// 匿名失败原因按 `app_login:{ip}:{reason}` 采样（`log_gate`），成功/登出日志照常落库。
 async fn write_app_login_log(
     state: &AppState,
     user_id: i64,
@@ -204,6 +334,12 @@ async fn write_app_login_log(
     status: i8,
     reason: &str,
 ) {
+    let ip = client_ip(headers);
+    if matches!(reason, "locked" | "captcha_invalid" | "wrong_password" | "disabled")
+        && !crate::log_gate::allow(format!("app_login:{ip}:{reason}"))
+    {
+        return;
+    }
     let Ok(id) = state.next_id() else {
         tracing::warn!("生成平台登录日志 id 失败，跳过留档");
         return;
@@ -214,7 +350,7 @@ async fn write_app_login_log(
         username: username.chars().take(64).collect(),
         status,
         reason: reason.chars().take(64).collect(),
-        ip: client_ip(headers),
+        ip,
         user_agent: user_agent(headers),
         created_at: now(),
     };
@@ -233,18 +369,43 @@ fn pick_default_org(orgs: &[(i64, i8)]) -> Option<i64> {
 
 /// 平台验证码（公开）。
 #[apidoc::title("平台验证码")]
-#[apidoc::desc("**公开接口**。`[app_auth] captcha = false` 时返回 `{enabled:false}`；开启时返回 captcha_id + 图形数据")]
+#[apidoc::desc("**公开接口**。`[app_auth] captcha = false` 时返回 `{enabled:false}`（不碰 Redis）；开启时返回 captcha_id + 图形数据，按单 IP 60 次/分 + 全局 150 次/分限流")]
 #[apidoc::url("/api/v1/app/captcha/new")]
 #[apidoc::method("GET")]
 #[apidoc::tag("平台认证")]
 #[apidoc::response_status("200")]
-pub async fn captcha_new(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let Some(guard) = &state.app_captcha else {
+#[apidoc::response_status("429")]
+pub async fn captcha_new(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    if state.app_captcha.is_none() {
+        return Ok(ok(json!({ "enabled": false })));
+    }
+    // 生成口限流：单 IP + 全局（与 admin captcha/new 同值），Redis 存储只计数不封禁；
+    // 60 秒窗口耗尽 → 429 报 1 分钟。
+    let key = format!("captcha:{}", client_ip(&headers));
+    check_gate(state.app_captcha_ip_throttle.clone(), vec![key.clone()], 1).await?;
+    check_gate(
+        state.app_captcha_global_throttle.clone(),
+        vec![CAPTCHA_GLOBAL_KEY.to_string()],
+        1,
+    )
+    .await?;
+    record_failure_on(state.app_captcha_ip_throttle.clone(), key).await;
+    record_failure_on(
+        state.app_captcha_global_throttle.clone(),
+        CAPTCHA_GLOBAL_KEY.to_string(),
+    )
+    .await;
+
+    let Some(guard) = app_captcha_guard(&state).await? else {
         return Ok(ok(json!({ "enabled": false })));
     };
-    let v = guard
-        .create_json(None)
-        .map_err(|e| ApiError::internal(format!("生成验证码失败: {e}")))?;
+    let created = spawn_blocking(move || guard.create_json(None).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| ApiError::internal(format!("生成验证码任务失败: {e}")))?;
+    let v = created.map_err(|e| ApiError::internal(format!("生成验证码失败: {e}")))?;
     Ok(ok(json!({
         "enabled": true,
         "captcha_id": v.get("key").cloned().unwrap_or(Value::Null),
@@ -273,22 +434,21 @@ pub async fn register(
     let ip = client_ip(&headers);
     let reg_key = register_ip_key(&ip);
     if let Some(k) = &reg_key {
-        check_throttle(&state, std::slice::from_ref(k))?;
+        check_throttle(&state, std::slice::from_ref(k)).await?;
     }
     // 验证码失败不计入注册限流
-    verify_app_captcha(&state, body.captcha_id.as_deref(), &body.captcha, &ip)?;
+    verify_app_captcha(&state, body.captcha_id.as_deref(), &body.captcha, &ip).await?;
 
-    if username.chars().count() < USERNAME_MIN {
-        return Err(ApiError::BadRequest("用户名长度需 3-64 个字符".into()));
+    if !valid_username(&username) {
+        return Err(invalid_username());
     }
-    check_len("username", &username, USERNAME_MAX)?;
-    if body.password.chars().count() < PASSWORD_MIN {
-        return Err(ApiError::BadRequest("密码长度需 8-1024 个字符".into()));
+    let pw_len = body.password.chars().count();
+    if !(PASSWORD_MIN..=PASSWORD_MAX).contains(&pw_len) {
+        return Err(invalid_password("密码长度需 8-1024 个字符"));
     }
-    check_len("password", &body.password, PASSWORD_MAX)?;
 
     if let Some(k) = &reg_key {
-        record_failure_key(&state, k);
+        record_failure_key(&state, k).await;
     }
 
     let password_hash = hash_password_async(body.password)
@@ -390,14 +550,22 @@ pub async fn login(
     if let Some(ik) = ip_key(&ip) {
         keys.push(ik);
     }
-    if let Err(e) = check_throttle(&state, &keys) {
+    if let Err(e) = check_throttle(&state, &keys).await {
         write_app_login_log(&state, 0, &username, &headers, 0, "locked").await;
         return Err(e);
     }
-    if let Err(e) = verify_app_captcha(&state, body.captcha_id.as_deref(), &body.captcha, &ip) {
+    if let Err(e) = verify_app_captcha(&state, body.captcha_id.as_deref(), &body.captcha, &ip).await {
         // 验证码没过等于密码还没提交：不计入密码失败限流
         write_app_login_log(&state, 0, &username, &headers, 0, "captcha_invalid").await;
         return Err(e);
+    }
+    // 非 ASCII / 越界用户名在库里不可能存在，且 MySQL `_ai_ci` 会让 `ádmin` 命中
+    // `admin` 却落到不同的限流桶；按「用户不存在」处理（同样烧一次 argon2），不查库。
+    if !valid_username(&username) {
+        let _ = verify_password_async(body.password.clone(), DUMMY_PASSWORD_HASH.to_string()).await;
+        write_app_login_log(&state, 0, &username, &headers, 0, "wrong_password").await;
+        record_login_failure(&state, &username, &ip).await;
+        return Err(invalid_credentials());
     }
 
     let user = UserAccount::query()
@@ -410,17 +578,17 @@ pub async fn login(
         // 与「密码错误」付同样的 argon2 代价，抹平用户名枚举时差
         let _ = verify_password_async(body.password.clone(), DUMMY_PASSWORD_HASH.to_string()).await;
         write_app_login_log(&state, 0, &username, &headers, 0, "wrong_password").await;
-        record_login_failure(&state, &username, &ip);
+        record_login_failure(&state, &username, &ip).await;
         return Err(invalid_credentials());
     };
     if !verify_password_async(body.password.clone(), user.password_hash.clone()).await {
         write_app_login_log(&state, user.id, &user.username, &headers, 0, "wrong_password").await;
-        record_login_failure(&state, &username, &ip);
+        record_login_failure(&state, &username, &ip).await;
         return Err(invalid_credentials());
     }
     if user.status != 1 {
         write_app_login_log(&state, user.id, &user.username, &headers, 0, "disabled").await;
-        record_login_failure(&state, &username, &ip);
+        record_login_failure(&state, &username, &ip).await;
         return Err(account_disabled());
     }
 
@@ -440,11 +608,7 @@ pub async fn login(
     let token = sign_app_token(&state, user.id, user.token_version)?;
 
     // 成功只清账号桶，IP 桶不清（共享桶不能被一次成功登录洗干净）
-    if let Some(throttle) = &state.app_throttle {
-        if let Err(e) = throttle.record_success(&uk) {
-            tracing::warn!("平台登录成功后清零限流计数失败: {e}");
-        }
-    }
+    clear_login_failures(&state, &uk).await;
     write_app_login_log(&state, user.id, &user.username, &headers, 1, "ok").await;
 
     Ok(ok(json!({
@@ -587,10 +751,10 @@ pub async fn change_password(
     if body.old_password.chars().count() > PASSWORD_MAX {
         return Err(ApiError::BadRequest("原密码错误".into()));
     }
-    if body.new_password.chars().count() < PASSWORD_MIN {
-        return Err(ApiError::BadRequest("新密码长度需 8-1024 个字符".into()));
+    let new_len = body.new_password.chars().count();
+    if !(PASSWORD_MIN..=PASSWORD_MAX).contains(&new_len) {
+        return Err(invalid_password("新密码长度需 8-1024 个字符"));
     }
-    check_len("new_password", &body.new_password, PASSWORD_MAX)?;
     let user = UserAccount::query()
         .filter_eq("id", auth.user_id)
         .map_err(ApiError::from)?
@@ -638,5 +802,44 @@ mod tests {
         assert_eq!(pick_default_org(&[]), None);
         assert_eq!(pick_default_org(&[(10, 1), (11, 0), (12, 1)]), Some(11), "个人组织优先");
         assert_eq!(pick_default_org(&[(10, 1), (12, 1)]), Some(10), "没有个人组织取第一个");
+    }
+
+    #[test]
+    fn username_rule_requires_ascii_alnum_underscore_3_to_64() {
+        assert!(valid_username("alice"));
+        assert!(valid_username("Alice_01"));
+        assert!(valid_username(&"a".repeat(64)));
+        assert!(!valid_username("ab"), "少于 3 字符");
+        assert!(!valid_username(&"a".repeat(65)), "超过 64 字符");
+        assert!(!valid_username("ádmin"), "非 ASCII 变体");
+        assert!(!valid_username("ａｄｍｉｎ"), "全角");
+        assert!(!valid_username("ad-min"), "连字符");
+        assert!(!valid_username("a b"), "空格");
+        assert!(!valid_username("   "));
+    }
+
+    #[test]
+    fn validation_error_codes_are_stable() {
+        let e = invalid_username();
+        assert!(matches!(
+            &e,
+            ApiError::Coded { status, err, .. }
+                if *status == StatusCode::BAD_REQUEST && *err == "auth.invalid_username"
+        ));
+        let e = invalid_password("密码长度需 8-1024 个字符");
+        assert!(matches!(
+            &e,
+            ApiError::Coded { status, err, .. }
+                if *status == StatusCode::BAD_REQUEST && *err == "auth.invalid_password"
+        ));
+    }
+
+    #[test]
+    fn build_captcha_is_lazy_and_config_driven() {
+        let off = AppConfig::from_str_for_test("").expect("测试配置可解析");
+        assert!(build_captcha(&off).is_none(), "captcha=false 不建 cell");
+        let on = AppConfig::from_str_for_test("[app_auth]\ncaptcha = true\n").expect("覆盖配置可解析");
+        let cell = build_captcha(&on).expect("captcha=true 应返回懒加载 cell");
+        assert!(cell.get().is_none(), "启动阶段不应构造 Guard / 连接 Redis");
     }
 }

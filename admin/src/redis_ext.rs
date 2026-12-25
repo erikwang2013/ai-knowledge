@@ -24,13 +24,13 @@ const OP_TIMEOUT: Duration = Duration::from_secs(5);
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// 封禁只延长不缩短，且 TTL 用 Redis 服务端时钟算（避免客户端时钟偏差）。
+/// `ttl <= 0` 的 until 直接忽略：不能留下没有 EXPIRE 的永久键。
 const BAN_SCRIPT: &str = r#"
 local cur = tonumber(redis.call('GET', KEYS[1]) or '0')
 local until_ts = tonumber(ARGV[1])
-if until_ts > cur then
-  redis.call('SET', KEYS[1], ARGV[1])
-  local ttl = until_ts - tonumber(redis.call('TIME')[1])
-  if ttl > 0 then redis.call('EXPIRE', KEYS[1], ttl) end
+local ttl = until_ts - tonumber(redis.call('TIME')[1])
+if until_ts > cur and ttl > 0 then
+  redis.call('SET', KEYS[1], ARGV[1], 'EX', ttl)
 end
 return 0
 "#;
@@ -106,6 +106,7 @@ impl ThrottleStore for RedisThrottleStore {
         let ttl = window_secs.max(1);
         let count = self.with_conn(|conn| {
             let (count,): (i64,) = redis::pipe()
+                .atomic()
                 .cmd("ZREMRANGEBYSCORE")
                 .arg(&fkey)
                 .arg("-inf")
@@ -236,7 +237,9 @@ mod tests {
         assert_eq!(store.record_failure(key, now, 60).unwrap(), 2, "同秒两次失败不互相覆盖");
         assert_eq!(store.failure_count(key, now, 60).unwrap(), 2);
 
-        // 封禁只延长不缩短
+        // 封禁只延长不缩短；过期时间不写永久键
+        store.ban(key, now - 10).unwrap();
+        assert_eq!(store.is_banned(key, now).unwrap(), None, "ttl <= 0 不落键");
         store.ban(key, now + 30).unwrap();
         assert_eq!(store.is_banned(key, now).unwrap(), Some(now + 30));
         store.ban(key, now + 10).unwrap();

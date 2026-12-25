@@ -25,11 +25,17 @@ pub struct AppState {
     pub jwt: Arc<Jwt>,
     /// 平台用户 JWT（`[app_auth] jwt_secret`，与后台 `jwt` 隔离，见 [`crate::app_auth`]）。
     pub app_jwt: Arc<Jwt>,
-    /// 平台验证码守卫（poster RedisStorage）；`[app_auth] captcha = false` 时为 `None`。
-    pub app_captcha: Option<poster::Guard>,
+    /// 平台验证码守卫（poster RedisStorage）懒初始化 cell；`[app_auth] captcha = false`
+    /// 时为 `None`。启动不建 RedisStorage，首次使用才在 blocking 线程里建并缓存；
+    /// 失败不缓存（Redis 恢复后下次请求可重试）。
+    pub app_captcha: Option<Arc<tokio::sync::OnceCell<poster::Guard>>>,
     /// 平台限流闸门（登录账号/IP + 注册 IP，Redis 存储多实例共享）；
     /// `[app_auth] max_fail <= 0` 或 `lock_minutes <= 0` 时为 `None`。
     pub app_throttle: Option<Arc<Throttle<RedisThrottleStore>>>,
+    /// 平台验证码生成限流：单 IP `captcha:{ip}` 60 次/分、全局 `captcha:all` 150 次/分。
+    /// Redis 存储只 open URL 不建连；只计数不封禁（ban=0，窗口滑过自动恢复）。
+    pub app_captcha_ip_throttle: Arc<Throttle<RedisThrottleStore>>,
+    pub app_captcha_global_throttle: Arc<Throttle<RedisThrottleStore>>,
     /// admin.email / phone 的加解密守卫（[`crate::crypto`]）。内部是 Arc，克隆廉价。
     pub crypto: Guard,
     /// 登录验证码（poster-rust）。内部是 `Arc<CaptchaManager>`，克隆廉价。

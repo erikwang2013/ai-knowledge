@@ -191,15 +191,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let redis_cell = std::sync::Arc::new(tokio::sync::OnceCell::new());
 
     // 平台账号体系（M1-4）：独立 JWT、Redis 验证码、Redis 限流。
-    // 验证码关闭时 `app_captcha = None`（不建 RedisStorage，启动不碰 Redis）；
-    // 限流存储只 open URL 不建连，Redis 暂时不可达也不阻断启动。
+    // 验证码守卫懒初始化（首次使用才在 blocking 线程建 RedisStorage/Guard），
+    // 启动不碰 Redis；限流存储只 open URL 不建连，Redis 暂时不可达也不阻断启动。
     let app_jwt = std::sync::Arc::new(
         app_auth::build_app_jwt(&cfg).map_err(|e| format!("初始化平台 JWT 失败: {e}"))?,
     );
-    let app_captcha = api::app::build_captcha(&cfg)?;
+    let app_captcha = api::app::build_captcha(&cfg);
     let app_throttle = api::app::app_throttle(&cfg)?;
+    let (app_captcha_ip_throttle, app_captcha_global_throttle) =
+        api::app::captcha_throttles(&cfg)
+            .map_err(|e| format!("初始化平台验证码限流失败: {e}"))?;
 
-    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, redis_cell };
+    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, redis_cell };
     let addr = state.cfg.http_addr.clone();
 
     // 内存限流的条目只在写路径顺手清窗口内的失败，桶本身（每个用户名/IP 一个）不会
