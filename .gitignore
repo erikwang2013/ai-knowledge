@@ -8,5 +8,6 @@ app/.dart_tool
 .env
 deploy/.env
 deploy/.env.bak.*
+deploy/.env.tmp.*
 .superpowers/
 deploy/conf/
