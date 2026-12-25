@@ -1,6 +1,8 @@
 //! 文档解析统一入口：按来源类型分派到各格式解析器。
 
 pub mod html;
+pub mod office;
+mod ooxml;
 pub mod text;
 
 use serde::{Deserialize, Serialize};
@@ -83,8 +85,9 @@ pub fn parse_bytes(kind: SourceKind, bytes: &[u8]) -> Result<ParsedDoc, ParseErr
         SourceKind::Markdown | SourceKind::Text => text::parse_text(bytes),
         SourceKind::Html => html::parse_html(bytes),
         SourceKind::Csv => text::parse_csv(bytes),
-        SourceKind::Docx | SourceKind::Xlsx | SourceKind::Pptx | SourceKind::Pdf => {
-            Err(ParseError::Unsupported("尚未支持".to_string()))
-        }
+        SourceKind::Docx => office::parse_docx(bytes),
+        SourceKind::Pptx => office::parse_pptx(bytes),
+        SourceKind::Xlsx => office::parse_xlsx(bytes),
+        SourceKind::Pdf => Err(ParseError::Unsupported("尚未支持".to_string())),
     }
 }
