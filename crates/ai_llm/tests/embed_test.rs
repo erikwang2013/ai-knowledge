@@ -16,6 +16,7 @@ struct MockState {
     fail: bool,
     last_auth: Mutex<Option<String>>,
     last_model: Mutex<Option<String>>,
+    input_lens: Mutex<Vec<usize>>,
 }
 
 async fn embed_handler(
@@ -29,13 +30,14 @@ async fn embed_handler(
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
     *state.last_model.lock().unwrap() = body["model"].as_str().map(str::to_string);
+    let n = body["input"].as_array().map(|a| a.len()).unwrap_or(0);
+    state.input_lens.lock().unwrap().push(n);
     if state.fail {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({"error": "boom"})),
         );
     }
-    let n = body["input"].as_array().map(|a| a.len()).unwrap_or(0);
     // 故意倒序返回，验证按 index 对齐。
     let mut data: Vec<Value> = (0..n)
         .map(|i| json!({"index": i, "embedding": [(i % 32) as f32, 1.0]}))
@@ -50,6 +52,7 @@ async fn spawn_mock(fail: bool) -> (String, Arc<MockState>) {
         fail,
         last_auth: Mutex::new(None),
         last_model: Mutex::new(None),
+        input_lens: Mutex::new(Vec::new()),
     });
     let app = Router::new()
         .route("/v1/embeddings", post(embed_handler))
@@ -100,6 +103,7 @@ async fn embed_batches_33_inputs_into_two_requests() {
         .unwrap();
 
     assert_eq!(state.calls.load(Ordering::SeqCst), 2);
+    assert_eq!(*state.input_lens.lock().unwrap(), vec![32, 1]);
     assert_eq!(vectors.len(), 33);
     for (i, v) in vectors.iter().enumerate() {
         assert_eq!(v, &vec![(i % 32) as f32, 1.0], "vector {i}");
@@ -158,6 +162,19 @@ async fn embed_omits_auth_header_when_api_key_empty() {
         .unwrap();
 
     assert_eq!(*state.last_auth.lock().unwrap(), None);
+}
+
+#[test]
+fn provider_kind_serde_round_trips_contract_values() {
+    for (kind, raw) in [
+        (ProviderKind::OpenAiCompatible, "\"openai_compatible\""),
+        (ProviderKind::Anthropic, "\"anthropic\""),
+        (ProviderKind::Ollama, "\"ollama\""),
+    ] {
+        assert_eq!(serde_json::to_string(&kind).unwrap(), raw);
+        let parsed: ProviderKind = serde_json::from_str(raw).unwrap();
+        assert_eq!(parsed, kind);
+    }
 }
 
 #[tokio::test]
