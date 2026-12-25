@@ -17,7 +17,7 @@
 ### Task M4-1: 安全收尾与全接口限流
 
 **Files:**
-- Modify: `admin/src/api/app/{auth.rs,upload.rs,documents.rs,kbs.rs,chunks.rs,chat.rs,summaries.rs}`（接入限流）
+- Modify: `admin/src/api/v1/app/{auth.rs,upload.rs,documents.rs,kbs.rs,chunks.rs,chat.rs,summaries.rs}`（接入限流）
 - Modify: `admin/src/redis_ext.rs`（如需要补 `Throttle` 工厂 helper）
 - Modify: `admin/src/audit.rs`（审计请求体脱敏）
 - Create: `admin/tests/platform_security_test.rs`
@@ -25,7 +25,7 @@
 **Interfaces:**
 - Consumes: `RedisThrottleStore`（M1-4）、`security_scan`（既有中间件）、`ai_llm`/`llm_gate` 的密钥掩码（M3-3）。
 - Produces:
-  - 限流（security-rust `Throttle<RedisThrottleStore>`，超限统一 429 `auth.throttled` + `args:{minutes}`；常量写在 `api/app/mod.rs`）：`GET /api/v1/app/captcha/new` 按 IP 30 次/分钟；`POST /api/v1/app/auth/register` 按 IP 10 次/分钟；`POST /api/v1/app/auth/login` 沿用 `[app_auth] max_fail / lock_minutes`（用户名 + IP 双维，M1-4 已做则只收敛代码位置）；`POST /api/v1/app/kb-upload/preprocess` 与 `/chunk` 按用户 60 次/分钟；`POST /api/v1/app/chat/sessions/{id}/messages` 按用户 30 次/分钟；`POST /api/v1/app/summaries` 按用户 10 次/分钟；`POST /api/v1/app/kbs/{id}/retrieve-test` 按用户 60 次/分钟。
+  - 限流（security-rust `Throttle<RedisThrottleStore>`，超限统一 429 `auth.throttled` + `args:{minutes}`；常量写在 `api/v1/app/mod.rs`）：`GET /api/v1/app/captcha/new` 按 IP 30 次/分钟；`POST /api/v1/app/auth/register` 按 IP 10 次/分钟；`POST /api/v1/app/auth/login` 沿用 `[app_auth] max_fail / lock_minutes`（用户名 + IP 双维，M1-4 已做则只收敛代码位置）；`POST /api/v1/app/kb-upload/preprocess` 与 `/chunk` 按用户 60 次/分钟；`POST /api/v1/app/chat/sessions/{id}/messages` 按用户 30 次/分钟；`POST /api/v1/app/summaries` 按用户 10 次/分钟；`POST /api/v1/app/kbs/{id}/retrieve-test` 按用户 60 次/分钟。
   - 审计脱敏：审计中间件记录请求体（若现有实现记录）时，对 JSON 中 `api_key`、`password`、`old_password`、`new_password` 键的值替换为 `"***"`；`llm_provider` 的创建/更新审计摘要不得出现明文 key。
   - 输入长度上限：聊天消息 `content` ≤ 8000 字符、检索测试 query ≤ 2000 字符、总结 `question` ≤ 2000 字符，超限 400 `common.too_long`（在保存消息 / 发起检索与模型调用之前拦截）。
   - 敏感响应缓存头（第十三轮复核）：响应头中间件对 `/api/v1/app/*`、`/api/v1/*`、`/api/open/*`、`/api/public/shares/*` 以及带身份 / token 的响应统一加 `Cache-Control: no-store` 与 `Pragma: no-cache`（SSE 保持 `no-cache` + `X-Accel-Buffering: no`；静态前端资源不受影响）；错误响应同样带。
@@ -75,7 +75,7 @@ git commit -m "feat: add app endpoint rate limits and audit secret redaction"
 
 **Files:**
 - Modify: `admin/src/metrics.rs`（按现有指标实现风格增加计数器）
-- Modify: `admin/src/llm_gate.rs`、`admin/src/api/app/chat.rs`（埋点与结构化日志）
+- Modify: `admin/src/llm_gate.rs`、`admin/src/api/v1/app/chat.rs`（埋点与结构化日志）
 - Modify: `crates/ai_worker/src/main.rs`、`crates/ai_worker/src/pipeline.rs`（任务生命周期日志）
 - Create: `admin/tests/platform_metrics_test.rs`
 
@@ -194,7 +194,7 @@ git commit -m "chore: add dockerfile and single-machine full-stack compose"
 - Create: `crates/ai_index/src/storage_s3.rs`（`S3Store` 实现 `ObjectStore`，S3 协议客户端：SigV4 + path-style）
 - Modify: `crates/ai_index/Cargo.toml`（加 S3 客户端 crate，如 `rust-s3`；`[storage] driver=s3` 时启用）
 - Modify: `admin/src/config.rs`、`admin/src/state.rs`、`crates/ai_worker/src/conf.rs`
-- Modify: `admin/src/state.rs` / `admin/src/api/app/upload.rs`（aetherupload 的 S3 驱动配置：按 crate 文档开启 s3 特性并注入同一组 endpoint / AK / SK / bucket；若该版本不支持则文档写明用共享卷并留待升级）
+- Modify: `admin/src/state.rs` / `admin/src/api/v1/app/upload.rs`（aetherupload 的 S3 驱动配置：按 crate 文档开启 s3 特性并注入同一组 endpoint / AK / SK / bucket；若该版本不支持则文档写明用共享卷并留待升级）
 - Modify: `deploy/README.md`
 - Create: `crates/ai_index/tests/storage_s3_test.rs`（守卫：`AK_TEST_S3_ENDPOINT` 未设置则跳过）
 
@@ -254,7 +254,7 @@ git commit -m "feat: add distributed compose sample with oss s3 storage and env 
 ### Task M4-5: apidoc 注解补全与部署 / 使用文档
 
 **Files:**
-- Modify: `admin/src/api/app/*.rs`、`admin/src/api/v1/{tenant.rs,app_user.rs,llm.rs,kb_admin.rs,kb_job.rs,usage.rs}`（补 `#[apidoc::title/desc/url/method/tag]` 注解）
+- Modify: `admin/src/api/v1/app/*.rs`、`admin/src/api/v1/{tenant.rs,app_user.rs,llm.rs,kb_admin.rs,kb_job.rs,usage.rs}`（补 `#[apidoc::title/desc/url/method/tag]` 注解）
 - Modify: `admin/src/main.rs`（如 apidoc 配置里的描述需要更新）
 - Create: `docs/deploy.md`、`docs/usage.md`
 - Create: `SECURITY.md`（漏洞披露流程：私下报告方式 / 响应时限 / 支持版本）、`CONTRIBUTING.md`（开发环境、测试命令、提交规范、DCO）、`.github/ISSUE_TEMPLATE/*`、`.github/pull_request_template.md`

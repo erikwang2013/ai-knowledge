@@ -78,7 +78,7 @@ ai-knowledge/
 │   │   ├── job_queue.rs            # kb_job 记录 + 入队（ai_worker::queue）
 │   │   ├── llm_gate.rs             # provider/model 解析、api_key 解密、调用 ai_llm、用量记账、配额
 │   │   ├── retrieval.rs            # 检索编排：多 KB 分组、混合检索、RRF、rerank、改写、上下文
-│   │   ├── api/app/                # 平台用户 API（auth / orgs / kbs / documents / upload / chunks / chat / summaries / usage）
+│   │   ├── api/v1/app/                # 平台用户 API（auth / orgs / kbs / documents / upload / chunks / chat / summaries / usage）
 │   │   ├── api/v1/                 # 新增管理后台模块（tenant / app_user / kb_admin / llm / kb_job / usage）
 │   │   ├── seed/schema.rs          # 调用 ai_store::schema 的新表 DDL + 既有 DDL
 │   │   └── seed/menus.rs           # 新菜单 + 权限码

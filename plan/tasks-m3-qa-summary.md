@@ -280,8 +280,8 @@ git commit -m "feat: extend retrieval with multi-kb grouping, rewrite and rerank
 
 **Files:**
 - Modify: `admin/src/llm_gate.rs`（`check_quota`、`record_usage`、`month_usage`）
-- Create: `admin/src/api/app/usage.rs`、`admin/src/api/v1/usage.rs`
-- Modify: `admin/src/api/app/mod.rs`、`admin/src/api/v1/mod.rs`、`admin/src/main.rs`、`admin/src/seed/menus.rs`（用量统计菜单 `/kb/usage`，权限码 `kb:usage:list`）
+- Create: `admin/src/api/v1/app/usage.rs`、`admin/src/api/v1/usage.rs`
+- Modify: `admin/src/api/v1/app/mod.rs`、`admin/src/api/v1/mod.rs`、`admin/src/main.rs`、`admin/src/seed/menus.rs`（用量统计菜单 `/kb/usage`，权限码 `kb:usage:list`）
 - Create: `admin/tests/platform_usage_test.rs`
 
 **Interfaces:**
@@ -330,8 +330,8 @@ git commit -m "feat: add usage tracking, monthly quota and usage stats APIs"
 
 **Files:**
 - Create: `crates/ai_store/src/models/chat_session.rs`、`chat_message.rs`（DDL + `reset_db`）
-- Create: `admin/src/sse.rs`、`admin/src/api/app/chat.rs`
-- Modify: `admin/src/api/app/mod.rs`、`admin/src/main.rs`、`admin/src/llm_gate.rs`（`load_chat_model` 复用 M3-5；补 `chat_total_tokens` 等）
+- Create: `admin/src/sse.rs`、`admin/src/api/v1/app/chat.rs`
+- Modify: `admin/src/api/v1/app/mod.rs`、`admin/src/main.rs`、`admin/src/llm_gate.rs`（`load_chat_model` 复用 M3-5；补 `chat_total_tokens` 等）
 - Modify: `admin/Cargo.toml`（确保有 `tokio-stream`、`futures-util`）
 - Create: `admin/tests/platform_chat_test.rs`
 
@@ -399,9 +399,9 @@ git commit -m "feat: add chat sessions and SSE streaming QA API"
 
 **Files:**
 - Create: `crates/ai_store/src/models/summary_task.rs`（表 `summary_task`：`id, org_id, user_id, mode: String(doc/topic), scope: String(JSON), status: i8(0 pending/1 running/2 done/3 failed), progress: i32, result_content: String(TEXT), citations: String(JSON), model_id: i64, error: String, created_at, updated_at`；DDL + `reset_db`）
-- Create: `admin/src/api/app/summaries.rs`
+- Create: `admin/src/api/v1/app/summaries.rs`
 - Modify: `crates/ai_worker/src/pipeline.rs`（`WorkerCtx::from_conf(conf: &WorkerConf) -> Result<WorkerCtx, String>`；实现 `Summarize` 分支）、`crates/ai_worker/src/main.rs`（改用 `from_conf`）
-- Modify: `admin/src/api/app/mod.rs`、`admin/src/main.rs`
+- Modify: `admin/src/api/v1/app/mod.rs`、`admin/src/main.rs`
 - Create: `admin/tests/platform_summary_test.rs`
 
 **Interfaces:**
@@ -454,7 +454,7 @@ git commit -m "feat: add summary sync streaming, async map-reduce worker and rec
 - Create: `admin/src/api/v1/kb_admin.rs`、`admin/src/api/v1/kb_job.rs`
 - Modify: `admin/src/api/v1/mod.rs`、`admin/src/main.rs`（挂 `/api/v1/kbs`、`/api/v1/kb-documents`、`/api/v1/kb-jobs`、`/api/v1/dashboard/kb-stats`）
 - Modify: `admin/src/seed/menus.rs`（知识库管理 `/kb/kb`：`kb:kb:list/edit/test`；任务队列 `/kb/job`：`kb:job:list/retry`；数组长度 +2）
-- Modify: `admin/src/api/app/{kbs.rs,documents.rs,chunks.rs}`（KB `status=0` 时对平台用户表现为不存在：详情/文档/分块/检索测试一律 404）
+- Modify: `admin/src/api/v1/app/{kbs.rs,documents.rs,chunks.rs}`（KB `status=0` 时对平台用户表现为不存在：详情/文档/分块/检索测试一律 404）
 - Create: `admin/tests/api_platform_kb_test.rs`
 
 **Interfaces:**

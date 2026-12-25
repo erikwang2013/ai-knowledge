@@ -467,7 +467,7 @@ Run: `cargo test -p ai_core --test sparse_fusion`
 - [ ] **Step 5: Commit**
 
 ```bash
-git add crates/ai_core admin/src/api/app/orgs.rs admin/tests/platform_org_test.rs
+git add crates/ai_core admin/src/api/v1/app/orgs.rs admin/tests/platform_org_test.rs
 git commit -m "feat(ai_core): add sparse encoder, rrf fusion and retrieval config"
 ```
 
@@ -707,8 +707,8 @@ git commit -m "feat: add redis streams job queue and kb_job tracking"
 ### Task M2-10: 知识库管理、文档记录与 QA / 笔记提交 API
 
 **Files:**
-- Create: `admin/src/api/app/kbs.rs`、`admin/src/api/app/documents.rs`、`admin/src/api/app/models.rs`
-- Modify: `admin/src/api/app/mod.rs`、`admin/src/main.rs`（挂 `/api/v1/app/kbs`、`/api/v1/app/documents`、`/api/v1/app/models`）
+- Create: `admin/src/api/v1/app/kbs.rs`、`admin/src/api/v1/app/documents.rs`、`admin/src/api/v1/app/models.rs`
+- Modify: `admin/src/api/v1/app/mod.rs`、`admin/src/main.rs`（挂 `/api/v1/app/kbs`、`/api/v1/app/documents`、`/api/v1/app/models`）
 - Modify: `admin/Cargo.toml`（加 `ai_core`、`ai_index`、`ai_llm`、`ai_store` 已加，`md-5 = "0.10"`）
 - Create: `admin/tests/platform_kb_test.rs`
 
@@ -750,7 +750,7 @@ Expected: FAIL。
 
 - [ ] **Step 3: 实现 `kbs.rs` 与 `documents.rs`**
 
-- 按 Interfaces 实现；`admin/src/api/app/mod.rs` 暴露 `pub mod auth; pub mod orgs; pub mod kbs; pub mod documents; pub mod models;`。
+- 按 Interfaces 实现；`admin/src/api/v1/app/mod.rs` 暴露 `pub mod auth; pub mod orgs; pub mod kbs; pub mod documents; pub mod models;`。
 - `md-5` 用来算 `content_md5`（hex 小写）。
 - `chunk_config` 存 JSON 字符串（`ai_core::chunk::ChunkConfig` 序列化）；创建与 `PUT config` 先调用 `ChunkConfig::validate()`，失败返回 400 `kb.invalid_chunk_config`；`PUT config` 在确认缺失时先计算影响（`ready` 文档数、分块总数）返回 409 `kb.reindex_confirm_required`，不得提前删除向量或改行；`DELETE /kbs/{kb}` 校验 `confirm_name` 后再执行删除。
 - 配置变更 / 重建索引的清理与入队顺序：先删旧向量（换模型时）→ 更新 KB 行 → 逐文档事务内 `version+1, status=0` 并写 `kb_job` → 循环结束后统一 `XADD`（失败文档保持 pending 且 `kb_job` 置 failed）。
@@ -772,8 +772,8 @@ git commit -m "feat: add KB management and qa/note document submission APIs"
 ### Task M2-11: 文件分片上传（aetherupload 文档接入）与 URL 提交（SSRF 防护）
 
 **Files:**
-- Create: `admin/src/api/app/upload.rs`、`admin/src/url_fetch.rs`
-- Modify: `admin/src/api/app/documents.rs`（补 `source_type=file|url` 分支）、`admin/src/api/app/mod.rs`、`admin/src/main.rs`
+- Create: `admin/src/api/v1/app/upload.rs`、`admin/src/url_fetch.rs`
+- Modify: `admin/src/api/v1/app/documents.rs`（补 `source_type=file|url` 分支）、`admin/src/api/v1/app/mod.rs`、`admin/src/main.rs`
 - Modify: `admin/src/state.rs`（`kb_aether: Arc<aetherupload::Runtime>`；按 `[storage] dir` 装配）
 - Create: `admin/tests/platform_submit_test.rs`
 
@@ -902,14 +902,14 @@ git commit -m "feat(ai_worker): implement ingest pipeline and consumer loop"
 ### Task M2-13: 分块管理 API 与检索测试 API
 
 **Files:**
-- Create: `admin/src/api/app/chunks.rs`、`admin/src/retrieval.rs`、`admin/src/llm_gate.rs`（最小版：`load_embedding_model`）
-- Modify: `admin/src/api/app/mod.rs`、`admin/src/api/app/documents.rs`（`retry`/`reindex` 端点补全）、`admin/src/main.rs`
+- Create: `admin/src/api/v1/app/chunks.rs`、`admin/src/retrieval.rs`、`admin/src/llm_gate.rs`（最小版：`load_embedding_model`）
+- Modify: `admin/src/api/v1/app/mod.rs`、`admin/src/api/v1/app/documents.rs`（`retry`/`reindex` 端点补全）、`admin/src/main.rs`
 - Create: `admin/tests/platform_retrieval_test.rs`
 
 **Interfaces:**
 - Consumes: `ai_index::qdrant::QdrantIndex`、`ai_llm::Gateway`、`ai_core::{sparse::sparse_encode, fusion::{rrf_merge, Scored}, retrieval::RetrievalConfig}`、`ai_store::models::*`、`job_queue::enqueue_job`。
 - Produces:
-  - `api/app/chunks.rs`：`GET /api/v1/app/documents/{doc_id}/chunks?page&size`、`POST /api/v1/app/documents/{doc_id}/chunks {content, heading_path?}`、`PUT /api/v1/app/chunks/{chunk_id} {content, expected_content_hash}`、`PUT /api/v1/app/chunks/{chunk_id}/enabled {enabled}`、`DELETE /api/v1/app/chunks/{chunk_id}`。写操作要求 `require_admin`；读要求 `require_member`。
+  - `api/v1/app/chunks.rs`：`GET /api/v1/app/documents/{doc_id}/chunks?page&size`、`POST /api/v1/app/documents/{doc_id}/chunks {content, heading_path?}`、`PUT /api/v1/app/chunks/{chunk_id} {content, expected_content_hash}`、`PUT /api/v1/app/chunks/{chunk_id}/enabled {enabled}`、`DELETE /api/v1/app/chunks/{chunk_id}`。写操作要求 `require_admin`；读要求 `require_member`。
     - 分块防呆（第十五轮复核）：`GET .../chunks` 每项返回 `content_hash`；`PUT /chunks/{id}` 必须带 `expected_content_hash`，与当前 `content_hash` 不一致 → 409 `chunk.version_conflict`（不写库、不入队）；`content` trim 后为空或超长（> 100000 字符）→ 400；内容与当前相同 → 200 no-op（不重算、不入队）；测试覆盖并发覆盖与空内容。
     - 编辑 / 新增：更新/插入 `kb_chunk`（重算 `content_hash`、`token_count`）并 `enqueue_job(ChunkReembed, org_id, chunk_id, payload={"chunk_id":chunk_id}, idempotency_key="chunk:{chunk_id}:{content_hash}")`。
     - 启停：更新 `kb_chunk.enabled` + `index.set_chunk_enabled(embedding_model_id, chunk_id, enabled)`（同步调用；失败 → 500 且行不变）。

@@ -4,7 +4,6 @@ use crate::state::AppState;
 use bee_orm::pool::mysql::Pool;
 use bee_orm::{Model, OrmError, QuerySet, Value};
 
-pub mod app;
 pub mod csv;
 pub mod v1;
 pub mod v2;

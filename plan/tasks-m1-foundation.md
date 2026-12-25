@@ -264,7 +264,7 @@ git commit -m "feat: add platform account and org schema"
 
 **Files:**
 - Create: `admin/src/app_auth.rs`
-- Create: `admin/src/api/app/mod.rs`、`admin/src/api/app/auth.rs`
+- Create: `admin/src/api/v1/app/mod.rs`、`admin/src/api/v1/app/auth.rs`
 - Modify: `admin/src/main.rs`（`mod app_auth; mod redis_ext;` + 挂载 `/api/v1/app` 路由）
 - Modify: `admin/src/state.rs`（`app_jwt: Arc<jwt_rust::Jwt>`、`app_captcha: Option<poster::Guard>`）
 - Modify: `admin/src/redis_ext.rs`（`RedisThrottleStore` 实现 `security_rust::throttle::ThrottleStore`）
@@ -275,7 +275,7 @@ git commit -m "feat: add platform account and org schema"
 - Consumes: `AppState::redis()`（M1-2）、`ai_store::models::{UserAccount, Org, OrgMember}`（M1-3）、admin 既有的 `hid`、`error::ApiError`、argon2 用法（照 `api/v1/auth/login.rs`）。
 - Produces:
   - `app_auth::AppUser { pub user_id: i64, pub username: String, pub token_version: i64 }`；`AppAuth` 实现 axum `FromRequestParts<AppState>`：读 `Authorization: Bearer`，用**独立的 `state.app_jwt`**（由 `[app_auth] jwt_secret` 构造，**不是** admin 的 `state.jwt`）验签，claims 含 `sub`（user id 字符串）、`ver`、`exp`、`typ:"app"`，必须校验 `typ == "app"`；查 `user_account`：不存在 / `status != 1` / `token_version != ver` → 401。admin 的 JWT（`[jwt] secret` 签发、无 `typ:"app"`）在本提取器下必须 401。
-  - `api::app::{require_member, require_admin}`：`pub async fn require_member(state: &AppState, user: &AppUser, org_id: i64) -> Result<String, ApiError>`（返回 role；org 不存在或非成员 → 404 `common.not_found`）；`require_admin` 要求 `owner|admin`，否则 403 `org.role_denied`。
+  - `api::v1::app::{require_member, require_admin}`：`pub async fn require_member(state: &AppState, user: &AppUser, org_id: i64) -> Result<String, ApiError>`（返回 role；org 不存在或非成员 → 404 `common.not_found`）；`require_admin` 要求 `owner|admin`，否则 403 `org.role_denied`。
   - 路由：`GET /api/v1/app/captcha/new` → `{enabled:false}` 或 `{enabled:true, captcha_id, image}`；`POST /api/v1/app/auth/register`、`POST /api/v1/app/auth/login`、`POST /api/v1/app/auth/logout`、`GET /api/v1/app/me`、`PUT /api/v1/app/me`、`PUT /api/v1/app/me/password`。
   - 注册/登录响应：`{token, user:{id, username, nickname}}`；`GET /api/v1/app/me` 响应：`{user:{id, username, nickname}, orgs:[{id, name, kind, role}], default_org_id}`（默认组织 = 用户的 personal org）。
 
@@ -398,8 +398,8 @@ git commit -m "feat: add app user auth with captcha, redis throttle and jwt"
 ### Task M1-5: 组织、成员、邀请码与组织设置
 
 **Files:**
-- Create: `admin/src/api/app/orgs.rs`
-- Modify: `admin/src/api/app/mod.rs`、`admin/src/main.rs`（路由）
+- Create: `admin/src/api/v1/app/orgs.rs`
+- Modify: `admin/src/api/v1/app/mod.rs`、`admin/src/main.rs`（路由）
 - Create: `admin/tests/platform_org_test.rs`
 
 **Interfaces:**
@@ -425,7 +425,7 @@ git commit -m "feat: add app user auth with captcha, redis throttle and jwt"
 Run: `BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' cargo test -p bee_admin --test platform_org_test`
 Expected: FAIL。
 
-- [ ] **Step 3: 实现 `api/app/orgs.rs` 与路由**
+- [ ] **Step 3: 实现 `api/v1/app/orgs.rs` 与路由**
 
 - 角色判定一律经 `require_member` / `require_admin`；`owner` 才能改成员角色到 owner / 移除 admin？简化为：`require_admin` 可管理普通成员与邀请码；只有 owner 能设置/移除 admin 角色；最后一个 owner 不可降级 / 移除（`org.last_owner` 409）。
 - 角色防呆（第十五轮复核）：创建邀请码 `role` 只接受 `admin` / `member`，传 `owner` 返回 400（所有权只能经 V11-B-04 转让）；`PUT /orgs/{id}/members/{uid}` 改角色时只有 owner 能授予 / 收回 `admin` 与 `owner`（admin 操作 403）；所有角色变更写审计。
@@ -441,7 +441,7 @@ Expected: PASS。
 - [ ] **Step 5: Commit**
 
 ```bash
-git add admin/src/api/app admin/src/main.rs admin/tests/platform_org_test.rs
+git add admin/src/api/v1/app admin/src/main.rs admin/tests/platform_org_test.rs
 git commit -m "feat: add org, member, invite and org settings APIs"
 ```
 

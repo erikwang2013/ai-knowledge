@@ -196,10 +196,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app_jwt = std::sync::Arc::new(
         app_auth::build_app_jwt(&cfg).map_err(|e| format!("初始化平台 JWT 失败: {e}"))?,
     );
-    let app_captcha = api::app::build_captcha(&cfg);
-    let app_throttle = api::app::app_throttle(&cfg)?;
+    let app_captcha = api::v1::app::build_captcha(&cfg);
+    let app_throttle = api::v1::app::app_throttle(&cfg)?;
     let (app_captcha_ip_throttle, app_captcha_global_throttle) =
-        api::app::captcha_throttles(&cfg)
+        api::v1::app::captcha_throttles(&cfg)
             .map_err(|e| format!("初始化平台验证码限流失败: {e}"))?;
 
     let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, redis_cell };
@@ -432,25 +432,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         // 平台用户（M1-4）：独立账号体系，路由面 /api/v1/app；鉴权用 AppAuth（非后台 Auth）
         .ns("/api/v1/app", |ns| {
-            ns.get("/captcha/new", api::app::captcha_new)
-                .post("/auth/register", api::app::register)
-                .post("/auth/login", api::app::login)
-                .post("/auth/logout", api::app::logout)
-                .get("/me", api::app::me)
-                .put("/me", api::app::update_me)
-                .put("/me/password", api::app::change_password)
+            ns.get("/captcha/new", api::v1::app::captcha_new)
+                .post("/auth/register", api::v1::app::register)
+                .post("/auth/login", api::v1::app::login)
+                .post("/auth/logout", api::v1::app::logout)
+                .get("/me", api::v1::app::me)
+                .put("/me", api::v1::app::update_me)
+                .put("/me/password", api::v1::app::change_password)
                 // 组织 / 成员 / 邀请码 / 组织设置（M1-5）
-                .get("/orgs", api::app::list_orgs)
-                .post("/orgs", api::app::create_org)
-                .post("/orgs/join", api::app::join_org)
-                .get("/orgs/{org_id}/invites", api::app::list_invites)
-                .post("/orgs/{org_id}/invites", api::app::create_invite)
-                .delete("/orgs/{org_id}/invites/{invite_id}", api::app::revoke_invite)
-                .get("/orgs/{org_id}/members", api::app::list_members)
-                .put("/orgs/{org_id}/members/{user_id}", api::app::update_member)
-                .delete("/orgs/{org_id}/members/{user_id}", api::app::remove_member)
-                .get("/orgs/{org_id}/settings", api::app::get_settings)
-                .put("/orgs/{org_id}/settings", api::app::update_settings)
+                .get("/orgs", api::v1::app::list_orgs)
+                .post("/orgs", api::v1::app::create_org)
+                .post("/orgs/join", api::v1::app::join_org)
+                .get("/orgs/{org_id}/invites", api::v1::app::list_invites)
+                .post("/orgs/{org_id}/invites", api::v1::app::create_invite)
+                .delete("/orgs/{org_id}/invites/{invite_id}", api::v1::app::revoke_invite)
+                .get("/orgs/{org_id}/members", api::v1::app::list_members)
+                .put("/orgs/{org_id}/members/{user_id}", api::v1::app::update_member)
+                .delete("/orgs/{org_id}/members/{user_id}", api::v1::app::remove_member)
+                .get("/orgs/{org_id}/settings", api::v1::app::get_settings)
+                .put("/orgs/{org_id}/settings", api::v1::app::update_settings)
         })
         // 租户 / 平台用户管理（M1-6）：后台 Auth + 权限码
         .ns("/api/v1/tenants", |ns| {
