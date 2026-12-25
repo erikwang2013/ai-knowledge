@@ -29,7 +29,7 @@ docker compose exec -T redis redis-cli ping
 curl -sf http://127.0.0.1:6333/collections
 ```
 
-默认宿主机端口为 3306 / 6379 / 6333 / 6334。若本机端口已被其他服务占用，在 `deploy/.env` 中改为其他端口（例如 `MYSQL_PORT=13306`、`REDIS_PORT=16379`、`QDRANT_HTTP_PORT=16333`、`QDRANT_GRPC_PORT=16334`），后续探测与连接串使用修改后的端口。
+默认宿主机端口为 3306 / 6379 / 6333 / 6334，均仅绑定 `127.0.0.1`（不对外网/局域网暴露）。若本机端口已被其他服务占用，在 `deploy/.env` 中改为其他端口（例如 `MYSQL_PORT=13306`、`REDIS_PORT=16379`、`QDRANT_HTTP_PORT=16333`、`QDRANT_GRPC_PORT=16334`），后续探测与连接串使用修改后的端口。
 
 ## 停止与重置
 
