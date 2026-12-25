@@ -133,3 +133,20 @@ async fn qdrant_collection_points_search_filter_and_dimension_guard() {
 
     delete_collection(&base, &name).await;
 }
+
+#[tokio::test]
+async fn delete_points_rejects_unscoped_filter() {
+    let idx = QdrantIndex::new("http://127.0.0.1:1");
+    let filter = SearchFilter {
+        org_id: 1,
+        kb_ids: Vec::new(),
+        doc_id: None,
+        chunk_id: None,
+        enabled_only: false,
+    };
+    let err = idx.delete_points(MODEL_ID, &filter).await.unwrap_err();
+    match err {
+        IndexError::Http(msg) => assert!(msg.contains("refusing"), "unexpected message: {msg}"),
+        other => panic!("unexpected error: {other:?}"),
+    }
+}

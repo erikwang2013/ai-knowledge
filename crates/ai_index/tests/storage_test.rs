@@ -11,6 +11,8 @@ async fn local_store_roundtrip_and_traversal_guard() {
     let metas = s.list_prefix("parsed/").await.unwrap();
     assert_eq!(metas.len(), 1);
     assert_eq!(metas[0].key, "parsed/1/abc.md");
+    assert!(s.list_prefix("/").await.is_err());
+    assert!(s.list_prefix("//").await.is_err());
     s.delete("parsed/1/abc.md").await.unwrap();
     assert!(s.get("parsed/1/abc.md").await.is_err());
     let _obj: Arc<dyn ObjectStore> = Arc::new(s);

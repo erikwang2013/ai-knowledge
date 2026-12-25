@@ -68,14 +68,18 @@ impl ObjectStore for LocalStore {
         std::fs::remove_file(&path).map_err(|e| IndexError::Io(e.to_string()))
     }
 
+    // shortcut: sync std::fs inside async methods; move to spawn_blocking if large/io-bound workloads appear
     async fn list_prefix(&self, prefix: &str) -> Result<Vec<ObjectMeta>, IndexError> {
+        if prefix.starts_with('/') {
+            return Err(IndexError::Io(format!("invalid prefix: {prefix}")));
+        }
         let trimmed = prefix.trim_end_matches('/');
         if !trimmed.is_empty() {
             validate_key(trimmed)?;
         }
-        let start = match prefix.rfind('/') {
-            Some(i) => self.root.join(&prefix[..i]),
-            None => self.root.clone(),
+        let start = match Path::new(trimmed).parent() {
+            Some(p) if !p.as_os_str().is_empty() => self.root.join(p),
+            _ => self.root.clone(),
         };
         let mut metas = Vec::new();
         let mut stack = vec![start];

@@ -23,6 +23,7 @@ pub struct Point {
 #[derive(Debug, Clone)]
 pub struct SearchFilter {
     pub org_id: i64,
+    /// KB 范围；为空表示 org 内全部 KB（delete_points 需配合 doc_id/chunk_id 才允许执行）。
     pub kb_ids: Vec<i64>,
     pub doc_id: Option<i64>,
     pub chunk_id: Option<i64>,
@@ -173,6 +174,11 @@ impl QdrantIndex {
     }
 
     pub async fn delete_points(&self, model_id: i64, filter: &SearchFilter) -> Result<(), IndexError> {
+        if filter.kb_ids.is_empty() && filter.doc_id.is_none() && filter.chunk_id.is_none() {
+            return Err(IndexError::Http(
+                "refusing delete_points without kb_ids, doc_id, or chunk_id".into(),
+            ));
+        }
         let name = collection(model_id);
         self.send(
             reqwest::Method::POST,
