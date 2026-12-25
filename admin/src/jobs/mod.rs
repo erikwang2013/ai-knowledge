@@ -96,6 +96,14 @@ pub const JOBS: &[JobSpec] = &[
         interval_secs: 300,
         run: |s| Box::pin(crate::notify::notify_retry(s)),
     },
+    // 平台任务 queued 补偿（M2-9）：兜住「插 kb_job 后、XADD 前崩溃」的窗口，
+    // 每 60 秒扫一次超过 2 分钟仍无 stream_entry_id 的 queued 行。执行体在 crate::job_queue
+    JobSpec {
+        code: "kb_requeue_stuck",
+        name: "平台任务补偿入队",
+        interval_secs: 60,
+        run: |s| Box::pin(crate::job_queue::requeue_stuck_job(s)),
+    },
 ];
 
 /// 按 code 找注册项；库里残留的旧 code 找不到 = 不可手动触发（409）、调度跳过。

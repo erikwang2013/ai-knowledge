@@ -156,7 +156,7 @@ pub async fn reset_db(dsn: &str) {
         "attachment", "admin_login_device", "admin_backup_code", "notify_delivery", "admin",
         "sys_config", "user_account", "org", "org_member", "org_invite", "app_login_log",
         "knowledge_base", "kb_document", "kb_chunk", "parse_cache", "llm_provider", "llm_model",
-        "usage_daily", "usage_log",
+        "usage_daily", "usage_log", "kb_job",
     ] {
         sqlx::query(&format!("DROP TABLE IF EXISTS {t}")).execute(&pool).await.unwrap();
     }

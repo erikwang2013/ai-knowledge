@@ -119,6 +119,8 @@ redis = { version = "0.27", features = ["tokio-comp", "streams", "connection-man
 ai_store = { path = "../crates/ai_store" }
 # 组织 default_retrieval_config 落库前的解析与约束校验
 ai_core = { path = "../crates/ai_core" }
+# Redis Streams 队列与 kb_job 入队/补偿（M2-9）
+ai_worker = { path = "../crates/ai_worker" }
 
 [dev-dependencies]
 # 集成测试直连 MySQL 建库/清表/断言用（src 已不再依赖 sqlx —— 迁移后连裸 SQL

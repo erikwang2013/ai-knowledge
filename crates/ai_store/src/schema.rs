@@ -137,6 +137,25 @@ pub fn statements() -> Vec<&'static str> {
            PRIMARY KEY (id),
            UNIQUE KEY uk_parse_cache_org_md5 (org_id, content_md5)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS kb_job (
+           id BIGINT NOT NULL,
+           org_id BIGINT NOT NULL,
+           kind VARCHAR(16) NOT NULL DEFAULT '',
+           ref_id BIGINT NOT NULL DEFAULT 0,
+           status TINYINT NOT NULL DEFAULT 0,
+           attempts INT NOT NULL DEFAULT 0,
+           error TEXT NOT NULL,
+           payload TEXT NOT NULL,
+           idempotency_key VARCHAR(255) NOT NULL DEFAULT '',
+           next_attempt_at DATETIME NULL,
+           stream_entry_id VARCHAR(64) NULL,
+           created_at DATETIME NOT NULL,
+           updated_at DATETIME NOT NULL,
+           PRIMARY KEY (id),
+           KEY idx_job_status (status),
+           KEY idx_job_kind_ref (kind, ref_id),
+           KEY idx_job_org_status (org_id, status)
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS llm_provider (
            id BIGINT NOT NULL,
            name VARCHAR(128) NOT NULL DEFAULT '',

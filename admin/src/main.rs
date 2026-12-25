@@ -11,6 +11,7 @@ mod datascope;
 mod error;
 mod export;
 mod hid;
+mod job_queue;
 mod jobs;
 mod log_gate;
 mod metrics;
@@ -236,6 +237,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if purged > 0 {
                     tracing::debug!("清理过期限流条目 {purged} 条");
                 }
+            }
+        });
+    }
+
+    // 平台任务 queued 补偿（M2-9）：启动先补一遍「插 kb_job 后、XADD 前崩溃」遗留的行。
+    // 异步执行、失败只告警 —— Redis 暂时不可达不阻断启动；定时任务 kb_requeue_stuck 也会补跑。
+    {
+        let state = state.clone();
+        tokio::spawn(async move {
+            match job_queue::requeue_stuck_queued(&state, 120, 100).await {
+                Ok(n) if n > 0 => tracing::info!("启动补偿入队 {n} 条平台任务"),
+                Ok(_) => {}
+                Err(e) => tracing::warn!("启动补偿入队失败: {e:?}"),
             }
         });
     }

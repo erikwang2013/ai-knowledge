@@ -2,6 +2,7 @@
 pub mod app_login_log;
 pub mod kb_chunk;
 pub mod kb_document;
+pub mod kb_job;
 pub mod knowledge_base;
 pub mod llm_model;
 pub mod llm_provider;
@@ -16,6 +17,7 @@ pub mod user_account;
 pub use app_login_log::AppLoginLog;
 pub use kb_chunk::KbChunk;
 pub use kb_document::KbDocument;
+pub use kb_job::KbJob;
 pub use knowledge_base::KnowledgeBase;
 pub use llm_model::LlmModel;
 pub use llm_provider::LlmProvider;

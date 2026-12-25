@@ -17,8 +17,12 @@ ai_core = { path = "../ai_core" }
 ai_index = { path = "../ai_index" }
 ai_llm = { path = "../ai_llm" }
 ai_store = { path = "../ai_store" }
+bee_orm = { version = "1.6.2", features = ["mysql", "chrono"] }
+chrono = { version = "0.4", features = ["serde"] }
+redis = { version = "0.27", features = ["tokio-comp", "streams", "connection-manager"] }
 serde = "1"
 serde_json = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
+tracing-subscriber = "0.3"
