@@ -147,7 +147,7 @@ pub async fn submit_document(
         .await;
     if let Err(e) = insert {
         // 插库失败补偿：只有没有任何 kb_document 引用该 source_key 才删对象，避免误删共享对象
-        if let Ok(rows) = state
+        match state
             .db
             .query(
                 "SELECT COUNT(*) AS c FROM kb_document WHERE source_key = ?",
@@ -155,8 +155,12 @@ pub async fn submit_document(
             )
             .await
         {
-            if rows.first().map(|r| shared::row_i64(r, "c")).unwrap_or(0) == 0 {
+            Ok(rows) if rows.first().map(|r| shared::row_i64(r, "c")).unwrap_or(0) == 0 => {
                 shared::delete_object_warn(&state, &source_key).await;
+            }
+            Ok(_) => {}
+            Err(qe) => {
+                tracing::warn!("插库失败后查询对象引用失败，跳过删除 {source_key}: {qe:?}");
             }
         }
         return Err(ApiError::from(e));
@@ -359,17 +363,7 @@ pub async fn delete_document(
         shared::delete_object_warn(&state, &source_key).await;
     }
     if let Some(pk) = parsed_key {
-        let refs = state
-            .db
-            .query(
-                "SELECT COUNT(*) AS c FROM parse_cache WHERE parsed_object_key = ?",
-                &[DbValue::from(pk.as_str())],
-            )
-            .await
-            .map_err(ApiError::from)?;
-        if refs.first().map(|r| shared::row_i64(r, "c")).unwrap_or(0) == 0 {
-            shared::delete_object_warn(&state, &pk).await;
-        }
+        shared::delete_parsed_if_unreferenced(&state, &pk).await;
     }
     Ok(ok(Value::Null))
 }

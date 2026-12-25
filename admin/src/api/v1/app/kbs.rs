@@ -116,6 +116,9 @@ pub async fn create_kb(
     auth: AppAuth,
     AppJson(body): AppJson<CreateKbBody>,
 ) -> Result<Json<Value>, ApiError> {
+    if body.org_id <= 0 {
+        return Err(ApiError::BadRequest(hid::INVALID_ID.into()));
+    }
     super::require_admin(&state, &auth.0, body.org_id).await?;
     let name = body.name.trim().to_string();
     if name.is_empty() || name.chars().count() > 255 {
@@ -438,17 +441,7 @@ pub async fn delete_kb(
         shared::delete_object_warn(&state, key).await;
     }
     for pk in &parsed_keys {
-        let refs = state
-            .db
-            .query(
-                "SELECT COUNT(*) AS c FROM parse_cache WHERE parsed_object_key = ?",
-                &[DbValue::from(pk.as_str())],
-            )
-            .await
-            .map_err(ApiError::from)?;
-        if refs.first().map(|r| shared::row_i64(r, "c")).unwrap_or(0) == 0 {
-            shared::delete_object_warn(&state, pk).await;
-        }
+        shared::delete_parsed_if_unreferenced(&state, pk).await;
     }
     Ok(ok(Value::Null))
 }

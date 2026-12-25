@@ -278,15 +278,36 @@ pub(crate) async fn delete_object_warn(state: &AppState, key: &str) {
     }
 }
 
+/// 删行提交后按 parse_cache 引用计数删 parsed 对象；查询失败仅告警跳过（孤儿由清理任务兜底）。
+pub(crate) async fn delete_parsed_if_unreferenced(state: &AppState, key: &str) {
+    match state
+        .db
+        .query(
+            "SELECT COUNT(*) AS c FROM parse_cache WHERE parsed_object_key = ?",
+            &[DbValue::from(key)],
+        )
+        .await
+    {
+        Ok(refs) if refs.first().map(|r| row_i64(r, "c")).unwrap_or(0) == 0 => {
+            delete_object_warn(state, key).await;
+        }
+        Ok(_) => {}
+        Err(e) => tracing::warn!("查询 parsed 对象 {key} 引用失败，跳过删除: {e:?}"),
+    }
+}
+
 /// 入队失败时把文档置为失败态（4），供 retry 重新入队。
 pub(crate) async fn mark_doc_failed(state: &AppState, doc_id: i64) {
-    let _ = state
+    if let Err(e) = state
         .db
         .execute(
             "UPDATE kb_document SET status = 4, error = ?, updated_at = NOW() WHERE id = ?",
             &[DbValue::from("任务入队失败"), DbValue::from(doc_id)],
         )
-        .await;
+        .await
+    {
+        tracing::warn!("文档 {doc_id} 置失败态失败: {e:?}");
+    }
 }
 
 pub(crate) fn md5_hex(s: &str) -> String {
