@@ -316,7 +316,7 @@ async fn retry_backoff_then_due_scan_then_dead() {
     assert_eq!(dead_job.kind, JobKind::Ingest);
     assert_eq!(dead_job.payload, job.payload);
     assert_eq!(dead_job.idempotency_key, job.idempotency_key);
-    // 退避表短于 max_retries：索引越界取最后一项（2s），不能掉成 0s
+    // 退避表短于 max_retries：索引越界取最后一项（30s），不能掉成 0s
     clear_kb_job(&pool).await;
     let sat = sample_job(3002, 2);
     insert_kb_job(&pool, &sat, 0, None).await;
@@ -324,20 +324,22 @@ async fn retry_backoff_then_due_scan_then_dead() {
     let (entry_s, got_s) = consumer.read_next(1000).await.expect("读").expect("饱和消息");
     let before = db_now(&pool).await;
     let out_s = consumer
-        .retry_or_dead(&pool, &entry_s, &got_s, 3, "boom-sat", &[1, 2])
+        .retry_or_dead(&pool, &entry_s, &got_s, 3, "boom-sat", &[1, 30])
         .await
         .expect("retry sat");
     let after = db_now(&pool).await;
     match out_s {
-        RetryOutcome::Delayed { next_attempt_at } => assert_near(next_attempt_at, before, after, 2),
+        RetryOutcome::Delayed { next_attempt_at } => assert!(
+            next_attempt_at >= before + ChronoDuration::seconds(30)
+                && next_attempt_at <= after + ChronoDuration::seconds(30),
+            "应取最后一项 30s（0s/1s 都是 bug），实际 {next_attempt_at}"
+        ),
         other => panic!("饱和应 Delayed: {other:?}"),
     }
     assert_eq!(row_i64(&kb_row(&pool, sat.id).await, "attempts"), Some(3));
-
     cleanup_stream(&mut conn, &stream).await;
-    delete_kb_job(&pool, sat.id).await;
+    for id in [job.id, sat.id] { delete_kb_job(&pool, id).await; }
 }
-
 #[tokio::test]
 async fn enqueue_due_delayed_skips_disabled_and_keeps_row_on_xadd_failure() {
     let Some((url, dsn)) = env() else { return };
