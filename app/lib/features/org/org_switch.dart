@@ -1,0 +1,38 @@
+import 'package:flutter/material.dart';
+
+import '../auth/auth_repository.dart';
+
+class OrgSwitch extends StatelessWidget {
+  const OrgSwitch({
+    super.key,
+    required this.orgs,
+    required this.selectedId,
+    required this.onSelected,
+  });
+
+  final List<OrgInfo> orgs;
+  final String? selectedId;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final org in orgs)
+          ListTile(
+            key: Key('org_${org.id}'),
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              org.id == selectedId
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+            ),
+            title: Text(org.name),
+            subtitle: Text(org.kind == 0 ? '个人空间' : '企业组织'),
+            trailing: Text(org.role),
+            onTap: () => onSelected(org.id),
+          ),
+      ],
+    );
+  }
+}

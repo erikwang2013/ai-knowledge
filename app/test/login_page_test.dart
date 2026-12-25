@@ -1,0 +1,274 @@
+import 'dart:async';
+
+import 'package:ai_knowledge/core/api_client.dart';
+import 'package:ai_knowledge/core/session.dart';
+import 'package:ai_knowledge/features/auth/auth_repository.dart';
+import 'package:ai_knowledge/main.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _MemoryTokenStore implements TokenStore {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String token) async {
+    value = token;
+  }
+
+  @override
+  Future<void> delete() async {
+    value = null;
+  }
+}
+
+class _FakeAuthRepository implements AuthRepository {
+  _FakeAuthRepository(this.session);
+
+  final Session session;
+  int fetchCaptchaCalls = 0;
+  int loginCalls = 0;
+  int registerCalls = 0;
+  int logoutCalls = 0;
+  Completer<void>? pendingLogin;
+  ApiException? loginError;
+  ApiException? registerError;
+  String? lastUsername;
+  String? lastPassword;
+  String? lastCaptchaId;
+  Object? lastCaptcha;
+
+  MeData meData = const MeData(
+    user: AppUser(id: '1', username: 'alice', nickname: 'alice'),
+    orgs: [
+      OrgInfo(id: '1', name: 'alice 的个人空间', kind: 0, role: 'owner'),
+      OrgInfo(id: '2', name: '团队A', kind: 1, role: 'member'),
+    ],
+    defaultOrgId: '1',
+  );
+
+  @override
+  Future<CaptchaInfo> fetchCaptcha() async {
+    fetchCaptchaCalls++;
+    return const CaptchaInfo.disabled();
+  }
+
+  @override
+  Future<void> login({
+    required String username,
+    required String password,
+    required String captchaId,
+    required Object? captcha,
+  }) async {
+    loginCalls++;
+    lastUsername = username;
+    lastPassword = password;
+    lastCaptchaId = captchaId;
+    lastCaptcha = captcha;
+    if (loginError != null) throw loginError!;
+    final pending = pendingLogin;
+    if (pending != null) await pending.future;
+    await session.setToken('token-$loginCalls');
+  }
+
+  @override
+  Future<void> register({
+    required String username,
+    required String password,
+    required String captchaId,
+    required Object? captcha,
+  }) async {
+    registerCalls++;
+    lastUsername = username;
+    lastPassword = password;
+    lastCaptchaId = captchaId;
+    lastCaptcha = captcha;
+    if (registerError != null) throw registerError!;
+    await session.setToken('token-register');
+  }
+
+  @override
+  Future<MeData> fetchMe() async => meData;
+
+  @override
+  Future<void> logout() async {
+    logoutCalls++;
+  }
+}
+
+Future<({_FakeAuthRepository repo, Session session})> _pumpApp(
+  WidgetTester tester, {
+  void Function(_FakeAuthRepository repo)? setup,
+}) async {
+  final session = Session(store: _MemoryTokenStore());
+  final repo = _FakeAuthRepository(session);
+  setup?.call(repo);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sessionProvider.overrideWithValue(session),
+        authRepositoryProvider.overrideWithValue(repo),
+      ],
+      child: const AiKnowledgeApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (repo: repo, session: session);
+}
+
+Future<void> _login(WidgetTester tester, String username, String password) async {
+  await tester.enterText(find.byKey(const Key('login_username')), username);
+  await tester.enterText(find.byKey(const Key('login_password')), password);
+  await tester.tap(find.byKey(const Key('login_submit')));
+}
+
+void main() {
+  testWidgets('unauthenticated user lands on login and empty username fails validation',
+      (tester) async {
+    final app = await _pumpApp(tester);
+
+    expect(find.text('登录'), findsWidgets);
+    expect(app.repo.fetchCaptchaCalls, 1);
+    expect(find.byKey(const Key('captcha_answer')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('请输入用户名'), findsOneWidget);
+    expect(find.text('请输入密码'), findsOneWidget);
+    expect(app.repo.loginCalls, 0);
+  });
+
+  testWidgets('login success trims username, sends empty captcha and navigates home',
+      (tester) async {
+    final app = await _pumpApp(tester);
+
+    await _login(tester, '  alice  ', 'password1');
+    await tester.pumpAndSettle();
+
+    expect(app.repo.loginCalls, 1);
+    expect(app.repo.lastUsername, 'alice');
+    expect(app.repo.lastCaptchaId, '');
+    expect(app.repo.lastCaptcha, '');
+    expect(app.session.isAuthenticated, isTrue);
+    expect(find.text('知识库即将上线'), findsOneWidget);
+    expect(find.text('当前组织：alice 的个人空间'), findsOneWidget);
+  });
+
+  testWidgets('login error code is mapped to inline password error', (tester) async {
+    final app = await _pumpApp(tester, setup: (repo) {
+      repo.loginError = const ApiException(
+        400,
+        'auth.invalid_credentials',
+        '用户名或密码错误',
+      );
+    });
+
+    await _login(tester, 'alice', 'wrong-password');
+    await tester.pumpAndSettle();
+
+    expect(find.text('用户名或密码错误'), findsOneWidget);
+    expect(find.byKey(const Key('login_submit')), findsOneWidget);
+    expect(app.repo.loginCalls, 1);
+    expect(
+      tester.widget<FilledButton>(find.byKey(const Key('login_submit'))).onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('rapid repeated login taps only send one request', (tester) async {
+    final app = await _pumpApp(tester, setup: (repo) {
+      repo.pendingLogin = Completer<void>();
+    });
+
+    await tester.enterText(find.byKey(const Key('login_username')), 'alice');
+    await tester.enterText(find.byKey(const Key('login_password')), 'password1');
+    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.pump();
+
+    expect(app.repo.loginCalls, 1);
+    expect(
+      tester.widget<FilledButton>(find.byKey(const Key('login_submit'))).onPressed,
+      isNull,
+    );
+
+    app.repo.pendingLogin!.complete();
+    await tester.pumpAndSettle();
+
+    expect(app.repo.loginCalls, 1);
+    expect(find.text('知识库即将上线'), findsOneWidget);
+  });
+
+  testWidgets('register page blocks submit when passwords mismatch', (tester) async {
+    final app = await _pumpApp(tester);
+
+    await tester.tap(find.byKey(const Key('go_register')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('register_submit')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('register_username')), '  bob_1  ');
+    await tester.enterText(find.byKey(const Key('register_password')), 'password1');
+    await tester.enterText(find.byKey(const Key('register_confirm')), 'password2');
+    await tester.tap(find.byKey(const Key('register_submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('两次输入的密码不一致'), findsOneWidget);
+    expect(app.repo.registerCalls, 0);
+
+    await tester.enterText(find.byKey(const Key('register_confirm')), 'password1');
+    await tester.tap(find.byKey(const Key('register_submit')));
+    await tester.pumpAndSettle();
+
+    expect(app.repo.registerCalls, 1);
+    expect(app.repo.lastUsername, 'bob_1');
+    expect(app.session.isAuthenticated, isTrue);
+    expect(find.text('知识库即将上线'), findsOneWidget);
+  });
+
+  testWidgets('register username taken is shown inline', (tester) async {
+    final app = await _pumpApp(tester, setup: (repo) {
+      repo.registerError = const ApiException(
+        409,
+        'auth.username_taken',
+        '用户名已存在',
+      );
+    });
+
+    await tester.tap(find.byKey(const Key('go_register')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('register_username')), 'alice');
+    await tester.enterText(find.byKey(const Key('register_password')), 'password1');
+    await tester.enterText(find.byKey(const Key('register_confirm')), 'password1');
+    await tester.tap(find.byKey(const Key('register_submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('用户名已存在'), findsOneWidget);
+    expect(app.repo.registerCalls, 1);
+    expect(find.byKey(const Key('register_submit')), findsOneWidget);
+  });
+
+  testWidgets('home switches org and logout returns to login', (tester) async {
+    final app = await _pumpApp(tester);
+
+    await _login(tester, 'alice', 'password1');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('org_2')));
+    await tester.pump();
+
+    expect(app.session.currentOrgId, '2');
+    expect(find.text('当前组织：团队A'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('home_logout')));
+    await tester.pumpAndSettle();
+
+    expect(app.repo.logoutCalls, 1);
+    expect(app.session.isAuthenticated, isFalse);
+    expect(find.byKey(const Key('login_submit')), findsOneWidget);
+  });
+}
