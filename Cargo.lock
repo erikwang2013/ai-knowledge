@@ -362,6 +362,7 @@ name = "bee_admin"
 version = "0.1.0"
 dependencies = [
  "aetherupload-rust",
+ "ai_store",
  "apidoc-rust",
  "argon2",
  "axum",

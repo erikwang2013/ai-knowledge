@@ -13,6 +13,11 @@ use super::*;
 /// 命名沿用迁移前 syncdb 的约定（`uk_{表}_{列}` / `idx_{表}_{列}`）——名字变了会在已有库上
 /// 重复建一份同名不同名的索引。
 pub async fn migrate(db: &Pool) -> Result<(), OrmError> {
+    // 0) 平台账号与组织表（ai_store 定义，与 worker 共用；幂等 IF NOT EXISTS）
+    for ddl in ai_store::schema::statements() {
+        db.execute(ddl, &[]).await?;
+    }
+
     // 1) 复合主键/复合唯一键的表：上游 migrate 只建单列主键，表达不了，走裸 DDL。
     //    必须建在 sync 之前：否则 sync 先建出一张没有复合约束的表，IF NOT EXISTS 就再补不上。
     //    `id` 一律不带 AUTO_INCREMENT：主键由代码发号（雪花），列定义要与 migrate 生成的

@@ -114,6 +114,8 @@ lettre = { version = "0.11", default-features = false, features = [
 # Redis（任务队列 / 平台鉴权限流 / 懒连接）：connection-manager 给可自动重连的
 # `redis::aio::ConnectionManager`（依赖 tokio-comp）；streams 给 XADD / XREADGROUP。
 redis = { version = "0.27", features = ["tokio-comp", "streams", "connection-manager"] }
+# 平台账号与组织表的 DDL（worker 共用，启动时建表）
+ai_store = { path = "../crates/ai_store" }
 
 [dev-dependencies]
 # 集成测试直连 MySQL 建库/清表/断言用（src 已不再依赖 sqlx —— 迁移后连裸 SQL
