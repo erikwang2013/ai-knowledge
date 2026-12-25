@@ -5,7 +5,6 @@
 //! （`require_admin`）；只有 `owner` 能授予/收回 `admin` 角色。不支持所有权转让。
 
 use crate::api::auth::{client_ip, ip_key, user_key};
-use crate::api::check_len;
 use crate::app_auth::AppAuth;
 use crate::audit::AuditDetail;
 use crate::error::{ApiError, AppJson, AppPath, ok};
@@ -40,12 +39,28 @@ fn role_denied() -> ApiError {
     coded(StatusCode::FORBIDDEN, "org.role_denied", "无权执行此操作")
 }
 
+fn invalid_role() -> ApiError {
+    coded(
+        StatusCode::BAD_REQUEST,
+        "org.role_denied",
+        "角色只能是 admin 或 member",
+    )
+}
+
 fn owner_transfer_unsupported() -> ApiError {
     coded(
         StatusCode::BAD_REQUEST,
         "org.role_denied",
-        "不支持转让组织所有权",
+        "不支持转让组织所有权，角色只能是 admin 或 member",
     )
+}
+
+fn invalid_org_name(msg: &str) -> ApiError {
+    coded(StatusCode::BAD_REQUEST, "org.invalid_name", msg)
+}
+
+fn invalid_invite_param(msg: &str) -> ApiError {
+    coded(StatusCode::BAD_REQUEST, "org.invite_invalid", msg)
 }
 
 fn last_owner() -> ApiError {
@@ -147,6 +162,13 @@ fn org_json(org: &Org, role: &str) -> Value {
     })
 }
 
+fn joined_ok(org: &Org, role: &str) -> (AuditDetail, Json<Value>) {
+    (
+        AuditDetail(json!({ "joined_org": hid::enc(org.id), "role": role })),
+        ok(org_json(org, role)),
+    )
+}
+
 fn invite_json(i: &OrgInvite) -> Value {
     json!({
         "id": hid::enc(i.id),
@@ -244,9 +266,11 @@ pub async fn create_org(
 ) -> Result<Json<Value>, ApiError> {
     let name = body.name.trim().to_string();
     if name.is_empty() {
-        return Err(ApiError::BadRequest("组织名称不能为空".into()));
+        return Err(invalid_org_name("组织名称不能为空"));
     }
-    check_len("name", &name, 100)?;
+    if name.chars().count() > 100 {
+        return Err(invalid_org_name("组织名称不能超过 100 个字符"));
+    }
 
     let org_id = state.next_id()?;
     let member_id = state.next_id()?;
@@ -320,29 +344,26 @@ pub async fn create_invite(
     let org_id = hid::dec(&org_id)?;
     let caller_role = super::require_admin(&state, &auth.0, org_id).await?;
     let role = body.role.trim();
-    if role == "owner" {
-        return Err(owner_transfer_unsupported());
-    }
     if !matches!(role, "admin" | "member") {
-        return Err(coded(
-            StatusCode::BAD_REQUEST,
-            "org.invite_invalid",
-            "邀请角色只能是 admin 或 member",
-        ));
+        return Err(if role == "owner" {
+            owner_transfer_unsupported()
+        } else {
+            invalid_role()
+        });
     }
     if role == "admin" && caller_role != "owner" {
         return Err(role_denied());
     }
     let hours = body.expires_in_hours.unwrap_or(INVITE_DEFAULT_HOURS);
     if hours <= 0 {
-        return Err(ApiError::BadRequest("有效期必须大于 0 小时".into()));
+        return Err(invalid_invite_param("有效期必须大于 0 小时"));
     }
     let expires_at = chrono::Duration::try_hours(hours)
         .and_then(|d| now().checked_add_signed(d))
-        .ok_or_else(|| ApiError::BadRequest("有效期超出范围".into()))?;
+        .ok_or_else(|| invalid_invite_param("有效期超出范围"))?;
     let max_uses = body.max_uses.unwrap_or(1);
     if max_uses < 0 {
-        return Err(ApiError::BadRequest("max_uses 不能为负数".into()));
+        return Err(invalid_invite_param("max_uses 不能为负数"));
     }
 
     let invite_id = state.next_id()?;
@@ -394,14 +415,15 @@ pub async fn create_invite(
     Err(ApiError::internal("生成邀请码失败：唯一键冲突重试耗尽"))
 }
 
-/// 邀请码列表。
+/// 邀请码列表（仅 owner/admin：邀请码是入组凭据，不能给普通成员看）。
 #[apidoc::title("邀请码列表")]
-#[apidoc::desc("组织成员可查看本组织所有邀请码")]
+#[apidoc::desc("仅 owner/admin 可查看本组织邀请码")]
 #[apidoc::url("/api/v1/app/orgs/{org_id}/invites")]
 #[apidoc::method("GET")]
 #[apidoc::tag("平台组织")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
 #[apidoc::response_status("200")]
+#[apidoc::response_status("403")]
 #[apidoc::response_status("404")]
 pub async fn list_invites(
     State(state): State<AppState>,
@@ -409,7 +431,7 @@ pub async fn list_invites(
     AppPath(org_id): AppPath<String>,
 ) -> Result<Json<Value>, ApiError> {
     let org_id = hid::dec(&org_id)?;
-    super::require_member(&state, &auth.0, org_id).await?;
+    super::require_admin(&state, &auth.0, org_id).await?;
     let invites = OrgInvite::query()
         .filter_eq("org_id", org_id)
         .map_err(ApiError::from)?
@@ -478,7 +500,7 @@ pub async fn join_org(
     auth: AppAuth,
     headers: HeaderMap,
     AppJson(body): AppJson<JoinBody>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<(AuditDetail, Json<Value>), ApiError> {
     let ip = client_ip(&headers);
     let code = body.code.trim().to_ascii_uppercase();
     let invite = OrgInvite::query()
@@ -494,7 +516,7 @@ pub async fn join_org(
     // 已是成员：幂等返回，不再消耗邀请码
     if let Some(m) = load_member(&state, invite.org_id, auth.0.user_id).await? {
         let org = load_org(&state, invite.org_id).await?;
-        return Ok(ok(org_json(&org, &m.role)));
+        return Ok(joined_ok(&org, &m.role));
     }
     let org = load_org(&state, invite.org_id).await?;
     let join_role = if invite.role == "admin" { "admin" } else { "member" };
@@ -534,7 +556,7 @@ pub async fn join_org(
     match result {
         Ok(true) => {
             conn.commit().await.map_err(ApiError::from)?;
-            Ok(ok(org_json(&org, join_role)))
+            Ok(joined_ok(&org, join_role))
         }
         Ok(false) => {
             let _ = conn.rollback().await;
@@ -557,7 +579,7 @@ pub async fn join_org(
             // 同一用户并发加入两次撞唯一键：按已加入幂等返回
             if is_duplicate(&e) {
                 if let Some(m) = load_member(&state, invite.org_id, auth.0.user_id).await? {
-                    return Ok(ok(org_json(&org, &m.role)));
+                    return Ok(joined_ok(&org, &m.role));
                 }
             }
             Err(e)
@@ -629,11 +651,12 @@ pub async fn update_member(
     let target_user_id = hid::dec(&user_id)?;
     let caller_role = super::require_admin(&state, &auth.0, org_id).await?;
     let new_role = body.role.trim();
-    if new_role == "owner" {
-        return Err(owner_transfer_unsupported());
-    }
     if !matches!(new_role, "admin" | "member") {
-        return Err(ApiError::BadRequest("角色只能是 admin 或 member".into()));
+        return Err(if new_role == "owner" {
+            owner_transfer_unsupported()
+        } else {
+            invalid_role()
+        });
     }
 
     let mut conn = state.db.get().await.map_err(ApiError::from)?;
@@ -923,6 +946,8 @@ mod tests {
         };
         check(role_denied(), StatusCode::FORBIDDEN, "org.role_denied");
         check(owner_transfer_unsupported(), StatusCode::BAD_REQUEST, "org.role_denied");
+        check(invalid_role(), StatusCode::BAD_REQUEST, "org.role_denied");
+        check(invalid_org_name("组织名称不能为空"), StatusCode::BAD_REQUEST, "org.invalid_name");
         check(last_owner(), StatusCode::CONFLICT, "org.last_owner");
         check(invite_invalid(), StatusCode::BAD_REQUEST, "org.invite_invalid");
         check(invite_expired(), StatusCode::BAD_REQUEST, "org.invite_expired");

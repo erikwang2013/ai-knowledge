@@ -67,6 +67,7 @@ async fn org_members_invites_settings_and_roles() {
     let (_s, base) = start_server().await;
     let c = client();
     let api = |p: &str| format!("{base}/api/v1/app{p}");
+    let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
 
     let (tok_a, id_a) = register(&c, &base, "alice").await;
     let (tok_b, id_b) = register(&c, &base, "bob").await;
@@ -98,8 +99,8 @@ async fn org_members_invites_settings_and_roles() {
     assert_eq!(orgs.iter().filter(|o| o["kind"] == 0).count(), 1);
     assert_eq!(orgs.iter().filter(|o| o["kind"] == 1 && o["id"] == org_id.as_str()).count(), 1);
 
-    // 非法组织名 → 400
-    let (s, _) = call(
+    // 非法组织名（空 / 超长）→ 400 org.invalid_name
+    let (s, v) = call(
         &c,
         Method::POST,
         &api("/orgs"),
@@ -107,7 +108,18 @@ async fn org_members_invites_settings_and_roles() {
         Some(json!({ "name": "  " })),
     )
     .await;
-    assert_eq!(s, 400);
+    assert_eq!(s, 400, "{v}");
+    assert_eq!(v["err"], "org.invalid_name");
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &api("/orgs"),
+        Some(&tok_a),
+        Some(json!({ "name": "x".repeat(101) })),
+    )
+    .await;
+    assert_eq!(s, 400, "{v}");
+    assert_eq!(v["err"], "org.invalid_name");
 
     // 2. A 生成邀请码（member, 1h）→ B 加入 → 成员 2 人
     let (s, v) = call(
@@ -157,7 +169,17 @@ async fn org_members_invites_settings_and_roles() {
     assert_eq!(b["role"], "member");
     assert!(b["nickname"].is_string());
 
-    // 3. B（member）生成邀请码 → 403 org.role_denied
+    // 3. B（member）看不到邀请码列表（含 admin 邀请码）也不能生成 → 403 org.role_denied
+    let (s, v) = call(
+        &c,
+        Method::GET,
+        &api(&format!("/orgs/{org_id}/invites")),
+        Some(&tok_b),
+        None,
+    )
+    .await;
+    assert_eq!(s, 403, "普通成员不得读取邀请码: {v}");
+    assert_eq!(v["err"], "org.role_denied");
     let (s, v) = call(
         &c,
         Method::POST,
@@ -169,7 +191,7 @@ async fn org_members_invites_settings_and_roles() {
     assert_eq!(s, 403, "{v}");
     assert_eq!(v["err"], "org.role_denied");
 
-    // 4. A 把 B 设为 admin → B 再生成邀请码 → 200
+    // 4. A 把 B 设为 admin → B 可读邀请码 + 再生成邀请码 → 200
     let (s, v) = call(
         &c,
         Method::PUT,
@@ -179,6 +201,29 @@ async fn org_members_invites_settings_and_roles() {
     )
     .await;
     assert_eq!(s, 200, "{v}");
+    // 审计：平台用户写操作记 app:<username>（admin_id=0），不被匿名采样丢弃
+    let (actor, admin_id, changes): (String, i64, String) = sqlx::query_as(
+        "SELECT username, admin_id, changes FROM audit_log \
+         WHERE method = 'PUT' AND path = ? ORDER BY id DESC LIMIT 1",
+    )
+    .bind(format!("/api/v1/app/orgs/{org_id}/members/{id_b}"))
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(actor, "app:alice", "审计操作者应可归因");
+    assert_eq!(admin_id, 0);
+    let change_v: Value = serde_json::from_str(&changes).unwrap();
+    assert_eq!(change_v["role"]["old"], "member");
+    assert_eq!(change_v["role"]["new"], "admin");
+    let (s, v) = call(
+        &c,
+        Method::GET,
+        &api(&format!("/orgs/{org_id}/invites")),
+        Some(&tok_b),
+        None,
+    )
+    .await;
+    assert_eq!(s, 200, "admin 应可读邀请码列表: {v}");
     let (s, v) = call(
         &c,
         Method::POST,
@@ -250,7 +295,6 @@ async fn org_members_invites_settings_and_roles() {
     .await;
     assert_eq!(s, 200, "{v}");
     let expired_code = v["data"]["code"].as_str().unwrap().to_string();
-    let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
     let past = chrono::Local::now().naive_local() - chrono::Duration::hours(1);
     sqlx::query("UPDATE org_invite SET expires_at = ? WHERE code = ?")
         .bind(past)
@@ -329,6 +373,18 @@ async fn org_members_invites_settings_and_roles() {
     assert_eq!(s, 200, "max_uses=0 第一次: {v}");
     let (s, v) = join(&c, &base, &tok_f, &multi_code).await;
     assert_eq!(s, 200, "max_uses=0 第二次: {v}");
+    // 审计：join 摘要带 joined_org/role，且此时同 IP 已超 20 次写操作仍未被匿名采样丢弃
+    let (actor, changes): (String, String) = sqlx::query_as(
+        "SELECT username, changes FROM audit_log \
+         WHERE path = '/api/v1/app/orgs/join' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(actor, "app:frank", "join 审计操作者应可归因");
+    let join_ch: Value = serde_json::from_str(&changes).unwrap();
+    assert_eq!(join_ch["joined_org"], org_id.as_str());
+    assert_eq!(join_ch["role"], "member");
     let (s, v) = call(
         &c,
         Method::GET,
@@ -504,6 +560,33 @@ async fn org_members_invites_settings_and_roles() {
     .await;
     assert_eq!(s, 400, "{v}");
     assert_eq!(v["err"], "org.role_denied");
+    // 非法角色值与非法邀请参数均返回稳定 err
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &api(&format!("/orgs/{org_id}/invites")),
+        Some(&tok_a),
+        Some(json!({ "role": "superadmin" })),
+    )
+    .await;
+    assert_eq!(s, 400, "{v}");
+    assert_eq!(v["err"], "org.role_denied");
+    for body in [
+        json!({ "role": "member", "expires_in_hours": 0 }),
+        json!({ "role": "member", "expires_in_hours": 9_000_000_000_000_000_000i64 }),
+        json!({ "role": "member", "max_uses": -1 }),
+    ] {
+        let (s, v) = call(
+            &c,
+            Method::POST,
+            &api(&format!("/orgs/{org_id}/invites")),
+            Some(&tok_a),
+            Some(body),
+        )
+        .await;
+        assert_eq!(s, 400, "{v}");
+        assert_eq!(v["err"], "org.invite_invalid", "{v}");
+    }
     // admin 不能创建 role=admin 的邀请码，owner 可以
     let (s, v) = call(
         &c,
@@ -532,6 +615,16 @@ async fn org_members_invites_settings_and_roles() {
         &api(&format!("/orgs/{org_id}/members/{id_b}")),
         Some(&tok_a),
         Some(json!({ "role": "owner" })),
+    )
+    .await;
+    assert_eq!(s, 400, "{v}");
+    assert_eq!(v["err"], "org.role_denied");
+    let (s, v) = call(
+        &c,
+        Method::PUT,
+        &api(&format!("/orgs/{org_id}/members/{id_b}")),
+        Some(&tok_a),
+        Some(json!({ "role": "superadmin" })),
     )
     .await;
     assert_eq!(s, 400, "{v}");
@@ -596,6 +689,19 @@ async fn org_members_invites_settings_and_roles() {
     )
     .await;
     assert_eq!(s, 200, "{v}");
+    // 审计：后续（晚于 20 次写入）的角色变更仍落库且带 old/new 摘要
+    let (actor, changes): (String, String) = sqlx::query_as(
+        "SELECT username, changes FROM audit_log \
+         WHERE method = 'PUT' AND path = ? AND status = 1 ORDER BY id DESC LIMIT 1",
+    )
+    .bind(format!("/api/v1/app/orgs/{org_id}/members/{_id_e}"))
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(actor, "app:alice");
+    let role_ch: Value = serde_json::from_str(&changes).unwrap();
+    assert_eq!(role_ch["role"]["old"], "admin");
+    assert_eq!(role_ch["role"]["new"], "member");
     let (s, v) = call(
         &c,
         Method::DELETE,

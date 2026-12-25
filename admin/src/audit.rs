@@ -2,10 +2,12 @@
 //! 操作日志中间件（B5）：写操作自动落一条审计记录。
 //! 审计失败绝不影响业务请求（只打错误日志）。
 use crate::api::auth::client_ip;
+use crate::app_auth::verify_app_token;
 use crate::auth::verify_token;
 use crate::log_gate;
 use crate::models::{Admin, AuditLog};
 use crate::state::AppState;
+use ai_store::models::UserAccount;
 use bee_orm::Model;
 use crate::util::now;
 use axum::body::Body;
@@ -84,8 +86,8 @@ pub async fn audit_mw(State(state): State<AppState>, req: Request, next: Next) -
     let (admin_id, username) = actor(&state, req.headers()).await;
 
     // 匿名写操作按 IP 采样：同一来源每个窗口只留有限条。未鉴权的写请求大多是探测 /
-    // 爆破，逐条落库就是写放大；已鉴权的业务写不受影响（那才是审计要保的东西）。
-    if admin_id == 0 && !log_gate::allow(format!("audit:{ip}")) {
+    // 爆破，逐条落库就是写放大；已鉴权的业务写（后台或平台用户）不受影响。
+    if admin_id == 0 && username.is_empty() && !log_gate::allow(format!("audit:{ip}")) {
         return next.run(req).await;
     }
 
@@ -149,6 +151,7 @@ pub async fn audit_mw(State(state): State<AppState>, req: Request, next: Next) -
 }
 
 /// 从 Authorization 头解出操作者：只解 token + 一次按 id 查用户名（只发生在写操作上）。
+/// 后台 JWT 验不过时再试平台 token（`user_account`），平台用户记为 `app:<username>`。
 /// 凭据无效不拦请求（各接口自己的 Auth 提取器会给 401），这里退化成匿名记录。
 pub(crate) async fn actor(state: &AppState, headers: &axum::http::HeaderMap) -> (i64, String) {
     let Some(token) = headers
@@ -158,26 +161,47 @@ pub(crate) async fn actor(state: &AppState, headers: &axum::http::HeaderMap) -> 
     else {
         return (0, String::new());
     };
-    let Ok(claims) = verify_token(&state.jwt, token) else {
+    if let Ok(claims) = verify_token(&state.jwt, token) {
+        let qs = match Admin::query().filter_eq("id", claims.sub) {
+            Ok(qs) => qs,
+            Err(e) => {
+                tracing::error!("审计构造操作者查询失败 (id={}): {e}", claims.sub);
+                return (claims.sub, String::new());
+            }
+        };
+        let name = match qs.one(&state.db).await {
+            Ok(Some(a)) => a.username,
+            // 管理员被删但 token 还没过期：留匿名记录即可，不是错误
+            Ok(None) => String::new(),
+            Err(e) => {
+                tracing::error!("审计查询操作者失败 (id={}): {e}", claims.sub);
+                String::new()
+            }
+        };
+        return (claims.sub, name);
+    }
+    let Ok(claims) = verify_app_token(&state.app_jwt, token) else {
         return (0, String::new());
     };
-    let qs = match Admin::query().filter_eq("id", claims.sub) {
+    let Ok(uid) = claims.sub.parse::<i64>() else {
+        return (0, String::new());
+    };
+    let qs = match UserAccount::query().filter_eq("id", uid) {
         Ok(qs) => qs,
         Err(e) => {
-            tracing::error!("审计构造操作者查询失败 (id={}): {e}", claims.sub);
-            return (claims.sub, String::new());
+            tracing::error!("审计构造平台操作者查询失败 (id={uid}): {e}");
+            return (0, format!("app_user:{uid}"));
         }
     };
     let name = match qs.one(&state.db).await {
-        Ok(Some(a)) => a.username,
-        // 管理员被删但 token 还没过期：留匿名记录即可，不是错误
-        Ok(None) => String::new(),
+        Ok(Some(u)) => format!("app:{}", u.username),
+        Ok(None) => format!("app_user:{uid}"),
         Err(e) => {
-            tracing::error!("审计查询操作者失败 (id={}): {e}", claims.sub);
-            String::new()
+            tracing::error!("审计查询平台操作者失败 (id={uid}): {e}");
+            format!("app_user:{uid}")
         }
     };
-    (claims.sub, name)
+    (0, name)
 }
 
 /// path + method →（模块, 动作）。只列会改数据的接口（中间件也只记 POST/PUT/DELETE）；
