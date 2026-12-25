@@ -13,6 +13,13 @@ pub mod auth;
 pub use self::auth::*;
 pub mod orgs;
 pub use self::orgs::*;
+pub mod models;
+pub use self::models::*;
+mod kb_shared;
+pub mod kbs;
+pub use self::kbs::*;
+pub mod documents;
+pub use self::documents::*;
 
 /// 组织成员校验（后续组织/知识库接口共用）：必须是组织成员，返回其角色。
 pub async fn require_member(

@@ -67,6 +67,10 @@ pub struct AppState {
     /// Redis 懒连接：首次调用 [`AppState::redis`] 时按 `[redis] url` 建立并缓存在
     /// cell 里；连接失败不缓存（下次请求重试）。服务启动不因 Redis 不可达而失败。
     pub redis_cell: Arc<tokio::sync::OnceCell<redis::aio::ConnectionManager>>,
+    /// 对象存储（raw / parsed 文档对象），按 `[storage]` 构造，失败拒绝启动。
+    pub storage: Arc<dyn ai_index::storage::ObjectStore>,
+    /// Qdrant 索引适配器，按 `[qdrant] url` 构造（启动不探测连通性）。
+    pub qdrant: ai_index::qdrant::QdrantIndex,
 }
 
 impl AppState {

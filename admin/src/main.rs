@@ -203,7 +203,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         api::v1::app::captcha_throttles(&cfg)
             .map_err(|e| format!("初始化平台验证码限流失败: {e}"))?;
 
-    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, redis_cell };
+    // 对象存储与 Qdrant（M2-10）：存储初始化失败拒绝启动；Qdrant 只构造客户端不探测。
+    let storage: std::sync::Arc<dyn ai_index::storage::ObjectStore> = std::sync::Arc::new(
+        ai_index::storage::LocalStore::new(cfg.storage_dir())
+            .map_err(|e| format!("初始化对象存储失败: {e}"))?,
+    );
+    let qdrant = ai_index::qdrant::QdrantIndex::new(cfg.qdrant_url());
+
+    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, redis_cell, storage, qdrant };
     let addr = state.cfg.http_addr.clone();
 
     // 内存限流的条目只在写路径顺手清窗口内的失败，桶本身（每个用户名/IP 一个）不会
@@ -465,6 +472,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .delete("/orgs/{org_id}/members/{user_id}", api::v1::app::remove_member)
                 .get("/orgs/{org_id}/settings", api::v1::app::get_settings)
                 .put("/orgs/{org_id}/settings", api::v1::app::update_settings)
+                // 模型列表 / 知识库 / 文档（M2-10）
+                .get("/models", api::v1::app::list_models)
+                .get("/kbs", api::v1::app::list_kbs)
+                .post("/kbs", api::v1::app::create_kb)
+                .get("/kbs/{kb_id}", api::v1::app::get_kb)
+                .put("/kbs/{kb_id}", api::v1::app::update_kb)
+                .delete("/kbs/{kb_id}", api::v1::app::delete_kb)
+                .put("/kbs/{kb_id}/config", api::v1::app::update_kb_config)
+                .post("/kbs/{kb_id}/reindex", api::v1::app::reindex_kb)
+                .get("/kbs/{kb_id}/documents", api::v1::app::list_documents)
+                .post("/kbs/{kb_id}/documents", api::v1::app::submit_document)
+                .get("/documents/{doc_id}", api::v1::app::get_document)
+                .delete("/documents/{doc_id}", api::v1::app::delete_document)
+                .post("/documents/{doc_id}/retry", api::v1::app::retry_document)
+                .post("/documents/{doc_id}/reindex", api::v1::app::reindex_document)
         })
         // 租户 / 平台用户管理（M1-6）：后台 Auth + 权限码
         .ns("/api/v1/tenants", |ns| {

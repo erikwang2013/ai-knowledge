@@ -36,6 +36,7 @@ pub struct QdrantHit {
     pub score: f32,
 }
 
+#[derive(Clone)]
 pub struct QdrantIndex {
     base_url: String,
     client: reqwest::Client,
