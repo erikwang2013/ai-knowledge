@@ -3,6 +3,7 @@
 pub mod html;
 pub mod office;
 mod ooxml;
+pub mod pdf;
 pub mod text;
 
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,8 @@ pub enum ParseError {
     Unsupported(String),
     #[error("文件损坏: {0}")]
     Corrupt(String),
+    #[error("文档过大: {0}")]
+    TooLarge(String),
 }
 
 /// 按扩展名优先、MIME 其次推断来源类型；未知返回 `None`。
@@ -88,6 +91,6 @@ pub fn parse_bytes(kind: SourceKind, bytes: &[u8]) -> Result<ParsedDoc, ParseErr
         SourceKind::Docx => office::parse_docx(bytes),
         SourceKind::Pptx => office::parse_pptx(bytes),
         SourceKind::Xlsx => office::parse_xlsx(bytes),
-        SourceKind::Pdf => Err(ParseError::Unsupported("尚未支持".to_string())),
+        SourceKind::Pdf => pdf::parse_pdf(bytes),
     }
 }
