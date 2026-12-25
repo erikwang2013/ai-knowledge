@@ -8,6 +8,7 @@ app/
 .superpowers/
 deploy/.env
 deploy/.env.bak.*
+deploy/.env.tmp.*
 deploy/conf/
 site/
 docs/

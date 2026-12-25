@@ -75,9 +75,10 @@ gen_admin_password() {
 }
 
 write_env() {
-  local admin_pw tmp
+  local admin_pw tmp old_umask
   admin_pw=$(gen_admin_password)
   tmp="${ENV_FILE}.tmp.$$"
+  old_umask=$(umask)
   umask 077
   cat > "$tmp" <<EOF
 # ai-knowledge 单机部署环境变量（由 compose-up.sh 生成，含密钥，请勿提交）
@@ -102,6 +103,7 @@ QDRANT_GRPC_PORT=${PRESERVE_QDRANT_GRPC_PORT:-6334}
 EOF
   chmod 600 "$tmp"
   mv "$tmp" "$ENV_FILE"
+  umask "$old_umask"
 }
 
 FIRST_INIT=0
@@ -201,7 +203,8 @@ case "${ENCRYPT_KEY:-}" in
     ;;
 esac
 
-case "${CAPTCHA,,}" in
+captcha_lc=$(printf '%s' "${CAPTCHA:-}" | tr '[:upper:]' '[:lower:]')
+case "$captcha_lc" in
   true|false|1|0) ;;
   *) die "CAPTCHA 必须是 true / false" ;;
 esac
