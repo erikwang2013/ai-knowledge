@@ -1,7 +1,7 @@
 # ai-knowledge 功能说明
 
 > 日期：2026-12-21 · 状态：设计与规划阶段（本文档描述 v1 功能范围与后续规划）
-> 配套：[项目规划](planning.md) · [项目架构](architecture.md) · [市场功能盘点](../plan/feature-inventory.md)
+> 配套：[项目规划](planning.md) · [项目架构](architecture.md)
 
 ![功能地图](diagrams/features.svg)
 

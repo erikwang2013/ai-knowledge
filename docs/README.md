@@ -15,19 +15,10 @@
 | [使用的技术](technology.md) | 选型原则、后端框架、数据与检索、AI 网关、复用的 erikwang2013 crates、客户端、部署工程、不选清单 | [diagrams/technology.svg](diagrams/technology.svg) |
 | [项目宠物 · 明眸](pet.md) | 项目宠物明眸的形象设定、五种状态、十二种表情、中英文图集资产与替换约定 | [pet/mingmou-onduty.svg](../assets/pet/zh/mingmou-onduty.svg) |
 
-## 规划与设计输入
+## 设计输入
 
-- 开发规划与开发任务（`plan/` 目录）：
-  - [开发规划总纲](../plan/development-plan.md)
-  - [开发任务总清单](../plan/tasks.md)
-  - 里程碑详细计划：[M1 骨架与账号](../plan/tasks-m1-foundation.md) · [M2 知识提交与入库](../plan/tasks-m2-ingest.md) · [M3 问答与总结](../plan/tasks-m3-qa-summary.md) · [M4 上线打磨](../plan/tasks-m4-release.md)
-  - [模块功能深拆与开发任务（v1 映射 · v1.1 130 项 · v2 67 项）](../plan/modules.md)
-  - [可选规模组件评估（Elasticsearch/OpenSearch · ClickHouse · NATS JetStream）](../plan/scale-infrastructure.md)
-  - [复核建议 → 具体功能任务对照总表（Traceability）](../plan/traceability.md)
-  - [三家最优功能与实现方式聚合](../plan/feature-aggregation.md)（Dify / FastGPT / RAGFlow）
-  - [市场功能盘点与取舍](../plan/feature-inventory.md)
-  - [缺口复核：功能 / 技术 / 安全](../plan/gap-review.md)
 - [平台设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
+- 开发规划、开发任务与市场功能盘点等内部规划资料保存在开发分支 `dev` 的 `plan/` 目录。
 
 ## 图目录（`docs/diagrams/`）
 

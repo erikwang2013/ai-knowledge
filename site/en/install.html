@@ -66,7 +66,7 @@
     <p class="lead">One docker compose command starts the single-host stack (MySQL / Redis / Qdrant / server / worker / nginx); the same images scale out to distributed replicas. Commands below refer to the <code>deploy/</code> directory in the repository.</p>
     <div class="doc-actions">
       <a class="btn" href="index.html#quickstart">Back to quick start</a>
-      <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks-m4-release.md" target="_blank" rel="noopener">Deployment task details ↗</a>
+      <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks-m4-release.md" target="_blank" rel="noopener">Deployment task details ↗</a>
     </div>
   </div>
 </section>
@@ -200,7 +200,7 @@ curl -fsS http://127.0.0.1/api/v1/ready
 <table>
 <thead><tr><th>Component</th><th>Purpose</th><th>How to enable</th></tr></thead>
 <tbody>
-<tr><td>Elasticsearch / OpenSearch</td><td>Full-text retrieval (BM25) and highlighting, complementing / replacing the Qdrant sparse path</td><td>Switch the full-text driver to ES / OpenSearch; see <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a></td></tr>
+<tr><td>Elasticsearch / OpenSearch</td><td>Full-text retrieval (BM25) and highlighting, complementing / replacing the Qdrant sparse path</td><td>Switch the full-text driver to ES / OpenSearch; see <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a></td></tr>
 <tr><td>ClickHouse</td><td>Usage detail and multi-dimensional aggregation (dashboards / billing / cost centers)</td><td>Enable <code>[analytics]</code>, compose profile <code>analytics</code>; quota checks still read MySQL <code>usage_daily</code></td></tr>
 <tr><td>NATS JetStream</td><td>Event bus (domain events, async decoupling, cross-module notifications)</td><td>Replace the Redis Streams default in <code>ai_bus</code> with the NATS adapter</td></tr>
 </tbody>
@@ -292,7 +292,7 @@ curl -fsS http://127.0.0.1/api/v1/ready
           <li><a href="../install.html">Installation</a></li>
           <li><a href="../usage.html">User guide</a></li>
           <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
-          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">Dev plan ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/development-plan.md" target="_blank" rel="noopener">Dev plan ↗</a></li>
         </ul>
       </div>
       <div>

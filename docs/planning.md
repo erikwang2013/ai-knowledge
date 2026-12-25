@@ -1,8 +1,8 @@
 # ai-knowledge 项目规划
 
-> 日期：2026-12-21 · 状态：设计与规划阶段
+> 日期：2026-12-21 · 状态：M1（骨架与账号）已完成
 > 设计文档：[superpowers/specs/2026-12-21-ai-knowledge-platform-design.md](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
-> 市场功能盘点：[../plan/feature-inventory.md](../plan/feature-inventory.md)
+> 市场功能盘点等内部规划资料保存在开发分支 `dev` 的 `plan/` 目录
 
 ![项目规划路线图](diagrams/planning.svg)
 
@@ -72,6 +72,5 @@ ai-knowledge 是一个开源的 AI 知识库平台：**企业和个人**都可�
 ## 7. 文档与任务位置
 
 - 设计文档：`docs/superpowers/specs/2026-12-21-ai-knowledge-platform-design.md`
-- 市场功能盘点：`plan/feature-inventory.md`
-- 开发规划与开发任务：统一放在 `plan/` 目录（`plan/development-plan.md`、`plan/tasks.md` 在实施计划阶段产出）
+- 市场功能盘点、开发规划与开发任务：保存在开发分支 `dev` 的 `plan/` 目录（主分支不包含开发任务与开发规划）
 - 项目文档：`docs/README.md` 为索引

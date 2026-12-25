@@ -157,4 +157,4 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 
 ## 11. 执行顺序与依赖
 
-M1 先搭 workspace、compose 与账号组织；M2 实现 `ai_core` 解析分块 + `ai_index` + `ai_worker` 入库流水线；M3 实现 `ai_llm` 网关与检索问答、总结；M4 补齐安全、文档与分布式部署验证。详细任务拆分见 `plan/`。
+M1 先搭 workspace、compose 与账号组织；M2 实现 `ai_core` 解析分块 + `ai_index` + `ai_worker` 入库流水线；M3 实现 `ai_llm` 网关与检索问答、总结；M4 补齐安全、文档与分布式部署验证。详细任务拆分保存在开发分支 `dev` 的 `plan/`。

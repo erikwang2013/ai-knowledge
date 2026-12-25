@@ -110,7 +110,7 @@
 | 未选 | 原因 |
 |---|---|
 | Python / FastAPI / LangChain 主链路 | 保持单栈 Rust、单镜像部署；OCR / 版面解析留作 v2 可选外部服务 |
-| Elasticsearch / OpenSearch（v1 默认不选） | v1 用 Qdrant sparse + MySQL 关键词即可，部署更轻；v1.1 作为**可选**全文检索后端（`keyword_backend=es`）引入，不默认启用（见 `plan/scale-infrastructure.md`） |
+| Elasticsearch / OpenSearch（v1 默认不选） | v1 用 Qdrant sparse + MySQL 关键词即可，部署更轻；v1.1 作为**可选**全文检索后端（`keyword_backend=es`）引入，不默认启用（见开发分支 `dev` 的 `plan/scale-infrastructure.md`） |
 | ClickHouse（v1 默认不选） | v1 用量走 MySQL `usage_daily` / `usage_log`；v1.1 作为**可选**分析存储 profile 引入（看板 / 计费 / 成本中心） |
 | Kafka / RabbitMQ | 事件总线选 NATS JetStream（纯 Rust 客户端、单二进制轻量）；Kafka 仅作文档替代选项，不自研适配 |
 | Milvus / Weaviate | 向量检索继续只用 Qdrant，不做多向量库适配 |
