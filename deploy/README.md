@@ -46,7 +46,7 @@ cd deploy
 
 ```bash
 ./compose-up.sh --help          # 查看用法
-./compose-up.sh --force-reinit  # 备份现有 .env 与 conf/app.conf（.bak.<时间戳>）后重新生成
+./compose-up.sh --force-reinit  # 备份现有 .env 与 conf/app.conf（.bak.<时间戳>）后重新生成（保留 MySQL 密码/库名与端口映射，轮换其它密钥并重建 server）
 ./compose-up.sh --reset         # 删除容器与全部数据卷（需输入 RESET 确认；保留 .env 与 conf）
 ./compose-up.sh --reset --yes   # 跳过确认
 ```
@@ -111,8 +111,9 @@ docker compose logs -f --tail=100 web
 
 ### 修改配置
 
-- 修改服务端配置：编辑 `deploy/conf/app.conf` 后执行 `docker compose restart server`。可配置项与说明见 `admin/conf/app.conf.example`。
-- 修改 `.env` 中的端口 / `CAPTCHA` / `HTTP_HOST` 等：直接编辑 `deploy/.env` 后执行 `docker compose up -d`（注意 `.env` 中的密钥不会自动重新渲染进 `conf/app.conf`；需要同步重渲染时用 `./compose-up.sh --force-reinit`，会同时轮换全部密钥）。
+- 修改服务端配置（如 `[auth] captcha`、`[app_auth] captcha`、`[rag]` 等）：编辑 `deploy/conf/app.conf` 后执行 `docker compose restart server`。`.env` 里的 `CAPTCHA` / `MYSQL_DATABASE` 仅在首次渲染 `conf/app.conf` 时写入，之后改 `.env` 不会自动重渲染配置。可配置项与说明见 `admin/conf/app.conf.example`。
+- 修改 `.env` 中的端口 / `HTTP_HOST` / `HTTP_PORT` / `APP_VERSION`：直接编辑 `deploy/.env` 后执行 `docker compose up -d`（compose 会按新变量重建受影响的容器）。
+- 需要整组轮换服务端密钥（`JWT_SECRET`、`APP_JWT_SECRET`、`HASHIDS_SALT`、`ENCRYPT_KEY`、`REDIS_PASSWORD` 等）并重渲染 `conf/app.conf`：用 `./compose-up.sh --force-reinit`。它会备份旧文件为 `.bak.<时间戳>`（`.env.bak.*` 已忽略不入库），保留 `MYSQL_ROOT_PASSWORD` / `MYSQL_DATABASE` 与端口映射以兼容已有数据卷（MySQL 只在空数据目录初始化时应用 root 密码），并重建 `server` 容器读取新配置。同时注意：换 `ENCRYPT_KEY` 会使库中已加密的 email / phone 无法解密；换 `JWT_SECRET` / `APP_JWT_SECRET` 会使已签发 token 失效；换 `HASHIDS_SALT` 会使已发出的对外短 id 全部变化。
 - 单机部署里 `app.conf` 的 `[app] http_addr` 固定 `0.0.0.0:8080`（compose 还会用 `BEE_ADMIN_HTTP_ADDR` 覆盖），不要改成 `127.0.0.1`，否则 web 容器连不上。
 
 ### 升级

@@ -1,10 +1,8 @@
 # ai-knowledge 服务端镜像（bee_admin + ai_worker 两个二进制）
 #
-# 构建（在仓库根目录执行）：
-#   docker build --build-arg APP_VERSION=v0.1.0 -t ai-knowledge-server:v0.1.0 .
-# 运行（配置通过 BEE_ADMIN_CONF 挂载，默认见 deploy/app.conf.template）：
-#   docker run -d -p 127.0.0.1:8080:8080 \
-#     -v ./conf/app.conf:/app/conf/app.conf:ro ai-knowledge-server:dev
+# 一般通过 deploy/compose-up.sh 构建并启动（容器内 mysql/redis/qdrant 主机名由 compose 网络解析）。
+# 单独构建镜像：
+#   docker build --build-arg APP_VERSION=v1.1.0 -t ai-knowledge-server:v1.1.0 .
 
 # 基础镜像可用 --build-arg 覆盖（如慢网络下改用镜像站）
 ARG RUST_IMAGE=rust:1-bookworm
@@ -26,7 +24,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY admin/Cargo.toml admin/build.rs ./admin/
 COPY admin/src ./admin/src
-RUN cargo build --release -p bee_admin -p ai_worker
+RUN cargo build --locked --release -p bee_admin -p ai_worker
 
 # ── 运行阶段 ───────────────────────────────────────────────
 FROM ${RUNTIME_IMAGE}

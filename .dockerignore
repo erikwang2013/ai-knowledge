@@ -7,5 +7,9 @@ app/
 .git/
 .superpowers/
 deploy/.env
+deploy/.env.bak.*
 deploy/conf/
+site/
+docs/
+plan/
 admin/conf/app.conf

@@ -14,7 +14,7 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 
 - **个人**：注册即拥有个人组织与知识库，在 Flutter 客户端随手传、随手问。
 - **企业**：创建企业组织，用邀请码把成员拉进来，按角色管理；平台运营方通过管理后台管理租户、模型、配额与用量。
-- **开源自部署**：一条 `docker compose up -d` 起单机全套；同一套镜像可拆成分布式多副本。
+- **开源自部署**：进入 `deploy/` 执行 `./compose-up.sh` 一条命令起单机全套（含自动生成密钥与配置）；同一套镜像可拆成分布式多副本。
 
 ## 核心能力（v1）
 
@@ -134,6 +134,6 @@ ai-knowledge/
 
 - 项目代码以 [Apache-2.0](LICENSE) 许可开源，版权声明与第三方组件许可见 [NOTICE](NOTICE)。
 - 管理后台（`admin/`）基于 [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)（Apache-2.0）扩展。
-- 项目原创宠物「明眸（Mingmou）」及其图集（`assets/pet/`、`site/assets/img/{zh,en}/pet/`、`assets/favicon.svg`）为原创作品，随项目以 Apache-2.0 许可分发（见 [docs/pet.md](docs/pet.md) §5）。
+- 项目原创宠物「明眸（Mingmou）」及其图集（`assets/pet/`、`site/assets/img/{zh,en}/pet/`、`site/assets/img/{zh,en}/og.*`、`assets/favicon.svg`）为原创作品，随项目以 Apache-2.0 许可分发（见 [docs/pet.md](docs/pet.md) §5）。
 - 从 bee-rust-admin 沿用的视觉资产（如 `admin/web/public/keeper*.svg` 等）**不在开源许可范围内**，商业使用需取得授权，详见 [ASSETS-LICENSE.md](ASSETS-LICENSE.md)。
 - Flutter 客户端（`app/`）内附有同一份许可证副本 `app/LICENSE`。
