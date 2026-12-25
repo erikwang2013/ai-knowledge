@@ -4,7 +4,7 @@
 use super::*;
 
 /// 内置菜单定义：(名称, 路径, 组件, 图标, 权限码前缀, 按钮后缀列表)。
-const BUILTIN_MENUS: [(&str, &str, &str, &str, &str, &[&str]); 13] = [
+const BUILTIN_MENUS: [(&str, &str, &str, &str, &str, &[&str]); 15] = [
     (
         "管理员管理",
         "/system/admin",
@@ -116,6 +116,24 @@ const BUILTIN_MENUS: [(&str, &str, &str, &str, &str, &[&str]); 13] = [
         "FolderOpenOutlined",
         "system:attach",
         &["list", "add", "edit", "remove"],
+    ),
+    // 租户管理（M1-6）：列表 + 启停 / 配额
+    (
+        "租户管理",
+        "/kb/tenant",
+        "kb/tenant/index",
+        "ShopOutlined",
+        "kb:tenant",
+        &["list", "edit"],
+    ),
+    // 平台用户（M1-6）：列表 + 启停 / 重置密码
+    (
+        "平台用户",
+        "/kb/user",
+        "kb/user/index",
+        "UserSwitchOutlined",
+        "kb:user",
+        &["list", "edit"],
     ),
 ];
 

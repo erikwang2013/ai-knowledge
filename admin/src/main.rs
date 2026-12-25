@@ -452,6 +452,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .get("/orgs/{org_id}/settings", api::app::get_settings)
                 .put("/orgs/{org_id}/settings", api::app::update_settings)
         })
+        // 租户 / 平台用户管理（M1-6）：后台 Auth + 权限码
+        .ns("/api/v1/tenants", |ns| {
+            ns.get("", api::v1::tenant::list)
+                .get("/{id}", api::v1::tenant::detail)
+                .put("/{id}/status", api::v1::tenant::set_status)
+                .put("/{id}/quota", api::v1::tenant::set_quota)
+        })
+        .ns("/api/v1/app-users", |ns| {
+            ns.get("", api::v1::app_user::list)
+                .put("/{id}/status", api::v1::app_user::set_status)
+                .put("/{id}/password", api::v1::app_user::reset_password)
+        })
         .with_state(state.clone())
         // 路由级兜底（A1）挂在 layer 之前：未匹配路径上的写操作照旧被审计留痕
         .fallback(api_not_found)

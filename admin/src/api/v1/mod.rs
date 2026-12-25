@@ -14,6 +14,7 @@
 //! 本目录不含路由注册：URL 仍在 `main.rs` 里声明，模块搬家不改 URL / 契约 / 行为。
 
 pub mod admin;
+pub mod app_user;
 pub mod attach;
 pub mod audit_log;
 pub mod auth;
@@ -30,4 +31,5 @@ pub mod menu;
 pub mod notice;
 pub mod notify;
 pub mod role;
+pub mod tenant;
 pub mod totp;
