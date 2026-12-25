@@ -20,11 +20,11 @@ ENV BRA_VERSION=${APP_VERSION}
 ENV CARGO_HTTP_MULTIPLEXING=false
 
 # 先拷贝清单/源码，再构建两个二进制（ai_worker 目前是占位入口，随镜像一起交付）
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml ./
 COPY crates ./crates
 COPY admin/Cargo.toml admin/build.rs ./admin/
 COPY admin/src ./admin/src
-RUN cargo build --locked --release -p bee_admin -p ai_worker
+RUN cargo build --release -p bee_admin -p ai_worker
 
 # ── 运行阶段 ───────────────────────────────────────────────
 FROM ${RUNTIME_IMAGE}
