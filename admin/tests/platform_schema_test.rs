@@ -8,7 +8,21 @@ async fn platform_tables_and_unique_keys_exist() {
     let _ = start_server().await;
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
 
-    for t in ["user_account", "org", "org_member", "org_invite", "app_login_log"] {
+    for t in [
+        "user_account",
+        "org",
+        "org_member",
+        "org_invite",
+        "app_login_log",
+        "knowledge_base",
+        "kb_document",
+        "kb_chunk",
+        "parse_cache",
+        "llm_provider",
+        "llm_model",
+        "usage_daily",
+        "usage_log",
+    ] {
         let n: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?",
         ).bind(t).fetch_one(&pool).await.unwrap();
@@ -27,4 +41,74 @@ async fn platform_tables_and_unique_keys_exist() {
         let e = r.unwrap_err();
         assert!(e.to_string().contains("Duplicate") || e.to_string().contains("1062"), "重复成员应被唯一键拒绝: {e}");
     }
+
+    // 唯一键：parse_cache (org_id, content_md5)
+    let pc_org = common::new_row_id();
+    sqlx::query("INSERT INTO parse_cache (id, org_id, content_md5, parsed_object_key, status, parser_version, error, created_at, updated_at) VALUES (?, ?, 'md5-a', 'k', 1, 1, '', NOW(), NOW())")
+        .bind(common::new_row_id()).bind(pc_org).execute(&pool).await.unwrap();
+    let dup = sqlx::query("INSERT INTO parse_cache (id, org_id, content_md5, parsed_object_key, status, parser_version, error, created_at, updated_at) VALUES (?, ?, 'md5-a', 'k2', 1, 1, '', NOW(), NOW())")
+        .bind(common::new_row_id()).bind(pc_org).execute(&pool).await;
+    let e = dup.expect_err("重复 parse_cache 应被唯一键拒绝");
+    assert!(e.to_string().contains("Duplicate") || e.to_string().contains("1062"), "parse_cache 唯一键应报 1062: {e}");
+
+    // 唯一键：usage_daily (org_id, stat_date, model_id, kind)
+    let ud_org = common::new_row_id();
+    let ud_model = common::new_row_id();
+    sqlx::query("INSERT INTO usage_daily (id, org_id, stat_date, model_id, kind, requests, prompt_tokens, completion_tokens) VALUES (?, ?, '2026-01-01', ?, 'chat', 1, 2, 3)")
+        .bind(common::new_row_id()).bind(ud_org).bind(ud_model).execute(&pool).await.unwrap();
+    let dup = sqlx::query("INSERT INTO usage_daily (id, org_id, stat_date, model_id, kind, requests, prompt_tokens, completion_tokens) VALUES (?, ?, '2026-01-01', ?, 'chat', 1, 2, 3)")
+        .bind(common::new_row_id()).bind(ud_org).bind(ud_model).execute(&pool).await;
+    let e = dup.expect_err("重复 usage_daily 应被唯一键拒绝");
+    assert!(e.to_string().contains("Duplicate") || e.to_string().contains("1062"), "usage_daily 唯一键应报 1062: {e}");
+
+    // 索引：指定名字全部存在于 information_schema.statistics
+    for (t, idx) in [
+        ("knowledge_base", "idx_kb_org"),
+        ("kb_document", "idx_kb_doc_kb"),
+        ("kb_document", "idx_kb_doc_hash"),
+        ("kb_chunk", "idx_chunk_doc"),
+        ("kb_chunk", "idx_chunk_org_kb"),
+        ("llm_model", "idx_llm_model_provider"),
+        ("llm_model", "idx_llm_model_kind"),
+        ("usage_log", "idx_usage_log_org"),
+    ] {
+        let n: i64 = sqlx::query_scalar(
+            "SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?",
+        ).bind(t).bind(idx).fetch_one(&pool).await.unwrap();
+        assert_eq!(n, 1, "表 {t} 应有索引 {idx}");
+    }
+
+    // record_usage：同事务写 usage_log + upsert usage_daily；usage_daily 写失败时 usage_log 不残留
+    let _ = ai_store::snowflake::init(1, 1);
+    let orm_pool = bee_orm::pool::mysql::Pool::connect(&dsn, 4).unwrap();
+    let ru_org = common::new_row_id();
+    let ru_model = common::new_row_id();
+    let ref1 = common::new_row_id();
+    let ref2 = common::new_row_id();
+
+    ai_store::usage::record_usage(&orm_pool, ru_org, 1, ru_model, "chat", 10, 5, ref1).await.unwrap();
+    ai_store::usage::record_usage(&orm_pool, ru_org, 1, ru_model, "chat", 20, 7, ref2).await.unwrap();
+
+    let log_n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM usage_log WHERE ref_id IN (?, ?)")
+        .bind(ref1).bind(ref2).fetch_one(&pool).await.unwrap();
+    assert_eq!(log_n, 2, "两次记账应各写一条 usage_log");
+
+    let (requests, prompt, completion): (i64, i64, i64) = sqlx::query_as(
+        "SELECT requests, prompt_tokens, completion_tokens FROM usage_daily WHERE org_id = ? AND model_id = ? AND kind = 'chat'",
+    ).bind(ru_org).bind(ru_model).fetch_one(&pool).await.unwrap();
+    assert_eq!((requests, prompt, completion), (2, 30, 12), "同日同模型应累加到一行");
+
+    // 事务性：制造 usage_daily 写入失败
+    sqlx::query("DROP TABLE usage_daily").execute(&pool).await.unwrap();
+    let ref3 = common::new_row_id();
+    let failed = ai_store::usage::record_usage(&orm_pool, ru_org, 1, ru_model, "chat", 1, 1, ref3).await;
+    let leftover: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM usage_log WHERE ref_id = ?")
+        .bind(ref3).fetch_one(&pool).await.unwrap();
+    let ddl = ai_store::schema::statements()
+        .into_iter()
+        .find(|s| s.contains("CREATE TABLE IF NOT EXISTS usage_daily"))
+        .expect("schema 应包含 usage_daily DDL");
+    sqlx::query(ddl).execute(&pool).await.unwrap();
+    assert!(failed.is_err(), "usage_daily 缺失时 record_usage 应报错: {failed:?}");
+    assert_eq!(leftover, 0, "usage_daily 写失败时 usage_log 不得残留");
 }
