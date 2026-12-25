@@ -66,7 +66,7 @@
     <p class="lead">单机 docker compose 一条命令起全套（MySQL / Redis / Qdrant / server / worker / nginx）；同一套镜像可拆成分布式多副本。本文命令对应仓库 <code>deploy/</code> 目录。</p>
     <div class="doc-actions">
       <a class="btn" href="index.html#quickstart">回到快速开始</a>
-      <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/tasks-m4-release.md" target="_blank" rel="noopener">部署任务细节 ↗</a>
+      <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks-m4-release.md" target="_blank" rel="noopener">部署任务细节 ↗</a>
     </div>
   </div>
 </section>
@@ -200,7 +200,7 @@ curl -fsS http://127.0.0.1/api/v1/ready
 <table>
 <thead><tr><th>组件</th><th>用途</th><th>启用方式</th></tr></thead>
 <tbody>
-<tr><td>Elasticsearch / OpenSearch</td><td>全文检索（BM25）与高亮，补充 / 替代 Qdrant sparse 路径</td><td>全文检索驱动切换为 ES / OpenSearch，详见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a></td></tr>
+<tr><td>Elasticsearch / OpenSearch</td><td>全文检索（BM25）与高亮，补充 / 替代 Qdrant sparse 路径</td><td>全文检索驱动切换为 ES / OpenSearch，详见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a></td></tr>
 <tr><td>ClickHouse</td><td>用量明细与多维聚合（看板 / 计费 / 成本中心）</td><td><code>[analytics]</code> 启用，compose profile <code>analytics</code>；配额检查仍读 MySQL <code>usage_daily</code></td></tr>
 <tr><td>NATS JetStream</td><td>事件总线（领域事件、异步解耦、跨模块通知）</td><td>切换 <code>ai_bus</code> 的 Redis Streams 默认实现为 NATS 适配</td></tr>
 </tbody>
@@ -292,7 +292,7 @@ curl -fsS http://127.0.0.1/api/v1/ready
           <li><a href="install.html">安装文档</a></li>
           <li><a href="usage.html">使用说明</a></li>
           <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">项目文档 ↗</a></li>
-          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/plan/development-plan.md" target="_blank" rel="noopener">开发规划 ↗</a></li>
+          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/development-plan.md" target="_blank" rel="noopener">开发规划 ↗</a></li>
         </ul>
       </div>
       <div>

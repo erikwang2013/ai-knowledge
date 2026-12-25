@@ -1,3 +1,5 @@
+**简体中文** | [English](README.en.md)
+
 # ai-knowledge
 
 **开源 AI 知识库平台** —— 企业和个人都能用的知识库：上传 / 提交知识，用 AI 查询与总结。
@@ -97,13 +99,6 @@ cd deploy
 | [docs/technology.md](docs/technology.md) | 使用的技术说明：每项技术用在哪、为什么选它、复用了哪些 crate |
 | [docs/README.md](docs/README.md) | 文档索引与 SVG 图目录 |
 | [docs/pet.md](docs/pet.md) | 项目宠物明眸：形象设定、五种状态、十二种表情、资产清单与替换约定 |
-| [plan/development-plan.md](plan/development-plan.md) | 开发规划总纲：里程碑、任务契约（API / SSE / 错误码 / 表结构）、Review Focus |
-| [plan/tasks.md](plan/tasks.md) | 开发任务总清单（M1–M4 v1 + v1.1 130 项 + v2 67 项，依赖与验收） |
-| [plan/modules.md](plan/modules.md) | 功能按模块深拆的开发任务（A–N 模块：v1 映射、v1.1 实现要点与验收、v2 交付与前置） |
-| [plan/scale-infrastructure.md](plan/scale-infrastructure.md) | 可选规模组件评估：Elasticsearch/OpenSearch（全文检索）、ClickHouse（用量分析）、NATS JetStream（事件总线）的业务需求、选型与启用条件 |
-| [plan/traceability.md](plan/traceability.md) | 复核建议 → 具体功能任务对照总表（十五轮复核 + 能力需求核对、邮件、规模组件 → 任务 ID；242 个任务全量索引） |
-| [plan/feature-aggregation.md](plan/feature-aggregation.md) | Dify / FastGPT / RAGFlow 最优功能与实现方式聚合 |
-| [plan/feature-inventory.md](plan/feature-inventory.md) | 市场功能盘点（Dify / FastGPT / RAGFlow / MaxKB / AnythingLLM / Onyx / WeKnora / NotebookLM）与取舍 |
 | [设计文档](docs/superpowers/specs/2026-12-21-ai-knowledge-platform-design.md) | 平台完整设计（数据模型、接口边界、既定决定） |
 
 ## 项目结构
@@ -119,9 +114,8 @@ ai-knowledge/
 ├── app/                   # Flutter 客户端（Android / iOS）
 ├── deploy/                # 单机 compose、配置模板与一键启动脚本（服务端 Dockerfile 位于根目录）
 ├── docs/                  # 项目文档与 docs/diagrams/*.svg
-├── plan/                  # 开发规划、开发任务、市场功能盘点
 ├── site/                  # 项目静态站点（中英双语，可直接用 nginx 托管）
-└── README.md
+└── README.md              # 中文说明（英文版：README.en.md）
 ```
 
 ## 路线图

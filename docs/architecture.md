@@ -58,7 +58,6 @@ ai-knowledge/
 ├── app/                   # Flutter 客户端（Android / iOS）
 ├── deploy/                # Dockerfile、docker-compose.yml（单机）、docker-compose.distributed.yml
 ├── docs/                  # 项目文档与 SVG 图
-├── plan/                  # 开发规划与开发任务、市场功能盘点
 └── Cargo.toml             # workspace
 ```
 
@@ -94,7 +93,7 @@ React Admin ─┘                └─► ai_worker ────┼─► Redi
 - **重活异步**：解析、嵌入、索引、长文总结全部进队列，不占用 HTTP 请求线程。
 - **上游保护**：嵌入批量 + 内容哈希缓存；按供应商并发信号量与 Redis 令牌桶（跨副本）；超时 / 重试退避 / 熔断。
 - **容量口径**：支撑千万级注册用户 / 亿级文档与分块存量；瓶颈在模型推理与嵌入吞吐，用队列、批量、限流、缓存和配额兜住；不承诺同时千万对话连接。
-- **可选规模组件（v1.1，默认关闭，compose profile / 配置启用）**：全文检索 Elasticsearch / OpenSearch（`keyword_backend = es`，全局搜索 / 会话搜索 / 高亮 / 关键词通道；优先复用 `bee_search` 驱动）；分析型存储 ClickHouse（用量明细、看板与计费聚合；配额检查仍读 MySQL）；事件总线 NATS JetStream（领域事件扇出 / 回放 / DLQ，默认仍 Redis Streams）。v1 必选栈保持 MySQL + Redis + Qdrant + oss。详见 `plan/scale-infrastructure.md`。
+- **可选规模组件（v1.1，默认关闭，compose profile / 配置启用）**：全文检索 Elasticsearch / OpenSearch（`keyword_backend = es`，全局搜索 / 会话搜索 / 高亮 / 关键词通道；优先复用 `bee_search` 驱动）；分析型存储 ClickHouse（用量明细、看板与计费聚合；配额检查仍读 MySQL）；事件总线 NATS JetStream（领域事件扇出 / 回放 / DLQ，默认仍 Redis Streams）。v1 必选栈保持 MySQL + Redis + Qdrant + oss。详见开发分支 `dev` 的 `plan/scale-infrastructure.md`。
 
 ## 5. 安全架构
 
