@@ -11,22 +11,16 @@ use ai_worker::queue::{
 };
 use bee_orm::Value;
 use bee_orm::pool::mysql::Pool;
-use chrono::{Duration as ChronoDuration, Local, NaiveDateTime};
+use chrono::{Duration as ChronoDuration, NaiveDateTime};
 use redis::aio::ConnectionManager;
 use serde_json::json;
 
 static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn env() -> Option<(String, String)> {
-    let redis = std::env::var("AK_TEST_REDIS_URL").ok().filter(|s| !s.is_empty());
-    let dsn = std::env::var("BEE_ADMIN_DB_DSN").ok().filter(|s| !s.is_empty());
-    match (redis, dsn) {
-        (Some(r), Some(d)) => Some((r, d)),
-        _ => {
-            eprintln!("跳过：需要 AK_TEST_REDIS_URL 与 BEE_ADMIN_DB_DSN");
-            None
-        }
-    }
+    let redis = std::env::var("AK_TEST_REDIS_URL").ok().filter(|s| !s.is_empty())?;
+    let dsn = std::env::var("BEE_ADMIN_DB_DSN").ok().filter(|s| !s.is_empty())?;
+    Some((redis, dsn))
 }
 
 fn uniq(tag: &str) -> String {
@@ -61,28 +55,26 @@ fn sample_job(id: i64, attempts: u32) -> Job {
 }
 
 async fn insert_kb_job(pool: &Pool, job: &Job, status: i8, next: Option<NaiveDateTime>) {
-    let now = Local::now().naive_local();
     pool.execute(
         "INSERT INTO kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
          idempotency_key, next_attempt_at, stream_entry_id, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NOW(), NOW())",
         &[
-            Value::from(job.id),
-            Value::from(job.org_id),
-            Value::from(job.kind.as_str()),
-            Value::from(42i64),
-            Value::from(status),
-            Value::from(job.attempts as i32),
-            Value::from(""),
-            Value::from(job.payload.to_string()),
-            Value::from(job.idempotency_key.as_str()),
-            Value::from(next),
-            Value::from(now),
-            Value::from(now),
+            Value::from(job.id), Value::from(job.org_id), Value::from(job.kind.as_str()),
+            Value::from(42i64), Value::from(status), Value::from(job.attempts as i32),
+            Value::from(""), Value::from(job.payload.to_string()),
+            Value::from(job.idempotency_key.as_str()), Value::from(next),
         ],
     )
     .await
     .expect("插 kb_job");
+}
+
+/// DB 时钟（`SELECT NOW()`），用于断言 `next_attempt_at` 与 `updated_at` 同帧。
+async fn db_now(pool: &Pool) -> NaiveDateTime {
+    let rows = pool.query("SELECT NOW() AS now", &[]).await.unwrap();
+    let s = rows[0].get("now").and_then(|v| v.as_str()).expect("DB NOW()");
+    NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%.f").expect("解析 DB NOW()")
 }
 
 async fn delete_kb_job(pool: &Pool, id: i64) {
@@ -96,12 +88,8 @@ async fn clear_kb_job(pool: &Pool) {
 }
 
 async fn kb_row(pool: &Pool, id: i64) -> serde_json::Map<String, serde_json::Value> {
-    pool.query("SELECT * FROM kb_job WHERE id = ?", &[Value::from(id)])
-        .await
-        .unwrap()
-        .into_iter()
-        .next()
-        .expect("kb_job 行不存在")
+    let rows = pool.query("SELECT * FROM kb_job WHERE id = ?", &[Value::from(id)]).await.unwrap();
+    rows.into_iter().next().expect("kb_job 行不存在")
 }
 
 fn row_i64(row: &serde_json::Map<String, serde_json::Value>, col: &str) -> Option<i64> {
@@ -128,12 +116,7 @@ async fn xlen(conn: &mut ConnectionManager, stream: &str) -> i64 {
 }
 
 async fn pending_count(conn: &mut ConnectionManager, stream: &str, group: &str) -> i64 {
-    let v: redis::Value = redis::cmd("XPENDING")
-        .arg(stream)
-        .arg(group)
-        .query_async(conn)
-        .await
-        .unwrap();
+    let v: redis::Value = redis::cmd("XPENDING").arg(stream).arg(group).query_async(conn).await.unwrap();
     match v {
         redis::Value::Array(a) => match a.first() {
             Some(redis::Value::Int(n)) => *n,
@@ -145,14 +128,7 @@ async fn pending_count(conn: &mut ConnectionManager, stream: &str, group: &str) 
 
 async fn raw_xadd(conn: &mut ConnectionManager, stream: &str, id: &str, job: &Job) -> String {
     let body = job_to_json(job).unwrap();
-    redis::cmd("XADD")
-        .arg(stream)
-        .arg(id)
-        .arg(JOB_FIELD)
-        .arg(body)
-        .query_async(conn)
-        .await
-        .unwrap()
+    redis::cmd("XADD").arg(stream).arg(id).arg(JOB_FIELD).arg(body).query_async(conn).await.unwrap()
 }
 
 #[tokio::test]
@@ -239,13 +215,13 @@ async fn retry_backoff_then_due_scan_then_dead() {
     enqueue(&mut conn, &stream, &job).await.expect("enqueue");
     let (entry1, got) = consumer.read_next(1000).await.expect("读").expect("首条");
     assert_eq!(got, job);
-    // 第一次：attempts 0 → 1，Delayed ≈ now+5s，不重新 XADD
-    let before = Local::now().naive_local();
+    // 第一次：attempts 0 → 1，Delayed ≈ DB now+5s，不重新 XADD
+    let before = db_now(&pool).await;
     let out1 = consumer
         .retry_or_dead(&pool, &entry1, &got, max_retries, "boom-1", &backoff)
         .await
         .expect("retry 1");
-    let after = Local::now().naive_local();
+    let after = db_now(&pool).await;
     match out1 {
         RetryOutcome::Delayed { next_attempt_at } => assert_near(next_attempt_at, before, after, 5),
         other => panic!("第一次重试应 Delayed: {other:?}"),
@@ -254,19 +230,24 @@ async fn retry_backoff_then_due_scan_then_dead() {
     assert_eq!(row_i64(&row, "status"), Some(0));
     assert_eq!(row_i64(&row, "attempts"), Some(1));
     assert_eq!(row.get("error").and_then(|v| v.as_str()), Some("boom-1"));
-    assert_near(row_dt(&row, "next_attempt_at").expect("next_attempt_at"), before, after, 5);
+    let row_next = row_dt(&row, "next_attempt_at").expect("next_attempt_at");
+    let row_upd = row_dt(&row, "updated_at").expect("updated_at");
+    assert_near(row_next, before, after, 5);
+    assert_near(row_next, row_upd, row_upd, 5); // 与 updated_at=DB NOW() 同帧
     assert_eq!(xlen(&mut conn, &stream).await, 1, "退避期间不应立即重新入队");
     assert!(consumer.read_next(50).await.expect("退避空读").is_none());
     assert_eq!(pending_count(&mut conn, &stream, "g").await, 0, "XACK 后无 pending");
     // 未到期扫描不投递
-    let n = enqueue_due_delayed(&pool, &mut conn, &stream, Local::now().naive_local())
-        .await
-        .expect("due scan");
+    let n = enqueue_due_delayed(&pool, &mut conn, &stream).await.expect("due scan");
     assert_eq!(n, 0, "未到期不应重投");
-    // 模拟时间走到 now+10s → 到期扫描重新 XADD（带库里的 attempts=1）
-    let n = enqueue_due_delayed(&pool, &mut conn, &stream, Local::now().naive_local() + ChronoDuration::seconds(10))
-        .await
-        .expect("due scan");
+    // 把 next_attempt_at 拨到过去（DB 时钟）→ 到期扫描重新 XADD（带库里的 attempts=1）
+    pool.execute(
+        "UPDATE kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE id = ?",
+        &[Value::from(job.id)],
+    )
+    .await
+    .unwrap();
+    let n = enqueue_due_delayed(&pool, &mut conn, &stream).await.expect("due scan");
     assert_eq!(n, 1, "到期应重投 1 条");
     let (entry2, got2) = consumer.read_next(1000).await.expect("读").expect("重投消息");
     assert_eq!(got2.attempts, 1);
@@ -280,26 +261,33 @@ async fn retry_backoff_then_due_scan_then_dead() {
         Some(entry2.as_str()),
         "重投后应回写新的 stream_entry_id"
     );
-    // 第二次：attempts 1 → 2，Delayed ≈ now+30s（backoff[1]）
-    let before = Local::now().naive_local();
+    // 第二次：attempts 1 → 2，Delayed ≈ DB now+30s（backoff[1]）
+    let before = db_now(&pool).await;
     let out2 = consumer
         .retry_or_dead(&pool, &entry2, &got2, max_retries, "boom-2", &backoff)
         .await
         .expect("retry 2");
-    let after = Local::now().naive_local();
+    let after = db_now(&pool).await;
     match out2 {
         RetryOutcome::Delayed { next_attempt_at } => assert_near(next_attempt_at, before, after, 30),
         other => panic!("第二次重试应 Delayed: {other:?}"),
     }
     let row = kb_row(&pool, job.id).await;
     assert_eq!(row_i64(&row, "attempts"), Some(2));
-    assert_near(row_dt(&row, "next_attempt_at").expect("next_attempt_at"), before, after, 30);
+    let row_next = row_dt(&row, "next_attempt_at").expect("next_attempt_at");
+    let row_upd = row_dt(&row, "updated_at").expect("updated_at");
+    assert_near(row_next, before, after, 30);
+    assert_near(row_next, row_upd, row_upd, 30);
     assert_eq!(xlen(&mut conn, &stream).await, 2, "第二次退避也不立即 XADD");
     assert!(consumer.read_next(50).await.expect("退避空读").is_none());
-    // 再次到期 → 第 3 次处理时 attempts 2 → 3 > max_retries=2：Dead
-    let n = enqueue_due_delayed(&pool, &mut conn, &stream, Local::now().naive_local() + ChronoDuration::seconds(40))
-        .await
-        .expect("due scan");
+    // 再次拨到过期 → 第 3 次处理时 attempts 2 → 3 > max_retries=2：Dead
+    pool.execute(
+        "UPDATE kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE id = ?",
+        &[Value::from(job.id)],
+    )
+    .await
+    .unwrap();
+    let n = enqueue_due_delayed(&pool, &mut conn, &stream).await.expect("due scan");
     assert_eq!(n, 1);
     let (entry3, got3) = consumer.read_next(1000).await.expect("读").expect("重投消息");
     assert_eq!(got3.attempts, 2);
@@ -328,9 +316,26 @@ async fn retry_backoff_then_due_scan_then_dead() {
     assert_eq!(dead_job.kind, JobKind::Ingest);
     assert_eq!(dead_job.payload, job.payload);
     assert_eq!(dead_job.idempotency_key, job.idempotency_key);
+    // 退避表短于 max_retries：索引越界取最后一项（2s），不能掉成 0s
+    clear_kb_job(&pool).await;
+    let sat = sample_job(3002, 2);
+    insert_kb_job(&pool, &sat, 0, None).await;
+    enqueue(&mut conn, &stream, &sat).await.expect("enqueue sat");
+    let (entry_s, got_s) = consumer.read_next(1000).await.expect("读").expect("饱和消息");
+    let before = db_now(&pool).await;
+    let out_s = consumer
+        .retry_or_dead(&pool, &entry_s, &got_s, 3, "boom-sat", &[1, 2])
+        .await
+        .expect("retry sat");
+    let after = db_now(&pool).await;
+    match out_s {
+        RetryOutcome::Delayed { next_attempt_at } => assert_near(next_attempt_at, before, after, 2),
+        other => panic!("饱和应 Delayed: {other:?}"),
+    }
+    assert_eq!(row_i64(&kb_row(&pool, sat.id).await, "attempts"), Some(3));
 
     cleanup_stream(&mut conn, &stream).await;
-    delete_kb_job(&pool, job.id).await;
+    delete_kb_job(&pool, sat.id).await;
 }
 
 #[tokio::test]
@@ -341,18 +346,18 @@ async fn enqueue_due_delayed_skips_disabled_and_keeps_row_on_xadd_failure() {
     let stream = uniq("due");
     clear_kb_job(&pool).await;
 
-    let now = Local::now().naive_local();
+    let db = db_now(&pool).await;
     let due = Job { attempts: 2, payload: json!({"doc_id": 7}), idempotency_key: "doc:7:v1".into(), ..sample_job(4001, 2) };
     let future = sample_job(4002, 0);
     let nodate = sample_job(4003, 0);
-    insert_kb_job(&pool, &due, 0, Some(now - ChronoDuration::seconds(10))).await;
-    insert_kb_job(&pool, &future, 0, Some(now + ChronoDuration::seconds(3600))).await;
+    insert_kb_job(&pool, &due, 0, Some(db - ChronoDuration::seconds(10))).await;
+    insert_kb_job(&pool, &future, 0, Some(db + ChronoDuration::seconds(3600))).await;
     insert_kb_job(&pool, &nodate, 0, None).await;
 
     let mut consumer = QueueConsumer::new(conn.clone(), &stream, "g", "c")
         .await
         .expect("建组");
-    let n = enqueue_due_delayed(&pool, &mut conn, &stream, now).await.expect("due scan");
+    let n = enqueue_due_delayed(&pool, &mut conn, &stream).await.expect("due scan");
     assert_eq!(n, 1, "只应重投到期的那一条");
     let (entry_id, got) = consumer.read_next(1000).await.expect("读").expect("到期任务已入队");
     assert_eq!(got.id, due.id);
@@ -375,12 +380,13 @@ async fn enqueue_due_delayed_skips_disabled_and_keeps_row_on_xadd_failure() {
     let bad = uniq("due-bad");
     let _: String = redis::cmd("SET").arg(&bad).arg("not-a-stream").query_async(&mut conn).await.unwrap();
     pool.execute(
-        "UPDATE kb_job SET next_attempt_at = ?, stream_entry_id = NULL WHERE id = ?",
-        &[Value::from(now - ChronoDuration::seconds(5)), Value::from(due.id)],
+        "UPDATE kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 5 SECOND), stream_entry_id = NULL \
+         WHERE id = ?",
+        &[Value::from(due.id)],
     )
     .await
     .unwrap();
-    let n = enqueue_due_delayed(&pool, &mut conn, &bad, now).await.expect("XADD 失败按行跳过");
+    let n = enqueue_due_delayed(&pool, &mut conn, &bad).await.expect("XADD 失败按行跳过");
     assert_eq!(n, 0);
     let row = kb_row(&pool, due.id).await;
     assert_eq!(row.get("stream_entry_id").and_then(|v| v.as_str()), None);
@@ -476,16 +482,8 @@ async fn trim_stream_safe_trims_old_acked_and_preserves_pending() {
 }
 
 async fn range_ids(conn: &mut ConnectionManager, stream: &str) -> Vec<String> {
-    let range: redis::Value = redis::cmd("XRANGE")
-        .arg(stream)
-        .arg("-")
-        .arg("+")
-        .query_async(conn)
-        .await
-        .unwrap();
-    let redis::Value::Array(entries) = range else {
-        panic!("XRANGE 形态异常: {range:?}");
-    };
+    let range: redis::Value = redis::cmd("XRANGE").arg(stream).arg("-").arg("+").query_async(conn).await.unwrap();
+    let redis::Value::Array(entries) = range else { panic!("XRANGE 形态异常: {range:?}") };
     entries
         .iter()
         .map(|entry| match entry {

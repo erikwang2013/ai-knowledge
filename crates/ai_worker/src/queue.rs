@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use bee_orm::Value as DbValue;
 use bee_orm::pool::mysql::Pool;
-use chrono::{Duration, Local, NaiveDateTime};
+use chrono::{Duration, NaiveDateTime};
 use redis::aio::{ConnectionLike, ConnectionManager};
 use serde::{Deserialize, Serialize};
 
@@ -108,20 +108,19 @@ pub async fn enqueue<C: ConnectionLike>(
     Ok(id)
 }
 
-/// 把到期（`next_attempt_at <= now`）的延迟重试任务重新 XADD 进 stream。
-/// 只在 XADD 成功后清 `next_attempt_at` 并回写 `stream_entry_id`；单行 XADD 失败仅告警跳过，
-/// 行留给下一轮扫描（不会因一条坏消息拖住整批）。
+/// 把到期（`next_attempt_at <= NOW()`，与 `updated_at` 同一 DB 时钟帧）的延迟重试任务
+/// 重新 XADD 进 stream。只在 XADD 成功后清 `next_attempt_at` 并回写 `stream_entry_id`；
+/// 单行 XADD 失败仅告警跳过，行留给下一轮扫描。
 pub async fn enqueue_due_delayed<C: ConnectionLike>(
     pool: &Pool,
     conn: &mut C,
     stream: &str,
-    now: NaiveDateTime,
 ) -> Result<usize, QueueError> {
     let rows = pool
         .query(
             "SELECT * FROM kb_job WHERE status = 0 AND next_attempt_at IS NOT NULL \
-             AND next_attempt_at <= ? ORDER BY id LIMIT 100",
-            &[DbValue::from(now)],
+             AND next_attempt_at <= NOW() ORDER BY id LIMIT 100",
+            &[],
         )
         .await?;
     let mut count = 0usize;
@@ -134,7 +133,7 @@ pub async fn enqueue_due_delayed<C: ConnectionLike>(
             Ok(entry_id) => {
                 pool.execute(
                     "UPDATE kb_job SET stream_entry_id = ?, next_attempt_at = NULL, \
-                     updated_at = NOW() WHERE id = ?",
+                     updated_at = NOW() WHERE id = ? AND status = 0",
                     &[DbValue::from(entry_id.as_str()), DbValue::from(job.id)],
                 )
                 .await?;
@@ -144,6 +143,18 @@ pub async fn enqueue_due_delayed<C: ConnectionLike>(
         }
     }
     Ok(count)
+}
+
+/// 读 DB 时钟（`SELECT NOW()`），供 `next_attempt_at` 与 `updated_at` 落在同一时钟帧。
+async fn db_now(pool: &Pool) -> Result<NaiveDateTime, QueueError> {
+    let rows = pool.query("SELECT NOW() AS now", &[]).await?;
+    let s = rows
+        .first()
+        .and_then(|r| r.get("now"))
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| QueueError::Redis("读取数据库时间失败: 返回为空".to_string()))?;
+    NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%.f")
+        .map_err(|e| QueueError::Redis(format!("解析数据库时间失败: {e}")))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -246,11 +257,14 @@ impl QueueConsumer {
     ) -> Result<RetryOutcome, QueueError> {
         let attempts_new = job.attempts + 1;
         if attempts_new <= max_retries {
+            // 退避表短于 max_retries 时取最后一项兜底（不回落 0s）
             let delay = backoff_secs
                 .get((attempts_new - 1) as usize)
+                .or_else(|| backoff_secs.last())
                 .copied()
                 .unwrap_or(0);
-            let next_attempt_at = Local::now().naive_local() + Duration::seconds(delay as i64);
+            // next_attempt_at 用 DB 时钟算，与同条 UPDATE 里的 updated_at = NOW() 同一帧
+            let next_attempt_at = db_now(pool).await? + Duration::seconds(delay as i64);
             pool.execute(
                 "UPDATE kb_job SET attempts = ?, status = 0, error = ?, next_attempt_at = ?, \
                  updated_at = NOW() WHERE id = ?",
@@ -314,10 +328,27 @@ impl QueueConsumer {
     }
 }
 
+/// 解析 `XPENDING` 摘要（RESP2 `Array[Int, BulkString, ...]`）→ 有 pending 时最老 id 的毫秒。
+/// `Ok(None)` 无 pending；`Err(())` 回复形态异常（调用方 fail closed，不裁剪）。
+fn pending_min_ms(reply: &redis::Value) -> Result<Option<u64>, ()> {
+    let redis::Value::Array(parts) = reply else { return Err(()) };
+    let redis::Value::Int(count) = parts.first().ok_or(())? else { return Err(()) };
+    if *count < 0 {
+        return Err(());
+    }
+    if *count == 0 {
+        return Ok(None);
+    }
+    let redis::Value::BulkString(id) = parts.get(1).ok_or(())? else { return Err(()) };
+    let (ms, _) = parse_stream_id(std::str::from_utf8(id).map_err(|_| ())?).ok_or(())?;
+    Ok(Some(ms))
+}
+
 /// 按时间窗口安全裁剪 stream：`XTRIM MINID ~ <cutoff>`。
 ///
 /// 有消费组时阈值被最老 pending 条目的 id 封顶（`XPENDING` 摘要的 min id），
 /// 因此 pending / 待重试消息永远不会被裁掉；死信流没有消费组时传 `group = None`。
+/// XPENDING 回复形态异常时 fail closed 返回 `Ok(0)`（不裁剪）。
 /// 注意 `~` 是近似裁剪，只整包（~100 条）回收宏节点，这是 Redis 的既定语义。
 pub async fn trim_stream_safe<C: ConnectionLike>(
     conn: &mut C,
@@ -337,18 +368,11 @@ pub async fn trim_stream_safe<C: ConnectionLike>(
             .query_async(conn)
             .await;
         match pending {
-            Ok(redis::Value::Array(parts)) => {
-                let count = match parts.first() {
-                    Some(redis::Value::Int(n)) => *n,
-                    _ => 0,
-                };
-                if count > 0 {
-                    let Some(min_id) = parts.get(1).and_then(bulk_string) else { return Ok(0) };
-                    let Some((min_ms, _)) = parse_stream_id(&min_id) else { return Ok(0) };
-                    threshold_ms = threshold_ms.min(min_ms);
-                }
-            }
-            Ok(_) => {}
+            Ok(reply) => match pending_min_ms(&reply) {
+                Ok(Some(min_ms)) => threshold_ms = threshold_ms.min(min_ms),
+                Ok(None) => {}
+                Err(()) => return Ok(0),
+            },
             // 消费组不存在（空流/尚未建组）时没有 pending 需要保护
             Err(e) if e.to_string().contains("NOGROUP") => {}
             Err(e) => return Err(e.into()),
@@ -418,4 +442,42 @@ fn bulk_string(v: &redis::Value) -> Option<String> {
 fn parse_stream_id(s: &str) -> Option<(u64, u64)> {
     let (ms, seq) = s.split_once('-')?;
     Some((ms.parse().ok()?, seq.parse().ok()?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pending_min_ms_fails_closed_on_unexpected_shape() {
+        let arr = |v: Vec<redis::Value>| redis::Value::Array(v);
+        let pending = arr(vec![
+            redis::Value::Int(1),
+            redis::Value::BulkString(b"100-0".to_vec()),
+            redis::Value::BulkString(b"100-0".to_vec()),
+            redis::Value::Nil,
+        ]);
+        assert_eq!(pending_min_ms(&pending), Ok(Some(100)));
+        assert_eq!(
+            pending_min_ms(&arr(vec![redis::Value::Int(0), redis::Value::Nil])),
+            Ok(None)
+        );
+        assert_eq!(pending_min_ms(&redis::Value::Nil), Err(()));
+        assert_eq!(pending_min_ms(&arr(vec![])), Err(()));
+        assert_eq!(
+            pending_min_ms(&arr(vec![redis::Value::BulkString(b"1".to_vec())])),
+            Err(())
+        );
+        assert_eq!(
+            pending_min_ms(&arr(vec![redis::Value::Int(1), redis::Value::Nil])),
+            Err(())
+        );
+        assert_eq!(
+            pending_min_ms(&arr(vec![
+                redis::Value::Int(1),
+                redis::Value::BulkString(b"bad".to_vec())
+            ])),
+            Err(())
+        );
+    }
 }
