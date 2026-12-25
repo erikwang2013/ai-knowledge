@@ -210,6 +210,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                     const SizedBox(height: 12),
                     CaptchaField(
                       repository: ref.read(authRepositoryProvider),
+                      onUserEdit: () => _clearError(AuthErrorTarget.captcha),
                       errorText: _fieldError(AuthErrorTarget.captcha),
                       resetToken: _captchaResetToken,
                       onChanged: _onCaptchaChanged,

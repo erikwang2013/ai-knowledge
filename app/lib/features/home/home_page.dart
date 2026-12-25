@@ -22,13 +22,18 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> _logout() async {
     if (_loggingOut) return;
+    final session = ref.read(sessionProvider);
+    final repository = ref.read(authRepositoryProvider);
     setState(() => _loggingOut = true);
     try {
-      await ref.read(authRepositoryProvider).logout();
+      await repository.logout();
     } catch (_) {
       // 登出接口失败也要清本地会话
     }
-    await ref.read(sessionProvider).clear();
+    // 401 时 ApiClient 已清会话并跳转登录；其它失败路径这里兜底清本地会话
+    if (session.isAuthenticated) {
+      await session.clear();
+    }
     if (mounted) setState(() => _loggingOut = false);
   }
 

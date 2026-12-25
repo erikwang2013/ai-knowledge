@@ -49,12 +49,14 @@ class CaptchaField extends StatefulWidget {
     super.key,
     required this.repository,
     required this.onChanged,
+    this.onUserEdit,
     this.errorText,
     this.resetToken = 0,
   });
 
   final AuthRepository repository;
   final ValueChanged<CaptchaInput> onChanged;
+  final VoidCallback? onUserEdit;
   final String? errorText;
   final int resetToken;
 
@@ -111,6 +113,7 @@ class _CaptchaFieldState extends State<CaptchaField> {
   void _onAnswerChanged(String value) {
     final info = _info;
     if (info == null) return;
+    widget.onUserEdit?.call();
     widget.onChanged(_inputFor(info, value));
   }
 

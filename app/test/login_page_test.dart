@@ -36,6 +36,8 @@ class _FakeAuthRepository implements AuthRepository {
   Completer<void>? pendingLogin;
   ApiException? loginError;
   ApiException? registerError;
+  ApiException? logoutError;
+  bool logoutClearsSessionOnError = false;
   String? lastUsername;
   String? lastPassword;
   String? lastCaptchaId;
@@ -96,6 +98,10 @@ class _FakeAuthRepository implements AuthRepository {
   @override
   Future<void> logout() async {
     logoutCalls++;
+    if (logoutError != null) {
+      if (logoutClearsSessionOnError) await session.clear();
+      throw logoutError!;
+    }
   }
 }
 
@@ -264,6 +270,39 @@ void main() {
     expect(app.session.currentOrgId, '2');
     expect(find.text('当前组织：团队A'), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key('home_logout')));
+    await tester.pumpAndSettle();
+
+    expect(app.repo.logoutCalls, 1);
+    expect(app.session.isAuthenticated, isFalse);
+    expect(find.byKey(const Key('login_submit')), findsOneWidget);
+  });
+
+  testWidgets('logout 401 returns to login even if session clears mid-request',
+      (tester) async {
+    final app = await _pumpApp(tester, setup: (repo) {
+      repo.logoutError = const ApiException(401, 'auth.unauthorized', '未登录');
+      repo.logoutClearsSessionOnError = true;
+    });
+
+    await _login(tester, 'alice', 'password1');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home_logout')));
+    await tester.pumpAndSettle();
+
+    expect(app.repo.logoutCalls, 1);
+    expect(app.session.isAuthenticated, isFalse);
+    expect(find.byKey(const Key('login_submit')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('logout network failure still clears local session', (tester) async {
+    final app = await _pumpApp(tester, setup: (repo) {
+      repo.logoutError = const ApiException(0, null, '网络错误，请检查网络后重试');
+    });
+
+    await _login(tester, 'alice', 'password1');
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('home_logout')));
     await tester.pumpAndSettle();
 
