@@ -20,5 +20,8 @@ without prior written permission. A commercial license is required for commercia
 - 第三方素材仍遵循其原许可证；例如项目内明确标注的 Go Gopher（© Go Authors /
   Renee French, CC BY 4.0）等，不因本文件而改变其授权。
 - 代码部分仍遵循仓库根目录的 `LICENSE`（如有）；本文件仅覆盖视觉资产。
+- ai-knowledge 原创项目宠物「明眸（Mingmou）」及其源文件（`assets/pet/**`、
+  `site/assets/img/{zh,en}/pet/**`、`site/assets/img/{zh,en}/og.*`、`assets/favicon.svg`）
+  为本项目原创作品，以 Apache-2.0 许可分发（见 `docs/pet.md` §5），不受本文件非开源条款限制。
 - `emoji` 项目中字体文件内用于短码连字的 ASCII 字形派生自 DejaVu Sans，遵循
   `font/LICENSE-DejaVu.txt`。

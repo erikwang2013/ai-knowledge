@@ -1,37 +1,211 @@
-# 本地开发基础设施
+# 单机部署与本地开发基础设施
 
-单机 Docker Compose 编排 MySQL 8.4、Redis 7、Qdrant，供本地开发与测试使用。
+`deploy/` 下提供两套用法：
 
-## 服务
+- **单机全栈部署**：`./compose-up.sh` 一条命令生成配置、构建镜像并启动 MySQL / Redis / Qdrant / server / web（nginx）。
+- **本地开发基础设施**：只启动 MySQL / Redis / Qdrant 三个容器，配合本机 `cargo run` / `pnpm dev` 开发。
 
-| 服务 | 镜像 | 容器内端口 | 默认宿主机端口 | 数据卷 |
+## 服务总览
+
+| 服务 | 镜像 | 容器内端口 | 默认宿主机绑定 | 数据卷 |
 |---|---|---|---|---|
-| mysql | `mysql:8.4` | 3306 | `${MYSQL_PORT:-3306}` | `mysql-data`（`/var/lib/mysql`） |
-| redis | `redis:7-alpine` | 6379 | `${REDIS_PORT:-6379}` | `redis-data`（`/data`，开启 AOF） |
-| qdrant | `qdrant/qdrant:latest` | 6333 / 6334 | `${QDRANT_HTTP_PORT:-6333}` / `${QDRANT_GRPC_PORT:-6334}` | `qdrant-data`（`/qdrant/storage`） |
+| mysql | `mysql:8.4` | 3306 | `127.0.0.1:${MYSQL_PORT:-3306}` | `mysql-data`（`/var/lib/mysql`） |
+| redis | `redis:7-alpine` | 6379 | `127.0.0.1:${REDIS_PORT:-6379}` | `redis-data`（`/data`，开启 AOF） |
+| qdrant | `qdrant/qdrant:latest` | 6333 / 6334 | `127.0.0.1:${QDRANT_HTTP_PORT:-6333}` / `127.0.0.1:${QDRANT_GRPC_PORT:-6334}` | `qdrant-data`（`/qdrant/storage`） |
+| server | 本地构建 `ai-knowledge-server:${APP_VERSION:-dev}` | 8080 | 不发布宿主机端口 | `uploads-data`（`/app/uploads`） |
+| web | 本地构建 `ai-knowledge-web:latest`（nginx + 管理后台静态资源） | 80 | `${HTTP_HOST:-127.0.0.1}:${HTTP_PORT:-8081}` | — |
 
-MySQL 默认字符集 `utf8mb4`、排序规则 `utf8mb4_0900_ai_ci`，首次初始化自动建库 `${MYSQL_DATABASE:-bee_admin_test}`。Redis 开启 `appendonly yes` 与 `maxmemory-policy noeviction`。三者同属 `ak-net` 网络。
+MySQL 默认字符集 `utf8mb4`、排序规则 `utf8mb4_0900_ai_ci`，首次初始化自动建库 `${MYSQL_DATABASE}`（单机全栈默认 `bee_admin`）。Redis 开启 `appendonly yes` 与 `maxmemory-policy noeviction`，**必须带密码**（`--requirepass ${REDIS_PASSWORD}`）。所有服务同属 `ak-net` 网络。
 
-## 启动
+---
+
+## 单机全栈部署
+
+### 前置条件
+
+- Linux（或 macOS）单机，已安装 Docker 24+ 与 Docker Compose v2 插件（`docker compose version` 可用）
+- 宿主机有 `openssl` 与 `envsubst`（Debian/Ubuntu：`sudo apt-get install -y gettext-base`）
+- 首次构建镜像需要访问 crates.io、npm registry 与 Docker 镜像仓库；Rust release 构建耗时数分钟
+- 建议 ≥ 2 核 CPU、4 GB 内存，预留 ≥ 5 GB 磁盘给镜像与数据卷
+
+### 一键启动
 
 ```bash
 cd deploy
-cp .env.example .env    # 修改 MYSQL_ROOT_PASSWORD；如本机端口被占用，修改下方 PORT 变量
+./compose-up.sh
+```
+
+脚本流程：
+
+1. `deploy/.env` 不存在时用 `openssl` 生成随机密钥（`.env` 权限 `600`）；已存在则直接复用，不会覆盖。
+2. 用 `deploy/app.conf.template` 渲染 `deploy/conf/app.conf`（已存在则复用）。
+3. 校验渲染结果：拒绝 `change-me` / `test-secret` / `test-app-secret` 占位符与空密钥，要求 `JWT_SECRET`、`APP_JWT_SECRET` 均 ≥ 32 字符且互不相同。
+4. `docker compose config` 校验后执行 `docker compose up -d --build` 构建并启动全部服务。
+
+其他选项：
+
+```bash
+./compose-up.sh --help          # 查看用法
+./compose-up.sh --force-reinit  # 备份现有 .env 与 conf/app.conf（.bak.<时间戳>）后重新生成
+./compose-up.sh --reset         # 删除容器与全部数据卷（需输入 RESET 确认；保留 .env 与 conf）
+./compose-up.sh --reset --yes   # 跳过确认
+```
+
+生成的文件（均不提交，已在 `.gitignore` 中忽略）：
+
+- `deploy/.env`：随机密钥与部署变量，权限 `600`
+- `deploy/conf/app.conf`：由模板渲染的服务端配置，权限 `0644`（容器以 uid 10001 运行，需能读取宿主机 bind-mount 的配置文件）
+
+> 切换 `ENCRYPT_KEY` 会导致库中已加密的 email / phone 无法解密；切换 `JWT_SECRET` / `APP_JWT_SECRET` 会使已签发 token 失效；切换 `HASHIDS_SALT` 会使已发出的对外短 id 全部变化。`--force-reinit` 会重新生成所有这些密钥，已有数据请先备份。
+
+### 环境变量（deploy/.env）
+
+| 变量 | 默认/示例 | 说明 |
+|---|---|---|
+| `MYSQL_ROOT_PASSWORD` | 随机 hex（脚本生成） | MySQL root 密码（必填） |
+| `MYSQL_DATABASE` | `bee_admin` | 首次初始化自动创建的库名 |
+| `REDIS_PASSWORD` | 随机 hex（脚本生成） | Redis 密码（必填，`requirepass`） |
+| `JWT_SECRET` | 随机 64 hex（脚本生成） | 管理后台 JWT 密钥，≥ 32 字符 |
+| `APP_JWT_SECRET` | 随机 64 hex（脚本生成） | 平台用户 JWT 密钥，≥ 32 字符且不能与 `JWT_SECRET` 相同 |
+| `HASHIDS_SALT` | 随机 hex（脚本生成） | 对外短 id 盐 |
+| `ENCRYPT_KEY` | `base64:<32 字节随机>` | email / phone 落库加密密钥，格式 `base64:...` |
+| `INITIAL_ADMIN_PASSWORD` | 随机 16 位字母数字 | 内置超管 `admin` 的初始密码，仅首次建库时生效 |
+| `CAPTCHA` | `true` | 管理后台与平台登录图形验证码开关 |
+| `HTTP_HOST` | `127.0.0.1` | Web 入口监听地址；局域网/公网访问改为 `0.0.0.0` 并配 HTTPS 反代 |
+| `HTTP_PORT` | `8081` | Web 入口宿主机端口 |
+| `APP_VERSION` | `dev` | 版本号：`/api/v1/version` 返回值与镜像 tag |
+| `MYSQL_PORT` | `3306` | MySQL 宿主机映射端口（仅 127.0.0.1） |
+| `REDIS_PORT` | `6379` | Redis 宿主机映射端口（仅 127.0.0.1） |
+| `QDRANT_HTTP_PORT` | `6333` | Qdrant HTTP 宿主机映射端口（仅 127.0.0.1） |
+| `QDRANT_GRPC_PORT` | `6334` | Qdrant gRPC 宿主机映射端口（仅 127.0.0.1） |
+
+### 端口与访问
+
+仅 `web` 发布宿主机端口，默认绑定 `127.0.0.1:8081`；`server` 只在 `ak-net` 内网提供 8080，基础设施端口默认也仅绑定 `127.0.0.1`。需要局域网或公网访问时，把 `HTTP_HOST` 改为 `0.0.0.0`（或指定网卡 IP）并在前面加 HTTPS 反向代理（TLS 终止、限制来源）。
+
+### 快速检查
+
+```bash
+cd deploy
+docker compose ps                       # mysql/redis/qdrant/server 均 healthy，web running
+curl -fsS http://127.0.0.1:8081/ | head # 管理后台 index.html
+curl -fsS http://127.0.0.1:8081/api/v1/health   # OK
+curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
+curl -fsS http://127.0.0.1:8081/api/v1/app/captcha/new
+```
+
+### 管理员登录与平台 API
+
+- 浏览器打开 `http://127.0.0.1:8081`，管理员用户名 `admin`，初始密码为 `deploy/.env` 中的 `INITIAL_ADMIN_PASSWORD`（仅在首次建库时写入，之后修改环境变量无效；**登录后请立即修改密码**）。
+- 登录接口：`POST /api/v1/auth/login`，body `{"username":"admin","password":"...","captcha_key":"...","captcha_answer":{...}}`；`CAPTCHA=true` 时需先调 `GET /api/v1/captcha/new`。仅自动化冒烟时可在本地临时设 `CAPTCHA=false`。
+- 平台用户 API（供 Flutter 客户端使用）：注册 `POST /api/v1/app/auth/register`（body `{"username":"...","password":"..."}`，`CAPTCHA=true` 时附带 `captcha_id` / `captcha`），返回 token；随后 `GET /api/v1/app/me` 带 `Authorization: Bearer <token>`。`CAPTCHA=false` 时 `GET /api/v1/app/captcha/new` 返回 `{"code":0,"data":{"enabled":false}}`。
+
+### 日志与状态
+
+```bash
+cd deploy
+docker compose ps
+docker compose logs -f --tail=100 server
+docker compose logs -f --tail=100 web
+```
+
+### 修改配置
+
+- 修改服务端配置：编辑 `deploy/conf/app.conf` 后执行 `docker compose restart server`。可配置项与说明见 `admin/conf/app.conf.example`。
+- 修改 `.env` 中的端口 / `CAPTCHA` / `HTTP_HOST` 等：直接编辑 `deploy/.env` 后执行 `docker compose up -d`（注意 `.env` 中的密钥不会自动重新渲染进 `conf/app.conf`；需要同步重渲染时用 `./compose-up.sh --force-reinit`，会同时轮换全部密钥）。
+- 单机部署里 `app.conf` 的 `[app] http_addr` 固定 `0.0.0.0:8080`（compose 还会用 `BEE_ADMIN_HTTP_ADDR` 覆盖），不要改成 `127.0.0.1`，否则 web 容器连不上。
+
+### 升级
+
+```bash
+git pull
+cd deploy
+./compose-up.sh      # 复用现有 .env / conf，重新构建镜像并原地更新容器
+```
+
+发布版本时可在 `.env` 设置 `APP_VERSION=vX.Y.Z` 让镜像 tag 与 `/api/v1/version` 对应。
+
+### 备份
+
+数据全部位于命名卷（compose 项目名为 `ai-knowledge`，实际卷名为 `ai-knowledge_<卷名>`，以 `docker volume ls` 为准）：
+
+| 卷 | 内容 |
+|---|---|
+| `mysql-data` | MySQL 数据（业务与分块真源） |
+| `redis-data` | Redis AOF（队列 / 缓存 / 限流） |
+| `qdrant-data` | Qdrant 向量数据 |
+| `uploads-data` | 上传原件、解析产物、头像、附件等 `/app/uploads` |
+
+示例（MySQL 逻辑备份）：
+
+```bash
+cd deploy
+docker compose exec -T mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' > backup-$(date +%F).sql
+```
+
+卷的物理备份可用 `docker run --rm -v ai-knowledge_mysql-data:/data -v "$PWD":/backup alpine tar czf /backup/mysql-data.tgz -C /data .`。
+
+### 重置
+
+```bash
+cd deploy
+./compose-up.sh --reset      # 输入 RESET 确认；等价于 docker compose down -v
+```
+
+删除全部容器与数据卷（清空 MySQL / Redis / Qdrant / 上传文件），**保留** `.env` 与 `conf/app.conf`；再次 `./compose-up.sh` 会用同一配置重新初始化数据库并重新 seed 管理员。
+
+### Worker 说明
+
+`ai_worker` 已随镜像构建在 `/app/ai_worker`，但解析 / 分块 / 嵌入流水线属于 M2 范围，目前是占位入口，因此 compose 默认不启动 worker 服务（避免无意义的重启循环）。M2 落地后会在 compose 中增加 `worker` 服务；需要提前运行时可执行：
+
+```bash
+docker compose run --rm --entrypoint /app/ai_worker server
+```
+
+### 安全说明
+
+- 首次登录后立即修改 `admin` 密码；`INITIAL_ADMIN_PASSWORD` 只在首次建库时生效。
+- `deploy/.env` 与 `deploy/conf/app.conf` 含全部密钥，不要提交、不要随镜像分发；`.env` 权限保持 `600`。
+- 生产环境保持 `CAPTCHA=true`；`CAPTCHA=false` 仅用于本地冒烟测试。
+- 默认仅监听 `127.0.0.1`；对外提供服务时设置 `HTTP_HOST=0.0.0.0` 并置于 HTTPS 反向代理之后，不要直接暴露 8081。
+- 基础设施端口（MySQL / Redis / Qdrant）只绑定 `127.0.0.1`；Redis 已强制密码认证。
+
+### 常见问题
+
+- **端口冲突**：`Error ... bind: address already in use`。在 `deploy/.env` 修改 `HTTP_PORT`（或 `MYSQL_PORT` / `REDIS_PORT` / `QDRANT_HTTP_PORT` / `QDRANT_GRPC_PORT`）后重跑 `./compose-up.sh`。
+- **占位符被拒绝**：`配置校验失败: 渲染后的 conf/app.conf 含占位符`。`deploy/.env` 里仍是 `change-me` 等示例值；改成真实随机值，或 `./compose-up.sh --force-reinit` 重新生成。
+- **server 反复重启 / 读不到配置**：容器以 uid 10001 运行，`deploy/conf/app.conf` 需对其可读（脚本默认 `0644`）。检查 `chmod 0644 deploy/conf/app.conf` 与 `docker compose logs server`；同时确认 `.env` 中 `MYSQL_ROOT_PASSWORD`、`REDIS_PASSWORD` 等未改在 conf 之外。
+- **看到“复用现有配置”但配置未变**：脚本默认不覆盖已有 `.env` / `conf/app.conf`；要重新生成用 `--force-reinit`（会轮换密钥，记得备份）。
+- **构建时拉依赖失败**：确认宿主机能访问 crates.io / npm registry / Docker 镜像仓库，或按需配置镜像源后重试。
+
+---
+
+## 本地开发基础设施
+
+只启动 MySQL / Redis / Qdrant（不构建镜像），供本机 `cargo run`、集成测试与前端开发使用。
+
+### 启动
+
+```bash
+cd deploy
+cp .env.example .env    # 修改 MYSQL_ROOT_PASSWORD 与 REDIS_PASSWORD；端口冲突时修改下方 PORT 变量
 docker compose config >/dev/null && echo config-ok
-docker compose up -d
+docker compose up -d mysql redis qdrant
 docker compose ps        # 等待三个服务均为 healthy
 ```
+
+> Redis 现在强制密码认证：`.env` 必须提供非空 `REDIS_PASSWORD`（占位符仅本地开发可用，单机部署脚本会拒绝）。连接串使用 `redis://:<REDIS_PASSWORD>@127.0.0.1:${REDIS_PORT:-6379}/0`。
 
 验证：
 
 ```bash
-docker compose exec -T redis redis-cli ping
+docker compose exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" ping'
 curl -sf http://127.0.0.1:6333/collections
 ```
 
-默认宿主机端口为 3306 / 6379 / 6333 / 6334，均仅绑定 `127.0.0.1`（不对外网/局域网暴露）。若本机端口已被其他服务占用，在 `deploy/.env` 中改为其他端口（例如 `MYSQL_PORT=13306`、`REDIS_PORT=16379`、`QDRANT_HTTP_PORT=16333`、`QDRANT_GRPC_PORT=16334`），后续探测与连接串使用修改后的端口。
+默认宿主机端口为 3306 / 6379 / 6333 / 6334，均仅绑定 `127.0.0.1`（不对外网/局域网暴露）。若本机端口已被其他服务占用，在 `deploy/.env` 中改为其他端口（例如 `MYSQL_PORT=13306`、`REDIS_PORT=16379`、`QDRANT_HTTP_PORT=16333`、`QDRANT_GRPC_PORT=16334`），后续探测与连接串使用修改后的端口。本地开发常用 `MYSQL_DATABASE=bee_admin_test`。
 
-## 停止与重置
+### 停止与重置
 
 ```bash
 cd deploy
@@ -39,4 +213,4 @@ docker compose down      # 停止并删除容器，保留数据卷
 docker compose down -v   # 停止并删除容器与数据卷（清空 MySQL / Redis / Qdrant 数据）
 ```
 
-`deploy/.env` 仅本地使用，已在 `.gitignore` 中忽略，不要提交。
+`deploy/.env` 仅本地使用，已在 `.gitignore` 中忽略，不要提交。`deploy/conf/` 同样忽略。

@@ -1,0 +1,93 @@
+# ai-knowledge 单机部署配置模板：由 deploy/compose-up.sh 用 envsubst 渲染到
+# deploy/conf/app.conf（渲染后不要提交；完整配置项说明见 admin/conf/app.conf.example）。
+[app]
+name = ai-knowledge
+http_addr = 0.0.0.0:8080
+log_level = info
+upload_dir = /app/uploads
+hashids_salt = ${HASHIDS_SALT}
+hashids_min_len = 8
+snowflake_worker = 1
+snowflake_dc = 1
+encrypt_key = ${ENCRYPT_KEY}
+
+[db]
+dsn = mysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
+
+[jwt]
+secret = ${JWT_SECRET}
+expire_hours = 24
+
+[seed]
+initial_admin_password = ${INITIAL_ADMIN_PASSWORD}
+
+[auth]
+captcha = ${CAPTCHA}
+max_fail = 5
+lock_minutes = 10
+
+[redis]
+url = redis://:${REDIS_PASSWORD}@redis:6379/0
+key_prefix = ak:
+
+[qdrant]
+url = http://qdrant:6333
+
+[storage]
+driver = local
+dir = /app/uploads/kb
+
+[queue]
+stream = kb:jobs
+group = kb-workers
+max_retries = 3
+worker_concurrency = 2
+heartbeat_secs = 60
+reclaim_idle_ms = 900000
+max_inflight_per_org = 2
+retry_backoff_secs = 5,30,120
+stream_trim_secs = 86400
+
+[rag]
+top_k = 6
+score_threshold = 0.0
+rrf_k = 60
+vector_weight = 1.0
+sparse_weight = 1.0
+recall_k = 50
+rerank_top_n = 20
+rerank_score_threshold = 0.0
+rerank_timeout_ms = 5000
+rerank_max_doc_tokens = 512
+rerank_max_batch = 20
+hyde_enabled = false
+multi_query_max = 3
+max_streams_per_user = 3
+max_streams_per_org = 20
+stream_max_duration_secs = 300
+followup_enabled = false
+rerank_enabled = false
+rewrite_enabled = false
+max_context_tokens = 6000
+no_hit_mode = strict
+chunk_target_tokens = 500
+chunk_overlap_tokens = 50
+chunk_min_tokens = 100
+chunk_max_tokens = 1000
+parse_timeout_secs = 120
+pdf_max_pages = 2000
+max_chunks_per_doc = 2000
+max_doc_tokens = 2000000
+qdrant_timeout_ms = 1500
+allow_loopback_fetch = false
+
+[app_auth]
+captcha = ${CAPTCHA}
+max_fail = 5
+lock_minutes = 10
+jwt_expire_hours = 168
+jwt_secret = ${APP_JWT_SECRET}
+rate_join_per_min = 10
+rate_org_create_per_min = 10
+rate_write_per_min = 120
+registration_mode = open

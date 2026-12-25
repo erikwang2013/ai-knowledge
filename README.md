@@ -4,7 +4,7 @@
 
 Rust（bee-rust 框架）· Flutter 客户端 · React 管理后台（基于 [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)）· 参考 Dify / FastGPT / RAGFlow 取长补短 · Docker 单机与分布式部署。
 
-> 当前状态：设计与规划阶段。设计文档与全套项目文档已完成，详见下方[文档](#文档)。
+> 当前状态：M1（骨架与账号）已完成——管理后台与平台用户 API、注册登录、组织/邀请码、Flutter 登录壳、Docker 单机部署；M2–M4（知识入库、检索问答、运营完善）按规划推进，详见下方[文档](#文档)。
 
 ## 这是什么
 
@@ -72,6 +72,19 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 - **客户端**：Flutter 3.x（Android / iOS）· React 19 + Ant Design 6（管理后台）
 - **部署**：Docker 多阶段镜像（server + worker 两入口）· docker compose · nginx
 
+## Docker 部署
+
+单机一键启动 MySQL / Redis / Qdrant / server / nginx：
+
+```bash
+cd deploy
+./compose-up.sh
+```
+
+脚本会生成随机密钥（`deploy/.env`）、渲染服务端配置（`deploy/conf/app.conf`），校验后构建镜像并启动全栈。默认仅监听 `http://127.0.0.1:8081`，管理员用户名 `admin`，初始密码在 `deploy/.env` 的 `INITIAL_ADMIN_PASSWORD`（仅首次建库生效，登录后请立即修改）。
+
+服务端口、环境变量、升级 / 备份 / 重置、worker 与故障排查见 [deploy/README.md](deploy/README.md)；完整配置项说明见 [admin/conf/app.conf.example](admin/conf/app.conf.example)。
+
 ## 文档
 
 | 文档 | 内容 |
@@ -104,7 +117,7 @@ ai-knowledge/
 │   ├── ai_index/          # Qdrant 适配 + 对象存储适配
 │   └── ai_worker/         # worker 二进制：解析 → 分块 → 嵌入 → 索引；总结 map-reduce
 ├── app/                   # Flutter 客户端（Android / iOS）
-├── deploy/                # Dockerfile、单机与分布式 compose
+├── deploy/                # 单机 compose、配置模板与一键启动脚本（服务端 Dockerfile 位于根目录）
 ├── docs/                  # 项目文档与 docs/diagrams/*.svg
 ├── plan/                  # 开发规划、开发任务、市场功能盘点
 ├── site/                  # 项目静态站点（中英双语，可直接用 nginx 托管）
@@ -113,10 +126,14 @@ ai-knowledge/
 
 ## 路线图
 
-- **v1**（当前规划）：docker 部署、登录注册、提交知识、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
+- **v1**（进行中，M1 已完成）：docker 部署、登录注册、提交知识、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
 - **v1.1**：标签 / 元数据过滤、父子分块、PDF 页码定位、分享链接 / 嵌入 / 海报、对外 API + API Key + OpenAI 兼容端点、知识库级授权、组织审计、回收站、暗色模式、k8s manifests。
 - **v2**：第三方连接器与批量爬取、OCR / 版面解析可选服务、模板分块、图片 / 音视频、GraphRAG / Wiki / RAPTOR、Agentic 检索、联网搜索、MCP、IM 渠道、SSO / OIDC、文档级 ACL、评测集、Web 用户端、工作流 / Agent。
 
 ## 开源许可
 
-代码以 [Apache-2.0](LICENSE) 许可开源。基于 [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin) 扩展管理后台时，注意其宠物、图片等视觉资产不在开源许可内（见其 `ASSETS-LICENSE.md`）。
+- 项目代码以 [Apache-2.0](LICENSE) 许可开源，版权声明与第三方组件许可见 [NOTICE](NOTICE)。
+- 管理后台（`admin/`）基于 [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)（Apache-2.0）扩展。
+- 项目原创宠物「明眸（Mingmou）」及其图集（`assets/pet/`、`site/assets/img/{zh,en}/pet/`、`assets/favicon.svg`）为原创作品，随项目以 Apache-2.0 许可分发（见 [docs/pet.md](docs/pet.md) §5）。
+- 从 bee-rust-admin 沿用的视觉资产（如 `admin/web/public/keeper*.svg` 等）**不在开源许可范围内**，商业使用需取得授权，详见 [ASSETS-LICENSE.md](ASSETS-LICENSE.md)。
+- Flutter 客户端（`app/`）内附有同一份许可证副本 `app/LICENSE`。

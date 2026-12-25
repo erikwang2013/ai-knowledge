@@ -1,0 +1,11 @@
+target/
+admin/target/
+admin/web/node_modules/
+admin/web/dist/
+admin/uploads/
+app/
+.git/
+.superpowers/
+deploy/.env
+deploy/conf/
+admin/conf/app.conf
