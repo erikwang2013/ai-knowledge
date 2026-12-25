@@ -74,18 +74,87 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 - **客户端**：Flutter 3.x（Android / iOS）· React 19 + Ant Design 6（管理后台）
 - **部署**：Docker 多阶段镜像（server + worker 两入口）· docker compose · nginx
 
-## Docker 部署
+## 安装与使用
 
-单机一键启动 MySQL / Redis / Qdrant / server / nginx：
+### 方式一：Docker 单机部署（推荐）
+
+前置条件：Linux / macOS，已安装 Docker 24+ 与 Docker Compose v2，以及 `openssl`、`envsubst`（Debian/Ubuntu：`apt-get install -y gettext-base`）。
 
 ```bash
-cd deploy
+git clone https://github.com/erikwang2013/ai-knowledge.git
+cd ai-knowledge/deploy
 ./compose-up.sh
 ```
 
-脚本会生成随机密钥（`deploy/.env`）、渲染服务端配置（`deploy/conf/app.conf`），校验后构建镜像并启动全栈。默认仅监听 `http://127.0.0.1:8081`，管理员用户名 `admin`，初始密码在 `deploy/.env` 的 `INITIAL_ADMIN_PASSWORD`（仅首次建库生效，登录后请立即修改）。
+`compose-up.sh` 会生成 `deploy/.env`（随机密钥）、按 `deploy/app.conf.template` 渲染 `deploy/conf/app.conf`、校验密钥后执行 `docker compose up -d --build`，启动 MySQL / Redis / Qdrant / server / web（nginx）。默认仅监听 `http://127.0.0.1:8081`。
+
+部署后的常用操作：
+
+```bash
+cd deploy
+docker compose ps                        # 查看服务状态（mysql/redis/qdrant/server 应 healthy）
+docker compose logs -f --tail=100 server # 查看服务端日志
+curl -fsS http://127.0.0.1:8081/api/v1/health    # 健康检查：OK
+curl -fsS http://127.0.0.1:8081/api/v1/version   # 版本号
+./compose-up.sh --reset                  # 清空容器与数据卷（需输入 RESET 确认）
+docker compose down                      # 停止并保留数据卷
+```
 
 服务端口、环境变量、升级 / 备份 / 重置、worker 与故障排查见 [deploy/README.md](deploy/README.md)；完整配置项说明见 [admin/conf/app.conf.example](admin/conf/app.conf.example)。
+
+### 方式二：本地源码运行（开发）
+
+前置条件：Rust 1.85+（edition 2024）、MySQL 8.4、Redis 7、Qdrant；管理后台前端需要 Node 22 + pnpm；Flutter 客户端需要 Flutter 3.x。
+
+```bash
+# 1) 启动本地基础设施（MySQL / Redis / Qdrant，仅监听 127.0.0.1）
+cd deploy
+cp .env.example .env        # 至少设置 MYSQL_ROOT_PASSWORD、REDIS_PASSWORD
+docker compose up -d mysql redis qdrant
+cd ..
+
+# 2) 准备服务端配置，按注释修改数据库 DSN、Redis 密码、JWT / app JWT 密钥、encrypt_key 等
+cp admin/conf/app.conf.example admin/conf/app.conf
+# 注意：占位符（change-me 等）会被拒绝启动；本地调试可设 [auth] captcha=false、[app_auth] captcha=false
+
+# 3) 启动服务端（默认 0.0.0.0:8080 或 app.conf 中配置的 http_addr）
+BEE_ADMIN_CONF=admin/conf/app.conf cargo run -p bee_admin
+# 首次启动自动建表、写入菜单/权限与初始管理员（账号 admin，密码取 [seed] initial_admin_password）
+
+# 4)（可选）管理后台前端开发服务器（/api 代理到 127.0.0.1:8080）
+cd admin/web && pnpm install && pnpm dev
+
+# 5)（可选）Flutter 客户端
+cd app && flutter pub get && flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8080
+# Android 模拟器访问宿主机请改用 http://10.0.2.2:8080
+```
+
+测试与检查：
+
+```bash
+cargo test -p bee_admin      # 需要 BEE_ADMIN_DB_DSN 指向 *_test 库；未设置时数据库测试自动跳过
+cargo check --workspace
+cd app && flutter analyze && flutter test
+```
+
+### 首次使用与接口冒烟
+
+1. **管理后台**：浏览器打开 `http://127.0.0.1:8081`（Docker 部署）或 `http://127.0.0.1:8080`（本地运行），管理员账号 `admin`，初始密码为部署生成的 `INITIAL_ADMIN_PASSWORD` 或配置中的 `[seed] initial_admin_password`；登录后请立即修改密码。管理后台可管理管理员、角色、菜单、租户与平台用户 API 等。
+2. **平台用户 API**（前缀 `/api/v1/app`，与管理后台 `/api/v1` 是两套身份与 JWT）：验证码关闭时可直接注册、登录并访问个人信息：
+
+```bash
+BASE=http://127.0.0.1:8081   # 本地直接运行服务端时为 http://127.0.0.1:8080
+curl -sS -X POST "$BASE/api/v1/app/auth/register" \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"alice","password":"password123","captcha_id":"","captcha":""}'
+# 返回 data.token；随后：
+curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
+```
+
+   开启验证码时先 `GET /api/v1/app/captcha/new` 获取 `captcha_id` 与 `image`，将答案作为 `captcha` 随注册/登录请求提交；管理后台登录对应 `GET /api/v1/captcha/new` 与 `POST /api/v1/auth/login`。
+3. **Flutter 客户端**：使用注册账号登录，首页展示个人/企业组织并可切换；知识库上传、检索问答与总结等能力按 M2 / M3 规划逐步开放。
+
+当前版本（M1）已提供账号、组织、成员、邀请码与管理后台租户/平台用户管理 API；知识提交入库、检索问答与总结在后续里程碑提供。
 
 ## 文档
 

@@ -74,18 +74,89 @@ Full design, the twelve-expression table, asset inventory, and replacement conve
 - **Clients**: Flutter 3.x (Android / iOS) · React 19 + Ant Design 6 (admin console)
 - **Deployment**: multi-stage Docker image (server + worker entrypoints) · docker compose · nginx
 
-## Docker deployment
+## Installation and usage
 
-Start MySQL / Redis / Qdrant / server / nginx on a single host with one command:
+### Option A: Single-host Docker deployment (recommended)
+
+Prerequisites: Linux / macOS with Docker 24+ and Docker Compose v2, plus `openssl` and `envsubst` (Debian/Ubuntu: `apt-get install -y gettext-base`).
 
 ```bash
-cd deploy
+git clone https://github.com/erikwang2013/ai-knowledge.git
+cd ai-knowledge/deploy
 ./compose-up.sh
 ```
 
-The script generates random secrets (`deploy/.env`), renders the server configuration (`deploy/conf/app.conf`), validates it, then builds images and starts the full stack. By default it listens only on `http://127.0.0.1:8081`; the admin username is `admin` and the initial password is `INITIAL_ADMIN_PASSWORD` in `deploy/.env` (only applied on first database initialization — change it right after login).
+`compose-up.sh` generates `deploy/.env` with random secrets, renders `deploy/conf/app.conf` from `deploy/app.conf.template`, validates the secrets, then runs `docker compose up -d --build` to start MySQL / Redis / Qdrant / server / web (nginx). It listens only on `http://127.0.0.1:8081` by default.
+
+Common operations:
+
+```bash
+cd deploy
+docker compose ps                        # status (mysql/redis/qdrant/server should be healthy)
+docker compose logs -f --tail=100 server # server logs
+curl -fsS http://127.0.0.1:8081/api/v1/health    # health check: OK
+curl -fsS http://127.0.0.1:8081/api/v1/version   # version
+./compose-up.sh --reset                  # remove containers and data volumes (type RESET to confirm)
+docker compose down                      # stop and keep data volumes
+```
 
 See [deploy/README.md](deploy/README.md) for service ports, environment variables, upgrades / backups / reset, worker notes, and troubleshooting; for the full configuration reference see [admin/conf/app.conf.example](admin/conf/app.conf.example).
+
+### Option B: Run from source (development)
+
+Prerequisites: Rust 1.85+ (edition 2024), MySQL 8.4, Redis 7, Qdrant; Node 22 + pnpm for the admin frontend; Flutter 3.x for the Flutter client.
+
+```bash
+# 1) Start local infrastructure (MySQL / Redis / Qdrant, bound to 127.0.0.1 only)
+cd deploy
+cp .env.example .env        # at least set MYSQL_ROOT_PASSWORD and REDIS_PASSWORD
+docker compose up -d mysql redis qdrant
+cd ..
+
+# 2) Prepare server config; edit DB DSN, Redis password, JWT / app JWT secrets, encrypt_key, etc.
+cp admin/conf/app.conf.example admin/conf/app.conf
+# Note: placeholders such as change-me are rejected at startup; for local debugging you may set
+# [auth] captcha=false and [app_auth] captcha=false
+
+# 3) Start the server (default 0.0.0.0:8080 or the http_addr in app.conf)
+BEE_ADMIN_CONF=admin/conf/app.conf cargo run -p bee_admin
+# On first start it creates tables, seeds menus/permissions and the initial admin
+# (username admin, password from [seed] initial_admin_password)
+
+# 4) (Optional) Admin frontend dev server (/api proxied to 127.0.0.1:8080)
+cd admin/web && pnpm install && pnpm dev
+
+# 5) (Optional) Flutter client
+cd app && flutter pub get && flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8080
+# On an Android emulator use http://10.0.2.2:8080 to reach the host
+```
+
+Tests and checks:
+
+```bash
+cargo test -p bee_admin      # needs BEE_ADMIN_DB_DSN pointing to a *_test database; DB tests skip if unset
+cargo check --workspace
+cd app && flutter analyze && flutter test
+```
+
+### First use and API smoke test
+
+1. **Admin console**: open `http://127.0.0.1:8081` (Docker) or `http://127.0.0.1:8080` (local run); admin username `admin`, initial password is the generated `INITIAL_ADMIN_PASSWORD` or `[seed] initial_admin_password` in the config — change it right after login. The console manages admins, roles, menus, plus tenant and platform-user APIs.
+2. **Platform user API** (prefix `/api/v1/app`, with its own identities and JWT separate from admin `/api/v1`): with captcha disabled you can register, log in, and read your profile directly:
+
+```bash
+BASE=http://127.0.0.1:8081   # use http://127.0.0.1:8080 when running the server directly
+curl -sS -X POST "$BASE/api/v1/app/auth/register" \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"alice","password":"password123","captcha_id":"","captcha":""}'
+# returns data.token; then:
+curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
+```
+
+   With captcha enabled, first call `GET /api/v1/app/captcha/new` for `captcha_id` and `image`, then submit the answer as `captcha` in the register/login request; the admin console uses `GET /api/v1/captcha/new` and `POST /api/v1/auth/login`.
+3. **Flutter client**: sign in with a registered account; the home page lists your personal/enterprise organizations and lets you switch. Knowledge upload, retrieval Q&A, and summaries arrive with M2 / M3.
+
+The current release (M1) provides accounts, organizations, members, invite codes, and admin tenant/platform-user management APIs; knowledge ingestion, retrieval Q&A, and summaries are delivered in later milestones.
 
 ## Documentation
 
