@@ -56,7 +56,7 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 
 <img src="assets/pet/zh/mingmou-onduty.svg" width="150" alt="明眸（Mingmou）值守形态">
 
-**明眸（Mingmou）** 是 ai-knowledge 的守夜猫头鹰：一双明眸盯住引用与原文，索引缺了哪块它先看见。五种状态跟着平台场景切换，十二种表情跟着你点；在[项目站点](site/index.html)里它还担任首屏主角、404 页的查证员，以及「只有宠物、没有文字」的返回顶部按钮。中英文各有一套独立图集（`assets/pet/zh/` 与 `assets/pet/en/`）；站点使用自己的副本（`site/assets/img/`），两者互不引用。
+**明眸（Mingmou）** 是 ai-knowledge 的守夜猫头鹰：一双明眸盯住引用与原文，索引缺了哪块它先看见。五种状态跟着平台场景切换，十二种表情跟着你点；在[项目站点](https://package.erik.xyz/ai-knowledge/)里它还担任首屏主角、404 页的查证员，以及「只有宠物、没有文字」的返回顶部按钮。中英文各有一套独立图集（`assets/pet/zh/` 与 `assets/pet/en/`）；站点源码与自有副本位于开发分支 `dev` 的 `site/` 目录，两者互不引用。
 
 | 值守 `(⌐■_■)` | 查证 `(・_・)?` | 超管 `(＾▽＾)` | 打盹 `(-_-)zZ` | 警觉 `(⊙_⊙)!` |
 |---|---|---|---|---|
@@ -183,7 +183,6 @@ ai-knowledge/
 ├── app/                   # Flutter 客户端（Android / iOS）
 ├── deploy/                # 单机 compose、配置模板与一键启动脚本（服务端 Dockerfile 位于根目录）
 ├── docs/                  # 项目文档与 docs/diagrams/*.svg
-├── site/                  # 项目静态站点（中英双语，可直接用 nginx 托管）
 └── README.md              # 中文说明（英文版：README.en.md）
 ```
 
@@ -197,6 +196,6 @@ ai-knowledge/
 
 - 项目代码以 [Apache-2.0](LICENSE) 许可开源，版权声明与第三方组件许可见 [NOTICE](NOTICE)。
 - 管理后台（`admin/`）基于 [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)（Apache-2.0）扩展。
-- 项目原创宠物「明眸（Mingmou）」及其图集（`assets/pet/`、`site/assets/img/{zh,en}/pet/`、`site/assets/img/{zh,en}/og.*`、`assets/favicon.svg`）为原创作品，随项目以 Apache-2.0 许可分发（见 [docs/pet.md](docs/pet.md) §5）。
+- 项目原创宠物「明眸（Mingmou）」及其图集（`assets/pet/`、`assets/favicon.svg`；站点自有副本位于开发分支 `dev` 的 `site/`）为原创作品，随项目以 Apache-2.0 许可分发（见 [docs/pet.md](docs/pet.md) §5）。
 - 从 bee-rust-admin 沿用的视觉资产（如 `admin/web/public/keeper*.svg` 等）**不在开源许可范围内**，商业使用需取得授权，详见 [ASSETS-LICENSE.md](ASSETS-LICENSE.md)。
 - Flutter 客户端（`app/`）内附有同一份许可证副本 `app/LICENSE`。

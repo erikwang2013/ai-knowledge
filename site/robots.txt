@@ -1,6 +1,0 @@
-User-agent: *
-Allow: /ai-knowledge/
-Disallow: /ai-knowledge/404.html
-Disallow: /ai-knowledge/en/404.html
-
-Sitemap: https://package.erik.xyz/ai-knowledge/sitemap.xml

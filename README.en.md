@@ -56,7 +56,7 @@ See [docs/architecture.md](docs/architecture.md) and [docs/technical-architectur
 
 <img src="assets/pet/en/mingmou-onduty.svg" width="150" alt="Mingmou (on duty)">
 
-**Mingmou** is ai-knowledge's night-watch owl: bright eyes stay on citations and sources, seeing first when something is missing from the index. Five states follow platform scenarios and twelve expressions respond to your clicks; on the [project site](site/en/index.html) it is the hero, the verifier on the 404 page, and the text-free "back to top" button. Chinese and English each have their own asset set (`assets/pet/zh/` and `assets/pet/en/`); the site keeps its own copies (`site/assets/img/`) and neither references the other.
+**Mingmou** is ai-knowledge's night-watch owl: bright eyes stay on citations and sources, seeing first when something is missing from the index. Five states follow platform scenarios and twelve expressions respond to your clicks; on the [project site](https://package.erik.xyz/ai-knowledge/en/) it is the hero, the verifier on the 404 page, and the text-free "back to top" button. Chinese and English each have their own asset set (`assets/pet/zh/` and `assets/pet/en/`); the site source and its own copies live in the `dev` branch under `site/`, and neither references the other.
 
 | On duty `(⌐■_■)` | Verifying `(・_・)?` | Superuser `(＾▽＾)` | Dozing `(-_-)zZ` | Alarmed `(⊙_⊙)!` |
 |---|---|---|---|---|
@@ -185,7 +185,6 @@ ai-knowledge/
 ├── app/                   # Flutter client (Android / iOS)
 ├── deploy/                # single-host compose, config template and one-command startup script (server Dockerfile at repo root)
 ├── docs/                  # project docs and docs/diagrams/*.svg
-├── site/                  # project static site (Chinese/English, served directly by nginx)
 └── README.md              # Chinese README (English version: README.en.md)
 ```
 
@@ -199,6 +198,6 @@ ai-knowledge/
 
 - Project code is open source under [Apache-2.0](LICENSE); copyright notices and third-party components are listed in [NOTICE](NOTICE).
 - The admin console (`admin/`) extends [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin) (Apache-2.0).
-- The original project pet Mingmou and its assets (`assets/pet/`, `site/assets/img/{zh,en}/pet/`, `site/assets/img/{zh,en}/og.*`, `assets/favicon.svg`) are original works distributed under Apache-2.0 (see [docs/pet.md](docs/pet.md) §5).
+- The original project pet Mingmou and its assets (`assets/pet/`, `assets/favicon.svg`; the site's own copies live in the `dev` branch under `site/`) are original works distributed under Apache-2.0 (see [docs/pet.md](docs/pet.md) §5).
 - Visual assets inherited from bee-rust-admin (such as `admin/web/public/keeper*.svg`) are **not open source**; commercial use requires a license, see [ASSETS-LICENSE.md](ASSETS-LICENSE.md).
 - The Flutter client (`app/`) includes a copy of the same license at `app/LICENSE`.
