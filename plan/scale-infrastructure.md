@@ -32,7 +32,7 @@
 | ID | 模块 | 任务 | 依赖 | 验收要点 |
 |---|---|---|---|---|
 | V11-E-05 | E 检索 | 全文检索后端（Elasticsearch / OpenSearch）：`ai_index::fulltext::FulltextIndex` trait + 索引（`ak_chunks` / `ak_docs` / `ak_messages`）+ 中文 analyzer（ik / smartcn）+ 入库 / 重建 / 删除同步 + `reindex-search` 对账命令 + `RetrievalConfig.keyword_backend`（`qdrant_sparse` 默认 / `es`）+ 启用后 C-07 全局搜索、F-12 会话搜索、E-02 高亮走 ES | M2-6, V11-M-12 | 守卫测试（`AK_TEST_ES_URL`）：upsert / 搜索 / 高亮 / 删除；ingest 后可搜、删除后消失；`keyword_backend=es` 检索与默认路径可区分且 RRF 正常；对账可重建 |
-| V11-I-04 | I 用量与配额 | 分析型存储（ClickHouse）接入：`ai_index::analytics` 薄客户端（批量 JSONEachRow 写入、SQL 查询）+ `usage_events`（按天分区 + TTL 180d）/ `qa_events` 表 + 事件总线 / 批量缓冲写入 + `/api/v1/usage/stats`、`/api/app/usage`、V11-I-02 导出在启用时读 ClickHouse；**配额检查仍读 MySQL `usage_daily`** | M3-6, V11-M-12 | 守卫测试（`AK_TEST_CLICKHOUSE_URL`）：批量写入后聚合与 MySQL 对账一致；统计 / 导出走 ClickHouse；写入失败不影响问答主流程；TTL 生效 |
+| V11-I-04 | I 用量与配额 | 分析型存储（ClickHouse）接入：`ai_index::analytics` 薄客户端（批量 JSONEachRow 写入、SQL 查询）+ `usage_events`（按天分区 + TTL 180d）/ `qa_events` 表 + 事件总线 / 批量缓冲写入 + `/api/v1/usage/stats`、`/api/v1/app/usage`、V11-I-02 导出在启用时读 ClickHouse；**配额检查仍读 MySQL `usage_daily`** | M3-6, V11-M-12 | 守卫测试（`AK_TEST_CLICKHOUSE_URL`）：批量写入后聚合与 MySQL 对账一致；统计 / 导出走 ClickHouse；写入失败不影响问答主流程；TTL 生效 |
 | V11-M-12 | M 平台技术与运维 | 事件总线抽象与 NATS JetStream 适配：新 crate `crates/ai_bus`（`EventBus` trait、事件信封 `Event { id, kind, org_id, user_id?, ts, payload }`、`RedisStreamsBus` 默认、`NatsBus` 可选）；事件种类与消费组（search-sync / analytics-sink / notify / webhook / email）；幂等消费、重试、`max_deliver` + DLQ、回放；`[mq]` 配置；compose profile `mq` | M2-9, V11-M-13 | 守卫测试（`AK_TEST_NATS_URL`）：两个独立消费组各自消费；失败重试后入 DLQ；默认 Redis 驱动与既有 Streams 测试不回归 |
 | V11-M-13 | M 平台技术与运维 | 可选组件部署运维样例（ES / ClickHouse / NATS）：`deploy/docker-compose.scale.yml`（或 distributed compose profiles `search` / `analytics` / `mq`）—— ES/OpenSearch + ik/smartcn 插件、clickhouse-server、nats:2.10-alpine `-js`；卷、healthcheck、资源建议；备份（ES snapshot 到 oss 桶、CH 备份 / TTL、NATS 文件存储卷）；监控与故障排查写入 `docs/deploy.md` | M4-3 | 三个 profile `compose config` 通过；有 Docker 时 up 后健康检查通过；备份步骤可执行 |
 
@@ -56,7 +56,7 @@
   - `usage_events`：`ts DateTime`、`org_id Int64`、`user_id Int64`、`model_id Int64`、`kind LowCardinality(String)`、`prompt_tokens Int64`、`completion_tokens Int64`、`cost Float64`、`latency_ms UInt32`、`status LowCardinality(String)`、`ref_id Int64`；`ENGINE = MergeTree PARTITION BY toYYYYMMDD(ts) ORDER BY (org_id, ts) TTL ts + INTERVAL 180 DAY`（`ttl_days` 可配）。
   - `qa_events`：`ts`、`org_id`、`user_id`、`session_id`、`kb_count`、`retrieved`、`latency_ms`、`feedback`、`model_id`。
 - 写入：`llm_gate::record_usage` 与聊天 / 总结完成处产生 `usage.recorded` / `chat.completed` 事件 → 事件总线 `analytics-sink` 消费组批量写 ClickHouse（失败重试 + 本地重试队列，不阻塞主流程）；未配置事件总线时用进程内批量缓冲（1000 行或 5s flush）。
-- 查询：`[analytics] enabled = true` 时 `/api/v1/usage/stats`、`/api/app/usage`、V11-I-02 导出从 ClickHouse 查询并聚合；**配额检查（`check_quota`）始终读 MySQL `usage_daily`**（实时一致，不依赖分析链路延迟）。
+- 查询：`[analytics] enabled = true` 时 `/api/v1/usage/stats`、`/api/v1/app/usage`、V11-I-02 导出从 ClickHouse 查询并聚合；**配额检查（`check_quota`）始终读 MySQL `usage_daily`**（实时一致，不依赖分析链路延迟）。
 - 安全：ClickHouse 不对外发布端口，独立只读 / 写入账号，密码来自 secrets。
 
 ### 5.3 消息中间件（V11-M-12）

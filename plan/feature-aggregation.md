@@ -55,7 +55,7 @@
 | 混合检索（向量 + 全文 + 重排） | RAGFlow（多路召回 + RRF + cross-encoder rerank）、FastGPT | dense + BM25 + RRF 融合 → rerank 模型精排 | Qdrant dense 向量 + sparse BM25（中文分词：`jieba-rs` + term hash）；`ai_core::fusion::rrf_merge`；可选 rerank 模型（`ai_llm::Gateway::rerank`） | **v1** |
 | 多知识库联合检索 | Dify / FastGPT | 选择多个知识库一起检索 | 按 `embedding_model_id` 分组 → 每组各算查询向量、检索对应 collection → 结果统一 RRF 合并 → 只 rerank 一次 | **v1** |
 | 检索参数（top-k / 权重 / 阈值 / rerank / 改写 / 兜底） | Dify / FastGPT | 知识库或应用级检索设置 | **组织级默认**（`org.default_retrieval_config`）+ 单次请求覆盖；不放 KB 级，避免多库冲突 | **v1** |
-| 检索测试 / 命中测试 | FastGPT（`searchTest` API）、MaxKB、Dify | 输入 query 看命中片段与分数 | `POST /api/app/kbs/{kb}/retrieve-test` + 管理后台同款；只读、不调对话模型、不计配额；返回片段/分数/各阶段耗时 | **v1** |
+| 检索测试 / 命中测试 | FastGPT（`searchTest` API）、MaxKB、Dify | 输入 query 看命中片段与分数 | `POST /api/v1/app/kbs/{kb}/retrieve-test` + 管理后台同款；只读、不调对话模型、不计配额；返回片段/分数/各阶段耗时 | **v1** |
 | 查询改写 / 多查询 | Dify / RAGFlow | LLM 改写 query / 生成多个查询再 RRF | 请求级开关，走 chat 模型；改写结果与原查询分别检索后 RRF 合并 | **v1** |
 | 元数据过滤 | Dify（metadata filter）、RAGFlow | 检索条件按元数据筛选 | 检索参数 `tags` + Qdrant payload filter | v1.1 |
 | PDF 页级定位 / 原文高亮 | RAGFlow | 引用回链到原文位置 | chunk 记录 `page_no`/`heading_path`，客户端打开原文片段 | v1.1 |

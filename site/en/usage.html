@@ -142,7 +142,7 @@
 
 <h2 id="chat">6. Asking questions (SSE streaming chat)</h2>
 <ol>
-  <li>Pick one or more knowledge bases → type a question; <code>POST /api/app/chat/sessions/{id}/messages</code> with <code>Accept: text/event-stream</code>.</li>
+  <li>Pick one or more knowledge bases → type a question; <code>POST /api/v1/app/chat/sessions/{id}/messages</code> with <code>Accept: text/event-stream</code>.</li>
   <li>Server pipeline: quota / throttle check → optional query rewrite / multi-query → embedding → Qdrant hybrid retrieval (filter: <code>org_id</code> / <code>kb_id</code> / <code>enabled</code>) → fetch chunk text from MySQL by <code>chunk_id</code> → RRF fusion → optional rerank → top-k + token budget → assemble context (citation ids + content isolation) → upstream streaming generation.</li>
   <li>SSE events: <code>delta</code> → <code>citation</code> → <code>done</code>; you can <strong>stop generation</strong> at any time (upstream cancelled, no usage recorded).</li>
   <li>Answers cite <code>[1][2]</code>; click a citation to <strong>view the source passage</strong>. Chat history is saved and can be renamed or deleted.</li>
@@ -158,7 +158,7 @@
 <ul>
   <li><strong>Document summary</strong>: pick documents; <strong>topic summary</strong>: pick knowledge bases + a question (retrieval + generation, same pipeline as chat, sync SSE).</li>
   <li><strong>Sync path</strong>: estimated tokens fit the context budget → summary + citations stream back in one go; the client shows them immediately, no polling.</li>
-  <li><strong>Async path</strong>: large / many documents → write <code>summary_task(pending)</code> and enqueue → worker <strong>map</strong> (concurrent chunk summaries, token usage per call) → <strong>reduce</strong> (final summary + citations, progress 0–100) → the client polls <code>GET /api/app/summaries/{task_id}</code>; reconnecting only needs a re-poll.</li>
+  <li><strong>Async path</strong>: large / many documents → write <code>summary_task(pending)</code> and enqueue → worker <strong>map</strong> (concurrent chunk summaries, token usage per call) → <strong>reduce</strong> (final summary + citations, progress 0–100) → the client polls <code>GET /api/v1/app/summaries/{task_id}</code>; reconnecting only needs a re-poll.</li>
   <li>Summary history is kept; failures can be retried; cancel / timeout never marks a task done.</li>
 </ul>
 <figure class="diagram-frame">

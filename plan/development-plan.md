@@ -4,7 +4,7 @@
 
 **Goal:** 交付一个可 docker 部署的开源 AI 知识库平台 v1——登录注册、上传/提交知识、AI 带引用问答与总结——面向个人与企业组织，基于 bee-rust-admin 扩展管理后台、Flutter 客户端，并聚合 Dify / FastGPT / RAGFlow 最优功能与实现方式。
 
-**Architecture:** Rust 模块化单体：`admin`（`bee_admin` 二进制，多副本无状态）承担管理后台 API 与平台用户 API（前缀 `/api/app/`）；`ai_worker` 二进制（多副本）消费 Redis Streams 做解析 → 分块 → 嵌入 → Qdrant 索引与长文总结；`ai_core`（解析/分块/稀疏/RRF/上下文）、`ai_llm`（模型网关）、`ai_index`（Qdrant + 对象存储）、`ai_store`（平台数据模型与建表 DDL，admin 与 worker 共用）为共享库；数据层 MySQL 8.4（真源）+ Redis 7（队列/缓存/验证码/限流/计数）+ Qdrant（dense+sparse）+ 对象存储（本地卷 / S3）；React 管理后台与 Flutter 客户端。
+**Architecture:** Rust 模块化单体：`admin`（`bee_admin` 二进制，多副本无状态）承担管理后台 API 与平台用户 API（前缀 `/api/v1/app/`）；`ai_worker` 二进制（多副本）消费 Redis Streams 做解析 → 分块 → 嵌入 → Qdrant 索引与长文总结；`ai_core`（解析/分块/稀疏/RRF/上下文）、`ai_llm`（模型网关）、`ai_index`（Qdrant + 对象存储）、`ai_store`（平台数据模型与建表 DDL，admin 与 worker 共用）为共享库；数据层 MySQL 8.4（真源）+ Redis 7（队列/缓存/验证码/限流/计数）+ Qdrant（dense+sparse）+ 对象存储（本地卷 / S3）；React 管理后台与 Flutter 客户端。
 
 **Tech Stack:** Rust 2024 · bee_rust 1.6.2（axum 0.8）· bee_orm（MySQL）· bee_config（INI）· bee_logs（tracing）· Redis 7（`redis` crate + Streams）· Qdrant REST · snowflake-id-rust · hashids-rust · aetherupload-rust · poster-rust · security-rust 4.x · jwt-rust · encryptable-rust · apidoc-rust · reqwest（rustls）· jieba-rs · pdf-extract · calamine · zip + quick-xml · scraper + html2text · Flutter 3.x（Riverpod / go_router / dio / flutter_secure_storage / flutter_markdown / file_picker / crypto）· React 19 + Ant Design 6（bee-rust-admin 前端）· Docker / docker compose / nginx。
 
@@ -19,7 +19,7 @@
 - 优先使用 erikwang2013 的 crate：`bee_rust`、`bee_router`、`bee_orm`、`bee_config`、`bee_logs`、`bee_cache`、`bee_kv`、`snowflake-id-rust`、`hashids-rust`、`aetherupload-rust`、`poster-rust`、`security-rust`（4.x，与 bee_router 对齐）、`jwt-rust`、`encryptable-rust`、`encryption-rust`、`apidoc-rust`。
 - 库内主键一律 i64 雪花（`state.next_id()` / `snowflake::Shared`）；**出入 JSON 的 id 一律 hashids 短串**（复用 `admin/src/hid.rs` 的 `enc/dec/ser_id/de_id`）；非法短串 → 400。
 - 响应统一 `{code, msg, data}` 信封；错误带稳定业务错误码 `err`（+ 参数 `args`）；新错误码用 `domain.snake_case`（见 §4）。
-- 平台用户与管理后台管理员是**两套身份、两套 JWT**，互不通用；平台用户 API 前缀 `/api/app/`，管理后台 API 前缀 `/api/v1/`。
+- 平台用户与管理后台管理员是**两套身份、两套 JWT**，互不通用；平台用户 API 前缀 `/api/v1/app/`，管理后台 API 前缀 `/api/v1/`。
 - 所有知识相关表带 `org_id`，所有查询强制按 org 过滤；Qdrant 检索带 `org_id / kb_id / enabled` payload 过滤；跨租户访问必须拒绝（404/403）。
 - 不改动 bee-rust-admin 既有行为契约（登录、权限码、数据权限、审计、附件、导出、任务等既有测试保持全绿）。
 - 新表用 bee_orm 模型 + `seed/schema.rs` 裸 DDL 建唯一键与索引；启动只建表 / 加列，不删列改类型。
@@ -70,7 +70,7 @@ ai-knowledge/
 │   ├── conf/app.conf.example       # 新增 [redis] [qdrant] [storage] [queue] [rag] [app_auth]
 │   ├── conf/app.conf.test          # 测试配置（新增段落；[app_auth] captcha = false）
 │   ├── src/
-│   │   ├── main.rs                 # 挂 /api/app ns、初始化 redis/storage/队列
+│   │   ├── main.rs                 # 挂 /api/v1/app ns、初始化 redis/storage/队列
 │   │   ├── config.rs               # 新增配置段解析
 │   │   ├── state.rs                # AppState 增加 redis（懒连接）/ storage / 队列
 │   │   ├── app_auth.rs             # 平台用户 JWT 提取器 AppAuth（独立于 admin Auth）
@@ -100,76 +100,76 @@ ai-knowledge/
 
 ## 3. 跨任务契约（所有任务必须一致）
 
-### 3.1 平台用户 API（前缀 `/api/app`，`AppAuth` 提取器）
+### 3.1 平台用户 API（前缀 `/api/v1/app`，`AppAuth` 提取器）
 
 ```
-GET  /api/app/captcha/new
-POST /api/app/auth/register        {username, password, captcha_id, captcha}
-POST /api/app/auth/login           {username, password, captcha_id, captcha}
-POST /api/app/auth/logout
-GET  /api/app/me                   → {user, orgs:[{id,name,kind,role}], default_org_id}
-PUT  /api/app/me                   {nickname}
-PUT  /api/app/me/password          {old_password, new_password}
+GET  /api/v1/app/captcha/new
+POST /api/v1/app/auth/register        {username, password, captcha_id, captcha}
+POST /api/v1/app/auth/login           {username, password, captcha_id, captcha}
+POST /api/v1/app/auth/logout
+GET  /api/v1/app/me                   → {user, orgs:[{id,name,kind,role}], default_org_id}
+PUT  /api/v1/app/me                   {nickname}
+PUT  /api/v1/app/me/password          {old_password, new_password}
 
-GET  /api/app/orgs
-POST /api/app/orgs                 {name}                       → 创建企业组织（kind=enterprise）
-POST /api/app/orgs/join            {code}
-GET  /api/app/orgs/{org_id}/invites
-POST /api/app/orgs/{org_id}/invites        {role, expires_in_hours?}
-DELETE /api/app/orgs/{org_id}/invites/{invite_id}
-GET  /api/app/orgs/{org_id}/members
-PUT  /api/app/orgs/{org_id}/members/{user_id}   {role}
-DELETE /api/app/orgs/{org_id}/members/{user_id}
-GET  /api/app/orgs/{org_id}/settings
-PUT  /api/app/orgs/{org_id}/settings     {default_chat_model_id?, default_retrieval_config?}
+GET  /api/v1/app/orgs
+POST /api/v1/app/orgs                 {name}                       → 创建企业组织（kind=enterprise）
+POST /api/v1/app/orgs/join            {code}
+GET  /api/v1/app/orgs/{org_id}/invites
+POST /api/v1/app/orgs/{org_id}/invites        {role, expires_in_hours?}
+DELETE /api/v1/app/orgs/{org_id}/invites/{invite_id}
+GET  /api/v1/app/orgs/{org_id}/members
+PUT  /api/v1/app/orgs/{org_id}/members/{user_id}   {role}
+DELETE /api/v1/app/orgs/{org_id}/members/{user_id}
+GET  /api/v1/app/orgs/{org_id}/settings
+PUT  /api/v1/app/orgs/{org_id}/settings     {default_chat_model_id?, default_retrieval_config?}
 
-GET  /api/app/models?org_id=             → 已启用的 chat / embedding / rerank 模型（供建库与设置）
-GET  /api/app/usage?org_id=&month=YYYY-MM
+GET  /api/v1/app/models?org_id=             → 已启用的 chat / embedding / rerank 模型（供建库与设置）
+GET  /api/v1/app/usage?org_id=&month=YYYY-MM
 
-GET  /api/app/kbs?org_id=
-POST /api/app/kbs                  {org_id, name, description?, embedding_model_id, chunk_config}
-GET  /api/app/kbs/{kb_id}
-PUT  /api/app/kbs/{kb_id}          {name?, description?}
-PUT  /api/app/kbs/{kb_id}/config   {embedding_model_id?, chunk_config?, confirm_reindex?}   （变更触发重建时需 confirm_reindex=true，否则 409 kb.reindex_confirm_required）
-DELETE /api/app/kbs/{kb_id}        （body 需 {confirm_name} 与 KB 名称一致）
-POST /api/app/kbs/{kb_id}/reindex
-POST /api/app/kbs/{kb_id}/retrieve-test   {query, top_k?, config_override?}
+GET  /api/v1/app/kbs?org_id=
+POST /api/v1/app/kbs                  {org_id, name, description?, embedding_model_id, chunk_config}
+GET  /api/v1/app/kbs/{kb_id}
+PUT  /api/v1/app/kbs/{kb_id}          {name?, description?}
+PUT  /api/v1/app/kbs/{kb_id}/config   {embedding_model_id?, chunk_config?, confirm_reindex?}   （变更触发重建时需 confirm_reindex=true，否则 409 kb.reindex_confirm_required）
+DELETE /api/v1/app/kbs/{kb_id}        （body 需 {confirm_name} 与 KB 名称一致）
+POST /api/v1/app/kbs/{kb_id}/reindex
+POST /api/v1/app/kbs/{kb_id}/retrieve-test   {query, top_k?, config_override?}
 
-GET  /api/app/kbs/{kb_id}/documents?page&size&status
-POST /api/app/kbs/{kb_id}/documents       {source_type:"qa", question, answer}
+GET  /api/v1/app/kbs/{kb_id}/documents?page&size&status
+POST /api/v1/app/kbs/{kb_id}/documents       {source_type:"qa", question, answer}
                                           | {source_type:"note", title?, content}
                                           | {source_type:"url", url}
                                           | {source_type:"file", upload:{resource_key, filename, mime, size}}
-POST /api/app/kb-upload/preprocess        （aetherupload；表单带 kb_id、filename、size）
-POST /api/app/kb-upload/chunk             （aetherupload）
-GET  /api/app/documents/{doc_id}
-DELETE /api/app/documents/{doc_id}
-POST /api/app/documents/{doc_id}/retry
-POST /api/app/documents/{doc_id}/reindex
-GET  /api/app/documents/{doc_id}/chunks?page&size
-POST /api/app/documents/{doc_id}/chunks   {content, heading_path?}
-PUT  /api/app/chunks/{chunk_id}           {content, expected_content_hash}
-PUT  /api/app/chunks/{chunk_id}/enabled   {enabled}
-DELETE /api/app/chunks/{chunk_id}
+POST /api/v1/app/kb-upload/preprocess        （aetherupload；表单带 kb_id、filename、size）
+POST /api/v1/app/kb-upload/chunk             （aetherupload）
+GET  /api/v1/app/documents/{doc_id}
+DELETE /api/v1/app/documents/{doc_id}
+POST /api/v1/app/documents/{doc_id}/retry
+POST /api/v1/app/documents/{doc_id}/reindex
+GET  /api/v1/app/documents/{doc_id}/chunks?page&size
+POST /api/v1/app/documents/{doc_id}/chunks   {content, heading_path?}
+PUT  /api/v1/app/chunks/{chunk_id}           {content, expected_content_hash}
+PUT  /api/v1/app/chunks/{chunk_id}/enabled   {enabled}
+DELETE /api/v1/app/chunks/{chunk_id}
 
-GET  /api/app/chat/sessions?org_id=
-POST /api/app/chat/sessions        {org_id, kb_ids, title?}
-GET  /api/app/chat/sessions/{session_id}
-PUT  /api/app/chat/sessions/{session_id}   {title}
-DELETE /api/app/chat/sessions/{session_id}
-GET  /api/app/chat/sessions/{session_id}/messages?cursor=&limit=30
-POST /api/app/chat/sessions/{session_id}/messages   （SSE）{content, kb_ids?, config_override?}
+GET  /api/v1/app/chat/sessions?org_id=
+POST /api/v1/app/chat/sessions        {org_id, kb_ids, title?}
+GET  /api/v1/app/chat/sessions/{session_id}
+PUT  /api/v1/app/chat/sessions/{session_id}   {title}
+DELETE /api/v1/app/chat/sessions/{session_id}
+GET  /api/v1/app/chat/sessions/{session_id}/messages?cursor=&limit=30
+POST /api/v1/app/chat/sessions/{session_id}/messages   （SSE）{content, kb_ids?, config_override?}
 
-POST /api/app/summaries            {org_id, mode:"doc"|"topic", doc_ids?, kb_ids?, question?}
-GET  /api/app/summaries?org_id=&page&size
-GET  /api/app/summaries/{task_id}
-POST /api/app/summaries/{task_id}/retry
-DELETE /api/app/summaries/{task_id}
+POST /api/v1/app/summaries            {org_id, mode:"doc"|"topic", doc_ids?, kb_ids?, question?}
+GET  /api/v1/app/summaries?org_id=&page&size
+GET  /api/v1/app/summaries/{task_id}
+POST /api/v1/app/summaries/{task_id}/retry
+DELETE /api/v1/app/summaries/{task_id}
 ```
 
-- `PUT /api/app/kbs/{kb_id}/config`（owner/admin）：`embedding_model_id` 必须是启用的 embedding 模型；任一字段有变化 → 若换嵌入模型先按**旧模型 collection** 删除该 KB 的全部点，更新 KB 行，所有 `ready` 文档 `version+1, status=0` 并入队 `Reindex`（幂等键 `doc:{id}:v{version}`）。`POST /kbs/{kb_id}/reindex` 对全部 `ready` 文档做同样的版本 +1 与入队。**防呆**：触发重建时请求体需带 `confirm_reindex: true`，否则 409 `kb.reindex_confirm_required` 并返回影响预览 `data:{ready_docs,total_chunks,embedding_model_changed,chunk_config_changed}`；`chunk_config` 非法 → 400 `kb.invalid_chunk_config`；`DELETE /api/app/kbs/{kb_id}` 需请求体 `{confirm_name}` 与 KB 名称一致（否则 400 `kb.confirm_mismatch`）；`GET /documents/{doc_id}/chunks` 返回 `content_hash`，`PUT /chunks/{chunk_id}` 需带 `expected_content_hash`（不一致 409 `chunk.version_conflict`），内容为空 400、内容未变 200 no-op。
-- `GET /api/app/captcha/new` → `{enabled:false}`（验证码关闭时）或 `{enabled:true, captcha_id, image}`（image 为 data URL，结构同 admin 现有 `/api/v1/captcha/new`）。
-- 上传二段路由（aetherupload 内核）：`POST /api/app/kb-upload/preprocess`（表单带 `kb_id`、`filename`、`size`）→ `POST /api/app/kb-upload/chunk`；上传完成后调用 `POST /api/app/kbs/{kb_id}/documents`（`source_type:"file"`）登记文档并入队。
+- `PUT /api/v1/app/kbs/{kb_id}/config`（owner/admin）：`embedding_model_id` 必须是启用的 embedding 模型；任一字段有变化 → 若换嵌入模型先按**旧模型 collection** 删除该 KB 的全部点，更新 KB 行，所有 `ready` 文档 `version+1, status=0` 并入队 `Reindex`（幂等键 `doc:{id}:v{version}`）。`POST /kbs/{kb_id}/reindex` 对全部 `ready` 文档做同样的版本 +1 与入队。**防呆**：触发重建时请求体需带 `confirm_reindex: true`，否则 409 `kb.reindex_confirm_required` 并返回影响预览 `data:{ready_docs,total_chunks,embedding_model_changed,chunk_config_changed}`；`chunk_config` 非法 → 400 `kb.invalid_chunk_config`；`DELETE /api/v1/app/kbs/{kb_id}` 需请求体 `{confirm_name}` 与 KB 名称一致（否则 400 `kb.confirm_mismatch`）；`GET /documents/{doc_id}/chunks` 返回 `content_hash`，`PUT /chunks/{chunk_id}` 需带 `expected_content_hash`（不一致 409 `chunk.version_conflict`），内容为空 400、内容未变 200 no-op。
+- `GET /api/v1/app/captcha/new` → `{enabled:false}`（验证码关闭时）或 `{enabled:true, captcha_id, image}`（image 为 data URL，结构同 admin 现有 `/api/v1/captcha/new`）。
+- 上传二段路由（aetherupload 内核）：`POST /api/v1/app/kb-upload/preprocess`（表单带 `kb_id`、`filename`、`size`）→ `POST /api/v1/app/kb-upload/chunk`；上传完成后调用 `POST /api/v1/app/kbs/{kb_id}/documents`（`source_type:"file"`）登记文档并入队。
 - 同步总结（`mode=doc` 且能放进上下文，或 `mode=topic`）直接返回 `text/event-stream`（事件同上）；异步总结返回普通 JSON 信封 `{task_id, async:true}`，客户端据 `Content-Type` 与 `async` 区分。
 
 ### 3.2 管理后台新增 API（前缀 `/api/v1`，沿用 admin `Auth` + `require(权限码)`）

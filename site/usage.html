@@ -142,7 +142,7 @@
 
 <h2 id="chat">6. 提问（SSE 流式问答）</h2>
 <ol>
-  <li>选择知识库（可多选）→ 输入问题；接口 <code>POST /api/app/chat/sessions/{id}/messages</code>，<code>Accept: text/event-stream</code>。</li>
+  <li>选择知识库（可多选）→ 输入问题；接口 <code>POST /api/v1/app/chat/sessions/{id}/messages</code>，<code>Accept: text/event-stream</code>。</li>
   <li>服务端链路：配额 / 限流检查 → 可选查询改写 / 多查询 → embedding → Qdrant 混合检索（filter：<code>org_id</code> / <code>kb_id</code> / <code>enabled</code>）→ 按 <code>chunk_id</code> 从 MySQL 取正文 → RRF 融合 → 可选 rerank → top-k + token 预算 → 组装上下文（引用编号 + 内容隔离）→ 上游模型流式生成。</li>
   <li>SSE 事件：<code>delta</code>（增量文本）→ <code>citation</code>（引用片段）→ <code>done</code>；可随时<strong>停止生成</strong>（上游取消，不记用量）。</li>
   <li>回答用 <code>[1][2]</code> 标注引用编号，点引用可<strong>回看原文片段</strong>；会话历史自动保存，可重命名、删除。</li>
@@ -158,7 +158,7 @@
 <ul>
   <li><strong>文档总结</strong>：选文档；<strong>主题总结</strong>：选知识库 + 问题（走检索 + 生成，与问答同一链路，同步 SSE）。</li>
   <li><strong>同步路径</strong>：估计 token 能放进上下文预算 → 一次性流式返回总结 + 引用，客户端即时展示、无需轮询。</li>
-  <li><strong>异步路径</strong>：大文档 / 多文档 → 写 <code>summary_task(pending)</code> 入队 → worker <strong>map</strong>（按分块并发总结，逐次记 token 用量）→ <strong>reduce</strong>（汇总为最终总结 + citations，progress 0–100）→ 客户端轮询 <code>GET /api/app/summaries/{task_id}</code>，断线重连只需重新轮询。</li>
+  <li><strong>异步路径</strong>：大文档 / 多文档 → 写 <code>summary_task(pending)</code> 入队 → worker <strong>map</strong>（按分块并发总结，逐次记 token 用量）→ <strong>reduce</strong>（汇总为最终总结 + citations，progress 0–100）→ 客户端轮询 <code>GET /api/v1/app/summaries/{task_id}</code>，断线重连只需重新轮询。</li>
   <li>总结记录可回看；失败可重试；取消 / 超时不标记完成。</li>
 </ul>
 <figure class="diagram-frame">

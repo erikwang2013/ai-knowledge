@@ -284,14 +284,14 @@
 "page": "使用说明",
 "url": "usage.html",
 "title": "提问（SSE 流式问答）",
-"text": "选择知识库 → POST /api/app/chat/sessions/{id}/messages（Accept: text/event-stream）：配额检查 → 查询改写 → embedding → Qdrant 混合检索 → MySQL 取正文 → RRF / rerank → 组装上下文 → 流式生成 → SSE delta / citation / done。引用编号 [1][2] 可回看原文；可停止生成；多知识库按嵌入模型分组；无命中明确说未找到。"
+"text": "选择知识库 → POST /api/v1/app/chat/sessions/{id}/messages（Accept: text/event-stream）：配额检查 → 查询改写 → embedding → Qdrant 混合检索 → MySQL 取正文 → RRF / rerank → 组装上下文 → 流式生成 → SSE delta / citation / done。引用编号 [1][2] 可回看原文；可停止生成；多知识库按嵌入模型分组；无命中明确说未找到。"
 },
 {
 "lang": "zh",
 "page": "使用说明",
 "url": "usage.html",
 "title": "总结",
-"text": "文档总结与主题总结；同步路径能放进上下文时 SSE 流式返回总结 + 引用；异步路径大文档 / 多文档写 summary_task 入队，worker map-reduce，progress 0–100，客户端轮询 GET /api/app/summaries/{task_id}；失败可重试。"
+"text": "文档总结与主题总结；同步路径能放进上下文时 SSE 流式返回总结 + 引用；异步路径大文档 / 多文档写 summary_task 入队，worker map-reduce，progress 0–100，客户端轮询 GET /api/v1/app/summaries/{task_id}；失败可重试。"
 },
 {
 "lang": "zh",
@@ -606,14 +606,14 @@
 "page": "Usage",
 "url": "en/usage.html",
 "title": "Asking questions (SSE streaming chat)",
-"text": "Pick knowledge bases → POST /api/app/chat/sessions/{id}/messages (Accept: text/event-stream): quota check → query rewrite → embedding → Qdrant hybrid retrieval → MySQL chunk text → RRF / rerank → assemble context → streaming generation → SSE delta / citation / done. Citations [1][2] link back to source; stop generation; multi-KB grouped by embedding model; explicit not-found fallback."
+"text": "Pick knowledge bases → POST /api/v1/app/chat/sessions/{id}/messages (Accept: text/event-stream): quota check → query rewrite → embedding → Qdrant hybrid retrieval → MySQL chunk text → RRF / rerank → assemble context → streaming generation → SSE delta / citation / done. Citations [1][2] link back to source; stop generation; multi-KB grouped by embedding model; explicit not-found fallback."
 },
 {
 "lang": "en",
 "page": "Usage",
 "url": "en/usage.html",
 "title": "Summaries",
-"text": "Document and topic summaries; sync path streams summary + citations over SSE when it fits the context budget; async path writes summary_task and enqueues large / many docs for worker map-reduce, progress 0–100, client polls GET /api/app/summaries/{task_id}; retry on failure."
+"text": "Document and topic summaries; sync path streams summary + citations over SSE when it fits the context budget; async path writes summary_task and enqueues large / many docs for worker map-reduce, progress 0–100, client polls GET /api/v1/app/summaries/{task_id}; retry on failure."
 },
 {
 "lang": "en",

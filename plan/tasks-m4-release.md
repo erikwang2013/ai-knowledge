@@ -25,26 +25,26 @@
 **Interfaces:**
 - Consumes: `RedisThrottleStore`（M1-4）、`security_scan`（既有中间件）、`ai_llm`/`llm_gate` 的密钥掩码（M3-3）。
 - Produces:
-  - 限流（security-rust `Throttle<RedisThrottleStore>`，超限统一 429 `auth.throttled` + `args:{minutes}`；常量写在 `api/app/mod.rs`）：`GET /api/app/captcha/new` 按 IP 30 次/分钟；`POST /api/app/auth/register` 按 IP 10 次/分钟；`POST /api/app/auth/login` 沿用 `[app_auth] max_fail / lock_minutes`（用户名 + IP 双维，M1-4 已做则只收敛代码位置）；`POST /api/app/kb-upload/preprocess` 与 `/chunk` 按用户 60 次/分钟；`POST /api/app/chat/sessions/{id}/messages` 按用户 30 次/分钟；`POST /api/app/summaries` 按用户 10 次/分钟；`POST /api/app/kbs/{id}/retrieve-test` 按用户 60 次/分钟。
+  - 限流（security-rust `Throttle<RedisThrottleStore>`，超限统一 429 `auth.throttled` + `args:{minutes}`；常量写在 `api/app/mod.rs`）：`GET /api/v1/app/captcha/new` 按 IP 30 次/分钟；`POST /api/v1/app/auth/register` 按 IP 10 次/分钟；`POST /api/v1/app/auth/login` 沿用 `[app_auth] max_fail / lock_minutes`（用户名 + IP 双维，M1-4 已做则只收敛代码位置）；`POST /api/v1/app/kb-upload/preprocess` 与 `/chunk` 按用户 60 次/分钟；`POST /api/v1/app/chat/sessions/{id}/messages` 按用户 30 次/分钟；`POST /api/v1/app/summaries` 按用户 10 次/分钟；`POST /api/v1/app/kbs/{id}/retrieve-test` 按用户 60 次/分钟。
   - 审计脱敏：审计中间件记录请求体（若现有实现记录）时，对 JSON 中 `api_key`、`password`、`old_password`、`new_password` 键的值替换为 `"***"`；`llm_provider` 的创建/更新审计摘要不得出现明文 key。
   - 输入长度上限：聊天消息 `content` ≤ 8000 字符、检索测试 query ≤ 2000 字符、总结 `question` ≤ 2000 字符，超限 400 `common.too_long`（在保存消息 / 发起检索与模型调用之前拦截）。
-  - 敏感响应缓存头（第十三轮复核）：响应头中间件对 `/api/app/*`、`/api/v1/*`、`/api/open/*`、`/api/public/shares/*` 以及带身份 / token 的响应统一加 `Cache-Control: no-store` 与 `Pragma: no-cache`（SSE 保持 `no-cache` + `X-Accel-Buffering: no`；静态前端资源不受影响）；错误响应同样带。
+  - 敏感响应缓存头（第十三轮复核）：响应头中间件对 `/api/v1/app/*`、`/api/v1/*`、`/api/open/*`、`/api/public/shares/*` 以及带身份 / token 的响应统一加 `Cache-Control: no-store` 与 `Pragma: no-cache`（SSE 保持 `no-cache` + `X-Accel-Buffering: no`；静态前端资源不受影响）；错误响应同样带。
   - 请求体与分页上限（第十三轮复核）：axum 全局 `DefaultBodyLimit` 2MB（上传路由单独放宽 50MB）；分页 `size` 统一上限 100、`page` 上限 10000（或改用 cursor 并在接口文档说明），所有 `sort` / `order` 参数白名单校验；超限 413 / 400 统一 JSON 信封。
   - URL 抓取防 DNS 重绑定：只连接**已校验通过的 IP**——用 `reqwest::ClientBuilder::resolve(host, checked_ip)` 固定解析结果（或直连 IP + Host 头），校验后不得再次解析域名；重定向策略仍为 `none()`。
-  - 扫描覆盖确认：`/api/app/*` 路由挂在既有 `security_scan::scan_mw` 层之内（如果 `main.rs` 挂载顺序导致未被扫描，调整到同一 router 内）。
-  - 限流补全（第六轮复核）：`[app_auth]` 增 `rate_join_per_min`（默认 10）、`rate_org_create_per_min`（默认 10）、`rate_write_per_min`（默认 120，覆盖文档提交 / 删除 / 分块写 / 创建邀请码）；`POST /api/app/orgs/join` 另按用户名 + IP 计失败次数（连续失败 10 次 / 10 分钟短时锁定，沿用 `lock_minutes` 或独立配置）；测试：join 连续失败触发锁定；写接口第 N+1 次 429。
+  - 扫描覆盖确认：`/api/v1/app/*` 路由挂在既有 `security_scan::scan_mw` 层之内（如果 `main.rs` 挂载顺序导致未被扫描，调整到同一 router 内）。
+  - 限流补全（第六轮复核）：`[app_auth]` 增 `rate_join_per_min`（默认 10）、`rate_org_create_per_min`（默认 10）、`rate_write_per_min`（默认 120，覆盖文档提交 / 删除 / 分块写 / 创建邀请码）；`POST /api/v1/app/orgs/join` 另按用户名 + IP 计失败次数（连续失败 10 次 / 10 分钟短时锁定，沿用 `lock_minutes` 或独立配置）；测试：join 连续失败触发锁定；写接口第 N+1 次 429。
 
 - [ ] **Step 1: 写失败的集成测试 `platform_security_test.rs`**
 
-1. **验证码/注册/登录限流**：在 `app.conf.test` 不改配置的前提下用循环打 `GET /api/app/captcha/new` 31 次（或把限流常量做成 `#[cfg(test)]` 可调/按配置项 `[app_auth] rate_*` 读取并在测试 patch 成 2）→ 第 N+1 次 429 `auth.throttled`。**采用配置化**：限流阈值读取 `[app_auth] rate_captcha_per_min`、`rate_register_per_min`、`rate_upload_per_min`、`rate_chat_per_min`、`rate_summary_per_min`、`rate_retrieve_per_min`（默认按上面数值），测试用 `start_server_conf` 把这些值调小再验证。
-2. **扫描覆盖**：`start_server_conf` 把 `[security] scan` 设为高危拦截（参照 `api_security_test.rs` 的配置写法与攻击 payload），向 `/api/app/kbs/{id}` 发注入 payload → 403（证明 `/api/app` 在扫描层内）。
+1. **验证码/注册/登录限流**：在 `app.conf.test` 不改配置的前提下用循环打 `GET /api/v1/app/captcha/new` 31 次（或把限流常量做成 `#[cfg(test)]` 可调/按配置项 `[app_auth] rate_*` 读取并在测试 patch 成 2）→ 第 N+1 次 429 `auth.throttled`。**采用配置化**：限流阈值读取 `[app_auth] rate_captcha_per_min`、`rate_register_per_min`、`rate_upload_per_min`、`rate_chat_per_min`、`rate_summary_per_min`、`rate_retrieve_per_min`（默认按上面数值），测试用 `start_server_conf` 把这些值调小再验证。
+2. **扫描覆盖**：`start_server_conf` 把 `[security] scan` 设为高危拦截（参照 `api_security_test.rs` 的配置写法与攻击 payload），向 `/api/v1/app/kbs/{id}` 发注入 payload → 403（证明 `/api/v1/app` 在扫描层内）。
 3. **密钥不泄露**：超管创建 provider（api_key `sk-leak-test-9999`）→ 查 `audit_log` 表最近记录：序列化文本不包含 `sk-leak-test-9999`；查 `llm_provider` 列表响应也不包含。
 4. **SSRF 回归**：`url_fetch` 的 `is_blocked_ip` 单测仍全绿；重定向拒绝集成用例仍 400 `doc.url_blocked`。
 5. **上传限流**：`rate_upload_per_min = 1` 时连续两次 preprocess → 第二次 429。
 6. **输入长度**：聊天消息 8001 字符 → 400 `common.too_long`（不进入 SSE、不落消息）；检索测试 query 2001 字符 → 400；总结 question 2001 字符 → 400。
 7. **DNS 重绑定**：单测注入解析函数——首次返回被放行 IP、后续返回私网 IP，断言实际连接目标仍是首次放行 IP（不二次解析）；集成侧确认重定向仍被拒。
 8. **缓存头（第十三轮复核）**：登录、消息列表、文档详情、分享元信息与一个错误响应均含 `Cache-Control: no-store`；SSE 响应保持 `no-cache`。
-9. **包体 / 分页上限（第十三轮复核）**：向 `/api/app/auth/login` 发 3MB JSON → 413；`GET /api/app/kbs/{id}/documents?size=10000` → 400 或按 100 截断（按实现约定断言）；`sort=id;drop` → 400。
+9. **包体 / 分页上限（第十三轮复核）**：向 `/api/v1/app/auth/login` 发 3MB JSON → 413；`GET /api/v1/app/kbs/{id}/documents?size=10000` → 400 或按 100 截断（按实现约定断言）；`sort=id;drop` → 400。
 
 - [ ] **Step 2: 跑测试确认失败**
 
@@ -140,7 +140,7 @@ git commit -m "feat: add platform metrics and structured lifecycle logs"
   - 镜像：多阶段 —— builder 1（rust:1.85+ 或项目 MSRV，`cargo build --release` 产出 `/out/bee_admin`、`/out/ai_worker`）；builder 2（node:22，`admin/web` 构建产物 `dist/`）；runtime 阶段基于 `debian:bookworm-slim`（ca-certificates + 时区数据），创建非 root 用户 `app`（uid 10001）并 `USER app`，`/app` 与 `uploads` 归 `app` 所有，含两个二进制、`admin/web/dist`，nginx 不放进应用镜像（nginx 用官方镜像挂载静态与配置）。**镜像同一份**，server 入口 `/app/bee_admin`，worker 入口 `/app/ai_worker`。
   - 单机 compose 服务：`mysql`、`redis`、`qdrant`（M1-8）、`server`（依赖 mysql/redis/qdrant healthy；挂载 `uploads/` 数据卷；`BEE_ADMIN_CONF=/app/conf/app.conf`）、`worker`（同镜像 `command: ["/app/ai_worker"]`，`AK_CONF=/app/conf/app.conf`）、`nginx`（80 映射宿主机 `${HTTP_PORT:-8081}`；挂载 `admin/web/dist` 与 `nginx.conf`；`/api/` 反代 `server:8080`）。
   - **暴露面与组件安全**：只有 `nginx` 发布到宿主机（`${HTTP_PORT:-8081}`）；`server` / `worker` 不 publish 任何端口；`mysql` / `redis` / `qdrant` 的端口只绑定 `127.0.0.1`（供本机开发测试直连，不对外网可达）。`redis` 启动命令：`--requirepass ${REDIS_PASSWORD} --appendonly yes --maxmemory-policy noeviction`；`app.conf.template` 的 Redis URL 写成 `redis://:${REDIS_PASSWORD}@redis:6379/0`。
-  - `deploy/nginx.conf`：`client_max_body_size 50m`，并按 location 收紧（第十三轮复核）：`location /api/app/kb-upload/`、`/api/open/v1/` 文件上传保留 50m，其余 `/api/` 设 `client_max_body_size 2m`（超限返回统一 JSON 413）；`location /api/ { proxy_pass http://server:8080; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Request-Id $request_id; proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; }`；静态 `try_files $uri /index.html`；`server_tokens off`；**边缘加固（第十一轮复核）**：`limit_req_zone` 对 `/api/app/auth/`、`/api/public/shares/` 等做粗粒度限流（阈值宽于应用限流，`limit_req_status 429`）+ `limit_conn_zone $binary_remote_addr`（如 20，`limit_conn_status 429`）；`client_header_timeout 10s; client_body_timeout 30s; send_timeout 30s; keepalive_timeout 65s`；仅放行 GET / POST / PUT / PATCH / DELETE / OPTIONS、拒绝 TRACE；文档注明应用只信 nginx 注入头；**安全响应头**（全局或 location 级）：`X-Content-Type-Options nosniff`、`X-Frame-Options DENY`、`Referrer-Policy strict-origin-when-cross-origin`、`Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"`（如前端资源需要再放宽并注释原因）。另附 `deploy/nginx-tls.conf` 示例（443 + 证书 + HSTS，沿用 bee-rust-admin 的 TLS 做法），compose-up 在提供证书与域名时启用。
+  - `deploy/nginx.conf`：`client_max_body_size 50m`，并按 location 收紧（第十三轮复核）：`location /api/v1/app/kb-upload/`、`/api/open/v1/` 文件上传保留 50m，其余 `/api/` 设 `client_max_body_size 2m`（超限返回统一 JSON 413）；`location /api/ { proxy_pass http://server:8080; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Request-Id $request_id; proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; }`；静态 `try_files $uri /index.html`；`server_tokens off`；**边缘加固（第十一轮复核）**：`limit_req_zone` 对 `/api/v1/app/auth/`、`/api/public/shares/` 等做粗粒度限流（阈值宽于应用限流，`limit_req_status 429`）+ `limit_conn_zone $binary_remote_addr`（如 20，`limit_conn_status 429`）；`client_header_timeout 10s; client_body_timeout 30s; send_timeout 30s; keepalive_timeout 65s`；仅放行 GET / POST / PUT / PATCH / DELETE / OPTIONS、拒绝 TRACE；文档注明应用只信 nginx 注入头；**安全响应头**（全局或 location 级）：`X-Content-Type-Options nosniff`、`X-Frame-Options DENY`、`Referrer-Policy strict-origin-when-cross-origin`、`Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"`（如前端资源需要再放宽并注释原因）。另附 `deploy/nginx-tls.conf` 示例（443 + 证书 + HSTS，沿用 bee-rust-admin 的 TLS 做法），compose-up 在提供证书与域名时启用。
   - **访问日志脱敏（第五轮复核）**：nginx `http` 块用 `map $request_uri $loggable_uri { default $request_uri; ~^/api/public/shares/([^/?]+) /api/public/shares/***; }`，`log_format main '... "$request_method $loggable_uri $server_protocol" ...'`，不记录 `Authorization` 头与 query 中的 `token` / `api_key`；测试：请求分享接口后 access log 不含明文 token。
   - **资源与重启策略（第六轮复核）**：compose 为 server / worker（及 mysql / redis / qdrant）配置 `deploy.resources.limits`（memory / cpus，按机器规格调整）与 `restart: unless-stopped`；文档写明 OOM 时重启与调参方法。
   - **容器加固（第十轮复核）**：compose 为 `server` / `worker` 配置 `read_only: true` + `tmpfs: ["/tmp"]`、`cap_drop: [ALL]`、`security_opt: ["no-new-privileges:true"]`；镜像内进程以 uid 10001 非 root 运行；`uploads` 卷需 `chown 10001`（compose-up 首次生成或 init 容器处理）；文档写明只读 rootfs 下需写盘的位置仅 `/tmp` 与挂载卷。
@@ -161,7 +161,7 @@ docker compose config >/dev/null && echo compose-ok
 ./compose-up.sh        # 构建并启动全套
 curl -sf http://127.0.0.1:8081/api/v1/health          # 期望 OK
 curl -sf http://127.0.0.1:8081/api/v1/ready           # 期望 200，data.ok=true，checks 三项 true
-curl -sf http://127.0.0.1:8081/api/app/captcha/new    # 期望 JSON 信封（enabled:true 或 false）
+curl -sf http://127.0.0.1:8081/api/v1/app/captcha/new    # 期望 JSON 信封（enabled:true 或 false）
 curl -sI http://127.0.0.1:8081/ | grep -iE 'x-content-type-options|x-frame-options|referrer-policy|content-security-policy'  # 四个安全头都在
 curl -sf http://127.0.0.1:8081/ | head -5             # 期望管理后台 index.html
 docker compose ps                                      # server/worker/mysql/redis/qdrant 均运行，healthcheck 通过
@@ -171,7 +171,7 @@ docker compose exec server id -u                                      # 期望 1
 docker compose exec server sh -c "touch /etc/x && echo WRITABLE || echo read-only-ok"   # 期望 read-only-ok
 docker compose exec server sh -c "touch /tmp/x && echo tmp-ok"       # 期望 tmp-ok
 curl -s -o /dev/null -w "%{http_code}\n" -X TRACE http://127.0.0.1:8081/   # 期望 405
-python3 -c "import json;print(json.dumps({'x':'a'*3000000}))" | curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/json" --data-binary @- http://127.0.0.1:8081/api/app/auth/login   # 期望 413
+python3 -c "import json;print(json.dumps({'x':'a'*3000000}))" | curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/json" --data-binary @- http://127.0.0.1:8081/api/v1/app/auth/login   # 期望 413
 ```
 
 再用 `curl` 走一遍注册 → 登录（验证码按响应处理或临时在渲染 conf 里设 `[app_auth] captcha=false` 做冒烟）→ 管理后台登录。记录实际输出到 `deploy/README.md` 的「冒烟记录」一节。再验证防呆（第十五轮复核）：第二次执行 `./compose-up.sh` 不覆盖 `.env`（对比哈希不变）；把渲染 conf 的 `jwt_secret` 改成 `change-me` 执行 `./compose-up.sh` 应中止并报占位密钥；`--reset` 无确认参数时不执行。
@@ -266,7 +266,7 @@ git commit -m "feat: add distributed compose sample with oss s3 storage and env 
 
 - [ ] **Step 1: 补注解并跑 apidoc 测试**
 
-- 参照 admin 既有 handler 的注解写法逐模块补齐（`/api/app/*` 用 tag「平台用户」、`/api/v1/*` 新接口按模块打 tag）；`cargo test -p bee_admin --test api_apidoc_test` 通过并补一条断言：apidoc JSON 里包含 `/api/app/auth/login` 与 `/api/v1/llm-providers`。
+- 参照 admin 既有 handler 的注解写法逐模块补齐（`/api/v1/app/*` 用 tag「平台用户」、`/api/v1/*` 新接口按模块打 tag）；`cargo test -p bee_admin --test api_apidoc_test` 通过并补一条断言：apidoc JSON 里包含 `/api/v1/app/auth/login` 与 `/api/v1/llm-providers`。
 
 - [ ] **Step 2: 写部署与使用文档、更新 README**
 
@@ -299,8 +299,8 @@ git commit -m "docs: annotate APIs for apidoc and add deploy and usage guides"
 - Consumes: 运行中的单机环境（M4-3）；mock/真实模型配置由 env 传入（`BASE_URL`、`USERNAME`、`PASSWORD`、`KB_ID`）。
 - Produces: 场景与门槛：
   1. `GET /api/v1/health` 基线（HTTP 层容量）。
-  2. `POST /api/app/auth/login`（含/不含验证码说明）。
-  3. `POST /api/app/kbs/{kb}/retrieve-test`（向量 + BM25 + RRF，不含 rerank）：目标单机环境 p95 ≤ 800ms @ 20 并发（embedding 走外部 provider 时以 provider 延迟为准，文档写明）。
+  2. `POST /api/v1/app/auth/login`（含/不含验证码说明）。
+  3. `POST /api/v1/app/kbs/{kb}/retrieve-test`（向量 + BM25 + RRF，不含 rerank）：目标单机环境 p95 ≤ 800ms @ 20 并发（embedding 走外部 provider 时以 provider 延迟为准，文档写明）。
   4. SSE 问答：并发 10 的连接保持，观察内存/队列/错误率（LLM 由上游限流，记录实际吞吐与 429 行为）。
   记录压测机配置、服务端资源、结果表与已知瓶颈（模型推理/嵌入吞吐）。
 

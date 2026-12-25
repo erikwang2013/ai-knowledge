@@ -132,7 +132,7 @@ git commit -m "feat(ai_llm): add retry, per-provider concurrency and redis rate 
   - `DELETE /api/v1/llm-models/{id}`：若被 `knowledge_base.embedding_model_id` 或 `org.default_chat_model_id` 引用 → 409 `llm.model_in_use`（`msg` 带引用数量）；未被引用才允许删除。
   - 模型引用保护（第十五轮复核：防呆）：`PUT /api/v1/llm-models/{id}` 若把 `enabled` 置 0、或修改 `kind` / `dimension`，而被 `knowledge_base.embedding_model_id` 或 `org.default_chat_model_id` 引用 → 409 `llm.model_in_use`，`data:{kb_count,org_count}`；`dimension` 变更还要求旧 collection 无点（有则 409 并提示新建模型）；无引用时才允许。`DELETE /api/v1/llm-providers/{id}`：其下仍有模型（无论启用）→ 409 `llm.provider_in_use`，`data:{model_count}`；仅在无模型时允许删除。模型字段校验：`model_name` trim 后非空；`kind=embedding` 要求 `dimension > 0`；`context_length > 0`（若填）；`max_output > 0` 且 `context_length > 0` 时 `max_output <= context_length`；`is_default=1` 必须 `enabled=1`（否则 400）。
   - `POST/PUT /api/v1/llm-models`：`kind=embedding` 时要求 `dimension > 0`，否则 400 `common.bad_request`；`is_default=1` 时把同 `kind` 的其他模型置 0（事务）；`provider_id` 必须存在。
-  - `/api/app/models` 已在 M2-10 实现（enabled 过滤），本任务只保证管理端改动实时反映。
+  - `/api/v1/app/models` 已在 M2-10 实现（enabled 过滤），本任务只保证管理端改动实时反映。
 
 - [ ] **Step 1: 写失败的集成测试 `api_platform_model_test.rs`（守卫：DSN；连通性用例需要本地 mock axum）**
 
@@ -145,7 +145,7 @@ git commit -m "feat(ai_llm): add retry, per-provider concurrency and redis rate 
 5b. 删除被引用的 `llm_model`：用 sqlx 插入引用它的 `knowledge_base(embedding_model_id)` 或 `org.default_chat_model_id` → `DELETE /api/v1/llm-models/{id}` 返回 409 `llm.model_in_use`；删除引用后可删。
 5c. **启停 / 改维度防误（第十五轮复核）**：对被 KB 引用的 embedding 模型 `PUT enabled:0` / 改 `dimension` → 409 `llm.model_in_use` 且原值不变；对 org 默认 chat 模型停用 → 409；删除仍有模型的 provider → 409 `llm.provider_in_use`；`max_output > context_length` → 400；`is_default=1, enabled=0` → 400；未被引用模型可正常启停。
 6. 菜单树含 `kb:model:list` 等权限码。
-7. 平台用户调 `GET /api/app/models?org_id=他人org` → 404。
+7. 平台用户调 `GET /api/v1/app/models?org_id=他人org` → 404。
 
 - [ ] **Step 2: 跑测试确认失败**
 
@@ -291,13 +291,13 @@ git commit -m "feat: extend retrieval with multi-kb grouping, rewrite and rerank
   - `llm_gate::check_quota(state, org: &Org) -> Result<(), ApiError>`：`monthly_token_quota <= 0` → Ok；当月 `SUM(prompt_tokens+completion_tokens)`（`usage_daily` where `org_id` 且 `stat_date` 以当月 `YYYY-MM` 开头）≥ 配额 → `ApiError::Coded { status: 429, err: "quota.exceeded", … }`。
   - `llm_gate::record_usage(state, org_id, user_id, model_id, kind: &str, usage: &TokenUsage, ref_id: i64) -> Result<(), ApiError>`：委托 `ai_store::usage::record_usage(pool, …, usage.prompt_tokens as i64, usage.completion_tokens as i64, …)`，**在同一 DB 事务内**插 `usage_log` + upsert `usage_daily`（`INSERT … ON DUPLICATE KEY UPDATE requests=requests+1, prompt_tokens=prompt_tokens+VALUES(prompt_tokens), …`），任一失败整体回滚（第十四轮复核：避免用量少计 / 半写入）。
   - `llm_gate::month_usage(state, org_id) -> Result<i64, ApiError>`（当月总 token）。
-  - `GET /api/app/usage?org_id=&month=YYYY-MM`（`require_member`；默认当月）：`{month, quota, used, items:[{model_id, model_name, kind, requests, prompt_tokens, completion_tokens}]}`。
+  - `GET /api/v1/app/usage?org_id=&month=YYYY-MM`（`require_member`；默认当月）：`{month, quota, used, items:[{model_id, model_name, kind, requests, prompt_tokens, completion_tokens}]}`。
   - `GET /api/v1/usage/stats?from&to&org_id&model_id`（`kb:usage:list`，日期 `YYYY-MM-DD`，缺省近 30 天）：`{list:[{stat_date, org_id, org_name, model_id, model_name, kind, requests, prompt_tokens, completion_tokens}], totals:{…}}` 分页。
 
 - [ ] **Step 1: 写失败的集成测试 `platform_usage_test.rs`（守卫：DSN）**
 
 用 sqlx 插入 `org`、`llm_model`、`usage_daily` 两行（不同日期/模型），然后：
-1. `GET /api/app/usage?org_id=…&month=YYYY-MM` 返回 `used == 两行 token 之和`、`items` 按模型分组、`quota == org.monthly_token_quota`。
+1. `GET /api/v1/app/usage?org_id=…&month=YYYY-MM` 返回 `used == 两行 token 之和`、`items` 按模型分组、`quota == org.monthly_token_quota`。
 2. 非成员访问 → 404；非法月份格式 → 400。
 3. 超管 `GET /api/v1/usage/stats?from=…&to=…` 返回行与 `totals`；非超管无 `kb:usage:list` 的账号 → 403（用既有测试手段造一个无权限角色账号；若成本高，断言菜单种子里权限码存在且超管可读即可）。
 4. `record_usage` 的 upsert 由 M3-7 的聊天测试覆盖；另测事务性（第十四轮复核）：`usage_daily` upsert 失败（如模型不存在触发外键 / 约束失败，或语句构造错误 mock）→ `usage_log` 无新增（整体回滚）。
@@ -341,14 +341,14 @@ git commit -m "feat: add usage tracking, monthly quota and usage stats APIs"
   - 表：`chat_session`：`id, org_id, user_id, title, kb_ids: String(JSON 数组), created_at, updated_at`；`chat_message`：`id, session_id, org_id, user_id, role: String(user/assistant), content: String(TEXT), citations: String(JSON), model_id: i64, prompt_tokens: i32, completion_tokens: i32, status: String(done/stopped/error/streaming), created_at, updated_at`（`streaming` 为第十四轮复核：流开始即落占位行 + 节流写 partial，硬中断可由定时任务收敛）。
   - 会话仅创建者可见（其他用户即使同组织也 404）。创建时校验 `kb_ids` 都属于该 org 且启用。
   - `admin/src/sse.rs`：`pub fn sse_data(v: &impl Serialize) -> String`（`data: {json}\n\n`，保证 JSON 单行）；`pub fn sse_ping() -> &'static str`（`: ping\n\n` 注释心跳）与 `SSE_HEARTBEAT_MS: u64 = 15_000`；请求头 `content-type: text/event-stream; charset=utf-8`、`cache-control: no-cache`、`x-accel-buffering: no`。
-  - `POST /api/app/chat/sessions/{id}/messages {content, kb_ids?, config_override?}`（必须带 `Accept: text/event-stream`；否则 400）：
+  - `POST /api/v1/app/chat/sessions/{id}/messages {content, kb_ids?, config_override?}`（必须带 `Accept: text/event-stream`；否则 400）：
     1. 鉴权 + 会话归属 + `require_member(org)` + `check_quota` + 配置合并（org 默认 overlay `config_override`）；`kb_ids` 用请求值或会话值；**先读该会话最近 6 条已完成消息**（按 id 升序、单条截断 500 字符）作为 `history`，再保存当前用户消息（`role=user, status=done`）。
     2. `retrieval::search(state, org, &kb_ids, content, &cfg, &history)`（多轮指代消解用 `history`）。
     3. `load_chat_model(state, org)`（org.default_chat_model_id > 0 用之，否则 is_default 的启用 chat 模型，否则 400 `llm.model_not_found`）。
     4. 若检索为空且 `no_hit_mode == Strict`：直接文本 `"知识库中没有找到相关内容"`，发 `citation`（空列表）→ `delta`（该文本）→ 保存 assistant 消息（tokens=0, citations=[]）→ `done`；**不调用 chat 模型、不记用量**。
     5. 否则组装模型消息：`system = qa_system_prompt(mode)`；随后把 `history` 逐条映射为 `ChatMessage`（user / assistant），按 token 预算从最新往前保留（预算 `min(1500, cfg.max_context_tokens / 2)`，超出即停，`estimate_tokens` 估算）；最后一条 user 消息为 `build_user_prompt(&context, content)`（空 context 时 General 模式照常调用）。`params.max_tokens = Some(if model.max_output > 0 { model.max_output.min(2048) } else { 1024 })`；`gateway.chat_stream`；建流失败（非 2xx / 连接失败）→ 普通 JSON 错误（502 `llm.upstream` / 504 `llm.timeout`）。
     6. 建流成功后**先插入 assistant 占位消息**（`status='streaming'`、`seq` 已分配、`content=""`、`citations` 已定，第十四轮复核）再返回 SSE；生产者任务：先发 `citation`（citations 的 id 转 hashid），再逐块发 `delta` 并累计全文；**partial checkpoint**：每 2 秒（节流）把当前累计 `content` 与 `updated_at=NOW()` 写回占位行（`UPDATE … WHERE id=? AND status='streaming'`），进程被硬杀时已生成部分最多丢 2 秒；**截断与 finish_reason（第六轮复核）**：上游结束若带 `finish_reason`（`length` / `stop` 等）→ `done` 事件带 `finish_reason` 字段并随消息落库（`chat_message` 增可空列 `finish_reason`）；测试：mock 上游以 `finish_reason:"length"` 结束 → `done.finish_reason == "length"` 且落库；**等待与流式期间每 15s 用 `tokio::select!` + interval 发一次 `sse_ping()`**；流正常结束 → usage 缺失时用 `estimate_tokens` 估算（prompt = 各消息 content 估算之和，completion = 全文估算），**同一 DB 事务内**把占位行更新为 `status=done`、写 tokens / finish_reason 并 `record_usage`（第十四轮复核：消息与用量同提交，不同提交则重试或日志告警）→ 发 `done {message_id, usage}`；上游流中途错误 → 更新占位行为 partial（`status=error`）并发 `error` 事件、不记用量；接收端断开（`tx.send` 失败）→ 保存 partial（`status=stopped`）、不记用量、任务退出。
-  - `GET /api/app/chat/sessions/{id}/messages?cursor=&limit=30`：返回 `{list, next_cursor}`（按 id 升序；`next_cursor` 为更早一页的 hashid，无则 null）；消息项含 `id/role/content/citations/model_id/prompt_tokens/completion_tokens/status/created_at`。
+  - `GET /api/v1/app/chat/sessions/{id}/messages?cursor=&limit=30`：返回 `{list, next_cursor}`（按 id 升序；`next_cursor` 为更早一页的 hashid，无则 null）；消息项含 `id/role/content/citations/model_id/prompt_tokens/completion_tokens/status/created_at`。
   - **会话并发互斥（第十一轮复核）**：取会话级 Redis 锁 `{prefix}chat:lock:{session_id}`（`SET NX EX 60`，流期间每 15 秒心跳续期，与 SSE ping 同周期；进程崩溃后锁最多 60 秒自动释放；同 `Idempotency-Key` 先走 V11-M-14 重放再抢锁）；抢锁失败返回 409 `chat.session_busy` + `retry_after`；RAII guard 在流结束 / 错误 / 客户端断开时释放；`chat_message` 增 `seq`（锁内取 `MAX(seq)+1`）排序；历史只取 `status=done` 且 `seq <` 当前消息；标题生成只在首轮完成时触发一次。
   - **硬中断收敛（第十四轮复核）**：`chat::sweep_stale_streaming(state) -> Result<u64, ApiError>`，注册为 admin 定时任务 `chat_stream_sweep`（每 60 秒，M4-9 分布式锁）：`UPDATE chat_message SET status='error', updated_at=NOW() WHERE status='streaming' AND updated_at < NOW() - INTERVAL 5 MINUTE`（保留已 checkpoint 的 partial，不计用量）；覆盖 server 进程崩溃 / 被 kill 时流未走终态的情况，占位行不会永久停在 `streaming`，且历史只取 `done` 不受影响。
   - **上下文总额守卫（第十一轮复核）**：组装消息后计算 `estimate(system + context + history + user)` + 每消息框架开销（≥4 token）+ `params.max_tokens` + 安全余量（≥15% 或 256 token）；超过 `model.context_length` 时先按相关性从低到高丢弃检索片段（同步裁剪 citations），再裁剪最早历史；仍超返回 400 `llm.context_too_long`；trace 返回各部分预算与丢弃数。
@@ -407,10 +407,10 @@ git commit -m "feat: add chat sessions and SSE streaming QA API"
 **Interfaces:**
 - Consumes: `retrieval::search`、`llm_gate::{load_chat_model, check_quota, record_usage}`、`ai_core::{prompt::{summary_map_prompt, summary_reduce_prompt}, chunk::estimate_tokens}`、`ai_llm::Gateway::chat_stream`、`job_queue::enqueue_job`。
 - Produces:
-  - `POST /api/app/summaries {org_id, mode:"doc"|"topic", doc_ids?, kb_ids?, question?}`（`require_member`；`check_quota`）：
+  - `POST /api/v1/app/summaries {org_id, mode:"doc"|"topic", doc_ids?, kb_ids?, question?}`（`require_member`；`check_quota`）：
     - `mode=doc`：`doc_ids` 非空，文档必须属于 `org_id` 且 `status=3`（否则 404 `doc.not_found` / 400 `doc.not_ready`）。估算 token = 这些文档所有 `kb_chunk.token_count` 之和。`load_chat_model`；若 `model.context_length > 0 && estimated + 1000 <= context_length` → **同步**：立即以 SSE 流式返回总结（先发 `citation`（文档级引用：index、doc_id、doc_title、chunk_id=该文档首块 id、snippet=前 200 字、heading_path=""），再 `delta`，结束时写 `summary_task(status=2, progress=100, result_content, citations, model_id)` 并 `done`；失败发 `error`）；否则 → **异步**：插 `summary_task(status=0, mode=doc, scope={doc_ids})`，`enqueue_job(Summarize, org_id, task_id, payload={"task_id":task_id}, idempotency_key="summary:{task_id}")`，返回普通 JSON `{task_id, async:true}`。
     - `mode=topic`：需要 `question` 与 `kb_ids`；同步 SSE：调 `retrieval::search`（用 org 默认检索配置）→ 若有命中用 `build_user_prompt(context, "请总结：{question}")`，无命中则让模型按问题归纳（General 风格）→ 流式输出 + 引用 → 落 `summary_task(done)`。
-  - `GET /api/app/summaries?org_id=&page&size`（本人可见的总结记录，含 state/progress/摘要文本截断预览）；`GET /api/app/summaries/{id}`（本人；完整 `result_content` + citations）；`DELETE`；`POST /{id}/retry`（仅 `status=3`：置 `status=0, progress=0, error=""` 并重新入队）。
+  - `GET /api/v1/app/summaries?org_id=&page&size`（本人可见的总结记录，含 state/progress/摘要文本截断预览）；`GET /api/v1/app/summaries/{id}`（本人；完整 `result_content` + citations）；`DELETE`；`POST /{id}/retry`（仅 `status=3`：置 `status=0, progress=0, error=""` 并重新入队）。
   - worker `Summarize`（payload `task_id`）：更新 `status=1`；读取 `scope.doc_ids` 的 chunks 按文档顺序分组（每组估算 ≤ `min(3000, context/4)` token）；逐组调 chat 模型（map，非流式收集 `chat_stream` 全量文本；每次成功调用 `record_usage`；**租约心跳（第六轮复核）**：处理期间每 60s 续期 `lock:summary:{id}` 并 `UPDATE kb_job SET updated_at=NOW() WHERE id=? AND status=1`（复用 M2-9 / M2-12 心跳封装），完成 / 失败停止心跳，重复投递拿不到锁不 ACK；每组完成更新 `progress = 10 + 80 * done / total`）；汇总各组摘要做 reduce（若超过上下文预算则多轮 reduce）；最终生成总结 + 文档级 citations；写 `summary_task(status=2, progress=100, result_content, citations, model_id, error="")`。上游 / 瞬时错误 → 返回 `JobError::Retry`（保持 `status=1`，由队列重试/死信处理）；文档数据缺失等确定性错误 → `status=3, error=…` + `JobError::Fatal`。
 
 - [ ] **Step 1: 写失败的集成测试 `platform_summary_test.rs`（守卫：DSN + Redis + Qdrant + mock chat SSE）**
@@ -472,7 +472,7 @@ git commit -m "feat: add summary sync streaming, async map-reduce worker and rec
 
 断言：
 1. 造数据（注册用户 + 建 KB + 文档）→ 超管 `GET /api/v1/kbs?keyword=…` 返回含租户名与文档数。
-2. `PUT /api/v1/kbs/{id}/status {status:0}` → 平台用户 `GET /api/app/kbs/{id}` 与 retrieve-test 返回 404；管理端可正常查看；恢复 status=1 后用户恢复可见。
+2. `PUT /api/v1/kbs/{id}/status {status:0}` → 平台用户 `GET /api/v1/app/kbs/{id}` 与 retrieve-test 返回 404；管理端可正常查看；恢复 status=1 后用户恢复可见。
 3. `GET /api/v1/kb-jobs?status=0` 返回 queued 任务；用 sqlx 造一条 failed 的 ingest job + 文档 `status=4` → `POST /api/v1/kb-jobs/{id}/retry` → job `status=0, attempts=0`，文档 `status=0`，Redis stream 多一条消息。
 4. `POST /api/v1/kb-jobs/{id}/retry` 对非 failed job → 400；非法 id → 400。
 5. `GET /api/v1/dashboard/kb-stats` 各计数与 DB 一致（插入一条 assistant 消息与一条 usage_daily 后分别 +1）；未登录 → 401。
@@ -549,12 +549,12 @@ git commit -m "feat(admin-web): add KB management pages for tenants, models, job
 - Create: `app/test/sse_client_test.dart`、`app/test/chat_page_test.dart`、`app/test/summary_page_test.dart`
 
 **Interfaces:**
-- Consumes: `/api/app/chat/*`、`/api/app/summaries*`、`/api/app/orgs/{id}/*`、`/api/app/models`、`/api/app/usage`（[development-plan.md](development-plan.md) §3.1）。
+- Consumes: `/api/v1/app/chat/*`、`/api/v1/app/summaries*`、`/api/v1/app/orgs/{id}/*`、`/api/v1/app/models`、`/api/v1/app/usage`（[development-plan.md](development-plan.md) §3.1）。
 - Produces:
   - `SseClient`：基于 `dio` 的 `ResponseType.stream`，按行缓冲解析 `data: {json}`，产出密封类事件 `SseEvent.delta / citation / done / error`；**忽略以 `:` 开头的注释行（服务端 15s 心跳 `: ping`）与空行**；支持 `cancel()`（关闭订阅 + `CancelToken`）。
   - 聊天页：会话列表 + 新建会话（选知识库多选）；消息流式渲染（`flutter_markdown`，**禁用 HTML 渲染**；链接仅允许 `http/https` 且外部打开前弹出确认，拒绝 `javascript:` / `file:` 等协议）；引用卡片 `[n]` 点击打开 `citation_sheet` 显示片段原文与 heading；「停止」按钮调 `SseClient.cancel()`；历史消息分页加载（cursor）。
   - 总结页：选文档（或输入问题 + 选知识库做主题总结）；发起后按响应 `content-type` 区分——`text/event-stream` 走 `SseClient` 流式展示；JSON 拿 `task_id` 后轮询 `GET /summaries/{id}`（每 1.5 秒，终态停止）显示进度条；总结记录列表 + 详情 + 重试/删除。
-  - 我的：组织设置（默认问答模型选择来自 `/api/app/models`、检索参数编辑：top_k / rerank 开关 / 改写开关 / 无命中模式）、成员与邀请码管理（owner/admin 可操作）、用量页（本月 quota/used + 分模型明细）。
+  - 我的：组织设置（默认问答模型选择来自 `/api/v1/app/models`、检索参数编辑：top_k / rerank 开关 / 改写开关 / 无命中模式）、成员与邀请码管理（owner/admin 可操作）、用量页（本月 quota/used + 分模型明细）。
   - 客户端防呆（第十五轮复核）：流式回答中禁用发送按钮（需先点停止）；切换会话、切换组织或返回前若有流式生成 / 未保存设置弹确认；聊天输入按会话保留草稿并在返回时恢复；切换组织时清空路由栈、会话列表与本地缓存，避免在 A 组织页面误操作 B 组织资源；组织设置 / 提示词等表单脏检查，未保存离开确认、保存中禁用；删除会话 / 总结确认框显示标题；所有提交失败保留输入并显示错误；改密表单两次输入一致校验与 Caps Lock 提示。
 
 - [ ] **Step 1: 写失败的单元测试**
@@ -572,7 +572,7 @@ Expected: FAIL。
 
 - SSE 请求必须带 `Accept: text/event-stream`（后端缺该头返回 400）。
 - 所有 id 参数用后端返回的 hashid 字符串原样传递。
-- 组织设置保存用 `PUT /api/app/orgs/{org_id}/settings`。
+- 组织设置保存用 `PUT /api/v1/app/orgs/{org_id}/settings`。
 
 - [ ] **Step 4: 验证**
 

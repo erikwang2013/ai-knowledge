@@ -4,7 +4,7 @@
 
 **Goal:** 知识能从四种入口提交进来，经 Redis Streams 异步完成解析 → 分块 → 嵌入 → Qdrant 索引；组织管理员能看/改分块、做检索测试；Flutter 客户端完成知识库与提交知识页面。
 
-**Architecture:** `ai_core` 承担解析/分块/稀疏/RRF 纯逻辑；`ai_index` 封装对象存储与 Qdrant REST；`ai_llm` 先实现 embedding；`ai_store` 增加知识模型与表；`ai_worker` 库提供队列与流水线；`admin` 增加 `/api/app` 知识接口与 `job_queue` 入队；Flutter 增加知识库相关页面与 aetherupload 分片客户端。
+**Architecture:** `ai_core` 承担解析/分块/稀疏/RRF 纯逻辑；`ai_index` 封装对象存储与 Qdrant REST；`ai_llm` 先实现 embedding；`ai_store` 增加知识模型与表；`ai_worker` 库提供队列与流水线；`admin` 增加 `/api/v1/app` 知识接口与 `job_queue` 入队；Flutter 增加知识库相关页面与 aetherupload 分片客户端。
 
 **Tech Stack:** Rust 2024 · `pdf-extract` · `calamine` · `zip` + `quick-xml` · `scraper` + `html2text` · `csv` · `jieba-rs` · `xxhash-rust` · `redis`（Streams）· `reqwest` · `aetherupload-rust` · Flutter（dio / file_picker / crypto）。
 
@@ -708,28 +708,28 @@ git commit -m "feat: add redis streams job queue and kb_job tracking"
 
 **Files:**
 - Create: `admin/src/api/app/kbs.rs`、`admin/src/api/app/documents.rs`、`admin/src/api/app/models.rs`
-- Modify: `admin/src/api/app/mod.rs`、`admin/src/main.rs`（挂 `/api/app/kbs`、`/api/app/documents`、`/api/app/models`）
+- Modify: `admin/src/api/app/mod.rs`、`admin/src/main.rs`（挂 `/api/v1/app/kbs`、`/api/v1/app/documents`、`/api/v1/app/models`）
 - Modify: `admin/Cargo.toml`（加 `ai_core`、`ai_index`、`ai_llm`、`ai_store` 已加，`md-5 = "0.10"`）
 - Create: `admin/tests/platform_kb_test.rs`
 
 **Interfaces:**
 - Consumes: `require_member/require_admin`、`ai_worker::queue::{JobKind, Job}` + `job_queue::enqueue_job`（M2-9）、`ai_store::models::{KnowledgeBase, KbDocument, KbChunk, LlmModel}`、`ai_core::chunk::ChunkConfig`、`hid`。
 - Produces: 路由按 [development-plan.md](development-plan.md) §3.1 的 `kbs` 与 `documents`（除 `file` 上传登记与 `url` 抓取，M2-11 实现 `source_type=file|url` 的提交分支；本任务实现 `qa` / `note` 与列表/详情/删除/retry/reindex）。
-  - `GET /api/app/models?org_id=`：`require_member`；返回 `enabled=1` 的模型 `[{id, model_name, kind, dimension, is_default}]`（id 为 hashid；供 Flutter 建库选择 embedding 模型与组织设置选择 chat 模型）。
+  - `GET /api/v1/app/models?org_id=`：`require_member`；返回 `enabled=1` 的模型 `[{id, model_name, kind, dimension, is_default}]`（id 为 hashid；供 Flutter 建库选择 embedding 模型与组织设置选择 chat 模型）。
   - `KB` 写操作（创建/改名/配置变更/删除/reindex）要求 `require_admin`；读与提交文档要求 `require_member`。
   - 创建 KB：`embedding_model_id` 必须存在、`kind == "embedding"`、`enabled == 1`，否则 400 `kb.embedding_model_invalid`；`chunk_config` 缺省用 `[rag]` 默认值；`chunk_config` 经 `ChunkConfig::validate()` 校验（`min_tokens <= target_tokens <= max_tokens`、`overlap_tokens < target_tokens`、各值 > 0、`strategy` 仅 `structural`/`qa`），非法返回 400 `kb.invalid_chunk_config`（创建与配置变更同样校验，且不落库）。
-  - `PUT /api/app/kbs/{kb_id}/config {embedding_model_id?, chunk_config?, confirm_reindex?}`（admin）：校验新 `embedding_model_id`（同上规则）与 `chunk_config`；**任一字段与现值不同** → 若换了嵌入模型，先 `QdrantIndex::delete_points(old_model_id, filter{org_id, kb_ids:[kb_id]})` 清掉旧 collection 里该 KB 的点；更新 `knowledge_base` 行；对该 KB 所有 `status=3(ready)` 文档 `version += 1, status = 0, error = ""` 并逐条入队 `Reindex`（幂等键 `doc:{id}:v{version}`）。**配置变更确认（第十五轮复核：防呆）**：若会产生有效变化且将触发重建，而请求体未带 `confirm_reindex: true` → 不改任何数据，返回 409 `kb.reindex_confirm_required`，`data: {ready_docs, total_chunks, embedding_model_changed, chunk_config_changed}`；带 `confirm_reindex: true` 才执行上述变更。无变化 → 200 且不触发重建。
-  - `DELETE /api/app/kbs/{kb_id}`（admin，第十五轮复核：防呆）：请求体必须为 `{"confirm_name": "<KB 名称>"}` 且与 `knowledge_base.name` 完全一致，否则 400 `kb.confirm_mismatch` 且不删除；通过后按现有逻辑清分块 / 向量 / 对象存储（v1.1 V11-C-08 升级为软删 + delete-preview）。
-  - `POST /api/app/kbs/{kb_id}/reindex`（admin）：对全部 `ready` 文档执行同样的版本 +1、置 pending 并入队 `Reindex`；返回 `{queued: N}`。
+  - `PUT /api/v1/app/kbs/{kb_id}/config {embedding_model_id?, chunk_config?, confirm_reindex?}`（admin）：校验新 `embedding_model_id`（同上规则）与 `chunk_config`；**任一字段与现值不同** → 若换了嵌入模型，先 `QdrantIndex::delete_points(old_model_id, filter{org_id, kb_ids:[kb_id]})` 清掉旧 collection 里该 KB 的点；更新 `knowledge_base` 行；对该 KB 所有 `status=3(ready)` 文档 `version += 1, status = 0, error = ""` 并逐条入队 `Reindex`（幂等键 `doc:{id}:v{version}`）。**配置变更确认（第十五轮复核：防呆）**：若会产生有效变化且将触发重建，而请求体未带 `confirm_reindex: true` → 不改任何数据，返回 409 `kb.reindex_confirm_required`，`data: {ready_docs, total_chunks, embedding_model_changed, chunk_config_changed}`；带 `confirm_reindex: true` 才执行上述变更。无变化 → 200 且不触发重建。
+  - `DELETE /api/v1/app/kbs/{kb_id}`（admin，第十五轮复核：防呆）：请求体必须为 `{"confirm_name": "<KB 名称>"}` 且与 `knowledge_base.name` 完全一致，否则 400 `kb.confirm_mismatch` 且不删除；通过后按现有逻辑清分块 / 向量 / 对象存储（v1.1 V11-C-08 升级为软删 + delete-preview）。
+  - `POST /api/v1/app/kbs/{kb_id}/reindex`（admin）：对全部 `ready` 文档执行同样的版本 +1、置 pending 并入队 `Reindex`；返回 `{queued: N}`。
   - 提交 QA：`title = question`（截断 128 字符）；把 `{"question":…,"answer":…}` 写到对象存储 `raw/{org_id}/{md5}.json`；`content_md5 = md5(question + "\n" + answer)`；`source_key` 指向该对象；插 `kb_document(status=0)` → `enqueue_job(Ingest, org_id, doc_id, payload={"doc_id":doc_id}, idempotency_key="doc:{doc_id}:v1")`。**中断补偿（第十四轮复核）**：对象写入后若 DB 插入或入队失败 → 仅当同 org 无其他 `kb_document` 引用该 `source_key` 时尽力删除该对象（失败只记 warn，由 M2-12 孤儿清扫兜底）；`enqueue_job` 失败 → 把该文档置 `status=4, error="任务入队失败"` 并返回 500（可 retry）。
   - 提交笔记：同上，`raw/{org_id}/{md5}.txt` 存正文，`source_type=note`（同上补偿）。
-  - 删除文档（`DELETE /api/app/documents/{doc_id}`）：要求 admin 角色；删 `kb_chunk` 行；调 `QdrantIndex::delete_points(embedding_model_id, filter{org_id, kb_ids:[kb_id], doc_id:Some(doc)})`；删 `kb_document`；若同 org 无其他文档引用该 `content_md5` → 删 `parse_cache` 行、对象存储原件与解析产物；**删除被删分块对应的 Redis embedding 缓存 `{prefix}emb:{model_id}:{content_hash}`（第八轮复核；KB 删除与回收站 purge 同样处理）**。Qdrant 不可用时返回 500 且不删库行（先删向量后删库）。 **删除与在途任务竞态（第五轮复核）**：删除文档 / 删除 KB 不需要抢 `lock:doc:{id}`，直接删行即可让在途 worker 的版本守卫失败（M2-12 在阶段 1 / 5 / 9 / 10 前校验文档存在且 `version` 未变，失败则放弃并不写数据）；删除后不得遗留 worker 写回的 `kb_chunk` 与 Qdrant 点（由 M2-12 清理本次插入的 chunk 与点）。
+  - 删除文档（`DELETE /api/v1/app/documents/{doc_id}`）：要求 admin 角色；删 `kb_chunk` 行；调 `QdrantIndex::delete_points(embedding_model_id, filter{org_id, kb_ids:[kb_id], doc_id:Some(doc)})`；删 `kb_document`；若同 org 无其他文档引用该 `content_md5` → 删 `parse_cache` 行、对象存储原件与解析产物；**删除被删分块对应的 Redis embedding 缓存 `{prefix}emb:{model_id}:{content_hash}`（第八轮复核；KB 删除与回收站 purge 同样处理）**。Qdrant 不可用时返回 500 且不删库行（先删向量后删库）。 **删除与在途任务竞态（第五轮复核）**：删除文档 / 删除 KB 不需要抢 `lock:doc:{id}`，直接删行即可让在途 worker 的版本守卫失败（M2-12 在阶段 1 / 5 / 9 / 10 前校验文档存在且 `version` 未变，失败则放弃并不写数据）；删除后不得遗留 worker 写回的 `kb_chunk` 与 Qdrant 点（由 M2-12 清理本次插入的 chunk 与点）。
   - `retry`：仅 `status == failed(4)` 允许，置 `status=0, error=""`，清 `kb_job` 旧失败记录后重新入队（同 version，`idempotency_key` 保持一致）；`reindex`：`version += 1`、`status=0`，入队 `Reindex`。
 
 - [ ] **Step 1: 写失败的集成测试 `platform_kb_test.rs`**
 
 前置：需要库 + Redis（`AK_TEST_REDIS_URL` 未设置时 `return`）；用 sqlx 直接插一条 `llm_provider` 与 `llm_model(kind='embedding', dimension=4, enabled=1)`（id 用 `common::new_row_id()`，provider 的 `api_key_enc` 用 admin 加密格式？——测试里该模型只用于建库校验，不触发调用；api_key_enc 填空串即可）。断言：
-1. A 注册 → 创建 KB（org=个人组织, embedding_model_id=hashid, name="默认库"）→ 200；`GET /api/app/kbs?org_id=…` 含 1 条。
+1. A 注册 → 创建 KB（org=个人组织, embedding_model_id=hashid, name="默认库"）→ 200；`GET /api/v1/app/kbs?org_id=…` 含 1 条。
 2. 非法嵌入模型（chat 模型 id 或不存在 id）→ 400 `kb.embedding_model_invalid`。
 3. B（非成员）访问 KB 详情 / 提交文档 → 404；B 访问 A 的 KB 列表（org_id=A 的 org）→ 404。
 4. 成员（A 邀请 B 为 member 后）能提交 QA 与 note，不能创建 KB（403 `org.role_denied`）。
@@ -780,9 +780,9 @@ git commit -m "feat: add KB management and qa/note document submission APIs"
 **Interfaces:**
 - Consumes: aetherupload-rust 内核与 `admin/src/api/v1/avatar.rs` 的接线方式（preprocess / chunk 两条路由 + 秒传 + 魔数校验）；`ai_core::parse::{parse_bytes, SourceKind, kind_from_filename}`；`ai_worker::queue`。
 - Produces:
-  - `POST /api/app/kb-upload/preprocess`（`AppAuth`；表单含 `kb_id`、`filename`、`size`）：校验用户是 kb 所在 org 成员（否则 404）；校验扩展名白名单（PDF/DOCX/XLSX/PPTX/MD/MARKDOWN/TXT/HTML/HTM/CSV）与大小上限 50MB；返回 aetherupload 预上传响应（与 admin 头像上传同协议；含秒传命中形态）。`POST /api/app/kb-upload/chunk` 分片追加。
+  - `POST /api/v1/app/kb-upload/preprocess`（`AppAuth`；表单含 `kb_id`、`filename`、`size`）：校验用户是 kb 所在 org 成员（否则 404）；校验扩展名白名单（PDF/DOCX/XLSX/PPTX/MD/MARKDOWN/TXT/HTML/HTM/CSV）与大小上限 50MB；返回 aetherupload 预上传响应（与 admin 头像上传同协议；含秒传命中形态）。`POST /api/v1/app/kb-upload/chunk` 分片追加。
   - `admin/src/url_fetch.rs`：`pub fn is_blocked_ip(ip: IpAddr) -> bool`（loopback / private / link-local / unique-local / unspecified / multicast / broadcast 均 true）；`pub struct FetchedPage { final_url, markdown, title }`；`pub enum UrlFetchError { Blocked(String), FetchFailed(String), TooLarge, UnsupportedType }`；`pub async fn fetch_page(url: &str, allow_loopback: bool) -> Result<FetchedPage, UrlFetchError>`：仅 http/https；域名解析后所有 IP 均须 `!is_blocked_ip`（`allow_loopback=true` 时放行 loopback，仅测试配置这样开）；`reqwest` 重定向策略 `none()`（3xx → `Blocked("不允许重定向")`）；超时 10s；响应体上限 2MB（逐块读取，超过 → `TooLarge`）；Content-Type 只接受 `text/html` / `application/xhtml+xml` / `text/plain` / `text/markdown`；用 `ai_core::parse::parse_bytes` 转 Markdown；标题取 `ParsedDoc.title`。
-  - `POST /api/app/kbs/{kb_id}/documents` 的 `source_type=file`：请求体 `{source_type:"file", upload:{resource_key, filename, mime, size}}`；校验 resource 存在（对象存储/上传目录）、服务端流式重算 MD5；同 KB 重复 → 409 `kb.duplicate_document`；插 `kb_document(source_type=file, source_key, title=filename, content_md5, mime, size, status=0)` → 入队 Ingest。**中断补偿（第十四轮复核）**：登记失败（重复校验 / DB / 入队）→ 仅当无任何 `kb_document` 引用同一 `source_key` 或 `content_md5` 时尽力删除已完成的上传资源（失败只记 warn，由 M2-12 孤儿清扫兜底）；`enqueue_job` 失败 → 文档置 `status=4, error="任务入队失败"` 返回 500（可 retry）。
+  - `POST /api/v1/app/kbs/{kb_id}/documents` 的 `source_type=file`：请求体 `{source_type:"file", upload:{resource_key, filename, mime, size}}`；校验 resource 存在（对象存储/上传目录）、服务端流式重算 MD5；同 KB 重复 → 409 `kb.duplicate_document`；插 `kb_document(source_type=file, source_key, title=filename, content_md5, mime, size, status=0)` → 入队 Ingest。**中断补偿（第十四轮复核）**：登记失败（重复校验 / DB / 入队）→ 仅当无任何 `kb_document` 引用同一 `source_key` 或 `content_md5` 时尽力删除已完成的上传资源（失败只记 warn，由 M2-12 孤儿清扫兜底）；`enqueue_job` 失败 → 文档置 `status=4, error="任务入队失败"` 返回 500（可 retry）。
   - `source_type=url`：`{url}` → `fetch_page(&url, cfg.rag().allow_loopback_fetch)`：`Blocked` → 400 `doc.url_blocked`、`FetchFailed` → 400 `doc.url_fetch_failed`、`TooLarge` → 400 `doc.unsupported_type`（超限）、`UnsupportedType` → 400 `doc.unsupported_type`；成功 → `content_md5 = md5(markdown)`、`parse_cache(org, md5, parsed_object_key=`parsed/{org}/{md5}.md`, status=1)` 写入且对象存储落 Markdown、插 `kb_document(source_type=url, source_uri=url, title=…, status=0)` → 入队 Ingest。**中断补偿**：插入 / 入队失败同 file 分支（无引用才删 `parsed/` 对象与 `parse_cache` 行）；入队失败文档 `status=4` 返回 500。
 
 - [ ] **Step 1: 写失败的集成测试 `platform_submit_test.rs`**
@@ -909,7 +909,7 @@ git commit -m "feat(ai_worker): implement ingest pipeline and consumer loop"
 **Interfaces:**
 - Consumes: `ai_index::qdrant::QdrantIndex`、`ai_llm::Gateway`、`ai_core::{sparse::sparse_encode, fusion::{rrf_merge, Scored}, retrieval::RetrievalConfig}`、`ai_store::models::*`、`job_queue::enqueue_job`。
 - Produces:
-  - `api/app/chunks.rs`：`GET /api/app/documents/{doc_id}/chunks?page&size`、`POST /api/app/documents/{doc_id}/chunks {content, heading_path?}`、`PUT /api/app/chunks/{chunk_id} {content, expected_content_hash}`、`PUT /api/app/chunks/{chunk_id}/enabled {enabled}`、`DELETE /api/app/chunks/{chunk_id}`。写操作要求 `require_admin`；读要求 `require_member`。
+  - `api/app/chunks.rs`：`GET /api/v1/app/documents/{doc_id}/chunks?page&size`、`POST /api/v1/app/documents/{doc_id}/chunks {content, heading_path?}`、`PUT /api/v1/app/chunks/{chunk_id} {content, expected_content_hash}`、`PUT /api/v1/app/chunks/{chunk_id}/enabled {enabled}`、`DELETE /api/v1/app/chunks/{chunk_id}`。写操作要求 `require_admin`；读要求 `require_member`。
     - 分块防呆（第十五轮复核）：`GET .../chunks` 每项返回 `content_hash`；`PUT /chunks/{id}` 必须带 `expected_content_hash`，与当前 `content_hash` 不一致 → 409 `chunk.version_conflict`（不写库、不入队）；`content` trim 后为空或超长（> 100000 字符）→ 400；内容与当前相同 → 200 no-op（不重算、不入队）；测试覆盖并发覆盖与空内容。
     - 编辑 / 新增：更新/插入 `kb_chunk`（重算 `content_hash`、`token_count`）并 `enqueue_job(ChunkReembed, org_id, chunk_id, payload={"chunk_id":chunk_id}, idempotency_key="chunk:{chunk_id}:{content_hash}")`。
     - 启停：更新 `kb_chunk.enabled` + `index.set_chunk_enabled(embedding_model_id, chunk_id, enabled)`（同步调用；失败 → 500 且行不变）。
@@ -920,11 +920,11 @@ git commit -m "feat(ai_worker): implement ingest pipeline and consumer loop"
     2. `search_dense` 与 `search_sparse`（`sparse_encode(query)`）各取 `max(cfg.top_k * 4, 20)` 条，filter `{org_id: kb.org_id, kb_ids:[kb.id], enabled_only:true}`。
     3. `rrf_merge(&[dense, sparse], cfg.rrf_k, &[cfg.vector_weight, cfg.sparse_weight])` → 过滤 `score >= cfg.score_threshold` → 截断 `cfg.top_k`。
     4. 按 chunk_id 批量查 `kb_chunk`（`enabled=1 AND org_id=? AND kb_id=?`）并 join `kb_document.title`，按融合顺序输出（计时）。
-  - `POST /api/app/kbs/{kb_id}/retrieve-test {query, top_k?, config_override?}`：`require_member`；合并配置 = `RetrievalConfig::from_json_or_default(&org.default_retrieval_config).overlay(override)`（`top_k` 字段覆盖进 patch）；返回 `{results:[{chunk_id, doc_id, doc_title, content, heading_path, score}], timings}`（id 为 hashid；`chunk_id/doc_id` 短串）。
+  - `POST /api/v1/app/kbs/{kb_id}/retrieve-test {query, top_k?, config_override?}`：`require_member`；合并配置 = `RetrievalConfig::from_json_or_default(&org.default_retrieval_config).overlay(override)`（`top_k` 字段覆盖进 patch）；返回 `{results:[{chunk_id, doc_id, doc_title, content, heading_path, score}], timings}`（id 为 hashid；`chunk_id/doc_id` 短串）。
 
 - [ ] **Step 1: 写失败的集成测试 `platform_retrieval_test.rs`（守卫：DSN + Redis + Qdrant + 测试内 mock embedding 服务）**
 
-测试内插入 llm_provider（base_url=mock，返回固定 4 维向量）、llm_model(embedding, dim=4)、org、kb、doc、两条 chunk；用 `ai_index::QdrantIndex` 直接 upsert 两个点（向量分别与查询向量接近/远离）；调用 `POST /api/app/kbs/{kb}/retrieve-test {query:"测试查询"}`。断言：
+测试内插入 llm_provider（base_url=mock，返回固定 4 维向量）、llm_model(embedding, dim=4)、org、kb、doc、两条 chunk；用 `ai_index::QdrantIndex` 直接 upsert 两个点（向量分别与查询向量接近/远离）；调用 `POST /api/v1/app/kbs/{kb}/retrieve-test {query:"测试查询"}`。断言：
 1. 200，`results` 非空，命中 chunk 顺序符合 RRF 预期；`timings` 含 `embed_ms/search_ms/fetch_ms/total_ms` 且为非负数。
 2. `PUT /chunks/{id}/enabled {enabled:false}` → 再测不含该块；`enabled:true` 恢复。
 3. `PUT /chunks/{id} {content:"新内容", expected_content_hash:"<当前 hash>"}` → chunk 行 `content`/`content_hash` 更新、产生一条 `chunk_reembed` 的 `kb_job`（status=0）；`POST /documents/{id}/chunks` 新增块成功后 chunk 数 +1；`DELETE /chunks/{id}` 后行删除且 Qdrant 该点删除（再次 retrieve-test 不含）。
@@ -965,11 +965,11 @@ git commit -m "feat: add chunk management APIs and retrieval test endpoint"
 - Create: `app/test/aether_upload_test.dart`、`app/test/kb_pages_test.dart`
 
 **Interfaces:**
-- Consumes: `/api/app/kbs`、`/api/app/kbs/{id}/documents`、`/api/app/kb-upload/*`（[development-plan.md](development-plan.md) §3.1）。
+- Consumes: `/api/v1/app/kbs`、`/api/v1/app/kbs/{id}/documents`、`/api/v1/app/kb-upload/*`（[development-plan.md](development-plan.md) §3.1）。
 - Produces:
-  - `AetherUploadClient({required ApiClient api})`：`Future<UploadResult> upload({required String fileName, required Uint8List bytes, required int kbId})`——按 aetherupload 协议 2.0：`POST /api/app/kb-upload/preprocess`（multipart/form-data：`kb_id`、`filename`、`size`）→ 若响应为秒传命中直接完成；否则按分片大小切片循环 `POST /api/app/kb-upload/chunk`（multipart 带协议要求的字段；**字段名/顺序以 aetherupload-rust 文档与 `admin/web` 中头像分片上传实现为准**），返回可提交的 `resource_key`。
+  - `AetherUploadClient({required ApiClient api})`：`Future<UploadResult> upload({required String fileName, required Uint8List bytes, required int kbId})`——按 aetherupload 协议 2.0：`POST /api/v1/app/kb-upload/preprocess`（multipart/form-data：`kb_id`、`filename`、`size`）→ 若响应为秒传命中直接完成；否则按分片大小切片循环 `POST /api/v1/app/kb-upload/chunk`（multipart 带协议要求的字段；**字段名/顺序以 aetherupload-rust 文档与 `admin/web` 中头像分片上传实现为准**），返回可提交的 `resource_key`。
   - `KbRepository`：列表/创建/详情/文档列表/提交（qa/note/url/file）；file 提交前调用 `AetherUploadClient`。
-  - 页面：知识库列表（按当前组织）、创建知识库（名称/描述/嵌入模型选择——来自 `GET /api/app/models?org_id=` 的 embedding 类模型（M2-10 已提供）/分块策略默认值）、知识库详情：文档列表（标题/状态/失败原因/重试）、提交入口（文件/URL/QA/笔记四选一，显示上传进度与失败重试）。
+  - 页面：知识库列表（按当前组织）、创建知识库（名称/描述/嵌入模型选择——来自 `GET /api/v1/app/models?org_id=` 的 embedding 类模型（M2-10 已提供）/分块策略默认值）、知识库详情：文档列表（标题/状态/失败原因/重试）、提交入口（文件/URL/QA/笔记四选一，显示上传进度与失败重试）。
 
 - [ ] **Step 1: 写失败的单元测试 `aether_upload_test.dart`**
 
@@ -1008,7 +1008,7 @@ git commit -m "feat(app): add KB pages and aetherupload chunked client"
 - Create: `app/test/doc_detail_page_test.dart`
 
 **Interfaces:**
-- Consumes: `/api/app/documents/{id}/chunks`、`/api/app/chunks/{id}`、`/api/app/chunks/{id}/enabled`、`/api/app/kbs/{kb}/retrieve-test`。
+- Consumes: `/api/v1/app/documents/{id}/chunks`、`/api/v1/app/chunks/{id}`、`/api/v1/app/chunks/{id}/enabled`、`/api/v1/app/kbs/{kb}/retrieve-test`。
 - Produces: 文档详情页（分块分页列表：内容预览、heading_path、token_count、启停开关、编辑、删除、新增分块；顶部按钮：重试 / 重建索引 / 状态显示）；检索测试页（query 输入、top_k 选择、结果列表：分数、标题、heading_path、片段、timings 分解）。
 
 - [ ] **Step 1: 写失败的 widget 测试 `doc_detail_page_test.dart`**

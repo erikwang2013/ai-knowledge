@@ -94,7 +94,7 @@ less compose-up.sh &amp;&amp; ./compose-up.sh
 <thead><tr><th>服务</th><th>默认端口</th><th>说明</th></tr></thead>
 <tbody>
 <tr><td><code>nginx</code></td><td>80 / 443</td><td>唯一对外入口：管理后台静态资源 + <code>/api</code> 反向代理，SSE 关闭缓冲</td></tr>
-<tr><td><code>server</code></td><td>8080（仅内网）</td><td><code>bee_admin</code>：<code>/api/app</code> 平台用户 API、<code>/api/v1</code> 管理后台 API、<code>/api/v1/ready</code></td></tr>
+<tr><td><code>server</code></td><td>8080（仅内网）</td><td><code>bee_admin</code>：<code>/api/v1/app</code> 平台用户 API、<code>/api/v1</code> 管理后台 API、<code>/api/v1/ready</code></td></tr>
 <tr><td><code>worker</code></td><td>—</td><td><code>ai_worker</code>：消费 Redis Streams <code>kb:jobs</code>，解析 / 分块 / 嵌入 / 索引 / 总结</td></tr>
 <tr><td><code>mysql</code></td><td>3306（仅内网）</td><td>MySQL 8.4，业务数据与分块真源（utf8mb4）</td></tr>
 <tr><td><code>redis</code></td><td>6379（仅内网）</td><td>缓存、Streams 队列、验证码、限流；开启 AOF 且 <code>noeviction</code></td></tr>

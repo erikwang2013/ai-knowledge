@@ -258,10 +258,10 @@ v1 四种提交方式：
 
 对照三家产品与生产实践复核后的 v1 补充决定（完整清单与依据见 `plan/gap-review.md`，任务落点见 `plan/`）：
 
-- **身份与令牌**：平台用户 JWT 使用独立密钥 `[app_auth] jwt_secret`（≥32 字符、不得与 admin `[jwt] secret` 相同、缺失/占位符拒绝启动），claims 带 `typ:"app"` 并由 `AppAuth` 校验；admin 令牌不能访问 `/api/app/*`。
+- **身份与令牌**：平台用户 JWT 使用独立密钥 `[app_auth] jwt_secret`（≥32 字符、不得与 admin `[jwt] secret` 相同、缺失/占位符拒绝启动），claims 带 `typ:"app"` 并由 `AppAuth` 校验；admin 令牌不能访问 `/api/v1/app/*`。
 - **平台用户登录日志**：新增 `app_login_log`（成功/失败原因/退出/IP/UA）；管理后台可重置平台用户密码（`PUT /api/v1/app-users/{id}/password`，`token_version+1`，审计）。
 - **多轮对话**：问答把最近对话历史（按 token 预算截断）作为模型消息；查询改写输入带对话历史（多轮指代消解）；SSE 每 15s 发注释心跳 `: ping`。
-- **知识库配置变更**：`PUT /api/app/kbs/{id}/config` 可改嵌入模型 / 分块配置，任一变化触发全库重建索引（换嵌入模型先清旧 collection 该 KB 的点，ready 文档版本 +1 重新入队）；`POST /kbs/{id}/reindex` 明确对全部 ready 文档重建。
+- **知识库配置变更**：`PUT /api/v1/app/kbs/{id}/config` 可改嵌入模型 / 分块配置，任一变化触发全库重建索引（换嵌入模型先清旧 collection 该 KB 的点，ready 文档版本 +1 重新入队）；`POST /kbs/{id}/reindex` 明确对全部 ready 文档重建。
 - **向量库**：collection 创建时建 payload 索引（`org_id / kb_id / doc_id / chunk_id / enabled`）。
 - **队列可靠性**：XAUTOCLAIM 回收崩溃消费者的 pending 消息；worker 按 `[queue] worker_concurrency` 并发消费；按文档/分块/总结取 Redis 锁防并发重复处理；Redis 开启 AOF 与 `noeviction`；启动把超时 running 任务重置重投。
 - **解析与嵌入健壮性**：解析/分块/稀疏编码在 `spawn_blocking` 执行；zip 解压上限（条目 ≤ 500、总大小 ≤ 64MiB）；嵌入前按模型 `context_length` 截断块文本。
@@ -279,5 +279,5 @@ v1 四种提交方式：
 - **破坏性操作**：影响预览 + 强确认——`PUT /kbs/{id}/config` 触发重建需 `confirm_reindex: true`（否则 409 `kb.reindex_confirm_required` 并返回受影响文档 / 分块数）；`DELETE /kbs/{id}` 需 `confirm_name` 与 KB 名一致（否则 400 `kb.confirm_mismatch`）；Flutter / 管理后台危险按钮红色、默认焦点取消、请求中禁用；v1.1 批量 / 导入 / 回收站先 dry-run / 输入名称确认。
 - **配置与模型**：启动与写入时交叉校验（`chunk_config`、`[rag]`、`[queue]`、模型字段 `max_output <= context_length` 等），违规点名配置键；被 KB 或组织默认引用的模型不可停用 / 改 `kind` / 改 `dimension`（409 `llm.model_in_use`），有模型的供应商不可删（409 `llm.provider_in_use`）。
 - **编辑并发与表单**：分块编辑带 `expected_content_hash`（冲突 409 `chunk.version_conflict`）；客户端防重复提交、未保存离开确认、上传前预检、草稿保留、组织切换清空路由与缓存；重置用户密码需 `confirm_username`。
-- **暴露面与敏感操作**：分享默认 7 天过期并展示公开范围；API Key `scopes` 必填、默认最小权限、明文仅展示一次；Webhook / 外部知识源默认禁用、测试通过后再启用；v1.1 敏感操作统一 step-up 二次验证（`POST /api/app/me/reauth`，`X-Sudo-Token` 15 分钟，缺失 403 `auth.reauth_required`）。
+- **暴露面与敏感操作**：分享默认 7 天过期并展示公开范围；API Key `scopes` 必填、默认最小权限、明文仅展示一次；Webhook / 外部知识源默认禁用、测试通过后再启用；v1.1 敏感操作统一 step-up 二次验证（`POST /api/v1/app/me/reauth`，`X-Sudo-Token` 15 分钟，缺失 403 `auth.reauth_required`）。
 - **运维**：`compose-up.sh` 不覆盖已有 `.env` / conf 与密钥（`--force-reinit` 才轮换并先备份），拒绝占位密钥上线，`--reset` 需确认词；`reconcile --fix` / `reencrypt` / 破坏性迁移先 `--dry-run` 再 `--yes`；`bee_admin config check` 做配置自检。

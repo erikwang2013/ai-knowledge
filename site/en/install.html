@@ -94,7 +94,7 @@ less compose-up.sh &amp;&amp; ./compose-up.sh
 <thead><tr><th>Service</th><th>Default port</th><th>Notes</th></tr></thead>
 <tbody>
 <tr><td><code>nginx</code></td><td>80 / 443</td><td>Sole public entry: admin console static assets + <code>/api</code> reverse proxy, buffering off for SSE</td></tr>
-<tr><td><code>server</code></td><td>8080 (internal)</td><td><code>bee_admin</code>: <code>/api/app</code> platform user API, <code>/api/v1</code> admin API, <code>/api/v1/ready</code></td></tr>
+<tr><td><code>server</code></td><td>8080 (internal)</td><td><code>bee_admin</code>: <code>/api/v1/app</code> platform user API, <code>/api/v1</code> admin API, <code>/api/v1/ready</code></td></tr>
 <tr><td><code>worker</code></td><td>—</td><td><code>ai_worker</code>: consumes Redis Streams <code>kb:jobs</code> for parsing / chunking / embedding / indexing / summaries</td></tr>
 <tr><td><code>mysql</code></td><td>3306 (internal)</td><td>MySQL 8.4, business data and chunk source of truth (utf8mb4)</td></tr>
 <tr><td><code>redis</code></td><td>6379 (internal)</td><td>Cache, Streams queue, captcha, throttling; AOF on and <code>noeviction</code></td></tr>
