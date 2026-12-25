@@ -313,6 +313,16 @@
 | 可选组件部署运维样例（search / analytics / mq profiles） | V11-M-13 |
 | 运营看板 / 计费 / 成本中心 / 离线索引前置依赖更新 | V2-K-01 / V2-I-01 / V2-I-02 / V2-M-03 |
 
+### 5.3 中断 / 一致性补强（2026-12-23）
+
+| 缺口 | 落地任务 |
+|---|---|
+| DB 写入与队列 / 事件分发之间崩溃 → 任务卡 queued / 事件漏发 | M2-9（`stream_entry_id` + `kb_requeue_stuck`）/ M2-10 / M2-11 / M2-12 / V11-M-12 / V11-J-06 / V11-J-07 / V11-J-08（`event_outbox`） |
+| 上传 / 提交中断留下孤儿对象 | M2-6 / M4-4（`ObjectStore::list_prefix`）/ M2-10 / M2-11（失败补偿）/ M2-12（`sweep_orphans`） |
+| 用量记账非原子（`usage_log` / `usage_daily`） | M2-8（共享 `record_usage` 单事务）/ M3-6 / M3-7 / M2-12 |
+| SSE 进程硬杀导致消息不落库 / 会话锁等待 | M3-7（`streaming` 占位 + checkpoint / `chat:lock` 60s 心跳 / 定时收敛） |
+| 写接口重试幂等 / 跨存储对账 | 维持 v1.1 V11-M-14 / V11-M-18（v1 已知限制：MD5 去重 + 会话锁 + 派生索引全量重建） |
+
 ## 16. 模块分布与任务总数
 
 | 模块 | v1 任务（M 编号） | v1.1 | v2 |

@@ -13,7 +13,7 @@
 | [技术架构](technical-architecture.md) | 进程与部署单元、crate 划分、数据层设计（MySQL / Qdrant / Redis / 对象存储）、异步队列、RAG 内核、模型网关、并发与安全实现 | [diagrams/technical-architecture.svg](diagrams/technical-architecture.svg) |
 | [业务请求周期](request-flows.md) | 注册登录鉴权、组织与邀请码、知识提交入库、检索测试、问答 SSE、总结（同步 / 异步）、管理后台请求、错误码约定 | [request-auth.svg](diagrams/request-auth.svg) · [request-ingest.svg](diagrams/request-ingest.svg) · [request-retrieval-test.svg](diagrams/request-retrieval-test.svg) · [request-chat.svg](diagrams/request-chat.svg) · [request-summary.svg](diagrams/request-summary.svg) · [request-admin.svg](diagrams/request-admin.svg) |
 | [使用的技术](technology.md) | 选型原则、后端框架、数据与检索、AI 网关、复用的 erikwang2013 crates、客户端、部署工程、不选清单 | [diagrams/technology.svg](diagrams/technology.svg) |
-| [项目宠物 · 明眸](pet.md) | 项目宠物明眸的形象设定、五种状态、十二种表情、中英文图集资产与替换约定 | [pet/mingmou-onduty.svg](../site/assets/img/zh/pet/mingmou-onduty.svg) |
+| [项目宠物 · 明眸](pet.md) | 项目宠物明眸的形象设定、五种状态、十二种表情、中英文图集资产与替换约定 | [pet/mingmou-onduty.svg](../assets/pet/zh/mingmou-onduty.svg) |
 
 ## 规划与设计输入
 

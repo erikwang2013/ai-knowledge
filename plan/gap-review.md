@@ -495,16 +495,16 @@
 
 ---
 
-## 17. 第十四轮复核（2026-12-22 追加，待拆分）
+## 17. 第十四轮复核（2026-12-22 追加，部分拆分：#4 已拆分，其余待拆分）
 
-继续从四个角度复查：**开放平台配置对象的完整管理面、配额与知识库级配置粒度、DB / 队列 / 事件一致性、日志与部署运行边界（token 日志 / 分享页 CSP / 组件鉴权 / 日志轮转 / MySQL 池 / Range）**。本轮不新增任务，共 10 条补强建议；以下为复核记录，**尚未拆分进任务清单与计数**（拆分后计数不变：v1 45 / v1.1 126 / v2 66，合计 237）。
+继续从四个角度复查：**开放平台配置对象的完整管理面、配额与知识库级配置粒度、DB / 队列 / 事件一致性、日志与部署运行边界（token 日志 / 分享页 CSP / 组件鉴权 / 日志轮转 / MySQL 池 / Range）**。本轮不新增任务，共 10 条补强建议；**#4 已于 2026-12-23 拆分进任务清单（其余 9 条待拆分）**，不改变任务计数（当前 v1 45 / v1.1 130 / v2 67，合计 242）。
 
 | # | 发现 | 类型 | 建议落点（待拆分） |
 |---|---|---|---|
 | 1 | **开放平台配置对象没有完整管理接口**：`V11-J-02` 只写创建 / 列表 / 撤销（第十轮补了「创建 / 编辑时可设 kb_ids」却没有 `PATCH` 接口与密钥轮换）；`V11-J-06` 的 `webhook` 表只有事件与轮换接口、没有列表 / 创建 / 修改 / 删除与测试发送；`V11-J-05` 的 `external_kb` 也只有表结构没有管理接口与连通性测试——组织管理员实际上无法在 App / 后台完成配置 | 功能 + 安全（v1.1 补强） | V11-J-02 补：`PATCH /api/app/orgs/{id}/api-keys/{id}`（name / scopes / kb_ids / 每分钟上限 / expires_at，scope 变更立即生效）；`POST /api/app/orgs/{id}/api-keys/{id}/rotate` 生成新明文并返回一次，旧 `key_hash` 移入 `previous_key_hash` + `previous_expires_at`（默认 24h 宽限，上限 7 天），宽限期内新旧 Key 均可鉴权、到期旧 Key 401；**V11-J-06 补**：`GET/POST /api/app/orgs/{id}/webhooks`、`PATCH /api/app/webhooks/{id}`（url / events / enabled）、`DELETE`、`POST /api/app/webhooks/{id}/test`（签名 ping 并记投递账本）；**V11-J-05 补**：`GET/POST /api/app/orgs/{id}/external-kbs`、`PATCH/DELETE /api/app/external-kbs/{id}`、`POST .../test`（受 SSRF 约束的检索请求）；Flutter / 管理后台入口；写审计；测试编辑 / 轮换 / 测试发送 / 越权访问 403 |
 | 2 | **只有组织级配额，没有成员级配额 / 限额**：`V11-I-02` 只提供成员用量排行与导出，无法限制单个成员（如外部协作成员、试用成员）每月 token 或每日问答量；组织配额被少数成员耗尽时只能事后发现，不能事前约束 | 功能（v1.1 补强） | V11-I-02 / V11-I-01 补：`org_member` 增 `monthly_token_quota`（0 = 跟随组织）、`daily_chat_limit`（0 = 不限）；`GET/PUT /api/app/orgs/{id}/members/{uid}/quota`（owner / admin，写审计）；`check_quota` 同时校验组织与成员额度（预占 / 结算沿用 V11-I-05），超限 429 `quota.member_exceeded`；用量接口返回成员额度 / 已用；Flutter 成员管理页与用量页显示并可编辑（admin）；测试成员额度为 1 时该成员 429、其他成员不受影响、改动即时生效 |
 | 3 | **检索参数与提示词只有组织级，不能按知识库定制**：`V11-F-05` 的 `system_prompt` / `prompt_template` 与 `default_retrieval_config` 都在组织级；同组织多个知识库（如「客服 FAQ」需要低温度 / 严格无命中，「研发文档」需要更高 top_k / 改写 / HyDE）只能每次靠客户端 `config_override` 覆盖，Flutter 普通用户没有入口 | 功能（v1.1 补强） | V11-F-05 / V11-E-08 / V11-C-04 补：`knowledge_base` 增 `retrieval_config`（JSON overlay，可空）与 `system_prompt`（≤2000 字，可空）；合并顺序：系统默认 → 组织 `default_retrieval_config` → KB `retrieval_config` → 会话 / 请求 `config_override`；提示词拼接：内置规则 → 组织 `system_prompt` → KB `system_prompt` → 资料 → 问题；KB 设置页（Flutter 与后台）可编辑并校验范围；测试 KB overlay 生效、会话 override 优先级更高、非法配置 400；检索测试默认使用 KB 配置 |
-| 4 | **DB 写入与队列 / 事件分发之间没有补偿，存在丢任务 / 漏发事件窗口**：`development-plan` §3.8 先插 `kb_job(status=0 queued)` 再 `XADD`，进程在两步之间崩溃时该任务永久停在 `queued`（启动恢复只重置 `running`）；Webhook / 邮件 / 站内通知事件由业务代码处理完后直接发送，没有事务 outbox——事务回滚可能误发、提交后崩溃会漏发，用户收到「已入库」但发不出通知 / Webhook | 技术（v1 补强 + v1.1 补强） | **M2-9（v1 补强）**：增加 `queued` 补偿扫描（周期任务 / worker 启动时，找出 `status=0 queued` 且 `updated_at` 早于阈值如 2 分钟、stream 无对应消息的 `kb_job`，按 `idempotency_key` 重新 `XADD`；`XADD` 本身幂等由 worker 去重）；**V11-M-12 / V11-J-06 / J-07 / J-08 补强**：新增 `event_outbox`（id、event_id、org_id、kind、payload(JSON)、status、attempts、next_attempt_at、created_at），业务事务内与业务行同事务写入；relay（定时 / 事件总线消费）按 `event_id` 至少一次投递到 Webhook / 邮件 / 通知，消费者幂等；测试：事务回滚不产生事件、提交后 relay 前 kill 重启仍投递一次、重复投递按 `event_id` 去重 |
+| 4 | **DB 写入与队列 / 事件分发之间没有补偿，存在丢任务 / 漏发事件窗口**：`development-plan` §3.8 先插 `kb_job(status=0 queued)` 再 `XADD`，进程在两步之间崩溃时该任务永久停在 `queued`（启动恢复只重置 `running`）；Webhook / 邮件 / 站内通知事件由业务代码处理完后直接发送，没有事务 outbox——事务回滚可能误发、提交后崩溃会漏发，用户收到「已入库」但发不出通知 / Webhook | 技术（v1 补强 + v1.1 补强） | **已拆分（2026-12-23）**：**M2-9 / M2-10 / M2-11 / M2-12（v1 补强）**：`kb_job` 增 `stream_entry_id`（XADD 成功后回写）；`kb_requeue_stuck` 定时任务（每 60s + 启动时）扫描 `status=0 AND stream_entry_id IS NULL AND next_attempt_at IS NULL AND updated_at < NOW()-120s` 的 `kb_job`，重新 `XADD` 并回写 `stream_entry_id`（只扫未入过队的行，不误扫排队中 / 延迟重试）；`XADD` 失败由调用方把业务对象置 failed 并返回 500；`enqueue_due_delayed` 在 XADD 成功后再重置 `next_attempt_at` / 更新 `stream_entry_id`。**V11-M-12 / V11-J-06 / J-07 / J-08 补强**：新增 `event_outbox`（id、event_id、org_id、kind、payload(JSON)、status、attempts、next_attempt_at、created_at），业务事务内与业务行同事务写入；relay（定时 / 事件总线消费）按 `event_id` 至少一次投递到 Webhook / 邮件 / 通知，消费者幂等；测试：事务回滚不产生事件、提交后 relay 前 kill 重启仍投递一次、重复投递按 `event_id` 去重 |
 | 5 | **容器日志没有轮转与大小上限**：`M4-3` 的 compose 没有为 `server` / `worker` / `nginx` / `mysql` / `redis` / `qdrant` 配置 `logging` 选项，docker json-file 日志无限增长；nginx access / error log 写容器内或挂载卷，长期运行或公网扫量会把磁盘写满，连带 MySQL / 上传目录不可写 | 技术（v1 补强） | **M4-3（v1 补强）**：compose 为所有服务配置 `logging: { driver: json-file, options: { max-size: "100m", max-file: "5" } }`（基础设施按需调整），nginx 日志挂载卷并配置 logrotate（或直接沿用容器日志轮转）；文档写明总日志上限估算与清理命令；健康告警沿用磁盘水位；验收 `docker compose config` 中每个服务都有 logging 上限、`/var/lib/docker/containers` 不再无限增长（模拟写入超限自动轮转） |
 | 6 | **数据库连接池 / 死锁 / 语句超时策略未约定**：`[db]` 只有 DSN 与只读 DSN，没有连接池上限、获取超时、单语句超时；并发场景（删除文档 vs 重建、配额预占、usage flush）可能触发 MySQL 1213 死锁 / 1205 锁等待超时直接 500，连接池耗尽时请求无限等待 | 技术（v1 补强 + v1.1 补强） | **M1-1 / M2-12（v1 补强）**：`[db]` 增 `max_connections`、`min_connections`、`acquire_timeout_ms`、`query_timeout_ms`（默认值写入示例配置）；统一封装 `with_deadlock_retry`（仅对 MySQL 1213 / 1205 做 ≤2 次带抖动的重试，事务必须可重入）；慢查询阈值与文档；**V11-I-05 补强**：usage flush / 配额预占使用有限重试，池耗尽返回 503 `common.dependency_unavailable` 而非挂起；测试模拟死锁第二次成功、池耗尽 503、连接归还无泄漏 |
 | 7 | **原文件下载 / 在线预览不支持 Range 请求**：`V11-C-04` 的 `GET /documents/{id}/original` 与 `V2-C-08` 在线预览都是整文件流式返回；大 PDF（数百 MB）在移动端浏览器预览 / 断点续传下载会失败或耗时极长，PDF 查看器的 `#page=N` 定位也可能因无法按需读取而失效 | 技术（v1.1 补强） | V11-C-04 / V2-C-08 补：下载与预览响应支持 HTTP `Range: bytes=a-b`（单区间即可）→ `206 Partial Content` + `Content-Range` + `Accept-Ranges: bytes`，非法 / 越界返回 `416`；对象存储驱动暴露 `read_range(range)`（local 用 seek / read，S3 / oss 用 `GetObject` range），鉴权 / 归属校验在读取前完成；`HEAD` 返回 `Content-Length` / `Accept-Ranges`；测试 206 片段拼接与整文件一致、越界 416、无 Range 行为不变 |
@@ -536,5 +536,19 @@
 | 10 | **部署与运维危险命令缺防误护栏**：`compose-up.sh` 重跑会重新生成 `.env` / 渲染 conf（可能覆盖已有密钥并导致数据不可解密）；`reconcile --fix`、`reencrypt`、破坏性迁移等命令可无提示直接写入；升级前忘记备份；占位 / 测试密钥配置可被直接带上线 | 技术 + 安全（v1 补强 + v1.1 补强） | **M4-3 / M4-4（v1 补强）**：`compose-up.sh` 发现已有 `.env` / 渲染 conf 时复用并提示，不重新生成；仅显式 `--force-reinit` 才轮换密钥（先备份旧文件）；启动前校验渲染配置不含 `change-me` / `test-` 等占位密钥；初始管理员密码写入 0600 文件并只打印一次；`--reset` 类清数据操作需输入确认词；**M4-5（v1 补强）**：`docs/deploy.md` 增加「防误操作清单」；**M4-7（v1 补强）**：发布清单增加占位密钥扫描与防呆回归；**V11-M-19（新增）**：配置自检命令与高危开关启动告警；**V11-M-09 / M-18 / N-03（v1.1 补强）**：破坏性迁移需预检备份清单并显式 `--allow-destructive`；`reconcile` 默认只读报告、`--fix` 需 `--yes`；`reencrypt` 先 `--dry-run` 再 `--yes`；定时任务默认只出报告不自动修复 |
 
 **本轮不立项（可选方向）**：全站操作撤销 / 时间旅行（操作历史回放）、云端表单草稿同步、按角色自定义确认规则、防呆埋点分析平台。
+
+---
+
+## 19. 一致性缺口修复（2026-12-23）
+
+针对「服务 / 接口中断回滚与数据一致性」复查后补齐 v1 缺口（不新增任务、不改计数）：
+
+| # | 缺口 | 落地 |
+|---|---|---|
+| 1 | 上传 / 提交中断留下孤儿对象（QA / 笔记 raw、URL parsed、文件上传完成未登记、对象已写但 DB 失败） | M2-6 / M4-4 `ObjectStore::list_prefix`（LocalStore 遍历 / S3 ListObjectsV2）；M2-10 / M2-11 请求内失败补偿（无引用才删）；M2-12 worker 每小时 `sweep_orphans`（`raw/`、`parsed/`、`kb/` 超 24h 且无引用，每轮 ≤200） |
+| 2 | 用量记账 `usage_log` + `usage_daily` 非原子，可能少计 / 半写 | M2-8 建表并定义 `ai_store::usage::record_usage` 单事务；M3-6 admin 与 M2-12 worker 嵌入记账复用；M3-7 消息终态与 `record_usage` 同事务 |
+| 3 | 服务进程硬杀导致 SSE assistant 消息不落库、会话锁等待 | M3-7 流开始即插 `status='streaming'` 占位行 + 2s checkpoint；`chat:lock` 改 60s TTL + 15s 心跳；admin 定时任务每 60s 把超 5 分钟的 `streaming` 行收敛为 `error`（保留 partial、不计用量） |
+| 4 | 写接口重试重复（Idempotency-Key） | 维持 v1.1 V11-M-14（v1 由文档内容 MD5 去重、会话锁、客户端防重复提交覆盖；记录为 v1 已知限制） |
+| 5 | 跨存储（MySQL / Qdrant / 对象存储）非原子 | 维持 v1 最终一致 + 补偿清理；Qdrant 为派生数据，v1 由 M4-5 全量重建流程恢复；完整对账工具维持 v1.1 V11-M-18 |
 
 **计数（已落地）**：v1 范围不变（45 项；补强落在 M1-2 / M1-5 / M1-6 / M1-7 / M2-10 / M2-13 / M2-14 / M2-15 / M3-3 / M3-10 / M3-11 / M4-3 / M4-4 / M4-5 / M4-7 共 15 处）；v1.1 新增 4 项（V11-K-07 / L-13 / M-19 / N-07）→ 126 → **130**，补强 22 处（V11-A-04 / B-04 / B-05 / C-01 / C-03 / C-06 / C-08 / E-08 / F-05 / F-08 / H-05 / H-08 / J-02 / J-05 / J-06 / K-02 / K-04 / L-04 / L-06 / M-09 / M-18 / N-03）；v2 新增 1 项（V2-B-04）→ 66 → **67**；合计 237 → **242**。

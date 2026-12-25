@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Mingmou · Pleasing">
+  <title>Mingmou · Pleasing</title>
+  <desc>Mingmou's Pleasing expression form · animated expression form</desc>
+  <defs>
+    <radialGradient id="bodyGrad" cx="42%" cy="22%" r="85%">
+      <stop offset="0%" stop-color="#5CC0D6"/><stop offset="60%" stop-color="#2E8FA8"/><stop offset="100%" stop-color="#1F6F86"/>
+    </radialGradient>
+    <radialGradient id="headGrad" cx="42%" cy="24%" r="85%">
+      <stop offset="0%" stop-color="#6BCBE0"/><stop offset="100%" stop-color="#2E8FA8"/>
+    </radialGradient>
+    <radialGradient id="irisGrad" cx="42%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#FFE28A"/><stop offset="100%" stop-color="#F0A81E"/>
+    </radialGradient>
+    <linearGradient id="beakGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFD75E"/><stop offset="100%" stop-color="#E8961A"/>
+    </linearGradient>
+  </defs>
+  <style>
+.ex-motion { animation: ex-bob 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+.ex-anim-tear { animation: ex-tear 1.8s ease-in infinite; transform-box: fill-box; transform-origin: center; }
+.ex-anim-sweat { animation: ex-tear 1.5s ease-in infinite; transform-box: fill-box; transform-origin: center; }
+.ex-anim-heart { animation: ex-heart 2.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.ex-anim-spark { animation: ex-spark 1.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.ex-anim-confetti { animation: ex-confetti 2.4s linear infinite; transform-box: fill-box; transform-origin: center; }
+.ex-anim-pulse { animation: ex-pulse 0.9s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 80%; }
+.ex-anim-shock { animation: ex-shock 0.7s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.ex-anim-rain { animation: ex-rain 1.3s linear infinite; transform-box: fill-box; transform-origin: center; }
+.ex-anim-drift { animation: ex-drift 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.ex-anim-steam { animation: ex-steam 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.ex-anim-knock { animation: ex-knock 0.5s ease-in-out infinite; transform-box: fill-box; transform-origin: 70% 60%; }
+.ex-anim-knockline { animation: ex-spark 0.7s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.ex-anim-palm { animation: ex-palm 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 80%; }
+.ex-anim-please { animation: ex-please 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 90%; }
+@keyframes ex-bob { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-10px) rotate(1deg); } }
+@keyframes ex-tear { 0% { opacity: 0; transform: translateY(0) scale(.8); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(40px) scale(1); } }
+@keyframes ex-heart { 0% { opacity: 0; transform: translateY(6px) scale(.7); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-34px) scale(1.05); } }
+@keyframes ex-spark { 0%,100% { opacity: .35; transform: scale(.7) rotate(0deg); } 50% { opacity: 1; transform: scale(1.12) rotate(12deg); } }
+@keyframes ex-confetti { 0% { opacity: 0; transform: translateY(-12px) rotate(0deg); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(36px) rotate(200deg); } }
+@keyframes ex-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes ex-shock { 0% { opacity: 1; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes ex-rain { 0% { opacity: 0; transform: translateY(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(26px); } }
+@keyframes ex-drift { 0%,100% { transform: translateX(0) translateY(0); } 50% { transform: translateX(-5px) translateY(5px); } }
+@keyframes ex-steam { 0% { opacity: 0; transform: translateY(4px) scale(.7); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px) scale(1.1); } }
+@keyframes ex-knock { 0%,100% { transform: rotate(-4deg) translateX(0); } 50% { transform: rotate(3deg) translateX(5px); } }
+@keyframes ex-palm { 0%,100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+@keyframes ex-please { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+  <g class="ex-motion">
+  <ellipse cx="256" cy="472" rx="132" ry="15" fill="#3A2A1A" opacity="0.12"/>
+  <g stroke="#3A2A1A" stroke-width="5" stroke-linejoin="round" fill="url(#beakGrad)">
+    <ellipse cx="212" cy="452" rx="27" ry="14"/>
+    <ellipse cx="300" cy="452" rx="27" ry="14"/>
+  </g>
+  <path d="M212,458 L212,468 M198,456 L194,466 M226,456 L230,466" stroke="#3A2A1A" stroke-width="4" stroke-linecap="round"/>
+  <path d="M300,458 L300,468 M286,456 L282,466 M314,456 L318,466" stroke="#3A2A1A" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="256" cy="330" rx="122" ry="116" fill="url(#bodyGrad)" stroke="#3A2A1A" stroke-width="6"/>
+  <ellipse cx="256" cy="352" rx="72" ry="80" fill="#FFF3D6" stroke="#3A2A1A" stroke-width="4"/>
+  <g fill="none" stroke="#D9A441" stroke-width="4" stroke-linecap="round" opacity="0.7">
+    <path d="M222,364 q10,10 20,0"/><path d="M270,364 q10,10 20,0"/>
+    <path d="M206,392 q10,10 20,0"/><path d="M246,392 q10,10 20,0"/><path d="M286,392 q10,10 20,0"/>
+    <path d="M226,416 q10,10 20,0"/><path d="M266,416 q10,10 20,0"/>
+  </g>
+  <g>
+    <circle cx="256" cy="332" r="16" fill="#FFFDF7" stroke="#2E8FA8" stroke-width="4"/>
+    <path d="M246,326 Q250.8,322.5 256,326 Q261.2,322.5 266,326 L266,338 Q261.2,334.5 256,338 Q250.8,334.5 246,338 Z" fill="#2E8FA8" opacity="0.9"/>
+    <path d="M256,326 L256,338" stroke="#FFFDF7" stroke-width="2.2"/>
+  </g>
+  <path d="M148,282 C104,294 82,340 92,392 C112,402 138,384 150,352 C156,330 154,304 148,282 Z" fill="#1F6F86" stroke="#3A2A1A" stroke-width="6" stroke-linejoin="round"/><path d="M364,282 C408,294 430,340 420,392 C400,402 374,384 362,352 C356,330 358,304 364,282 Z" fill="#1F6F86" stroke="#3A2A1A" stroke-width="6" stroke-linejoin="round"/>
+  
+  <path d="M170,122 C146,84 130,54 134,28 C168,38 198,64 212,100 Z" fill="#2E8FA8" stroke="#3A2A1A" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M170,110 C154,84 144,64 144,46 C164,54 182,72 194,92 Z" fill="#FFF3D6" opacity="0.8"/>
+  <path d="M342,122 C366,84 382,54 378,28 C344,38 314,64 300,100 Z" fill="#2E8FA8" stroke="#3A2A1A" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M342,110 C358,84 368,64 368,46 C348,54 330,72 318,92 Z" fill="#FFF3D6" opacity="0.8"/>
+  
+  <ellipse cx="256" cy="204" rx="132" ry="112" fill="url(#headGrad)" stroke="#3A2A1A" stroke-width="6"/>
+  <ellipse cx="198" cy="204" rx="62" ry="58" fill="#FFF6E2" stroke="#E7CDA0" stroke-width="3"/>
+  <ellipse cx="314" cy="204" rx="62" ry="58" fill="#FFF6E2" stroke="#E7CDA0" stroke-width="3"/>
+  <ellipse cx="150" cy="246" rx="15.0" ry="9.0" fill="#E88B6A" opacity="0.45"/>
+  <ellipse cx="362" cy="246" rx="15.0" ry="9.0" fill="#E88B6A" opacity="0.45"/>
+  <g>
+      <circle cx="200" cy="202" r="48" fill="#FFFFFF" stroke="#3A2A1A" stroke-width="5"/>
+      <circle cx="200" cy="202" r="32" fill="url(#irisGrad)" stroke="#3A2A1A" stroke-width="4"/>
+      <circle cx="200" cy="202" r="18" fill="#2B2118"/>
+      <circle cx="191" cy="191" r="8" fill="#FFFFFF"/>
+      <circle cx="208" cy="211" r="3" fill="#FFFFFF" opacity="0.85"/>
+      
+    </g><g>
+      <circle cx="312" cy="202" r="48" fill="#FFFFFF" stroke="#3A2A1A" stroke-width="5"/>
+      <circle cx="312" cy="202" r="32" fill="url(#irisGrad)" stroke="#3A2A1A" stroke-width="4"/>
+      <circle cx="312" cy="202" r="18" fill="#2B2118"/>
+      <circle cx="303" cy="191" r="8" fill="#FFFFFF"/>
+      <circle cx="320" cy="211" r="3" fill="#FFFFFF" opacity="0.85"/>
+      
+    </g>
+  <path d="M256,222 L277,238 Q268,256 256,263 Q244,256 235,238 Z" fill="url(#beakGrad)" stroke="#3A2A1A" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M172,168 Q198,156 226,162" fill="none" stroke="#3A2A1A" stroke-width="6" stroke-linecap="round"/><path d="M340,168 Q314,156 286,162" fill="none" stroke="#3A2A1A" stroke-width="6" stroke-linecap="round"/><path class="ex-anim-sweat" d="M376,138.4 C384.5,150.3 385.4,158.8 376,162.2 C366.6,158.8 367.5,150.3 376,138.4 Z" fill="#5BB8E8" stroke="#3A2A1A" stroke-width="3.5" stroke-linejoin="round"/><path class="ex-anim-spark" d="M98,143 L101.6,152.4 L111,156 L101.6,159.6 L98,169 L94.4,159.6 L85,156 L94.4,152.4 Z" fill="#FFC12B" stroke="#3A2A1A" stroke-width="3" stroke-linejoin="round"/><path class="ex-anim-spark" d="M420,99 L422.5,105.5 L429,108 L422.5,110.5 L420,117 L417.5,110.5 L411,108 L417.5,105.5 Z" fill="#FFC12B" stroke="#3A2A1A" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

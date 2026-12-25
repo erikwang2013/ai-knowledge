@@ -212,7 +212,7 @@ git commit -m "chore: add dockerfile and single-machine full-stack compose"
   - **oss 初始化（compose-up.sh / 文档步骤）**：启动 oss 后，用控制面 API 登录（`POST /api/v1/login`，admin 账号来自 OSS_ADMIN_*）→ `POST /api/v1/access-keys` 创建专用 AK/SK（如 `AKIA_AI_KNOWLEDGE` / 随机 SK）→ 创建桶 `ai-knowledge`（控制台 / S3 `CreateBucket`，按 oss 文档）→ 把 `endpoint=http://oss:9000`、`bucket=ai-knowledge`、`access_key`、`secret_key`、`region`（如 `us-east-1`）写入渲染后的 `app.conf` `[storage]`（以及 aetherupload S3 配置）。密钥只落在 `deploy/.env` / 渲染 conf（0600），不入库不入 git。
   - 副本与组件同样配置 `deploy.resources.limits` 与 `restart: unless-stopped`（与 M4-3 一致，第六轮复核）。
   - 部署防呆（第十五轮复核）：分布式 compose-up 复用 M4-3 的 `.env` / conf 覆盖保护与占位密钥检查；已有数据卷或 `.env` 时默认复用不覆盖，`--force-reinit` 才轮换并先备份。
-  - `AK_TEST_S3_ENDPOINT` 守卫测试：对运行中的 oss 做 put/get/delete 往返（`AK_TEST_S3_BUCKET` / `AK_TEST_S3_ACCESS_KEY` / `AK_TEST_S3_SECRET_KEY` 同组 env；桶不存在时测试跳过或返回明确错误）。
+  - `AK_TEST_S3_ENDPOINT` 守卫测试：对运行中的 oss 做 put/get/delete 往返与 `list_prefix`（`AK_TEST_S3_BUCKET` / `AK_TEST_S3_ACCESS_KEY` / `AK_TEST_S3_SECRET_KEY` 同组 env；桶不存在时测试跳过或返回明确错误）。
 
 - [ ] **Step 1: 写配置覆盖与 S3 存储测试**
 
@@ -223,7 +223,7 @@ git commit -m "chore: add dockerfile and single-machine full-stack compose"
 - [ ] **Step 2: 实现 env 覆盖、S3Store 与分布式 compose（含 oss）**
 
 - env 覆盖函数集中在 admin `config.rs` 与 worker `conf.rs` 各自的加载入口，读取上述变量后再应用。
-- `S3Store` 用 path-style 访问（oss 兼容，也与 S3 协议一致；SigV4 签名含 region，path-style 形如 `{endpoint}/{bucket}/{key}`）；错误映射到 `IndexError::Http/Status/Io`；`put` 幂等覆盖、`get` 404 → 错误、`delete` 幂等。
+- `S3Store` 用 path-style 访问（oss 兼容，也与 S3 协议一致；SigV4 签名含 region，path-style 形如 `{endpoint}/{bucket}/{key}`）；错误映射到 `IndexError::Http/Status/Io`；`put` 幂等覆盖、`get` 404 → 错误、`delete` 幂等；`list_prefix` 用 ListObjectsV2（`prefix` + 分页 `continuation-token`，映射 key / size / last_modified，供 M2-12 孤儿对象清扫使用）。
 - `admin/src/state.rs` 按 `driver` 选择 `LocalStore` / `S3Store` 构造 `storage`。
 - `deploy/oss/oss.toml.template` 与 `deploy/README.md` 写清：镜像构建（固定 oss tag）、管理员账号、AK/SK 创建、桶创建、最小权限（只给 `ai-knowledge` 桶读写）、数据卷备份（oss 数据 + 控制根）。
 

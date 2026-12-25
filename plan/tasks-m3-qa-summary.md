@@ -279,18 +279,17 @@ git commit -m "feat: extend retrieval with multi-kb grouping, rewrite and rerank
 ### Task M3-6: 用量、配额与用量统计 API
 
 **Files:**
-- Create: `crates/ai_store/src/models/usage_daily.rs`、`usage_log.rs`（DDL 进 `schema.rs`；`reset_db` 追加两表）
 - Modify: `admin/src/llm_gate.rs`（`check_quota`、`record_usage`、`month_usage`）
 - Create: `admin/src/api/app/usage.rs`、`admin/src/api/v1/usage.rs`
 - Modify: `admin/src/api/app/mod.rs`、`admin/src/api/v1/mod.rs`、`admin/src/main.rs`、`admin/src/seed/menus.rs`（用量统计菜单 `/kb/usage`，权限码 `kb:usage:list`）
 - Create: `admin/tests/platform_usage_test.rs`
 
 **Interfaces:**
-- Consumes: `ai_llm::TokenUsage`、`ai_store::{Org, LlmModel}`、admin `hid`。
+- Consumes: `ai_llm::TokenUsage`、`ai_store::{Org, LlmModel}`、M2-8 已建的 `usage_daily` / `usage_log` 模型与 `ai_store::usage::record_usage`（第十四轮复核：表与共享事务 helper 前移到 M2-8，保证 M2-12 worker 记账可先用表）、admin `hid`。
 - Produces:
-  - 表：`usage_daily`：`id, org_id, stat_date: String("YYYY-MM-DD"), model_id: i64, kind: String, requests: i64, prompt_tokens: i64, completion_tokens: i64`，唯一键 `(org_id, stat_date, model_id, kind)`；`usage_log`：`id, org_id, user_id, model_id, kind, prompt_tokens, completion_tokens, ref_id: i64, created_at`，索引 `(org_id, created_at)`。
+  - 表（M2-8 已建）：`usage_daily`：`id, org_id, stat_date: String("YYYY-MM-DD"), model_id: i64, kind: String, requests: i64, prompt_tokens: i64, completion_tokens: i64`，唯一键 `(org_id, stat_date, model_id, kind)`；`usage_log`：`id, org_id, user_id, model_id, kind, prompt_tokens, completion_tokens, ref_id: i64, created_at`，索引 `(org_id, created_at)`。
   - `llm_gate::check_quota(state, org: &Org) -> Result<(), ApiError>`：`monthly_token_quota <= 0` → Ok；当月 `SUM(prompt_tokens+completion_tokens)`（`usage_daily` where `org_id` 且 `stat_date` 以当月 `YYYY-MM` 开头）≥ 配额 → `ApiError::Coded { status: 429, err: "quota.exceeded", … }`。
-  - `llm_gate::record_usage(state, org_id, user_id, model_id, kind: &str, usage: &TokenUsage, ref_id: i64) -> Result<(), ApiError>`：插 `usage_log` + upsert `usage_daily`（`INSERT … ON DUPLICATE KEY UPDATE requests=requests+1, prompt_tokens=prompt_tokens+VALUES(prompt_tokens), …`）。
+  - `llm_gate::record_usage(state, org_id, user_id, model_id, kind: &str, usage: &TokenUsage, ref_id: i64) -> Result<(), ApiError>`：委托 `ai_store::usage::record_usage(pool, …, usage.prompt_tokens as i64, usage.completion_tokens as i64, …)`，**在同一 DB 事务内**插 `usage_log` + upsert `usage_daily`（`INSERT … ON DUPLICATE KEY UPDATE requests=requests+1, prompt_tokens=prompt_tokens+VALUES(prompt_tokens), …`），任一失败整体回滚（第十四轮复核：避免用量少计 / 半写入）。
   - `llm_gate::month_usage(state, org_id) -> Result<i64, ApiError>`（当月总 token）。
   - `GET /api/app/usage?org_id=&month=YYYY-MM`（`require_member`；默认当月）：`{month, quota, used, items:[{model_id, model_name, kind, requests, prompt_tokens, completion_tokens}]}`。
   - `GET /api/v1/usage/stats?from&to&org_id&model_id`（`kb:usage:list`，日期 `YYYY-MM-DD`，缺省近 30 天）：`{list:[{stat_date, org_id, org_name, model_id, model_name, kind, requests, prompt_tokens, completion_tokens}], totals:{…}}` 分页。
@@ -301,7 +300,7 @@ git commit -m "feat: extend retrieval with multi-kb grouping, rewrite and rerank
 1. `GET /api/app/usage?org_id=…&month=YYYY-MM` 返回 `used == 两行 token 之和`、`items` 按模型分组、`quota == org.monthly_token_quota`。
 2. 非成员访问 → 404；非法月份格式 → 400。
 3. 超管 `GET /api/v1/usage/stats?from=…&to=…` 返回行与 `totals`；非超管无 `kb:usage:list` 的账号 → 403（用既有测试手段造一个无权限角色账号；若成本高，断言菜单种子里权限码存在且超管可读即可）。
-4. `record_usage` 的 upsert 由 M3-7 的聊天测试覆盖。
+4. `record_usage` 的 upsert 由 M3-7 的聊天测试覆盖；另测事务性（第十四轮复核）：`usage_daily` upsert 失败（如模型不存在触发外键 / 约束失败，或语句构造错误 mock）→ `usage_log` 无新增（整体回滚）。
 
 - [ ] **Step 2: 跑测试确认失败**
 
@@ -339,7 +338,7 @@ git commit -m "feat: add usage tracking, monthly quota and usage stats APIs"
 **Interfaces:**
 - Consumes: `retrieval::search`（M3-5）、`llm_gate::{check_quota, record_usage, load_chat_model}`、`ai_core::{prompt::*, context::Citation}`、`ai_llm::Gateway::chat_stream`。
 - Produces:
-  - 表：`chat_session`：`id, org_id, user_id, title, kb_ids: String(JSON 数组), created_at, updated_at`；`chat_message`：`id, session_id, org_id, user_id, role: String(user/assistant), content: String(TEXT), citations: String(JSON), model_id: i64, prompt_tokens: i32, completion_tokens: i32, status: String(done/stopped/error), created_at`。
+  - 表：`chat_session`：`id, org_id, user_id, title, kb_ids: String(JSON 数组), created_at, updated_at`；`chat_message`：`id, session_id, org_id, user_id, role: String(user/assistant), content: String(TEXT), citations: String(JSON), model_id: i64, prompt_tokens: i32, completion_tokens: i32, status: String(done/stopped/error/streaming), created_at, updated_at`（`streaming` 为第十四轮复核：流开始即落占位行 + 节流写 partial，硬中断可由定时任务收敛）。
   - 会话仅创建者可见（其他用户即使同组织也 404）。创建时校验 `kb_ids` 都属于该 org 且启用。
   - `admin/src/sse.rs`：`pub fn sse_data(v: &impl Serialize) -> String`（`data: {json}\n\n`，保证 JSON 单行）；`pub fn sse_ping() -> &'static str`（`: ping\n\n` 注释心跳）与 `SSE_HEARTBEAT_MS: u64 = 15_000`；请求头 `content-type: text/event-stream; charset=utf-8`、`cache-control: no-cache`、`x-accel-buffering: no`。
   - `POST /api/app/chat/sessions/{id}/messages {content, kb_ids?, config_override?}`（必须带 `Accept: text/event-stream`；否则 400）：
@@ -348,9 +347,10 @@ git commit -m "feat: add usage tracking, monthly quota and usage stats APIs"
     3. `load_chat_model(state, org)`（org.default_chat_model_id > 0 用之，否则 is_default 的启用 chat 模型，否则 400 `llm.model_not_found`）。
     4. 若检索为空且 `no_hit_mode == Strict`：直接文本 `"知识库中没有找到相关内容"`，发 `citation`（空列表）→ `delta`（该文本）→ 保存 assistant 消息（tokens=0, citations=[]）→ `done`；**不调用 chat 模型、不记用量**。
     5. 否则组装模型消息：`system = qa_system_prompt(mode)`；随后把 `history` 逐条映射为 `ChatMessage`（user / assistant），按 token 预算从最新往前保留（预算 `min(1500, cfg.max_context_tokens / 2)`，超出即停，`estimate_tokens` 估算）；最后一条 user 消息为 `build_user_prompt(&context, content)`（空 context 时 General 模式照常调用）。`params.max_tokens = Some(if model.max_output > 0 { model.max_output.min(2048) } else { 1024 })`；`gateway.chat_stream`；建流失败（非 2xx / 连接失败）→ 普通 JSON 错误（502 `llm.upstream` / 504 `llm.timeout`）。
-    6. 建流成功后返回 SSE；生产者任务：先发 `citation`（citations 的 id 转 hashid），再逐块发 `delta` 并累计全文；**截断与 finish_reason（第六轮复核）**：上游结束若带 `finish_reason`（`length` / `stop` 等）→ `done` 事件带 `finish_reason` 字段并随消息落库（`chat_message` 增可空列 `finish_reason`）；测试：mock 上游以 `finish_reason:"length"` 结束 → `done.finish_reason == "length"` 且落库；**等待与流式期间每 15s 用 `tokio::select!` + interval 发一次 `sse_ping()`**；流正常结束 → usage 缺失时用 `estimate_tokens` 估算（prompt = 各消息 content 估算之和，completion = 全文估算），保存 assistant 消息（`status=done`，写 tokens）→ `record_usage` → 发 `done {message_id, usage}`；上游流中途错误 → 保存 partial（`status=error`）并发 `error` 事件、不记用量；接收端断开（`tx.send` 失败）→ 保存 partial（`status=stopped`）、不记用量、任务退出。
+    6. 建流成功后**先插入 assistant 占位消息**（`status='streaming'`、`seq` 已分配、`content=""`、`citations` 已定，第十四轮复核）再返回 SSE；生产者任务：先发 `citation`（citations 的 id 转 hashid），再逐块发 `delta` 并累计全文；**partial checkpoint**：每 2 秒（节流）把当前累计 `content` 与 `updated_at=NOW()` 写回占位行（`UPDATE … WHERE id=? AND status='streaming'`），进程被硬杀时已生成部分最多丢 2 秒；**截断与 finish_reason（第六轮复核）**：上游结束若带 `finish_reason`（`length` / `stop` 等）→ `done` 事件带 `finish_reason` 字段并随消息落库（`chat_message` 增可空列 `finish_reason`）；测试：mock 上游以 `finish_reason:"length"` 结束 → `done.finish_reason == "length"` 且落库；**等待与流式期间每 15s 用 `tokio::select!` + interval 发一次 `sse_ping()`**；流正常结束 → usage 缺失时用 `estimate_tokens` 估算（prompt = 各消息 content 估算之和，completion = 全文估算），**同一 DB 事务内**把占位行更新为 `status=done`、写 tokens / finish_reason 并 `record_usage`（第十四轮复核：消息与用量同提交，不同提交则重试或日志告警）→ 发 `done {message_id, usage}`；上游流中途错误 → 更新占位行为 partial（`status=error`）并发 `error` 事件、不记用量；接收端断开（`tx.send` 失败）→ 保存 partial（`status=stopped`）、不记用量、任务退出。
   - `GET /api/app/chat/sessions/{id}/messages?cursor=&limit=30`：返回 `{list, next_cursor}`（按 id 升序；`next_cursor` 为更早一页的 hashid，无则 null）；消息项含 `id/role/content/citations/model_id/prompt_tokens/completion_tokens/status/created_at`。
-  - **会话并发互斥（第十一轮复核）**：取会话级 Redis 锁 `{prefix}chat:lock:{session_id}`（`SET NX EX` = 流最长时长 + 余量，持有期间心跳续期；同 `Idempotency-Key` 先走 V11-M-14 重放再抢锁）；抢锁失败返回 409 `chat.session_busy` + `retry_after`；RAII guard 在流结束 / 错误 / 客户端断开时释放；`chat_message` 增 `seq`（锁内取 `MAX(seq)+1`）排序；历史只取 `status=done` 且 `seq <` 当前消息；标题生成只在首轮完成时触发一次。
+  - **会话并发互斥（第十一轮复核）**：取会话级 Redis 锁 `{prefix}chat:lock:{session_id}`（`SET NX EX 60`，流期间每 15 秒心跳续期，与 SSE ping 同周期；进程崩溃后锁最多 60 秒自动释放；同 `Idempotency-Key` 先走 V11-M-14 重放再抢锁）；抢锁失败返回 409 `chat.session_busy` + `retry_after`；RAII guard 在流结束 / 错误 / 客户端断开时释放；`chat_message` 增 `seq`（锁内取 `MAX(seq)+1`）排序；历史只取 `status=done` 且 `seq <` 当前消息；标题生成只在首轮完成时触发一次。
+  - **硬中断收敛（第十四轮复核）**：`chat::sweep_stale_streaming(state) -> Result<u64, ApiError>`，注册为 admin 定时任务 `chat_stream_sweep`（每 60 秒，M4-9 分布式锁）：`UPDATE chat_message SET status='error', updated_at=NOW() WHERE status='streaming' AND updated_at < NOW() - INTERVAL 5 MINUTE`（保留已 checkpoint 的 partial，不计用量）；覆盖 server 进程崩溃 / 被 kill 时流未走终态的情况，占位行不会永久停在 `streaming`，且历史只取 `done` 不受影响。
   - **上下文总额守卫（第十一轮复核）**：组装消息后计算 `estimate(system + context + history + user)` + 每消息框架开销（≥4 token）+ `params.max_tokens` + 安全余量（≥15% 或 256 token）；超过 `model.context_length` 时先按相关性从低到高丢弃检索片段（同步裁剪 citations），再裁剪最早历史；仍超返回 400 `llm.context_too_long`；trace 返回各部分预算与丢弃数。
 
 - [ ] **Step 1: 写失败的集成测试 `platform_chat_test.rs`（守卫：DSN + Redis + Qdrant；mock axum 提供 `/embeddings` 与 `/v1/chat/completions` SSE）**
@@ -368,6 +368,7 @@ git commit -m "feat: add usage tracking, monthly quota and usage stats APIs"
 10. **rerank 用量**：为该用例把 org 默认配置设为 `rerank_enabled=true` 并插入启用的 rerank 模型（mock 增加 `/rerank` 路由）→ 提问后 `usage_log` 出现 `kind='rerank'` 行（`prompt_tokens > 0`）并计入 `usage_daily`；retrieve-test 调用不产生 rerank 用量行。
 11. **会话并发（第十一轮复核）**：同一会话并发两次 POST messages → 一个 200 SSE、另一个 409 `chat.session_busy`；等待第一个完成后再次发送成功，且无重复用户消息、`seq` 递增有序。
 12. **上下文总额守卫（第十一轮复核）**：mock 模型 `context_length=1024` 触发上下文 / 历史裁剪，发出的请求 token 估算不超过上限且 citations 同步裁剪；将 `context_length` 设得极小 → 400 `llm.context_too_long`。
+13. **流式占位与硬中断收敛（第十四轮复核）**：mock 上游延迟输出 → 流开始后查 DB 存在 assistant 占位行 `status='streaming'`；读到部分 `delta` 后检查占位行 `content` 已按 checkpoint 更新；正常结束后占位行变 `done` 且 `usage_log` 同事务存在（模拟 `record_usage` 失败 → 消息也未置 `done`）。直接造一条 `status='streaming'` 且 `updated_at=NOW()-10 MINUTE` 的行 → 调收敛函数 → 变 `status='error'`、`content` 保留、`usage_log` 不新增、历史接口不返回该行。
 
 - [ ] **Step 2: 跑测试确认失败**
 
@@ -376,7 +377,7 @@ Expected: FAIL。
 
 - [ ] **Step 3: 实现表、`sse.rs`、`chat.rs` 与路由**
 
-- 流式响应：`axum::response::Response` + `Body::from_stream(tokio_stream::wrappers::ReceiverStream::new(rx).map(Ok::<_, std::convert::Infallible>))`；生产者用 `tokio::spawn`，持有 `state.clone()`、会话/消息 id、模型信息、累积缓冲；用 `tokio::select!` 在「上游下一块 `stream.next()`」与「心跳 interval 15s（发 `sse_ping()`）」之间循环。
+- 流式响应：`axum::response::Response` + `Body::from_stream(tokio_stream::wrappers::ReceiverStream::new(rx).map(Ok::<_, std::convert::Infallible>))`；生产者用 `tokio::spawn`，持有 `state.clone()`、会话/消息 id、模型信息、累积缓冲；用 `tokio::select!` 在「上游下一块 `stream.next()`」与「心跳 interval 15s（发 `sse_ping()` + 续期 `chat:lock`）」之间循环；占位行在返回 SSE 前插入（`status='streaming'`），checkpoint 写回节流 2 秒，终态更新与 `record_usage` 放同一 DB 事务。
 - 停止生成：客户端断开 → Receiver 被 drop → `tx.send().await` 返回 Err → 保存 `stopped` 并退出（不要再向上游发取消信号，drop stream 即可断开连接）。
 - `citations` 入库为 JSON 数组（内部 id 存数字；出参转 hashid）。
 

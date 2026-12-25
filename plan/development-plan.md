@@ -28,6 +28,7 @@
 - 解析与分块用纯 Rust；v1 不引入 Python 运行时、不做 OCR。
 - Flutter 3.x，Android / iOS 为主；令牌存 flutter_secure_storage；Markdown 回答安全渲染。
 - 开源许可 Apache-2.0；沿用 bee-rust-admin 的视觉资产时保留 `ASSETS-LICENSE.md` 声明。
+- 项目宠物「明眸」图集以 `assets/pet/`（zh / en，含 `assets/favicon.svg`）为项目自用副本；静态站点 `site/assets/img/` 另存一套自用副本，两者互不引用。管理后台与 Flutter 需要宠物素材时从 `assets/pet/` 取用或复制到各自资源目录，不引用 `site/` 路径。
 - 集成测试沿用 admin 的 `tests/common` 模式（起真实进程 + 真库，`BEE_ADMIN_DB_DSN` 不指向 `*_test` 库直接拒绝，未设置则跳过）；平台测试新增 `AK_TEST_REDIS_URL` / `AK_TEST_QDRANT_URL` 守卫，未设置则跳过。
 - 每个任务结束提交一次 commit（`feat:` / `fix:` / `test:` / `chore:` 前缀）。
 
@@ -324,8 +325,8 @@ registration_mode = open
 - `ai_core::prompt::build_rewrite_input(history: &[(String, String)], question: &str) -> String`：把最近对话历史（`(role, content)`，由调用方截取最近 6 条）与当前问题拼成改写输入；M3-4 / M3-5 使用。
 - `ai_llm`：`ProviderKind { OpenAiCompatible, Anthropic, Ollama }`；`ProviderConfig { id, kind, base_url, api_key, rate_limit_rps: u32, max_concurrency: u32 }`（后两项 M3-2 加入，0 = 默认）；`ChatMessage { role, content }`；`TokenUsage { prompt_tokens: u32, completion_tokens: u32 }`；`ChatDelta { delta: String, usage: Option<TokenUsage> }`；`LlmError { Upstream(String), Timeout, RateLimited, Config(String) }`；`Gateway::new(reqwest::Client)` 提供 `embed / rerank / chat_stream / test_connectivity / embedding_probe`（M3-1/M3-3：`embedding_probe(&self, provider, model) -> Result<usize, LlmError>` 返回探测到的向量维度）。
 - SSE 保活：生产者任务每 15 秒发一行注释心跳 `: ping\n\n`（等待上游首 token 与流式期间都发），客户端解析忽略 `:` 开头行。
-- `ai_index`：`ObjectStore` trait（`put(key, bytes) / get(key) -> bytes / delete(key)`；`LocalStore` 与后续 `S3Store`）；`QdrantIndex::new(base_url)` 提供 `ensure_collection(model_id, dim) / upsert(model_id, points) / delete_by_filter(model_id, filter) / search_dense(model_id, vector, filter, limit) / search_sparse(model_id, vector, filter, limit)`。
-- `ai_worker::queue`：`JobKind { Ingest, Reindex, ChunkReembed, Summarize }`；`Job { id: i64, org_id: i64, kind: JobKind, payload: serde_json::Value, idempotency_key: String, attempts: u32 }`；`enqueue(&redis, stream, job)`；`consume_loop(...)`。
+- `ai_index`：`ObjectStore` trait（`put(key, bytes) / get(key) -> bytes / delete(key) / list_prefix(prefix) -> Vec<ObjectMeta>`；`LocalStore` 与后续 `S3Store`）；`QdrantIndex::new(base_url)` 提供 `ensure_collection(model_id, dim) / upsert(model_id, points) / delete_by_filter(model_id, filter) / search_dense(model_id, vector, filter, limit) / search_sparse(model_id, vector, filter, limit)`。
+- `ai_worker::queue`：`JobKind { Ingest, Reindex, ChunkReembed, Summarize }`；`Job { id: i64, org_id: i64, kind: JobKind, payload: serde_json::Value, idempotency_key: String, attempts: u32 }`；`enqueue(&redis, stream, job) -> Result<String, QueueError>`（返回 XADD entry id，供 `kb_job.stream_entry_id` 回写）；`consume_loop(...)`。
 - SSE 事件（问答与同步总结共用）：`{"type":"delta","content":"..."}`、`{"type":"citation","citations":[CitationDto...]}`、`{"type":"done","message_id":"<hashid>","usage":{"prompt_tokens":N,"completion_tokens":N}}`、`{"type":"error","err":"llm.upstream","msg":"..."}`。
 
 ### 3.5 新错误码（`err`）
@@ -334,12 +335,13 @@ registration_mode = open
 
 ### 3.6 数据库表（新表，i64 雪花主键）
 
-按设计文档 §5.3：`user_account`、`org`、`org_member`（唯一 `(org_id, user_id)`）、`org_invite`（唯一 `code`）、`app_login_log`（平台用户登录日志：id、user_id、username、status(0 失败 / 1 成功)、reason、ip、user_agent、created_at）、`knowledge_base`、`kb_document`、`kb_chunk`、`parse_cache`（唯一 `(org_id, content_md5)`）、`chat_session`、`chat_message`、`summary_task`、`llm_provider`、`llm_model`、`usage_daily`、`usage_log`，以及任务可观测表 `kb_job`（id、org_id、kind、ref_id、status、attempts、error、payload(JSON)、时间；`kind` = ingest / reindex / chunk_reembed / summarize）。字段与设计文档一致；分块真源在 MySQL `kb_chunk`；模型全部放在 `crates/ai_store`（admin 与 worker 共用）。
+按设计文档 §5.3：`user_account`、`org`、`org_member`（唯一 `(org_id, user_id)`）、`org_invite`（唯一 `code`）、`app_login_log`（平台用户登录日志：id、user_id、username、status(0 失败 / 1 成功)、reason、ip、user_agent、created_at）、`knowledge_base`、`kb_document`、`kb_chunk`、`parse_cache`（唯一 `(org_id, content_md5)`）、`chat_session`、`chat_message`、`summary_task`、`llm_provider`、`llm_model`、`usage_daily`、`usage_log`，以及任务可观测表 `kb_job`（id、org_id、kind、ref_id、status、attempts、error、payload(JSON)、stream_entry_id、时间；`kind` = ingest / reindex / chunk_reembed / summarize）。字段与设计文档一致；分块真源在 MySQL `kb_chunk`；模型全部放在 `crates/ai_store`（admin 与 worker 共用）。
 
 ### 3.8 任务队列与 `kb_job`
 
 - Redis Stream：`kb:jobs`；消费组 `kb-workers`；消息体为 JSON `Job { id, org_id, kind, payload, idempotency_key, attempts }`，`id` = `kb_job.id`。
-- 入队（admin）：先插入 `kb_job(status=0 queued)`，再 `XADD`；worker 处理前更新 `status=1 running`，成功 `status=2 done`，失败 `status=3 failed` + `error` 文本。
+- 入队（admin）：先插入 `kb_job(status=0 queued)`，再 `XADD` 并回写 `kb_job.stream_entry_id`；worker 处理前更新 `status=1 running`，成功 `status=2 done`，失败 `status=3 failed` + `error` 文本。
+- 入队补偿（第十四轮复核：覆盖「插 `kb_job(status=0)` 后、`XADD` 前进程崩溃」的窗口）：`kb_job` 增 `stream_entry_id`；admin 定时任务 `kb_requeue_stuck`（每 60 秒，启动时也执行一次）扫描 `status=0 AND stream_entry_id IS NULL AND next_attempt_at IS NULL AND updated_at < NOW() - INTERVAL 120 SECOND`（每批 100 条）→ 重新 `XADD` 同 Job 并回写 `stream_entry_id`；`XADD` 失败的入队由调用方将业务对象置 failed（文档 `status=4` / `summary_task` failed）并返回 500；`enqueue_due_delayed` 同样在 `XADD` 成功后再重置 `next_attempt_at` 并更新 `stream_entry_id`；重复投递由 worker 幂等处理。
 - 失败重试：worker 返回 `Retry` 类错误时 `attempts+1`；未超过 `[queue] max_retries` 则重新 `XADD`（同 id），否则 `XADD` 到 `{stream}:dead` 并记 `kb_job.error`。确定性失败（如需要 OCR）返回 `Fatal`，直接 `failed` 不重试。
 - 崩溃恢复：消费者空闲时周期性 `XAUTOCLAIM` 回收 idle > 5 分钟的 pending 消息（`QueueConsumer::reclaim_stale`）；worker 启动时把 `kb_job` 中 `status=1 running` 且 `updated_at` 超过 10 分钟的行重置为 `queued` 并重新 `XADD`。
 - 并发与去重：worker 按 `[queue] worker_concurrency`（默认 2）并发处理任务；处理前获取 Redis 锁 `lock:doc:{doc_id}` / `lock:chunk:{chunk_id}` / `lock:summary:{id}`（`SET NX EX 600`），拿不到锁则跳过（消息确认，由持锁任务完成）。Redis 必须开启 AOF 且 `noeviction`。
@@ -404,7 +406,7 @@ registration_mode = open
 
 第十三轮复核（[gap-review.md](gap-review.md) §16）：v1 补强——M2-9 队列定期安全裁剪（`XTRIM MINID ~` 非 pending 条目）、M4-3 按 location 包体限制（上传 50m / 其余 2m）、M4-1 `Cache-Control: no-store` 与 `DefaultBodyLimit` / 分页上限 / `sort` 白名单；v1.1 新增 1 项（V11-C-10 文档有效期与复审提醒）；另补强 V11-F-08 / F-09 公开分享多轮追问（`anon_session_id` 短期上下文）、V11-C-04 文档列表筛选与排序、V11-N-01 `kb_job` 终态 / 死信保留期、V11-J-01 OpenAPI 契约漂移检查与弃用策略、V11-E-03 / E-04 singleflight 与 stale-while-revalidate、V11-A-04 / B-05 / M-05 / N-01 `deletion_ledger` 与恢复重放、V11-K-05 导出与批量读取审计。v1.1 125 → **126**、v2 66 不变；累计 v1 45 + v1.1 126 + v2 66 = **237**。
 
-第十四轮复核记录见 [gap-review.md](gap-review.md) §17（待拆分，不改变任务数）。
+第十四轮复核（[gap-review.md](gap-review.md) §17）：已拆分 #4（DB 写入与队列 / 事件分发补偿）——v1 补强 M2-9 / M2-10 / M2-11 / M2-12（`kb_job.stream_entry_id` + `kb_requeue_stuck` queued 补偿扫描、XADD 失败回滚业务对象、`enqueue_due_delayed` XADD 后更新顺序）、v1.1 补强 V11-M-12 / J-06 / J-07 / J-08（`event_outbox`：业务事务同写 + relay 至少一次投递 + 消费按 `event_id` 幂等）；另补 v1 一致性缺口（2026-12-23）：M2-6 / M4-4 `ObjectStore::list_prefix`、M2-10 / M2-11 提交失败对象补偿、M2-12 孤儿对象周期清扫、M2-8 / M3-6 / M3-7 / M2-12 用量记账同事务、M3-7 SSE `streaming` 占位 + 硬中断收敛（`chat.lock` 60s 心跳续期）。其余 9 条仍待拆分，计数不变（v1 45 / v1.1 130 / v2 67，合计 242）。
 
 第十五轮复核 · 防呆设计（[gap-review.md](gap-review.md) §18）：v1 补强 15 处——M1-2 配置交叉校验、M1-5 邀请 / 角色防呆、M1-6 重置密码 `confirm_username` 与配额 / 状态校验、M1-7 表单防呆、M2-10 `confirm_reindex` / `confirm_name` 与 `chunk_config` 校验、M2-13 分块 `expected_content_hash` 并发保护、M2-14 / M2-15 上传预检 / 确认框 / 冲突处理、M3-3 模型停用 / 改维度引用保护与字段校验、M3-10 / M3-11 管理后台与 Flutter 交互防呆、M4-3 / M4-4 compose-up 覆盖保护与占位密钥拦截、M4-5 部署防误清单、M4-7 防呆回归；v1.1 新增 4 项（**V11-K-07** 管理后台防呆交互组件、**V11-L-13** Flutter 防呆交互与草稿保护、**V11-M-19** 配置自检与运维防呆护栏、**V11-N-07** 敏感操作二次验证 step-up），补强 22 处（批量导入 dry-run、批量 / 回收站二次确认、分享默认 7 天与暴露范围、API Key 最小权限与一次性展示、Webhook / 外部源默认禁用并先测连通、危险运维命令 dry-run + `--yes` 等）；v2 新增 1 项（**V2-B-04** 高危操作审批流 / 四眼原则）。v1.1 126 → **130**、v2 66 → **67**；累计 v1 45 + v1.1 130 + v2 67 = **242**。
 

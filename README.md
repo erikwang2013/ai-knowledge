@@ -52,13 +52,13 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 
 ## 项目宠物 · 明眸（Mingmou）
 
-<img src="site/assets/img/zh/pet/mingmou-onduty.svg" width="150" alt="明眸（Mingmou）值守形态">
+<img src="assets/pet/zh/mingmou-onduty.svg" width="150" alt="明眸（Mingmou）值守形态">
 
-**明眸（Mingmou）** 是 ai-knowledge 的守夜猫头鹰：一双明眸盯住引用与原文，索引缺了哪块它先看见。五种状态跟着平台场景切换，十二种表情跟着你点；在[项目站点](site/index.html)里它还担任首屏主角、404 页的查证员，以及「只有宠物、没有文字」的返回顶部按钮。中英文各有一套独立图集（`site/assets/img/zh/pet/` 与 `site/assets/img/en/pet/`）。
+**明眸（Mingmou）** 是 ai-knowledge 的守夜猫头鹰：一双明眸盯住引用与原文，索引缺了哪块它先看见。五种状态跟着平台场景切换，十二种表情跟着你点；在[项目站点](site/index.html)里它还担任首屏主角、404 页的查证员，以及「只有宠物、没有文字」的返回顶部按钮。中英文各有一套独立图集（`assets/pet/zh/` 与 `assets/pet/en/`）；站点使用自己的副本（`site/assets/img/`），两者互不引用。
 
 | 值守 `(⌐■_■)` | 查证 `(・_・)?` | 超管 `(＾▽＾)` | 打盹 `(-_-)zZ` | 警觉 `(⊙_⊙)!` |
 |---|---|---|---|---|
-| <img src="site/assets/img/zh/pet/mingmou-onduty.svg" width="80" alt="值守"> | <img src="site/assets/img/zh/pet/mingmou-verifying.svg" width="80" alt="查证"> | <img src="site/assets/img/zh/pet/mingmou-superuser.svg" width="80" alt="超管"> | <img src="site/assets/img/zh/pet/mingmou-dozing.svg" width="80" alt="打盹"> | <img src="site/assets/img/zh/pet/mingmou-alarmed.svg" width="80" alt="警觉"> |
+| <img src="assets/pet/zh/mingmou-onduty.svg" width="80" alt="值守"> | <img src="assets/pet/zh/mingmou-verifying.svg" width="80" alt="查证"> | <img src="assets/pet/zh/mingmou-superuser.svg" width="80" alt="超管"> | <img src="assets/pet/zh/mingmou-dozing.svg" width="80" alt="打盹"> | <img src="assets/pet/zh/mingmou-alarmed.svg" width="80" alt="警觉"> |
 | 知识库待命 | 核对引用出处 | 跨租户巡检 | 深夜无事 | 拦下提示注入 |
 
 完整设定、十二种表情表、资产清单与替换约定见 [docs/pet.md](docs/pet.md)。
