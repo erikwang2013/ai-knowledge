@@ -439,6 +439,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .get("/me", api::app::me)
                 .put("/me", api::app::update_me)
                 .put("/me/password", api::app::change_password)
+                // 组织 / 成员 / 邀请码 / 组织设置（M1-5）
+                .get("/orgs", api::app::list_orgs)
+                .post("/orgs", api::app::create_org)
+                .post("/orgs/join", api::app::join_org)
+                .get("/orgs/{org_id}/invites", api::app::list_invites)
+                .post("/orgs/{org_id}/invites", api::app::create_invite)
+                .delete("/orgs/{org_id}/invites/{invite_id}", api::app::revoke_invite)
+                .get("/orgs/{org_id}/members", api::app::list_members)
+                .put("/orgs/{org_id}/members/{user_id}", api::app::update_member)
+                .delete("/orgs/{org_id}/members/{user_id}", api::app::remove_member)
+                .get("/orgs/{org_id}/settings", api::app::get_settings)
+                .put("/orgs/{org_id}/settings", api::app::update_settings)
         })
         .with_state(state.clone())
         // 路由级兜底（A1）挂在 layer 之前：未匹配路径上的写操作照旧被审计留痕

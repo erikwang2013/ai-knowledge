@@ -11,6 +11,8 @@ use serde_json::Value;
 
 pub mod auth;
 pub use self::auth::*;
+pub mod orgs;
+pub use self::orgs::*;
 
 /// 组织成员校验（后续组织/知识库接口共用）：必须是组织成员，返回其角色。
 pub async fn require_member(

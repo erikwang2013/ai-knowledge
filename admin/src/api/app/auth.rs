@@ -259,7 +259,7 @@ async fn record_failure_on(throttle: Arc<Throttle<RedisThrottleStore>>, key: Str
 }
 
 /// 记一次失败：写 `app_throttle`（未启用则跳过）。
-async fn record_failure_key(state: &AppState, key: &str) {
+pub(crate) async fn record_failure_key(state: &AppState, key: &str) {
     let Some(throttle) = state.app_throttle.clone() else {
         return;
     };
