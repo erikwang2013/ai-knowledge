@@ -37,7 +37,7 @@ const JWT_ISSUER: &str = "bee-rust-admin";
 /// 空黑名单。本项目的失效靠 claims 里的 `ver`（= admin.token_version）：改密/禁用/登出
 /// 都是对库里 token_version 的一次 UPDATE，全量失效比逐个 token 拉黑彻底，所以不记黑名单。
 /// 而 `Jwt::new` 强制要一个 `TokenStorage`，给个永远「不在黑名单」的空实现。
-struct NoBlacklist;
+pub(crate) struct NoBlacklist;
 
 impl TokenStorage for NoBlacklist {
     fn blacklist(&self, _jti: &str, _expire_time: i64) -> Result<bool, JwtError> {

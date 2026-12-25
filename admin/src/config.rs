@@ -28,7 +28,8 @@ pub struct QueueConf {
 }
 
 /// 检索 / 分块 / 解析配置（`[rag]`，默认值见 development-plan §3.3）。
-#[derive(Debug, Clone)]
+/// Serialize 用于注册时把默认检索配置写进个人组织的 `default_retrieval_config`。
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct RagConf {
     pub top_k: usize,
     pub score_threshold: f64,

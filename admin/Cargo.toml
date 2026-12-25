@@ -64,7 +64,8 @@ hashids-rust = { version = "2.0.0", features = ["axum"] }
 # 与本项目 `{code,msg,data}` 信封不一致（前端拦截器按信封解包）；
 # 这里只用不依赖框架的核心 `Guard`（core 不挂 feature 门控），路由自己挂。
 # 更不要 `bee-rust` 特性 —— 它会从 crates.io 再拉一份 bee_router，与 workspace 的 path 版打架。
-poster-rust = "2.0.0"
+# 平台验证码走 `redis` 特性（多实例共享 + 不占进程内存），见 main 的 app_captcha。
+poster-rust = { version = "2.0.0", features = ["redis"] }
 # 接口文档站（阶段 5b）。**按版本依赖，不要用 path**：本机 path 在 CI 与其他机器上不存在。
 # lib 名与包名不同：apidoc-rust → `apidoc`（注解宏生成的 `apidoc::…` 路径靠它解析）。
 # `axum` 特性给的是 `apidoc::axum::apidoc_routes(cfg)`（内含 /apidoc、/apidoc/api.json 等），

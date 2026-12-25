@@ -2,6 +2,7 @@
 use crate::config::AppConfig;
 use crate::error::ApiError;
 // 本项目只连 MySQL，直接持具体池类型（`Db` 是 trait，池层才有事务）
+use crate::redis_ext::RedisThrottleStore;
 use bee_orm::pool::mysql::Pool;
 use encryptable::guard::Guard;
 use jwt_rust::Jwt;
@@ -22,6 +23,13 @@ pub struct AppState {
     pub snowflake: Shared,
     /// jwt-rust 内核（有状态：密钥 + 配置 + 黑名单存储），启动时按 `[jwt]` 建一次。
     pub jwt: Arc<Jwt>,
+    /// 平台用户 JWT（`[app_auth] jwt_secret`，与后台 `jwt` 隔离，见 [`crate::app_auth`]）。
+    pub app_jwt: Arc<Jwt>,
+    /// 平台验证码守卫（poster RedisStorage）；`[app_auth] captcha = false` 时为 `None`。
+    pub app_captcha: Option<poster::Guard>,
+    /// 平台限流闸门（登录账号/IP + 注册 IP，Redis 存储多实例共享）；
+    /// `[app_auth] max_fail <= 0` 或 `lock_minutes <= 0` 时为 `None`。
+    pub app_throttle: Option<Arc<Throttle<RedisThrottleStore>>>,
     /// admin.email / phone 的加解密守卫（[`crate::crypto`]）。内部是 Arc，克隆廉价。
     pub crypto: Guard,
     /// 登录验证码（poster-rust）。内部是 `Arc<CaptchaManager>`，克隆廉价。

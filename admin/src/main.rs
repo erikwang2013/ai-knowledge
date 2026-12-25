@@ -1,5 +1,6 @@
 // Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 mod api;
+mod app_auth;
 mod audit;
 mod auth;
 mod backup;
@@ -188,7 +189,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let scanner = std::sync::Arc::new(security_rust::Scanner::default());
 
     let redis_cell = std::sync::Arc::new(tokio::sync::OnceCell::new());
-    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, redis_cell };
+
+    // 平台账号体系（M1-4）：独立 JWT、Redis 验证码、Redis 限流。
+    // 验证码关闭时 `app_captcha = None`（不建 RedisStorage，启动不碰 Redis）；
+    // 限流存储只 open URL 不建连，Redis 暂时不可达也不阻断启动。
+    let app_jwt = std::sync::Arc::new(
+        app_auth::build_app_jwt(&cfg).map_err(|e| format!("初始化平台 JWT 失败: {e}"))?,
+    );
+    let app_captcha = api::app::build_captcha(&cfg)?;
+    let app_throttle = api::app::app_throttle(&cfg)?;
+
+    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, redis_cell };
     let addr = state.cfg.http_addr.clone();
 
     // 内存限流的条目只在写路径顺手清窗口内的失败，桶本身（每个用户名/IP 一个）不会
@@ -415,6 +426,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             ns.get("", api::audit_log::list)
                 .delete("", api::audit_log::clear)
                 .get("/export", api::audit_log::export)
+        })
+        // 平台用户（M1-4）：独立账号体系，路由面 /api/v1/app；鉴权用 AppAuth（非后台 Auth）
+        .ns("/api/v1/app", |ns| {
+            ns.get("/captcha/new", api::app::captcha_new)
+                .post("/auth/register", api::app::register)
+                .post("/auth/login", api::app::login)
+                .post("/auth/logout", api::app::logout)
+                .get("/me", api::app::me)
+                .put("/me", api::app::update_me)
+                .put("/me/password", api::app::change_password)
         })
         .with_state(state.clone())
         // 路由级兜底（A1）挂在 layer 之前：未匹配路径上的写操作照旧被审计留痕
