@@ -1,0 +1,162 @@
+// 逐个走深路径而不是从 '@ant-design/icons' 桶导入：桶会把全部图标模块并进首屏
+// chunk（实测 797 个图标 ~968 kB）。新增菜单图标必须加进下面的 ICONS 静态映射；
+// 映射外的名字按设计回落到 AppstoreOutlined，不再按名字动态加载。
+import ApiOutlined from '@ant-design/icons/es/icons/ApiOutlined';
+import ApartmentOutlined from '@ant-design/icons/es/icons/ApartmentOutlined';
+import AppstoreOutlined from '@ant-design/icons/es/icons/AppstoreOutlined';
+import AreaChartOutlined from '@ant-design/icons/es/icons/AreaChartOutlined';
+import AuditOutlined from '@ant-design/icons/es/icons/AuditOutlined';
+import BarChartOutlined from '@ant-design/icons/es/icons/BarChartOutlined';
+import BellOutlined from '@ant-design/icons/es/icons/BellOutlined';
+import CalendarOutlined from '@ant-design/icons/es/icons/CalendarOutlined';
+import CheckCircleOutlined from '@ant-design/icons/es/icons/CheckCircleOutlined';
+import ClockCircleOutlined from '@ant-design/icons/es/icons/ClockCircleOutlined';
+import CloseCircleOutlined from '@ant-design/icons/es/icons/CloseCircleOutlined';
+import ClusterOutlined from '@ant-design/icons/es/icons/ClusterOutlined';
+import ControlOutlined from '@ant-design/icons/es/icons/ControlOutlined';
+import DashboardOutlined from '@ant-design/icons/es/icons/DashboardOutlined';
+import DatabaseOutlined from '@ant-design/icons/es/icons/DatabaseOutlined';
+import DeleteOutlined from '@ant-design/icons/es/icons/DeleteOutlined';
+import DeploymentUnitOutlined from '@ant-design/icons/es/icons/DeploymentUnitOutlined';
+import DownloadOutlined from '@ant-design/icons/es/icons/DownloadOutlined';
+import EditOutlined from '@ant-design/icons/es/icons/EditOutlined';
+import ExclamationCircleOutlined from '@ant-design/icons/es/icons/ExclamationCircleOutlined';
+import FileOutlined from '@ant-design/icons/es/icons/FileOutlined';
+import FileSearchOutlined from '@ant-design/icons/es/icons/FileSearchOutlined';
+import FileTextOutlined from '@ant-design/icons/es/icons/FileTextOutlined';
+import FilterOutlined from '@ant-design/icons/es/icons/FilterOutlined';
+import FolderOpenOutlined from '@ant-design/icons/es/icons/FolderOpenOutlined';
+import FolderOutlined from '@ant-design/icons/es/icons/FolderOutlined';
+import FundOutlined from '@ant-design/icons/es/icons/FundOutlined';
+import GlobalOutlined from '@ant-design/icons/es/icons/GlobalOutlined';
+import HomeOutlined from '@ant-design/icons/es/icons/HomeOutlined';
+import IdcardOutlined from '@ant-design/icons/es/icons/IdcardOutlined';
+import InfoCircleOutlined from '@ant-design/icons/es/icons/InfoCircleOutlined';
+import KeyOutlined from '@ant-design/icons/es/icons/KeyOutlined';
+import LineChartOutlined from '@ant-design/icons/es/icons/LineChartOutlined';
+import LockOutlined from '@ant-design/icons/es/icons/LockOutlined';
+import LoginOutlined from '@ant-design/icons/es/icons/LoginOutlined';
+import MailOutlined from '@ant-design/icons/es/icons/MailOutlined';
+import MenuOutlined from '@ant-design/icons/es/icons/MenuOutlined';
+import MessageOutlined from '@ant-design/icons/es/icons/MessageOutlined';
+import NotificationOutlined from '@ant-design/icons/es/icons/NotificationOutlined';
+import PictureOutlined from '@ant-design/icons/es/icons/PictureOutlined';
+import PieChartOutlined from '@ant-design/icons/es/icons/PieChartOutlined';
+import PlusOutlined from '@ant-design/icons/es/icons/PlusOutlined';
+import ProfileOutlined from '@ant-design/icons/es/icons/ProfileOutlined';
+import SafetyOutlined from '@ant-design/icons/es/icons/SafetyOutlined';
+import SearchOutlined from '@ant-design/icons/es/icons/SearchOutlined';
+import SettingOutlined from '@ant-design/icons/es/icons/SettingOutlined';
+import ShopOutlined from '@ant-design/icons/es/icons/ShopOutlined';
+import ShoppingOutlined from '@ant-design/icons/es/icons/ShoppingOutlined';
+import SolutionOutlined from '@ant-design/icons/es/icons/SolutionOutlined';
+import StarOutlined from '@ant-design/icons/es/icons/StarOutlined';
+import TagsOutlined from '@ant-design/icons/es/icons/TagsOutlined';
+import TeamOutlined from '@ant-design/icons/es/icons/TeamOutlined';
+import ThunderboltOutlined from '@ant-design/icons/es/icons/ThunderboltOutlined';
+import ToolOutlined from '@ant-design/icons/es/icons/ToolOutlined';
+import UnlockOutlined from '@ant-design/icons/es/icons/UnlockOutlined';
+import UploadOutlined from '@ant-design/icons/es/icons/UploadOutlined';
+import UsergroupAddOutlined from '@ant-design/icons/es/icons/UsergroupAddOutlined';
+import UserOutlined from '@ant-design/icons/es/icons/UserOutlined';
+import VideoCameraOutlined from '@ant-design/icons/es/icons/VideoCameraOutlined';
+import WarningOutlined from '@ant-design/icons/es/icons/WarningOutlined';
+import type { ComponentType } from 'react';
+
+/**
+ * 菜单 icon 字符串 → 图标组件。
+ *
+ * 这里刻意用手写映射取代曾经的 `import * as Icons from '@ant-design/icons'`：
+ * 通配导入会把整包 836 个图标模块全拖进 antd 分包，而 antd 分包是**登录页首屏
+ * 就要下载**的（改动前 ~2MB / gzip 560kB）。菜单 icon 是运维在「菜单管理」里
+ * 手填的字符串，实际高频使用的就下面这些，所以只静态引入它们。
+ *
+ * 新增图标必须补进这张表；表外的名字按设计回落到 AppstoreOutlined（见 menuIcon），
+ * 以保证首屏体积有界。
+ */
+const ICONS: Record<string, ComponentType> = {
+  // 种子菜单用到的七个（见 menu 表），勿删
+  SettingOutlined,
+  UserOutlined,
+  TeamOutlined,
+  MenuOutlined,
+  ApartmentOutlined,
+  LoginOutlined,
+  FileSearchOutlined,
+  // 概览 / 首页
+  AppstoreOutlined,
+  DashboardOutlined,
+  HomeOutlined,
+  FundOutlined,
+  BarChartOutlined,
+  // 人员 / 组织
+  ProfileOutlined,
+  IdcardOutlined,
+  UsergroupAddOutlined,
+  SolutionOutlined,
+  AuditOutlined,
+  // 安全 / 权限
+  SafetyOutlined,
+  LockOutlined,
+  UnlockOutlined,
+  KeyOutlined,
+  ControlOutlined,
+  // 数据 / 文件
+  DatabaseOutlined,
+  FileOutlined,
+  FileTextOutlined,
+  FolderOutlined,
+  FolderOpenOutlined,
+  // 图表
+  LineChartOutlined,
+  PieChartOutlined,
+  AreaChartOutlined,
+  // 通知 / 消息
+  BellOutlined,
+  NotificationOutlined,
+  MailOutlined,
+  MessageOutlined,
+  // 检索
+  SearchOutlined,
+  FilterOutlined,
+  TagsOutlined,
+  // 网络 / 服务
+  GlobalOutlined,
+  ApiOutlined,
+  DeploymentUnitOutlined,
+  ClusterOutlined,
+  // 业务 / 时间 / 媒体
+  ShopOutlined,
+  ShoppingOutlined,
+  CalendarOutlined,
+  ClockCircleOutlined,
+  PictureOutlined,
+  VideoCameraOutlined,
+  // 增删改查
+  EditOutlined,
+  DeleteOutlined,
+  PlusOutlined,
+  UploadOutlined,
+  DownloadOutlined,
+  // 状态
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  ExclamationCircleOutlined,
+  InfoCircleOutlined,
+  WarningOutlined,
+  // 杂项
+  ToolOutlined,
+  ThunderboltOutlined,
+  StarOutlined,
+};
+
+/**
+ * 菜单 icon 字符串 → 可 `<Icon />` 渲染的组件。
+ *
+ * 映射内有则直接返回（同步、零额外请求）；空名字或映射外名字一律回落到
+ * AppstoreOutlined，不抛错也不发起额外加载。
+ */
+export function menuIcon(name?: string): ComponentType {
+  if (!name) return AppstoreOutlined;
+  return ICONS[name] ?? AppstoreOutlined;
+}

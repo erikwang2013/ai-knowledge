@@ -1,0 +1,10 @@
+/target
+admin/target
+admin/uploads
+admin/web/node_modules
+admin/web/dist
+app/build
+app/.dart_tool
+.env
+deploy/.env
+.superpowers/

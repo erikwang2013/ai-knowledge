@@ -1,0 +1,24 @@
+[package]
+name = "ai_worker"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "ai_worker"
+
+[[bin]]
+name = "ai_worker"
+path = "src/main.rs"
+
+[dependencies]
+ai_core = { path = "../ai_core" }
+ai_index = { path = "../ai_index" }
+ai_llm = { path = "../ai_llm" }
+ai_store = { path = "../ai_store" }
+serde = "1"
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"

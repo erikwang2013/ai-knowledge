@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = [
+    "admin",
+    "crates/ai_core",
+    "crates/ai_llm",
+    "crates/ai_index",
+    "crates/ai_store",
+    "crates/ai_worker",
+]
