@@ -464,6 +464,47 @@ async fn org_members_invites_settings_and_roles() {
     assert_eq!(stored_v["top_k"], 3, "{stored}");
     assert_eq!(stored_v["chunk_target_tokens"], 500, "{stored}");
 
+    // 非法字段类型 / 非法取值 → 400，且不覆盖已存配置
+    let (s, v) = call(
+        &c,
+        Method::PUT,
+        &api(&format!("/orgs/{org_id}/settings")),
+        Some(&tok_a),
+        Some(json!({ "default_retrieval_config": { "top_k": "abc" } })),
+    )
+    .await;
+    assert_eq!(s, 400, "{v}");
+    let (s, v) = call(
+        &c,
+        Method::PUT,
+        &api(&format!("/orgs/{org_id}/settings")),
+        Some(&tok_a),
+        Some(json!({ "default_retrieval_config": { "top_k": 0 } })),
+    )
+    .await;
+    assert_eq!(s, 400, "{v}");
+    let (s, v) = call(
+        &c,
+        Method::GET,
+        &api(&format!("/orgs/{org_id}/settings")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
+    assert_eq!(s, 200, "{v}");
+    assert_eq!(
+        v["data"]["default_retrieval_config"]["top_k"], 3,
+        "非法配置不得覆盖已存值: {v}"
+    );
+    let stored_after: String =
+        sqlx::query_scalar("SELECT default_retrieval_config FROM org WHERE id = ?")
+            .bind(org_num)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let stored_after_v: Value = serde_json::from_str(&stored_after).unwrap();
+    assert_eq!(stored_after_v["top_k"], 3, "非法配置不得落库: {stored_after}");
+
     // member 可读设置，不可改设置
     let (s, v) = call(
         &c,

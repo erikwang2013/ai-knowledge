@@ -870,6 +870,10 @@ pub async fn update_settings(
         &org.default_retrieval_config,
         body.default_retrieval_config.as_ref(),
     );
+    let cfg: ai_core::retrieval::RetrievalConfig = serde_json::from_value(merged.clone())
+        .map_err(|e| ApiError::BadRequest(format!("default_retrieval_config 非法: {e}")))?;
+    cfg.validate()
+        .map_err(|e| ApiError::BadRequest(format!("default_retrieval_config 非法: {e}")))?;
     let merged_str = serde_json::to_string(&merged)
         .map_err(|e| ApiError::internal(format!("序列化检索配置失败: {e}")))?;
     let model_id = body

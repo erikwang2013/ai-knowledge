@@ -117,6 +117,8 @@ lettre = { version = "0.11", default-features = false, features = [
 redis = { version = "0.27", features = ["tokio-comp", "streams", "connection-manager"] }
 # 平台账号与组织表的 DDL（worker 共用，启动时建表）
 ai_store = { path = "../crates/ai_store" }
+# 组织 default_retrieval_config 落库前的解析与约束校验
+ai_core = { path = "../crates/ai_core" }
 
 [dev-dependencies]
 # 集成测试直连 MySQL 建库/清表/断言用（src 已不再依赖 sqlx —— 迁移后连裸 SQL
