@@ -108,3 +108,95 @@ password =
 # 太弱（不足 8 位 / 少于两类字符）会在**那一次**启动时被拒绝并给出错误 —— 校验故意
 # 不放在配置加载期，免得存量部署（conf 里还是老口令）换个值之前起不来。
 initial_admin_password = change-me-please-1
+
+[redis]
+url = redis://127.0.0.1:6379/0
+key_prefix = ak:
+
+[qdrant]
+url = http://127.0.0.1:6333
+
+[storage]
+# local | s3
+driver = local
+dir = uploads/kb
+# S3 驱动：对接自研 oss（S3 兼容，https://github.com/erikwang2013/oss）
+# endpoint（如 http://oss:9000）/ bucket / access_key / secret_key / region
+
+[queue]
+stream = kb:jobs
+group = kb-workers
+max_retries = 3
+# 每个 worker 进程并发处理的任务数
+worker_concurrency = 2
+# 长任务租约心跳间隔（秒）与 pending 回收阈值（毫秒，必须大于心跳间隔）
+heartbeat_secs = 60
+reclaim_idle_ms = 900000
+# 每个组织同时在途（running）的任务上限，0 = 不限
+max_inflight_per_org = 2
+# 失败重试指数退避（秒，逗号分隔；第七轮复核）
+retry_backoff_secs = 5,30,120
+# 队列定期安全裁剪（第十三轮复核）：早于安全窗口（默认 24h）且非 pending 的消息才裁
+stream_trim_secs = 86400
+
+[rag]
+# 新建组织的 default_retrieval_config 初始值
+top_k = 6
+score_threshold = 0.0
+rrf_k = 60
+vector_weight = 1.0
+sparse_weight = 1.0
+# 召回排序参数（第九轮复核，V11-E-08）
+recall_k = 50
+rerank_top_n = 20
+rerank_score_threshold = 0.0
+rerank_timeout_ms = 5000
+# rerank 输入约束（第十二轮复核，V11-E-08）
+rerank_max_doc_tokens = 512
+rerank_max_batch = 20
+hyde_enabled = false
+multi_query_max = 3
+# SSE 并发与生命周期上限（第十一轮复核，V11-I-01）
+max_streams_per_user = 3
+max_streams_per_org = 20
+stream_max_duration_secs = 300
+# 回答后追问建议（第十二轮复核，V11-F-04）
+followup_enabled = false
+rerank_enabled = false
+rewrite_enabled = false
+max_context_tokens = 6000
+no_hit_mode = strict
+# 新建知识库 chunk_config 初始值
+chunk_target_tokens = 500
+chunk_overlap_tokens = 50
+chunk_min_tokens = 100
+chunk_max_tokens = 1000
+# 解析资源边界（第六轮复核）
+parse_timeout_secs = 120
+pdf_max_pages = 2000
+# 单文档上限（第五轮复核）：分块数 / 估算 token 数
+max_chunks_per_doc = 2000
+max_doc_tokens = 2000000
+# Qdrant 检索超时（毫秒，超时触发降级 / 熔断；第七轮复核）
+qdrant_timeout_ms = 1500
+# 仅测试用：允许抓取回环地址（SSRF 集成测试用，生产保持 false）
+allow_loopback_fetch = false
+
+[app_auth]
+captcha = true
+max_fail = 5
+lock_minutes = 10
+jwt_expire_hours = 168
+# 平台用户 JWT 独立密钥（≥32 字符，不能是占位符、不能与 [jwt] secret 相同；
+# 缺失 / 占位符 / 过短 / 与 admin 相同 → 拒绝启动）
+jwt_secret = change-me-to-another-random-string-of-32-chars
+# 密钥轮换宽限期（第十轮复核，V11-N-03）：轮换期间旧密钥仍可验签，留空或过期后旧 token 401
+# jwt_secret_previous =
+# 新增限流（第六轮复核）
+rate_join_per_min = 10
+rate_org_create_per_min = 10
+rate_write_per_min = 120
+# 注册控制（第七轮复核，V11-A-07）：open / invite_only / closed
+registration_mode = open
+# email_domains_allow = example.com
+# email_domains_deny =

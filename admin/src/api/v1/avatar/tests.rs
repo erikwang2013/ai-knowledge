@@ -20,6 +20,9 @@ expire_hours = 1
 
 [seed]
 initial_admin_password = admin123
+
+[app_auth]
+jwt_secret = test-app-secret-0123456789abcdefghij
 "#;
     let map = bee_rust::bee_config::ini::IniParser::parse(SAMPLE);
     AppConfig::from_ini(&map).expect("样例配置应当合法")

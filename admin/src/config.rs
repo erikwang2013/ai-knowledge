@@ -13,6 +13,74 @@ pub enum ConfigError {
     Invalid(String),
 }
 
+/// 队列配置（`[queue]`，默认值见 development-plan §3.3）。
+#[derive(Debug, Clone)]
+pub struct QueueConf {
+    pub stream: String,
+    pub group: String,
+    pub max_retries: u32,
+    pub worker_concurrency: usize,
+    pub heartbeat_secs: u64,
+    pub reclaim_idle_ms: u64,
+    pub max_inflight_per_org: u32,
+    pub retry_backoff_secs: Vec<u64>,
+    pub stream_trim_secs: u64,
+}
+
+/// 检索 / 分块 / 解析配置（`[rag]`，默认值见 development-plan §3.3）。
+#[derive(Debug, Clone)]
+pub struct RagConf {
+    pub top_k: usize,
+    pub score_threshold: f64,
+    pub rrf_k: f64,
+    pub vector_weight: f64,
+    pub sparse_weight: f64,
+    pub recall_k: usize,
+    pub rerank_top_n: usize,
+    pub rerank_score_threshold: f64,
+    pub rerank_timeout_ms: u64,
+    pub rerank_max_doc_tokens: usize,
+    pub rerank_max_batch: usize,
+    pub hyde_enabled: bool,
+    pub multi_query_max: usize,
+    pub max_streams_per_user: u32,
+    pub max_streams_per_org: u32,
+    pub stream_max_duration_secs: u64,
+    pub followup_enabled: bool,
+    pub rerank_enabled: bool,
+    pub rewrite_enabled: bool,
+    pub max_context_tokens: usize,
+    pub no_hit_mode: String,
+    pub chunk_target_tokens: usize,
+    pub chunk_overlap_tokens: usize,
+    pub chunk_min_tokens: usize,
+    pub chunk_max_tokens: usize,
+    pub parse_timeout_secs: u64,
+    pub pdf_max_pages: usize,
+    pub max_chunks_per_doc: usize,
+    pub max_doc_tokens: usize,
+    pub qdrant_timeout_ms: u64,
+    pub allow_loopback_fetch: bool,
+}
+
+/// 平台用户鉴权配置（`[app_auth]`，默认值见 development-plan §3.3）。
+#[derive(Debug, Clone)]
+pub struct AppAuthConf {
+    pub captcha: bool,
+    pub max_fail: i64,
+    pub lock_minutes: i64,
+    pub jwt_expire_hours: i64,
+    /// 平台用户 JWT 独立密钥：必填，与 admin 的 `[jwt] secret` 互不复用
+    pub jwt_secret: String,
+    pub jwt_secret_previous: String,
+    pub rate_join_per_min: u32,
+    pub rate_org_create_per_min: u32,
+    pub rate_write_per_min: u32,
+    pub registration_mode: String,
+    pub email_domains_allow: Vec<String>,
+    pub email_domains_deny: Vec<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct AppConfig {
     pub app_name: String,
@@ -87,6 +155,14 @@ pub struct AppConfig {
     /// ⚠️ 插件那套口令的凭据是 `md5(口令)` 放在 query 上 —— 等价于一个**可重放的
     /// 通行证**（抓到一次就能一直用）。所以只在可信网络里开，见 README。
     pub apidoc_password: String,
+    pub redis_url: String,
+    pub redis_key_prefix: String,
+    pub qdrant_url: String,
+    pub storage_driver: String,
+    pub storage_dir: String,
+    pub queue: QueueConf,
+    pub rag: RagConf,
+    pub app_auth: AppAuthConf,
 }
 
 impl AppConfig {
@@ -154,6 +230,26 @@ impl AppConfig {
                 ))),
             }
         };
+        let uint = |section: &str, key: &str, default: u64| -> Result<u64, ConfigError> {
+            let raw = opt(section, key, &default.to_string());
+            raw.trim().parse().map_err(|_| {
+                ConfigError::Invalid(format!("[{section}] {key} 必须是非负整数，得到 {raw:?}"))
+            })
+        };
+        let float = |section: &str, key: &str, default: f64| -> Result<f64, ConfigError> {
+            let raw = opt(section, key, &default.to_string());
+            raw.trim()
+                .parse()
+                .map_err(|_| ConfigError::Invalid(format!("[{section}] {key} 必须是数字，得到 {raw:?}")))
+        };
+        let list = |section: &str, key: &str| -> Vec<String> {
+            opt(section, key, "")
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect()
+        };
 
         // 负数 `as usize` 会绕成天文数字（hashids 拿去补位会当场炸在内存上），先拦掉
         let hashids_min_len = num("app", "hashids_min_len", 8)?;
@@ -211,7 +307,78 @@ impl AppConfig {
             }
         };
 
-        Ok(Self {
+        let mut retry_backoff_secs = Vec::new();
+        for part in opt("queue", "retry_backoff_secs", "5,30,120").split(',').map(str::trim) {
+            let secs: u64 = part.parse().map_err(|_| {
+                ConfigError::Invalid(format!(
+                    "invalid config: [queue] retry_backoff_secs 每项必须是非负整数，得到 {part:?}"
+                ))
+            })?;
+            retry_backoff_secs.push(secs);
+        }
+
+        let queue = QueueConf {
+            stream: opt("queue", "stream", "kb:jobs"),
+            group: opt("queue", "group", "kb-workers"),
+            max_retries: uint("queue", "max_retries", 3)? as u32,
+            worker_concurrency: uint("queue", "worker_concurrency", 2)? as usize,
+            heartbeat_secs: uint("queue", "heartbeat_secs", 60)?,
+            reclaim_idle_ms: uint("queue", "reclaim_idle_ms", 900000)?,
+            max_inflight_per_org: uint("queue", "max_inflight_per_org", 2)? as u32,
+            retry_backoff_secs,
+            stream_trim_secs: uint("queue", "stream_trim_secs", 86400)?,
+        };
+
+        let rag = RagConf {
+            top_k: uint("rag", "top_k", 6)? as usize,
+            score_threshold: float("rag", "score_threshold", 0.0)?,
+            rrf_k: float("rag", "rrf_k", 60.0)?,
+            vector_weight: float("rag", "vector_weight", 1.0)?,
+            sparse_weight: float("rag", "sparse_weight", 1.0)?,
+            recall_k: uint("rag", "recall_k", 50)? as usize,
+            rerank_top_n: uint("rag", "rerank_top_n", 20)? as usize,
+            rerank_score_threshold: float("rag", "rerank_score_threshold", 0.0)?,
+            rerank_timeout_ms: uint("rag", "rerank_timeout_ms", 5000)?,
+            rerank_max_doc_tokens: uint("rag", "rerank_max_doc_tokens", 512)? as usize,
+            rerank_max_batch: uint("rag", "rerank_max_batch", 20)? as usize,
+            hyde_enabled: flag("rag", "hyde_enabled", false)?,
+            multi_query_max: uint("rag", "multi_query_max", 3)? as usize,
+            max_streams_per_user: uint("rag", "max_streams_per_user", 3)? as u32,
+            max_streams_per_org: uint("rag", "max_streams_per_org", 20)? as u32,
+            stream_max_duration_secs: uint("rag", "stream_max_duration_secs", 300)?,
+            followup_enabled: flag("rag", "followup_enabled", false)?,
+            rerank_enabled: flag("rag", "rerank_enabled", false)?,
+            rewrite_enabled: flag("rag", "rewrite_enabled", false)?,
+            max_context_tokens: uint("rag", "max_context_tokens", 6000)? as usize,
+            no_hit_mode: opt("rag", "no_hit_mode", "strict"),
+            chunk_target_tokens: uint("rag", "chunk_target_tokens", 500)? as usize,
+            chunk_overlap_tokens: uint("rag", "chunk_overlap_tokens", 50)? as usize,
+            chunk_min_tokens: uint("rag", "chunk_min_tokens", 100)? as usize,
+            chunk_max_tokens: uint("rag", "chunk_max_tokens", 1000)? as usize,
+            parse_timeout_secs: uint("rag", "parse_timeout_secs", 120)?,
+            pdf_max_pages: uint("rag", "pdf_max_pages", 2000)? as usize,
+            max_chunks_per_doc: uint("rag", "max_chunks_per_doc", 2000)? as usize,
+            max_doc_tokens: uint("rag", "max_doc_tokens", 2000000)? as usize,
+            qdrant_timeout_ms: uint("rag", "qdrant_timeout_ms", 1500)?,
+            allow_loopback_fetch: flag("rag", "allow_loopback_fetch", false)?,
+        };
+
+        let app_auth = AppAuthConf {
+            captcha: flag("app_auth", "captcha", true)?,
+            max_fail: num("app_auth", "max_fail", 5)?,
+            lock_minutes: num("app_auth", "lock_minutes", 10)?,
+            jwt_expire_hours: num("app_auth", "jwt_expire_hours", 168)?,
+            jwt_secret: get("app_auth", "jwt_secret")?,
+            jwt_secret_previous: opt("app_auth", "jwt_secret_previous", ""),
+            rate_join_per_min: uint("app_auth", "rate_join_per_min", 10)? as u32,
+            rate_org_create_per_min: uint("app_auth", "rate_org_create_per_min", 10)? as u32,
+            rate_write_per_min: uint("app_auth", "rate_write_per_min", 120)? as u32,
+            registration_mode: opt("app_auth", "registration_mode", "open"),
+            email_domains_allow: list("app_auth", "email_domains_allow"),
+            email_domains_deny: list("app_auth", "email_domains_deny"),
+        };
+
+        let cfg = Self {
             app_name: get("app", "name")?,
             http_addr: std::env::var("BEE_ADMIN_HTTP_ADDR").unwrap_or(get("app", "http_addr")?),
             log_level: get("app", "log_level").unwrap_or_else(|_| "info".into()),
@@ -244,7 +411,141 @@ impl AppConfig {
             encrypt_key,
             apidoc_enabled,
             apidoc_password,
-        })
+            redis_url: opt("redis", "url", "redis://127.0.0.1:6379/0"),
+            redis_key_prefix: opt("redis", "key_prefix", "ak:"),
+            qdrant_url: opt("qdrant", "url", "http://127.0.0.1:6333"),
+            storage_driver: opt("storage", "driver", "local"),
+            storage_dir: opt("storage", "dir", "uploads/kb"),
+            queue,
+            rag,
+            app_auth,
+        };
+        cfg.validate()?;
+        Ok(cfg)
+    }
+
+    /// 启动交叉校验（第十五轮复核）：`[app_auth]` / `[queue]` / `[rag]` 的约束不满足
+    /// 即拒绝启动，错误消息点名配置键；`config check` 复用同一规则。
+    pub fn validate(&self) -> Result<(), ConfigError> {
+        let invalid =
+            |msg: &str| ConfigError::Invalid(format!("invalid config: {msg}"));
+        let s = &self.app_auth.jwt_secret;
+        if s.len() < 32 || s.contains("change-me") || s == &self.jwt_secret {
+            return Err(invalid(
+                "[app_auth] jwt_secret 至少 32 字符、不能是占位符且不能与 [jwt] secret 相同",
+            ));
+        }
+
+        let q = &self.queue;
+        if q.reclaim_idle_ms <= q.heartbeat_secs.saturating_mul(1000) {
+            return Err(invalid(
+                "[queue] reclaim_idle_ms must be > heartbeat_secs * 1000",
+            ));
+        }
+        if q.worker_concurrency < 1 {
+            return Err(invalid("[queue] worker_concurrency must be >= 1"));
+        }
+        if q.stream_trim_secs == 0 {
+            return Err(invalid("[queue] stream_trim_secs must be > 0"));
+        }
+
+        let r = &self.rag;
+        if r.chunk_min_tokens > r.chunk_target_tokens {
+            return Err(invalid(
+                "[rag] chunk_min_tokens must be <= chunk_target_tokens",
+            ));
+        }
+        if r.chunk_target_tokens > r.chunk_max_tokens {
+            return Err(invalid(
+                "[rag] chunk_target_tokens must be <= chunk_max_tokens",
+            ));
+        }
+        if r.chunk_overlap_tokens >= r.chunk_target_tokens {
+            return Err(invalid(
+                "[rag] chunk_overlap_tokens must be < chunk_target_tokens",
+            ));
+        }
+        if r.top_k < 1 {
+            return Err(invalid("[rag] top_k must be >= 1"));
+        }
+        if !(r.rrf_k > 0.0) {
+            return Err(invalid("[rag] rrf_k must be > 0"));
+        }
+        if !(r.vector_weight >= 0.0) {
+            return Err(invalid("[rag] vector_weight must be >= 0"));
+        }
+        if !(r.sparse_weight >= 0.0) {
+            return Err(invalid("[rag] sparse_weight must be >= 0"));
+        }
+        if r.vector_weight == 0.0 && r.sparse_weight == 0.0 {
+            return Err(invalid(
+                "[rag] vector_weight and sparse_weight must not both be 0",
+            ));
+        }
+        if r.max_context_tokens == 0 {
+            return Err(invalid("[rag] max_context_tokens must be > 0"));
+        }
+        if r.max_chunks_per_doc == 0 {
+            return Err(invalid("[rag] max_chunks_per_doc must be > 0"));
+        }
+        if r.max_doc_tokens == 0 {
+            return Err(invalid("[rag] max_doc_tokens must be > 0"));
+        }
+        if r.qdrant_timeout_ms == 0 {
+            return Err(invalid("[rag] qdrant_timeout_ms must be > 0"));
+        }
+        if r.parse_timeout_secs == 0 {
+            return Err(invalid("[rag] parse_timeout_secs must be > 0"));
+        }
+        Ok(())
+    }
+
+    pub fn redis_url(&self) -> &str {
+        &self.redis_url
+    }
+    pub fn redis_key_prefix(&self) -> &str {
+        &self.redis_key_prefix
+    }
+    pub fn qdrant_url(&self) -> &str {
+        &self.qdrant_url
+    }
+    pub fn storage_driver(&self) -> &str {
+        &self.storage_driver
+    }
+    pub fn storage_dir(&self) -> &str {
+        &self.storage_dir
+    }
+    pub fn queue_stream(&self) -> &str {
+        &self.queue.stream
+    }
+    pub fn queue_group(&self) -> &str {
+        &self.queue.group
+    }
+    pub fn queue_max_retries(&self) -> u32 {
+        self.queue.max_retries
+    }
+    pub fn queue_worker_concurrency(&self) -> usize {
+        self.queue.worker_concurrency
+    }
+    pub fn rag(&self) -> &RagConf {
+        &self.rag
+    }
+    pub fn app_auth(&self) -> &AppAuthConf {
+        &self.app_auth
+    }
+}
+
+#[cfg(test)]
+impl AppConfig {
+    /// 测试专用：以 `conf/app.conf.test` 为底，叠加传入的 INI 片段后解析
+    /// （测试片段可省略 `[seed]` / `[app_auth]` 等必需项）。
+    pub(crate) fn from_str_for_test(conf: &str) -> Result<Self, ConfigError> {
+        let mut map =
+            bee_rust::bee_config::ini::IniParser::parse(include_str!("../conf/app.conf.test"));
+        for (section, keys) in bee_rust::bee_config::ini::IniParser::parse(conf) {
+            map.entry(section).or_default().extend(keys);
+        }
+        Self::from_ini(&map)
     }
 }
 

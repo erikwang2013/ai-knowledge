@@ -18,7 +18,29 @@ expire_hours = 24
 
 [seed]
 initial_admin_password = admin123
+
+[app_auth]
+jwt_secret = test-app-secret-0123456789abcdefghij
 "#;
+
+/// 平台新增段的测试配置（`from_str_for_test` 会叠加在 conf/app.conf.test 之上）。
+const PLATFORM_CONF: &str = "\
+[app]
+name = t
+http_addr = 127.0.0.1:0
+hashids_salt = s
+hashids_min_len = 8
+encrypt_key = base64:YmVlLWFkbWluLXRlc3Qta2V5LTMyLWJ5dGVzLW9rISE=
+[db]
+dsn = mysql://u:p@127.0.0.1:3306/t_test
+[jwt]
+secret = test-secret-0123456789abcdefghijklmnop
+[redis]
+url = redis://127.0.0.1:6399/3
+key_prefix = ak:
+[rag]
+allow_loopback_fetch = false
+";
 
 fn parse() -> HashMap<String, HashMap<String, String>> {
     bee_rust::bee_config::ini::IniParser::parse(SAMPLE)
@@ -300,4 +322,111 @@ fn encrypt_key_is_required_and_not_a_placeholder() {
         let err = AppConfig::from_ini(&map).unwrap_err();
         assert!(format!("{err}").contains("encrypt_key"), "应拒绝 {bad:?}: {err}");
     }
+}
+
+#[test]
+fn parses_platform_sections_with_defaults() {
+    let cfg = crate::config::AppConfig::from_str_for_test(PLATFORM_CONF).expect("配置应可解析");
+    assert_eq!(cfg.redis_url(), "redis://127.0.0.1:6399/3");
+    assert_eq!(cfg.redis_key_prefix(), "ak:");
+    assert_eq!(cfg.qdrant_url(), "http://127.0.0.1:6333"); // 缺省值
+    assert_eq!(cfg.storage_driver(), "local");
+    assert_eq!(cfg.storage_dir(), "uploads/kb");
+    assert_eq!(cfg.queue_stream(), "kb:jobs");
+    assert_eq!(cfg.queue_group(), "kb-workers");
+    assert_eq!(cfg.queue_max_retries(), 3);
+    assert_eq!(cfg.rag().top_k, 6);
+    assert_eq!(cfg.rag().chunk_target_tokens, 500);
+    assert_eq!(cfg.app_auth().jwt_expire_hours, 168);
+    assert_eq!(cfg.app_auth().jwt_secret, "test-app-secret-0123456789abcdefghij"); // 测试配置提供
+    assert_eq!(cfg.queue_worker_concurrency(), 2);
+    assert!(!cfg.rag().allow_loopback_fetch);
+}
+
+/// 平台用户 JWT 独立密钥：缺失 / 过短 / 占位符 / 与 [jwt] secret 相同都拒绝启动。
+#[test]
+fn app_auth_jwt_secret_is_required_and_validated() {
+    let mut map = parse();
+    map.get_mut("app_auth").unwrap().remove("jwt_secret");
+    let err = AppConfig::from_ini(&map).unwrap_err();
+    assert!(format!("{err}").contains("[app_auth] jwt_secret"), "缺键应点名: {err}");
+
+    for bad in [
+        "short",
+        "change-me-change-me-change-me-change-me",
+        "0123456789012345678901234567890123", // 与 SAMPLE 的 [jwt] secret 相同
+    ] {
+        let mut map = parse();
+        map.get_mut("app_auth").unwrap().insert("jwt_secret".into(), bad.into());
+        let err = AppConfig::from_ini(&map).unwrap_err();
+        assert!(
+            format!("{err}").contains("[app_auth] jwt_secret"),
+            "应拒绝 {bad:?} 并点名 [app_auth] jwt_secret: {err}"
+        );
+    }
+}
+
+/// 第十五轮复核防呆：`[rag]` / `[queue]` 交叉约束不满足即拒绝启动，错误消息点名配置键。
+#[test]
+fn platform_cross_validation_rejects_and_names_keys() {
+    let cases: &[(&str, &[(&str, &str)], &str)] = &[
+        ("rag", &[("chunk_overlap_tokens", "600")], "[rag] chunk_overlap_tokens"),
+        ("rag", &[("chunk_overlap_tokens", "500")], "[rag] chunk_overlap_tokens"),
+        ("rag", &[("chunk_min_tokens", "600")], "[rag] chunk_min_tokens"),
+        ("rag", &[("chunk_target_tokens", "2000"), ("chunk_max_tokens", "1000")], "[rag] chunk_target_tokens"),
+        ("rag", &[("top_k", "0")], "[rag] top_k"),
+        ("rag", &[("rrf_k", "0")], "[rag] rrf_k"),
+        ("rag", &[("vector_weight", "-1")], "[rag] vector_weight"),
+        ("rag", &[("sparse_weight", "-0.5")], "[rag] sparse_weight"),
+        ("rag", &[("vector_weight", "0"), ("sparse_weight", "0")], "[rag] vector_weight"),
+        ("rag", &[("max_context_tokens", "0")], "[rag] max_context_tokens"),
+        ("rag", &[("max_chunks_per_doc", "0")], "[rag] max_chunks_per_doc"),
+        ("rag", &[("max_doc_tokens", "0")], "[rag] max_doc_tokens"),
+        ("rag", &[("qdrant_timeout_ms", "0")], "[rag] qdrant_timeout_ms"),
+        ("rag", &[("parse_timeout_secs", "0")], "[rag] parse_timeout_secs"),
+        ("queue", &[("worker_concurrency", "0")], "[queue] worker_concurrency"),
+        ("queue", &[("stream_trim_secs", "0")], "[queue] stream_trim_secs"),
+        ("queue", &[("reclaim_idle_ms", "1000")], "[queue] reclaim_idle_ms"),
+        ("queue", &[("reclaim_idle_ms", "60000")], "[queue] reclaim_idle_ms"),
+        ("queue", &[("retry_backoff_secs", "5,-1")], "[queue] retry_backoff_secs"),
+        ("queue", &[("retry_backoff_secs", "5,abc")], "[queue] retry_backoff_secs"),
+    ];
+    for (section, kvs, expect) in cases {
+        let mut map = parse();
+        let sec = map.entry((*section).to_string()).or_default();
+        for (k, v) in *kvs {
+            sec.insert((*k).to_string(), (*v).to_string());
+        }
+        let err = AppConfig::from_ini(&map).unwrap_err();
+        assert!(
+            format!("{err}").contains(expect),
+            "[{section}] {kvs:?} 应点名 {expect}: {err}"
+        );
+    }
+
+    // 合法边界值：min == target == max、overlap = target - 1、单边权重为 0、
+    // reclaim 刚大于心跳阈值 —— 都要放行。
+    let mut map = parse();
+    map.insert(
+        "rag".into(),
+        [
+            ("chunk_min_tokens", "500"),
+            ("chunk_target_tokens", "500"),
+            ("chunk_max_tokens", "500"),
+            ("chunk_overlap_tokens", "499"),
+            ("vector_weight", "0"),
+            ("sparse_weight", "0.5"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect(),
+    );
+    map.insert(
+        "queue".into(),
+        [("heartbeat_secs", "10"), ("reclaim_idle_ms", "10001")]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+    );
+    assert!(AppConfig::from_ini(&map).is_ok());
 }

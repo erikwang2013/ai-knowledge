@@ -38,3 +38,18 @@ initial_admin_password = admin123
 # 附件配额（MB）。api_attach_test 的配额用例会把这一行换成 1（`start_server_conf`），
 # 所以**这条键的写法是有测试依赖的**：改格式要同步改那边。
 quota_mb = 50
+
+[redis]
+url = redis://127.0.0.1:6379/15
+
+[qdrant]
+url = http://127.0.0.1:6333
+
+[rag]
+# 仅测试用：允许抓取回环地址（SSRF 集成测试用，生产保持 false）
+allow_loopback_fetch = true
+
+[app_auth]
+# 集成测试关验证码（与 [auth] captcha 同理）
+captcha = false
+jwt_secret = test-app-secret-0123456789abcdefghij

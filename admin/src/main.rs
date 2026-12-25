@@ -15,6 +15,7 @@ mod log_gate;
 mod metrics;
 mod models;
 mod notify;
+mod redis_ext;
 mod relations;
 mod retention;
 mod seed;
@@ -186,7 +187,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 进程内建一次共享；拦截阈值在 `[security] scan`（默认 off = 只报告不拦截）。
     let scanner = std::sync::Arc::new(security_rust::Scanner::default());
 
-    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether };
+    let redis_cell = std::sync::Arc::new(tokio::sync::OnceCell::new());
+    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, redis_cell };
     let addr = state.cfg.http_addr.clone();
 
     // 内存限流的条目只在写路径顺手清窗口内的失败，桶本身（每个用户名/IP 一个）不会

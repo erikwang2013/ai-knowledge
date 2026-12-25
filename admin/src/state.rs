@@ -50,6 +50,9 @@ pub struct AppState {
     /// 构造失败**拒绝启动**——别带着半个上传口跑。秒传索引是进程内的：多实例部署下
     /// 各进程各命中各的，只是省流量；重启后第一次上传走完整流程，不影响正确性。
     pub aether: Arc<aetherupload::Runtime>,
+    /// Redis 懒连接：首次调用 [`AppState::redis`] 时按 `[redis] url` 建立并缓存在
+    /// cell 里；连接失败不缓存（下次请求重试）。服务启动不因 Redis 不可达而失败。
+    pub redis_cell: Arc<tokio::sync::OnceCell<redis::aio::ConnectionManager>>,
 }
 
 impl AppState {
@@ -58,5 +61,17 @@ impl AppState {
         self.snowflake
             .id() // snowflake-id-rust 2.x：Shared 的发号方法从 next_id 更名成 id
             .map_err(|e| ApiError::internal(format!("生成 id 失败: {e}")))
+    }
+
+    /// 懒建立 Redis 连接；之后复用同一个 `ConnectionManager`（内部可自动重连）。
+    pub async fn redis(&self) -> Result<redis::aio::ConnectionManager, ApiError> {
+        self.redis_cell
+            .get_or_try_init(|| async {
+                crate::redis_ext::connect(&self.cfg.redis_url())
+                    .await
+                    .map_err(|e| ApiError::internal(format!("redis 连接失败: {e}")))
+            })
+            .await
+            .cloned()
     }
 }
