@@ -52,4 +52,7 @@ allow_loopback_fetch = true
 [app_auth]
 # 集成测试关验证码（与 [auth] captcha 同理）
 captcha = false
+# 集成测试共用 Redis db 15：平台限流状态跨进程/跨轮保留，关闭以免重复跑被锁
+# （生产配置默认 max_fail = 5，见 app.conf.example）
+max_fail = 0
 jwt_secret = test-app-secret-0123456789abcdefghij

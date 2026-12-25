@@ -392,12 +392,6 @@ pub async fn captcha_new(
         1,
     )
     .await?;
-    record_failure_on(state.app_captcha_ip_throttle.clone(), key).await;
-    record_failure_on(
-        state.app_captcha_global_throttle.clone(),
-        CAPTCHA_GLOBAL_KEY.to_string(),
-    )
-    .await;
 
     let Some(guard) = app_captcha_guard(&state).await? else {
         return Ok(ok(json!({ "enabled": false })));
@@ -406,6 +400,13 @@ pub async fn captcha_new(
         .await
         .map_err(|e| ApiError::internal(format!("生成验证码任务失败: {e}")))?;
     let v = created.map_err(|e| ApiError::internal(format!("生成验证码失败: {e}")))?;
+    // 生成成功才计数：懒初始化或生成失败不消耗窗口额度
+    record_failure_on(state.app_captcha_ip_throttle.clone(), key).await;
+    record_failure_on(
+        state.app_captcha_global_throttle.clone(),
+        CAPTCHA_GLOBAL_KEY.to_string(),
+    )
+    .await;
     Ok(ok(json!({
         "enabled": true,
         "captcha_id": v.get("key").cloned().unwrap_or(Value::Null),
