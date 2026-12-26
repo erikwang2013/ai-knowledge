@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">Feature iterations</p>
     <h1>Feature map and three release stages</h1>
-    <p class="lead">v1 has four milestones with 45 tasks; v1.1 first iteration has 130 tasks; v2 roadmap has 67. In total 242 development tasks across 14 modules A–N.</p>
+    <p class="lead">v1 has four milestones with 45 tasks; v1.1 first iteration has 130 tasks; v2 roadmap has 67. In total 242 development tasks across 14 modules A–N. M1 (v1.1.0) and M2 (v1.2.0) are complete; M3 / M4 are planned.</p>
     <div class="doc-actions">
       <a class="btn" href="releases.html">Release notes</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks.md" target="_blank" rel="noopener">Task list ↗</a>
@@ -80,14 +80,15 @@
 
 <h2 id="v1">2. v1 · four milestones (45 tasks)</h2>
 <table>
-<thead><tr><th>Milestone</th><th>Tasks</th><th>Deliverables</th></tr></thead>
+<thead><tr><th>Milestone</th><th>Tasks</th><th>Status</th><th>Deliverables</th></tr></thead>
 <tbody>
-<tr><td><strong>M1 Skeleton &amp; accounts</strong></td><td>9</td><td>Workspace and admin integration; single-host compose (MySQL / Redis / Qdrant); sign up / sign in (image captcha / JWT / throttling / login log); personal and enterprise orgs, members and invite codes; admin tenant / user APIs; Flutter auth shell</td></tr>
-<tr><td><strong>M2 Submission &amp; ingestion</strong></td><td>15</td><td>Chunked file upload (resume / MD5 instant upload / magic bytes); URL / Q&amp;A pair / note submission; worker parse → chunk → embed → Qdrant; document status and retry; chunk preview / toggle / edit with single-chunk re-embedding; retrieval test; Flutter KB and upload screens</td></tr>
-<tr><td><strong>M3 Q&amp;A and summaries</strong></td><td>12</td><td>Hybrid retrieval + RRF + rerank; SSE streaming chat with citations; chat history and source viewer; document summaries (map-reduce for large docs) and topic summaries; provider / model management; usage and org monthly quotas; admin pages; Flutter chat and summary screens</td></tr>
-<tr><td><strong>M4 Launch polish</strong></td><td>9</td><td>Security wrap-up and rate limits on every API; readiness probe and metrics; single-host + distributed compose; self-developed oss (S3-compatible) object storage; apidoc and deploy / usage docs; load-test baseline; CI pipeline; distributed mutex for scheduled jobs; v1.0 release check</td></tr>
+<tr><td><strong>M1 Skeleton &amp; accounts</strong></td><td>9</td><td>Done · v1.1.0</td><td>Cargo workspace and admin integration; single-host compose (MySQL / Redis / Qdrant) and Docker image; sign up / sign in (image captcha / JWT / throttling / login log); personal and enterprise orgs, members and invite codes; admin tenant / user APIs; Flutter auth shell</td></tr>
+<tr><td><strong>M2 Submission &amp; ingestion</strong></td><td>15</td><td>Done · v1.2.0</td><td>Knowledge-base / document / chunk APIs; chunked file upload (resume / MD5 instant upload / extension allowlist); URL / Q&amp;A pair / note submission; pure-Rust parsing (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV) and structure-aware / QA chunking; Redis Streams + <code>ai_worker</code> parse → chunk → embed → Qdrant; document status, retry, reindex; chunk preview / toggle / edit with single-chunk re-embedding; retrieval test; Flutter KB, submission, chunk and retrieval-test screens</td></tr>
+<tr><td><strong>M3 Q&amp;A and summaries</strong></td><td>12</td><td>Planned · v1.3.0</td><td>Hybrid retrieval + RRF + rerank; SSE streaming chat with citations; chat history and source viewer; document summaries (map-reduce for large docs) and topic summaries; provider / model management; usage and org monthly quotas; admin pages; Flutter chat and summary screens</td></tr>
+<tr><td><strong>M4 Launch polish</strong></td><td>9</td><td>Planned · v1.4.0</td><td>Security wrap-up and rate limits on every API; readiness probe and metrics; single-host + distributed compose (with long-lived worker service); self-developed oss (S3-compatible) object storage; apidoc and deploy / usage docs; load-test baseline; CI pipeline; distributed mutex for scheduled jobs; v1 release check</td></tr>
 </tbody>
 </table>
+<p class="lead">Version convention: release tags advance per milestone (v1.1.0 = M1, v1.2.0 = M2, v1.3.0 = M3, v1.4.0 = M4); “first iteration (planning code v1.1)” below is a scope name, not a version number.</p>
 <figure class="diagram-frame">
   <img src="../assets/img/en/diagrams/planning.svg" alt="ai-knowledge roadmap: four v1 milestones, v1.1 first iteration, v2 roadmap and v1 acceptance" width="980" height="740" loading="lazy">
   <figcaption class="diagram-caption">v1 acceptance: ① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI.</figcaption>
@@ -115,7 +116,7 @@
 </table>
 <p>Totals: v1.1 has <strong>130</strong> tasks, v2 has <strong>67</strong>; implementation notes and acceptance for every task live in <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>.</p>
 
-<h2 id="v11">4. v1.1 · first iteration (130 tasks)</h2>
+<h2 id="v11">4. First iteration (planning code v1.1, 130 tasks)</h2>
 <ul>
   <li><strong>Added in round 15 · foolproofing</strong>: admin / Flutter foolproof interaction and draft protection (V11-K-07 / V11-L-13), sensitive-operation step-up re-auth (V11-N-07), config self-check and ops guards (V11-M-19); impact preview and strong confirmation for destructive actions, config cross-validation, model reference protection, chunk edit conflict guard, batch import dry-run, secure defaults and one-time secrets for public surfaces, dry-run and placeholder-secret guards for ops commands.</li>
   <li><strong>Added in round 13</strong>: document expiry and review reminders, anonymous multi-turn follow-ups on public shares, document list filters and sorting, queue trimming and job retention, request body and pagination limits, OpenAPI contract drift check and deprecation policy, cache singleflight and stale-while-revalidate, deletion ledger and restore replay, no-store on sensitive API responses, admin export read audit.</li>

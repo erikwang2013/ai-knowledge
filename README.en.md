@@ -6,7 +6,7 @@
 
 Rust (bee-rust framework) · Flutter client · React admin console (based on [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)) · drawing on the best of Dify / FastGPT / RAGFlow · single-host and distributed Docker deployment.
 
-> Current status: M1 (foundation and accounts) is complete — admin and platform-user APIs, registration/login, organizations/invite codes, Flutter login shell, and single-host Docker deployment. M2–M4 (knowledge ingestion, retrieval Q&A, operations polish) follow the roadmap; see the [documentation](#documentation) below.
+> Current status: v1.2.0 — M1 (foundation and accounts) and M2 (knowledge submission and ingestion) are complete: accounts/organizations/invite codes, knowledge-base and document APIs, four knowledge sources, pure-Rust parsing and chunking, the `ai_worker` ingestion pipeline (Redis Streams queue → embeddings → Qdrant), chunk management and retrieval testing, Flutter knowledge-base screens, and single-host Docker deployment. M3–M4 (Q&A and summaries, launch polish) follow the roadmap; see the [documentation](#documentation) below.
 
 ## What is this
 
@@ -48,7 +48,7 @@ See [docs/architecture.md](docs/architecture.md) and [docs/technical-architectur
 |---|---|
 | Personal knowledge base | Sign up and use; upload material, ask questions, and summarize on mobile; switch between personal and enterprise organizations |
 | Enterprise knowledge base | Multi-tenant, members and invite codes, role permissions, organization default models and retrieval settings, monthly token quotas |
-| Private deployment | Single-host `docker compose` in one command (MySQL / Redis / Qdrant / server / worker / nginx); the same image scales horizontally to distributed replicas |
+| Private deployment | Single-host `docker compose` in one command for MySQL / Redis / Qdrant / server / web (nginx); `ai_worker` ships in the image (started manually for now); the same image scales horizontally to distributed replicas (M4) |
 | Open-source extension | Apache-2.0; Rust backend (bee-rust) + React admin console + Flutter client; prefers erikwang2013's crates |
 | Future extensions (v1.1 / v2) | External API + API keys (including OpenAI-compatible), share links / embeds / posters, tag metadata filtering, parent-child chunking, connectors, OCR parsing, GraphRAG, MCP, workflow / agents, and more |
 
@@ -100,6 +100,14 @@ curl -fsS http://127.0.0.1:8081/api/v1/version   # version
 docker compose down                      # stop and keep data volumes
 ```
 
+> **Worker**: knowledge ingestion (parse → chunk → embed → Qdrant) is performed by `ai_worker`. The image includes `/app/ai_worker`, but the single-host compose does not yet run it as a long-lived service (planned in M4-3); start it in another terminal under `deploy/` when you need ingestion:
+>
+> ```bash
+> docker compose run --rm --entrypoint /app/ai_worker server   # uses the same conf/app.conf and uploads volume
+> ```
+>
+> Without a running worker, submitted documents stay `pending` and never become `ready`.
+
 See [deploy/README.md](deploy/README.md) for service ports, environment variables, upgrades / backups / reset, worker notes, and troubleshooting; for the full configuration reference see [admin/conf/app.conf.example](admin/conf/app.conf.example).
 
 ### Option B: Run from source (development)
@@ -123,10 +131,13 @@ BEE_ADMIN_CONF=admin/conf/app.conf cargo run -p bee_admin
 # On first start it creates tables, seeds menus/permissions and the initial admin
 # (username admin, password from [seed] initial_admin_password)
 
-# 4) (Optional) Admin frontend dev server (/api proxied to 127.0.0.1:8080)
+# 4) Start the worker (ingestion: parse → chunk → embed → Qdrant; shares the same config)
+AK_CONF=admin/conf/app.conf cargo run -p ai_worker
+
+# 5) (Optional) Admin frontend dev server (/api proxied to 127.0.0.1:8080)
 cd admin/web && pnpm install && pnpm dev
 
-# 5) (Optional) Flutter client
+# 6) (Optional) Flutter client
 cd app && flutter pub get && flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8080
 # On an Android emulator use http://10.0.2.2:8080 to reach the host
 ```
@@ -135,6 +146,8 @@ Tests and checks:
 
 ```bash
 cargo test -p bee_admin      # needs BEE_ADMIN_DB_DSN pointing to a *_test database; DB tests skip if unset
+cargo test -p ai_core -p ai_llm   # pure-Rust domain libs and model gateway
+cargo test -p ai_index -p ai_worker  # needs Qdrant / MySQL / Redis test services (AK_TEST_* / BEE_ADMIN_DB_DSN)
 cargo check --workspace
 cd app && flutter analyze && flutter test
 ```
@@ -154,9 +167,10 @@ curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
 ```
 
    With captcha enabled, first call `GET /api/v1/app/captcha/new` for `captcha_id` and `image`, then submit the answer as `captcha` in the register/login request; the admin console uses `GET /api/v1/captcha/new` and `POST /api/v1/auth/login`.
-3. **Flutter client**: sign in with a registered account; the home page lists your personal/enterprise organizations and lets you switch. Knowledge upload, retrieval Q&A, and summaries arrive with M2 / M3.
+3. **Knowledge bases and submission (M2)**: first create an enabled embedding model in the `llm_provider` / `llm_model` tables (model management APIs and admin pages arrive with M3; `GET /api/v1/app/models?org_id=...` lists enabled models). `POST /api/v1/app/kbs` creates a knowledge base; for files call `/api/v1/app/kb-upload/preprocess` → `/api/v1/app/kb-upload/chunk`, then register the document with `POST /api/v1/app/kbs/{kb_id}/documents` (`source_type=file`); URL / Q&A pair / note submissions use the same endpoint. `POST /api/v1/app/kbs/{kb_id}/retrieve-test` runs a retrieval test. A running `ai_worker` is required to consume the queue.
+4. **Flutter client**: sign in with a registered account; the home page lists your personal/enterprise organizations and lets you switch. Knowledge-base list / create / detail, document submission (file / URL / Q&A / note), document detail (chunk management) and retrieval testing are available; chat, summaries and usage arrive with M3.
 
-The current release (M1) provides accounts, organizations, members, invite codes, and admin tenant/platform-user management APIs; knowledge ingestion, retrieval Q&A, and summaries are delivered in later milestones.
+The current release (v1.2.0, milestone M2) provides accounts, organizations, members, invite codes, admin tenant/platform-user APIs, plus knowledge bases, document submission (chunked file / URL / Q&A / note), pure-Rust parsing and chunking, the `ai_worker` ingestion pipeline, chunk management and retrieval-testing APIs and Flutter screens; Q&A, summaries and model-management admin pages arrive in M3.
 
 ## Documentation
 
@@ -178,10 +192,10 @@ The current release (M1) provides accounts, organizations, members, invite codes
 ai-knowledge/
 ├── admin/                 # Rust server (bee_admin, extending bee-rust-admin) + web/ admin frontend
 ├── crates/
-│   ├── ai_core/           # parsers, chunking, RRF fusion, prompts, citation types
-│   ├── ai_llm/            # model provider gateway (streaming chat / embedding / rerank)
-│   ├── ai_index/          # Qdrant adapter + object storage adapter
-│   └── ai_worker/         # worker binary: parse → chunk → embed → index; map-reduce summaries
+│   ├── ai_core/           # parsers (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV), chunking, sparse encoding & RRF, retrieval config
+│   ├── ai_llm/            # model provider gateway (OpenAI-compatible embedding batches; streaming chat / rerank with M3)
+│   ├── ai_index/          # Qdrant adapter + object storage adapter (local volume; S3 with M4)
+│   └── ai_worker/         # worker binary: Redis Streams queue + parse → chunk → embed → index (map-reduce summaries with M3)
 ├── app/                   # Flutter client (Android / iOS)
 ├── deploy/                # single-host compose, config template and one-command startup script (server Dockerfile at repo root)
 ├── docs/                  # project docs and docs/diagrams/*.svg
@@ -191,7 +205,7 @@ ai-knowledge/
 
 ## Roadmap
 
-- **v1** (in progress, M1 complete): Docker deployment, registration/login, submitting knowledge, AI Q&A and summaries — four milestones M1–M4; see [docs/planning.md](docs/planning.md).
+- **v1** (in progress, M1 and M2 complete): Docker deployment, registration/login, submitting knowledge, AI Q&A and summaries — four milestones M1–M4; see [docs/planning.md](docs/planning.md).
 - **v1.1**: tag / metadata filtering, parent-child chunking, PDF page locations, share links / embeds / posters, external API + API keys + OpenAI-compatible endpoints, knowledge-base-level authorization, organization audit, recycle bin, dark mode, k8s manifests.
 - **v2**: third-party connectors and batch crawling, optional OCR / layout analysis service, template chunking, image / audio-video knowledge, GraphRAG / Wiki / RAPTOR, agentic retrieval, web search, MCP, IM channels, SSO / OIDC, document-level ACL, evaluation sets, web client, workflows / agents.
 

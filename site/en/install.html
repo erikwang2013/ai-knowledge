@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">Installation guide</p>
     <h1>From a bare machine to answers</h1>
-    <p class="lead">One docker compose command starts the single-host stack (MySQL / Redis / Qdrant / server / worker / nginx); the same images scale out to distributed replicas. Commands below refer to the <code>deploy/</code> directory in the repository.</p>
+    <p class="lead">Current release v1.2.0 (M1 and M2 complete). One docker compose command starts the single-host stack (MySQL / Redis / Qdrant / server / web nginx); <code>ai_worker</code> ships in the image but is started manually for now (see Worker notes in §1). Distributed replica samples arrive with M4. Commands below refer to the <code>deploy/</code> directory in the repository.</p>
     <div class="doc-actions">
       <a class="btn" href="index.html#quickstart">Back to quick start</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks-m4-release.md" target="_blank" rel="noopener">Deployment task details ↗</a>
@@ -78,7 +78,7 @@
 <tbody>
 <tr><td>OS</td><td><strong>Linux x86_64 / arm64</strong> (or Docker Desktop)</td><td>Linux recommended for production; Windows / macOS for evaluation only</td></tr>
 <tr><td>Docker</td><td><strong>Docker 24+ with Compose v2</strong></td><td>Both single-host and distributed use compose</td></tr>
-<tr><td>Hardware</td><td><strong>Start with 4 cores / 8 GB</strong></td><td>MySQL, Redis, Qdrant, server, worker and nginx on one host; disk sized for originals + parsed output + vectors</td></tr>
+<tr><td>Hardware</td><td><strong>Start with 4 cores / 8 GB</strong></td><td>MySQL, Redis, Qdrant, server, web (nginx) and a manually started worker on one host; disk sized for originals + parsed output + vectors</td></tr>
 <tr><td>Model service</td><td><strong>OpenAI-compatible API / Anthropic / Ollama</strong></td><td>chat + embedding required (rerank optional); Ollama works for a local start</td></tr>
 <tr><td>Network</td><td>Pull images and reach model services</td><td>Browsers / the Flutter client only talk to the ports nginx exposes</td></tr>
 </tbody>
@@ -89,18 +89,23 @@
 cd ai-knowledge/deploy
 less compose-up.sh &amp;&amp; ./compose-up.sh
 </code></pre>
-<p><code>compose-up.sh</code> generates random secrets if <code>deploy/.env</code> does not exist (<code>MYSQL_ROOT_PASSWORD</code>, <code>MYSQL_PASSWORD</code>, <code>REDIS_PASSWORD</code>, <code>JWT_SECRET</code>, <code>APP_JWT_SECRET</code>, <code>HASHIDS_SALT</code>, <code>ENCRYPT_KEY</code>, <code>INITIAL_ADMIN_PASSWORD</code>), renders <code>deploy/conf/app.conf</code> from <code>app.conf.template</code> (mode 600), then runs <code>docker compose up -d --build</code>.</p>
+<p><code>compose-up.sh</code> generates random secrets if <code>deploy/.env</code> does not exist (<code>MYSQL_ROOT_PASSWORD</code>, <code>MYSQL_DATABASE</code>, <code>REDIS_PASSWORD</code>, <code>JWT_SECRET</code>, <code>APP_JWT_SECRET</code>, <code>HASHIDS_SALT</code>, <code>ENCRYPT_KEY</code>, <code>INITIAL_ADMIN_PASSWORD</code>, <code>CAPTCHA</code>), renders <code>deploy/conf/app.conf</code> from <code>app.conf.template</code> (mode 0644, read by container uid 10001), validates secrets, then runs <code>docker compose up -d --build</code>.</p>
 <table>
 <thead><tr><th>Service</th><th>Default port</th><th>Notes</th></tr></thead>
 <tbody>
-<tr><td><code>nginx</code></td><td>80 / 443</td><td>Sole public entry: admin console static assets + <code>/api</code> reverse proxy, buffering off for SSE</td></tr>
-<tr><td><code>server</code></td><td>8080 (internal)</td><td><code>bee_admin</code>: <code>/api/v1/app</code> platform user API, <code>/api/v1</code> admin API, <code>/api/v1/ready</code></td></tr>
-<tr><td><code>worker</code></td><td>—</td><td><code>ai_worker</code>: consumes Redis Streams <code>kb:jobs</code> for parsing / chunking / embedding / indexing / summaries</td></tr>
+<tr><td><code>web</code></td><td><code>${HTTP_HOST:-127.0.0.1}:${HTTP_PORT:-8081}</code></td><td>nginx + admin console static assets, <code>/api</code> reverse proxy to server (sole public entry)</td></tr>
+<tr><td><code>server</code></td><td>8080 (internal)</td><td><code>bee_admin</code>: <code>/api/v1/app</code> platform user API, <code>/api/v1</code> admin API, <code>/api/v1/health</code>, <code>/api/v1/version</code></td></tr>
+<tr><td><code>worker</code></td><td>— (manual run)</td><td><code>ai_worker</code>: built into the server image at <code>/app/ai_worker</code>; not yet a long-lived compose service (M4-3), start manually; consumes Redis Streams <code>kb:jobs</code> for parsing / chunking / embedding / indexing (summaries with M3)</td></tr>
 <tr><td><code>mysql</code></td><td>3306 (internal)</td><td>MySQL 8.4, business data and chunk source of truth (utf8mb4)</td></tr>
 <tr><td><code>redis</code></td><td>6379 (internal)</td><td>Cache, Streams queue, captcha, throttling; AOF on and <code>noeviction</code></td></tr>
 <tr><td><code>qdrant</code></td><td>6333 / 6334 (internal)</td><td>Dense + sparse vectors, one collection per embedding model</td></tr>
 </tbody>
 </table>
+<p><strong>Worker notes</strong>: the single-host compose currently starts mysql / redis / qdrant / server / web only; knowledge ingestion needs <code>ai_worker</code> running. In another terminal under <code>deploy/</code>:</p>
+<pre><code class="language-bash">docker compose run --rm --entrypoint /app/ai_worker server
+# uses the same /app/conf/app.conf and uploads-data volume; Ctrl-C stops it
+</code></pre>
+<p>Without a running worker, documents stay <code>pending</code> and never become <code>ready</code>. In multi-process deployments <code>[app] snowflake_worker</code> / <code>snowflake_dc</code> must differ from the server (point <code>AK_CONF=/path/to/worker.conf</code> at a separate config).</p>
 
 <h2 id="config">2. Configuration (<code>app.conf</code>)</h2>
 <p>Besides the existing admin sections (<code>[db]</code>, <code>[jwt]</code>, <code>[app]</code>), ai-knowledge adds:</p>
@@ -127,6 +132,11 @@ stream = kb:jobs
 group = kb-workers
 max_retries = 3
 worker_concurrency = 2
+heartbeat_secs = 60
+reclaim_idle_ms = 900000
+max_inflight_per_org = 2
+retry_backoff_secs = 5,30,120
+stream_trim_secs = 86400
 
 [rag]
 top_k = 6
@@ -141,6 +151,11 @@ chunk_target_tokens = 500
 chunk_overlap_tokens = 50
 chunk_min_tokens = 100
 chunk_max_tokens = 1000
+parse_timeout_secs = 120
+pdf_max_pages = 2000
+max_chunks_per_doc = 2000
+max_doc_tokens = 2000000
+qdrant_timeout_ms = 1500
 
 [app_auth]
 captcha = true
@@ -153,29 +168,28 @@ jwt_secret = change-me-to-another-random-string-of-32-chars
 <ul>
   <li><strong>Generating secrets</strong>: <code>openssl rand -base64 32</code> (<code>ENCRYPT_KEY</code> looks like <code>base64:…</code> and must be 32 bytes) or <code>openssl rand -hex 32</code> (JWT / hashids). Placeholder, short or reused secrets are rejected at startup.</li>
   <li><strong>encrypt_key must not be rotated casually</strong>: it encrypts provider API keys at rest; changing it means re-entering every provider key (no automatic decryption). Keep it with your database backups.</li>
-  <li><strong>[rag]</strong> provides the initial <code>default_retrieval_config</code> for new orgs and <code>chunk_config</code> for new knowledge bases; both can be overridden later in org settings and KB configuration.</li>
+  <li><strong>[rag]</strong> provides the initial <code>default_retrieval_config</code> for new orgs and <code>chunk_config</code> for new knowledge bases; both can be overridden later in org settings and KB configuration. Its parse / document / retrieval limits (<code>parse_timeout_secs</code>, <code>pdf_max_pages</code>, <code>max_chunks_per_doc</code>, <code>max_doc_tokens</code>, <code>qdrant_timeout_ms</code>) apply to the worker and retrieval. Full reference: <code>admin/conf/app.conf.example</code> in the repository.</li>
 </ul>
 
 <h2 id="verify">3. Initialization and verification</h2>
-<pre><code class="language-bash"># All three dependencies (MySQL / Redis / Qdrant) green → 200; any failure → 503 naming the dependency
-curl -fsS http://127.0.0.1:8080/api/v1/ready
-
-# Through nginx
-curl -fsS http://127.0.0.1/api/v1/ready
+<pre><code class="language-bash"># Health check and version (through web / nginx)
+curl -fsS http://127.0.0.1:8081/api/v1/health   # OK
+curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 </code></pre>
 <ul>
   <li>First start creates tables and seeds: the initial admin (<code>INITIAL_ADMIN_PASSWORD</code> — change it right after login), menus and permission codes.</li>
-  <li>Sign in to the admin console → add a model provider (OpenAI-compatible / Anthropic / Ollama) → fetch or register chat / embedding (/ rerank) models → connectivity test → enable.</li>
-  <li>In the Flutter client: sign up → create a KB (pick an embedding model) → upload a document until <code>ready</code> → ask a question and see citations → run a document summary. All four v1 acceptance checks pass.</li>
+  <li>Model provider / model management APIs and admin pages arrive with M3; for M2, prepare an enabled embedding model directly in the <code>llm_provider</code> / <code>llm_model</code> tables (<code>kind=embedding</code>, <code>dimension</code>, <code>enabled=1</code>; API keys encrypted with the configured <code>encrypt_key</code>).</li>
+  <li>Start <code>ai_worker</code> (see Worker notes in §1). In the Flutter client: sign up → create a KB (pick an embedding model) → upload a document until <code>ready</code> → see hits and scores in retrieval test; Q&amp;A and summaries arrive with M3.</li>
 </ul>
 
-<h2 id="distributed">4. Distributed deployment sample</h2>
+<h2 id="distributed">4. Distributed deployment sample (M4 plan)</h2>
+<p>The sample below is planned for M4 (<code>deploy/docker-compose.distributed.yml</code>, self-developed oss and the S3 storage driver arrive with M4); the v1.2.0 repository does not include those files yet.</p>
 <pre><code class="language-bash">docker compose -f deploy/docker-compose.distributed.yml up -d --build
 </code></pre>
 <table>
 <thead><tr><th>Capability</th><th>Single host</th><th>Distributed</th></tr></thead>
 <tbody>
-<tr><td>server</td><td>1 replica</td><td><code>server-1</code> / <code>server-2</code> replicas: stateless, no sticky sessions; unique snowflake worker id per replica (<code>AK_SNOWFLAKE_WORKER=1/2</code>)</td></tr>
+<tr><td>server</td><td>1 replica</td><td><code>server-1</code> / <code>server-2</code> replicas: stateless, no sticky sessions; unique snowflake worker id per replica (<code>[app] snowflake_worker</code> / <code>snowflake_dc</code>)</td></tr>
 <tr><td>worker</td><td>1 replica</td><td>Replicas in the same consumer group scale out; XAUTOCLAIM reclaims pending messages, failures go to the DLQ</td></tr>
 <tr><td>Object storage</td><td>Local volume <code>uploads/kb</code></td><td><code>[storage] driver=s3</code>: self-developed <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a> (S3-compatible, image <code>ai-knowledge-oss:1.33.0</code>) or cloud S3</td></tr>
 <tr><td>Entry</td><td>nginx</td><td>nginx / LB: <code>proxy_buffering off</code> for SSE, 300s read timeout for long-lived streams</td></tr>
@@ -209,8 +223,8 @@ curl -fsS http://127.0.0.1/api/v1/ready
 <h2 id="ops">6. Backup, upgrade and security</h2>
 <ul>
   <li><strong>Backup</strong>: MySQL via the <code>db_backup</code> scheduled job; back up originals and parsed output in object storage; Qdrant vectors are derived and can be rebuilt from MySQL <code>kb_chunk</code>; Redis runs with AOF, and after a crash <code>kb_job</code> plus reclaim recover the queue.</li>
-  <li><strong>Upgrade</strong>: startup only creates tables / adds columns, never drops columns or changes types; destructive changes need a stop + backup + manual SQL; after upgrading run <code>/api/v1/ready</code> and a smoke test.</li>
-  <li><strong>Security</strong>: expose nginx only; bind MySQL / Redis / Qdrant / oss ports to <code>127.0.0.1</code> or the internal network; set Redis <code>requirepass</code>; use the <code>deploy/nginx-tls.conf</code> sample for TLS; trust only <code>X-Real-IP</code> injected by nginx; never expose object-storage originals publicly; enable NTP clock sync on every node (snowflake IDs depend on the clock).</li>
+  <li><strong>Upgrade</strong>: startup only creates tables / adds columns, never drops columns or changes types; destructive changes need a stop + backup + manual SQL; after upgrading run <code>/api/v1/health</code>, <code>/api/v1/version</code> and a smoke test.</li>
+  <li><strong>Security</strong>: expose nginx only; bind MySQL / Redis / Qdrant / oss ports to <code>127.0.0.1</code> or the internal network; set Redis <code>requirepass</code>; terminate TLS at a front proxy or your own nginx config; trust only <code>X-Real-IP</code> injected by nginx; never expose object-storage originals publicly; enable NTP clock sync on every node (snowflake IDs depend on the clock).</li>
 </ul>
 
 <h2 id="site">7. This site (static project site) deployment and performance</h2>
@@ -254,12 +268,13 @@ curl -fsS http://127.0.0.1/api/v1/ready
 <table>
 <thead><tr><th>Symptom</th><th>Check</th></tr></thead>
 <tbody>
-<tr><td><code>/api/v1/ready</code> returns 503</td><td>Look at which entry in <code>checks</code> is false: MySQL DSN, Redis password / AOF, Qdrant URL; each has a 1-second timeout</td></tr>
+<tr><td><code>/api/v1/health</code> unreachable</td><td>Check whether the server container is healthy (<code>docker compose ps</code>) and read <code>docker compose logs server</code>; dependency connection errors appear in the startup log</td></tr>
+<tr><td>Submitted documents stay pending</td><td>Confirm the manually started <code>ai_worker</code> is running, an enabled embedding model exists in <code>llm_provider</code> / <code>llm_model</code>, and inspect worker logs plus the <code>kb_job</code> table</td></tr>
 <tr><td>Chat answers arrive all at once</td><td>nginx or an intermediate proxy buffered SSE; apply the snippet in section 4</td></tr>
 <tr><td>Scanned PDFs always fail</td><td>v1 has no OCR; the error says “OCR needed, not supported in v1”. Use a text PDF or submit notes instead</td></tr>
 <tr><td>Upload rejected as duplicate</td><td>Same content (MD5) already exists in that KB and is rejected; different KBs can ingest it separately, and parsed output is reused per org via <code>parse_cache</code></td></tr>
 <tr><td>Startup rejected</td><td>Check <code>jwt_secret</code> / <code>app_auth.jwt_secret</code> for placeholders, short values or equality; check <code>ENCRYPT_KEY</code> is 32 bytes</td></tr>
-<tr><td>Snowflake IDs odd or clock off</td><td>Enable NTP on every node; <code>AK_SNOWFLAKE_WORKER</code> must differ across server / worker replicas</td></tr>
+<tr><td>Snowflake IDs odd or clock off</td><td>Enable NTP on every node; <code>[app] snowflake_worker</code> / <code>snowflake_dc</code> must differ across server / worker processes</td></tr>
 </tbody>
 </table>
 

@@ -32,7 +32,7 @@
 "page": "首页",
 "url": "index.html",
 "title": "功能迭代",
-"text": "v1.0.0 设计与规划基线；v1 四个里程碑 45 项；v1.1 第一批迭代 130 项；v2 路线图 67 项；合计 242 项开发任务，14 个功能模块 A–N。"
+"text": "当前版本 v1.2.0：v1.1.0（M1 骨架与账号）、v1.1.1（锁文件不再入库）、v1.2.0（M2 知识提交与入库）已发布；v1 四个里程碑 45 项；第一批迭代 130 项；v2 路线图 67 项；合计 242 项开发任务，14 个功能模块 A–N。"
 },
 {
 "lang": "zh",
@@ -46,7 +46,7 @@
 "page": "首页",
 "url": "index.html",
 "title": "快速开始",
-"text": "git clone https://github.com/erikwang2013/ai-knowledge.git，进入 deploy/ 运行 ./compose-up.sh 生成密钥、渲染 app.conf 并启动 MySQL / Redis / Qdrant / server / worker / nginx；curl http://127.0.0.1:8080/api/v1/ready 检查就绪。"
+"text": "git clone https://github.com/erikwang2013/ai-knowledge.git，进入 deploy/ 运行 ./compose-up.sh 生成密钥、渲染 app.conf 并启动 MySQL / Redis / Qdrant / server / web（nginx）；curl http://127.0.0.1:8081/api/v1/health 检查健康；知识入库需手动运行 docker compose run --rm --entrypoint /app/ai_worker server（ai_worker 随镜像交付）。当前版本 v1.2.0。"
 },
 {
 "lang": "zh",
@@ -74,21 +74,21 @@
 "page": "项目介绍",
 "url": "intro.html",
 "title": "支持方向",
-"text": "个人知识库、企业知识库、私有化部署、开源二次开发、后续扩展（对外 API + API Key、分享链接、标签元数据过滤、父子分块、连接器、OCR、GraphRAG、MCP、工作流 / Agent）。"
+"text": "个人知识库、企业知识库、私有化部署（单机 docker compose 起 MySQL / Redis / Qdrant / server / web，ai_worker 随镜像交付需手动启动，分布式多副本随 M4）、开源二次开发、后续扩展（对外 API + API Key、分享链接、标签元数据过滤、父子分块、连接器、OCR、GraphRAG、MCP、工作流 / Agent）。"
 },
 {
 "lang": "zh",
 "page": "项目介绍",
 "url": "intro.html",
 "title": "架构概览",
-"text": "server（bee_admin，无状态多副本）、ai_worker（多副本，Redis Streams kb:jobs 消费组，XAUTOCLAIM 重试与死信）、三个纯 Rust 领域库 ai_core / ai_llm / ai_index。MySQL 8.4 是业务与分块真源；Redis 7 做缓存、Streams 队列、验证码与限流；Qdrant 存 dense + sparse 向量；对象存储本地卷或自研 oss（S3 兼容）。"
+"text": "server（bee_admin，无状态多副本：账号组织、知识库 / 文档 / 分块 API、检索测试，问答与总结随 M3）、ai_worker（多副本，Redis Streams kb:jobs 消费组，XAUTOCLAIM 重试与死信，解析 / 分块 / 嵌入 / 索引写入 M2 已实现，长文总结 map-reduce 随 M3）、三个纯 Rust 领域库 ai_core / ai_llm / ai_index；MySQL 是业务与分块真源，Qdrant 存 dense + sparse 向量。"
 },
 {
 "lang": "zh",
 "page": "项目介绍",
 "url": "intro.html",
 "title": "v1 范围与验收",
-"text": "v1 验收四条：① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。四个里程碑：M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨。"
+"text": "v1 验收四条：① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。四个里程碑：M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨。当前进度（2026-12-26）：v1.1.0（M1）与 v1.2.0（M2）已发布，M3（v1.3.0）与 M4（v1.4.0 正式版）推进中。"
 },
 {
 "lang": "zh",
@@ -109,7 +109,7 @@
 "page": "功能迭代",
 "url": "features.html",
 "title": "v1 四个里程碑 45 项",
-"text": "M1 骨架与账号 9 项；M2 知识提交与入库 15 项；M3 问答与总结 12 项；M4 上线打磨 9 项。"
+"text": "M1 骨架与账号 9 项（已完成 · v1.1.0）；M2 知识提交与入库 15 项（已完成 · v1.2.0：知识库 / 文档 / 分块 API、四种提交、纯 Rust 解析分块、Redis Streams + ai_worker 入库、分块管理、检索测试、Flutter 知识库页面）；M3 问答与总结 12 项（计划中 · v1.3.0）；M4 上线打磨 9 项（计划中 · v1.4.0）。"
 },
 {
 "lang": "zh",
@@ -122,8 +122,8 @@
 "lang": "zh",
 "page": "功能迭代",
 "url": "features.html",
-"title": "v1.1 第一批迭代 130 项",
-"text": "标签 / 元数据与检索过滤；父子分块；PDF 页码定位；文档导入导出、批量操作与全局文档搜索；建议问题、自定义提示词、赞踩反馈、检索过程展示；分享链接 / 公开问答窗 / 海报；对外 API + API Key + OpenAI 兼容；知识库级授权；组织审计；邮件邀请、自助找回、设备与会话管理、账号注销；回收站、暗色模式、k8s manifests；领域词典、自动标签、问答分析、反馈闭环、写接口幂等、重建不停服、推理模型、版本检查、更多文档格式等；注册控制、知识库删除保护与回收站、检索降级与熔断、移动端系统分享接入；URL 文档定时刷新、解析安全边界、成员维度用量、异地备份、SBOM 与镜像签名、SIEM 外送、MASVS 基线；供应商多密钥池与轮换、删除清理与缓存一致性、索引对账与修复工具；ZIP 批量导入、邮件退信抑制、k8s 弹性、三端许可证清单、邮箱域自动加入、移动端拍照、群机器人通知；文本编码自动探测（UTF-8 / UTF-16 / GB18030）、CSV 分隔符嗅探、XLSX 多工作表、召回排序参数与 HyDE、Qdrant 集群 / 容量 / 命名多向量、LibreOffice 格式转换、版面解析公式 / 表格 / 标题规范、embedding / rerank 预设。；新增（第十轮复核）：文档投稿审核队列（提交审批）、API Key 按知识库白名单（kb_ids）、批量加 / 去标签、分享页欢迎语与建议问题 + noindex / no-referrer、账号注销个人数据清理口径、Webhook 事件幂等 ID（X-Event-Id）、容器非 root 与只读 rootfs 加固、密钥全量重加密与 JWT 双密钥宽限、三端依赖漏洞扫描、图片入库安全边界。；新增（第十一轮复核）：分享链接管理列表、Webhook 投递查询与重发、标签重命名 / 合并 / 删除、提示词模板管理、会话并发互斥、上下文总额守卫、版本化迁移、备份 manifest、SSE 并发上限、供应商 base_url SSRF 校验、XML 安全解析、预览沙箱、审计哈希链、nginx 边缘加固；新增（第十二轮复核）：追问建议、成员离职资产处置、异步批量任务、Redis 故障降级矩阵、请求 ID、panic 隔离、配额预占结算、rerank 截断、回答缓存键补全、日志最小化、分享日志隐私、邮件链接防扫描器预取、Webhook 密钥轮换宽限；新增（第十三轮复核）：文档有效期与复审提醒、公开分享匿名多轮追问、文档列表筛选排序、队列裁剪、包体与分页上限、OpenAPI 契约检查、缓存防击穿、备份删除重放、no-store 响应头、管理导出读审计；新增（第十五轮复核 · 防呆设计）：管理后台 / Flutter 防呆交互与草稿保护、敏感操作二次验证（step-up）、配置自检与运维防呆护栏、破坏性操作影响预览与强确认、配置交叉校验、模型引用保护、分块并发防误、批量导入 dry-run、暴露面安全默认值与一次性密钥、运维危险命令护栏。"
+"title": "第一批迭代（规划代号 v1.1，130 项）",
+"text": "规划代号 v1.1（非版本号）。标签 / 元数据与检索过滤；父子分块；PDF 页码定位；文档导入导出、批量操作与全局文档搜索；建议问题、自定义提示词、赞踩反馈、检索过程展示；分享链接 / 公开问答窗 / 海报；对外 API + API Key + OpenAI 兼容；知识库级授权；组织审计；回收站；暗色模式；k8s；可选规模组件 ES/OpenSearch、ClickHouse、NATS。"
 },
 {
 "lang": "zh",
@@ -150,64 +150,78 @@
 "lang": "zh",
 "page": "版本日志",
 "url": "releases.html",
+"title": "v1.2.0 M2 知识提交与入库（最新）",
+"text": "2026-12-26：完成 M2（15 项）——知识库 / 文档 / 分块 API 与检索测试 API；文件分片上传（aetherupload 2.0：预检、续传、MD5 秒传、扩展名白名单、50 MB 上限）与 URL / 问答对 / 笔记提交；纯 Rust 解析（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）与结构感知 / QA 分块；Redis Streams + ai_worker 入库流水线（解析缓存 → embedding + Redis 缓存 → Qdrant dense + sparse，重试退避、租约心跳、回收、死信、版本守卫）；分块管理与检索测试；Flutter 知识库 / 提交 / 分块 / 检索测试页面。单机 compose 尚未包含常驻 worker 服务。"
+},
+{
+"lang": "zh",
+"page": "版本日志",
+"url": "releases.html",
+"title": "v1.1.1 锁文件不再入库",
+"text": "2026-12-25：停止跟踪 Cargo.lock 与 app/pubspec.lock（本地保留并忽略）；Dockerfile 去掉对 lock 文件的依赖，新克隆可直接构建；NOTICE 依赖版本说明同步。"
+},
+{
+"lang": "zh",
+"page": "版本日志",
+"url": "releases.html",
+"title": "v1.1.0 M1 骨架与账号 + Docker 单机部署",
+"text": "2026-12-25：完成 M1（9 项）——Cargo workspace 与 bee-rust-admin 基座；注册 / 登录 / 登出 / 改密与独立 App JWT（/api/v1/app/*）；图形验证码与 Redis 限流；组织 / 成员 / 邀请码 / 组织设置；管理后台租户与平台用户 API；Flutter 登录注册壳；Dockerfile 与 compose-up.sh 单机部署（MySQL / Redis / Qdrant / server / web）。"
+},
+{
+"lang": "zh",
+"page": "版本日志",
+"url": "releases.html",
 "title": "v1.0.0 设计与规划基线",
-"text": "2026-12-21：完成平台完整设计与 6 份项目文档、11 张 SVG；v1 4 个里程碑 45 项，v1.1 130 项，v2 67 项，合计 242 项；十五轮复核与追溯矩阵；中英双语项目静态站点上线。"
+"text": "2026-12-21：完成平台完整设计与 6 份项目文档、11 张 SVG；v1 4 个里程碑 45 项，v1.1 130 项，v2 67 项，合计 242 项；十五轮复核与追溯矩阵；中英双语静态站点上线。"
 },
 {
 "lang": "zh",
 "page": "版本日志",
 "url": "releases.html",
-"title": "v1.1.0 首个可上线版本（计划中）",
-"text": "验收四项：可 docker 部署、登录注册、提交知识、使用 AI 得到知识。按 M1 9 项、M2 15 项、M3 12 项、M4 9 项推进。纯 Rust 解析与分块、混合检索与 RRF / rerank、SSE 流式问答与引用、文档 / 主题总结、模型网关、用量配额、管理后台、Flutter 客户端；单机与分布式 compose；自研 oss 对象存储。"
+"title": "v1.3.0 / v1.4.0 计划中（M3 / M4）",
+"text": "M3（v1.3.0，12 项，计划中）：chat 流式 / rerank / 模型管理、混合检索与 rerank、SSE 流式问答与引用、会话历史、文档 / 主题总结、用量配额、管理后台页面、Flutter 聊天与总结。M4（v1.4.0，9 项，计划中）：安全收尾与全接口限流、就绪探针与指标、单机 + 分布式 compose（含常驻 worker 与 oss）、apidoc 与文档、压测、CI、定时任务互斥、v1 正式版发布。"
 },
 {
 "lang": "zh",
 "page": "版本日志",
 "url": "releases.html",
-"title": "v1.2.0 第一批迭代（计划中）",
-"text": "130 项：标签元数据过滤、父子分块、PDF 页码定位、建议问题、反馈、分享链接 / 海报、对外 API + API Key + OpenAI 兼容、知识库级授权、组织审计、回收站、暗色模式、k8s manifests、领域词典 / 自动标签、问答分析与反馈闭环、写接口幂等键、重建索引不停服、推理模型、版本检查与升级提示、更多文档格式、外发链接基准地址、队列公平性、存储与文档上限、API Key 调用日志、注册控制、知识库删除保护与回收站、检索降级与熔断、移动端系统分享接入、供应商多密钥池与轮换、索引对账与修复工具、ZIP 批量导入、移动端拍照上传、IM 群机器人通知、编码探测与多表输出、召回排序参数与 HyDE 扩展、LibreOffice 格式转换服务、版面解析公式 / 表格规范、文档投稿审核队列、API Key 知识库白名单、容器非 root 加固、Webhook 事件 ID、密钥轮换宽限、三端漏洞扫描、引用预览高亮、图片入库安全、文档有效期与复审提醒、公开分享匿名多轮追问、标签整理、提示词模板管理、追问建议、异步批量任务、配额预占结算、Redis 故障降级矩阵、请求 ID 与 panic 隔离、备份删除重放、缓存防击穿、预览沙箱、防呆交互与草稿保护、敏感操作二次验证、配置自检与运维防呆护栏、暴露面安全默认值与一次性密钥、可选规模组件。"
-},
-{
-"lang": "zh",
-"page": "版本日志",
-"url": "releases.html",
-"title": "v2.0.0 路线图（计划中）",
-"text": "67 项：连接器、OCR、多模态、GraphRAG、Agentic 检索、MCP、IM、Web 客户端、SSO / OIDC、MFA、文档级 ACL、评测集、工作流 / Agent、公开知识库只读门户、知识库目录 / 收藏 / 置顶、知识库跨组织迁移、反馈驱动重排、移动端安全加固、高危操作审批流（四眼原则）。"
+"title": "后续迭代与 v2.0.0 路线图（计划中）",
+"text": "第一批迭代 130 项：标签元数据过滤、父子分块、PDF 页码定位、建议问题、反馈、分享链接 / 海报、对外 API + API Key + OpenAI 兼容、知识库级授权、组织审计、回收站、暗色模式、k8s 等。v2.0.0 路线图 67 项：连接器、OCR、多模态、GraphRAG、Agentic 检索、MCP、IM、Web 客户端、SSO / OIDC、MFA、文档级 ACL、评测集、工作流 / Agent。"
 },
 {
 "lang": "zh",
 "page": "安装文档",
 "url": "install.html",
 "title": "前置要求",
-"text": "Linux x86_64 / arm64 或 Docker Desktop；Docker 24+ 与 Compose v2；起步 4 核 8 GB；一个可用的模型服务（OpenAI 兼容 API / Anthropic / Ollama）。"
+"text": "Linux x86_64 / arm64 或 Docker Desktop；Docker 24+ 与 Compose v2；起步 4 核 8 GB；模型服务（OpenAI 兼容 / Anthropic / Ollama，需要 embedding）；单机 compose 启动 MySQL / Redis / Qdrant / server / web，worker 随镜像交付需手动启动。"
 },
 {
 "lang": "zh",
 "page": "安装文档",
 "url": "install.html",
 "title": "单机部署 docker compose",
-"text": "git clone https://github.com/erikwang2013/ai-knowledge.git；cd deploy；less compose-up.sh && ./compose-up.sh。脚本生成随机密钥、渲染 conf/app.conf（权限 600）并 docker compose up -d --build。服务：nginx 80/443、server 8080、worker、mysql 3306、redis 6379、qdrant 6333/6334。"
+"text": "git clone https://github.com/erikwang2013/ai-knowledge.git；cd deploy；less compose-up.sh && ./compose-up.sh 生成 .env（随机密钥）与 conf/app.conf（0644）后 docker compose up -d --build。服务：web（nginx + 管理后台，默认 127.0.0.1:8081）、server（bee_admin 8080 内网）、mysql、redis、qdrant；ai_worker 随镜像构建在 /app/ai_worker，当前需手动启动：docker compose run --rm --entrypoint /app/ai_worker server。未运行 worker 时文档停在 pending。"
 },
 {
 "lang": "zh",
 "page": "安装文档",
 "url": "install.html",
 "title": "配置说明 app.conf",
-"text": "[redis] url、key_prefix；[qdrant] url；[storage] driver=local|s3、dir、endpoint、bucket、access_key、secret_key、region；[queue] stream=kb:jobs、group=kb-workers、max_retries、worker_concurrency；[rag] top_k、rrf_k、vector_weight、sparse_weight、rerank_enabled、rewrite_enabled、max_context_tokens、no_hit_mode、chunk_target_tokens；[app_auth] captcha、max_fail、lock_minutes、jwt_expire_hours、jwt_secret。encrypt_key 不可随意更换。"
+"text": "[redis] url、key_prefix；[qdrant] url；[storage] driver=local（S3 随 M4）、dir；[queue] stream=kb:jobs、group、max_retries、worker_concurrency、heartbeat_secs、reclaim_idle_ms、max_inflight_per_org、retry_backoff_secs、stream_trim_secs；[rag] 检索 / 分块默认值与解析上限（parse_timeout_secs、pdf_max_pages、max_chunks_per_doc、max_doc_tokens、qdrant_timeout_ms 等）；[app_auth] 验证码、限流与独立 jwt_secret。"
 },
 {
 "lang": "zh",
 "page": "安装文档",
 "url": "install.html",
 "title": "初始化与验证",
-"text": "curl http://127.0.0.1:8080/api/v1/ready 返回 200 表示 MySQL / Redis / Qdrant 全绿，503 指出失败依赖。首次启动自动建表 + 种子（初始管理员 INITIAL_ADMIN_PASSWORD）。管理后台配置模型供应商与 chat / embedding / rerank 模型。"
+"text": "curl http://127.0.0.1:8081/api/v1/health 返回 OK、/api/v1/version 返回版本号。首次启动自动建表并写入初始管理员、菜单与权限码。M2 目前需直接在 llm_provider / llm_model 表准备启用的 embedding 模型（模型管理 API 与后台页面随 M3）；再手动启动 ai_worker。Flutter 注册 → 建知识库 → 上传文档到 ready → 检索测试看到命中片段与分数；问答与总结随 M3。"
 },
 {
 "lang": "zh",
 "page": "安装文档",
 "url": "install.html",
-"title": "分布式部署样例",
-"text": "docker compose -f deploy/docker-compose.distributed.yml up -d --build。server-1 / server-2 无状态多副本，雪花 worker 号 AK_SNOWFLAKE_WORKER=1/2；worker 多副本同一消费组；对象存储 driver=s3 使用自研 oss（S3 兼容）或云 S3；nginx SSE proxy_buffering off、proxy_read_timeout 300s。"
+"title": "分布式部署样例（M4 规划）",
+"text": "M4 规划（当前仓库尚不包含 deploy/docker-compose.distributed.yml、自研 oss 与 S3 存储驱动）：docker compose -f deploy/docker-compose.distributed.yml up -d --build；server-1 / server-2 无状态多副本（[app] snowflake_worker / snowflake_dc 每副本独立）；worker 多副本同消费组；对象存储 driver=s3；nginx 关闭 SSE 缓冲。"
 },
 {
 "lang": "zh",
@@ -235,14 +249,14 @@
 "page": "安装文档",
 "url": "install.html",
 "title": "常见问题",
-"text": "/api/v1/ready 503 排查 checks；问答一次性返回检查 proxy_buffering；扫描件 PDF 需要 OCR（v1 不支持）；上传重复（同 KB MD5）；启动被拒绝（jwt_secret 占位符 / ENCRYPT_KEY 非 32 字节）；雪花 ID 异常检查 NTP。"
+"text": "/api/v1/health 不通检查 server 容器与日志；提交的文档一直 pending 检查手动运行的 ai_worker、llm_provider / llm_model 配置与 kb_job；问答一次性返回检查 proxy_buffering；扫描件 PDF 需要 OCR（v1 不支持）；上传重复（同 KB MD5）；启动被拒检查密钥占位符 / ENCRYPT_KEY；雪花 ID 依赖 NTP 与各进程独立的 [app] snowflake_worker / snowflake_dc。"
 },
 {
 "lang": "zh",
 "page": "使用说明",
 "url": "usage.html",
 "title": "角色与入口",
-"text": "Flutter 客户端面向个人用户与组织成员；React 管理后台面向平台运营 / 平台管理员；开放 API（v1.1）面向外部系统（API Key + OpenAI 兼容端点）。"
+"text": "Flutter 客户端面向个人用户与组织成员（已实现注册登录、组织切换、知识库、上传提交、分块管理、检索测试；问答 / 总结 / 我的用量随 M3）；React 管理后台面向平台运营 / 平台管理员（页面随 M3 补全）；开放 API（v1.1 规划）面向外部系统。"
 },
 {
 "lang": "zh",
@@ -256,63 +270,63 @@
 "page": "使用说明",
 "url": "usage.html",
 "title": "创建知识库",
-"text": "选择组织 → 新建知识库：名称、嵌入模型、分块配置；检索参数 = 组织默认 default_retrieval_config + 单次请求覆盖（top_k、rrf_k、权重、rerank、查询改写、max_context_tokens、no_hit_mode）；换嵌入模型或分块配置触发全库重建索引。"
+"text": "选择组织 → 新建知识库（M2 已实现）：名称、嵌入模型（每模型一个 Qdrant collection emb_{model_id}，可用模型来自 GET /api/v1/app/models）、分块配置（目标 / 重叠 / 最小 / 最大 / 策略）；检索参数 = 组织默认 default_retrieval_config + 单次请求覆盖；修改嵌入模型或分块配置触发全库重建索引（API 需 confirm_reindex）。"
 },
 {
 "lang": "zh",
 "page": "使用说明",
 "url": "usage.html",
 "title": "提交知识（四种来源）",
-"text": "文件（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV，分片上传、断点续传、MD5 秒传、魔数校验）；网页 URL（SSRF 防护抓取 → Markdown）；问答对（Q/A 一块）；笔记（Markdown）。同组织 parse_cache 去重，同 KB 拒绝重复。状态 pending → parsing → indexing → ready / failed。"
+"text": "文件（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV；aetherupload 2.0：kb-upload/preprocess → kb-upload/chunk 1 MB 分片 → POST /kbs/{kb_id}/documents；断点续传、MD5 秒传、扩展名白名单、50 MB 上限）；网页 URL（SSRF 防护，2 MB / 10 s）；问答对；笔记。M2 已实现；同组织 parse_cache 去重，同 KB 重复拒绝；状态 pending → parsing → indexing → ready / failed。"
 },
 {
 "lang": "zh",
 "page": "使用说明",
 "url": "usage.html",
 "title": "解析与分块管理",
-"text": "结构感知分块（标题层级 / 段落 + token 预算与重叠）、QA 分块、表格整表保留；分块预览、启停、编辑、新增、删除；文字改动触发单块重嵌入；失败重试与重建索引；扫描件 PDF 提示需要 OCR。"
+"text": "结构感知分块（标题层级 / 段落 + token 预算与重叠）、QA 分块、表格整表保留或按行带表头；分块预览、启停、编辑（expected_content_hash 并发保护）、新增、删除；文字改动触发单块重嵌入；失败重试与重建索引；扫描件 PDF 提示需要 OCR；上限 max_chunks_per_doc=2000、max_doc_tokens=2000000、PDF 默认 2000 页。M2 已实现。"
 },
 {
 "lang": "zh",
 "page": "使用说明",
 "url": "usage.html",
 "title": "检索测试",
-"text": "输入 query 返回 top 片段、分数、来源文档与各阶段耗时；只读，不调用对话模型、不计 token 配额、不写 Qdrant / MySQL、不落会话；与正式问答共用同一检索内核，用于调 top-k / 阈值 / 权重 / rerank / 查询改写。"
+"text": "POST /api/v1/app/kbs/{kb_id}/retrieve-test（M2 已实现，成员可用）：输入 query 返回 top 片段、分数、来源文档与各阶段耗时（embedding / 检索 / 取正文 / 合计）；支持 top_k（≤100）与 config_override；只读，不调用对话模型、不计 token 配额、不写 Qdrant / MySQL、不落会话；当前链路 embedding → dense + sparse → RRF → 回表，查询改写 / rerank 随 M3。"
 },
 {
 "lang": "zh",
 "page": "使用说明",
 "url": "usage.html",
-"title": "提问（SSE 流式问答）",
-"text": "选择知识库 → POST /api/v1/app/chat/sessions/{id}/messages（Accept: text/event-stream）：配额检查 → 查询改写 → embedding → Qdrant 混合检索 → MySQL 取正文 → RRF / rerank → 组装上下文 → 流式生成 → SSE delta / citation / done。引用编号 [1][2] 可回看原文；可停止生成；多知识库按嵌入模型分组；无命中明确说未找到。"
+"title": "提问（SSE 流式问答，M3 规划）",
+"text": "（M3 规划）选择知识库 → POST /api/v1/app/chat/sessions/{id}/messages（Accept: text/event-stream）：配额检查 → 查询改写 → 混合检索 → MySQL 取正文 → RRF / rerank → 流式生成 → SSE delta / citation / done；引用 [1][2] 可回看原文；可停止生成；多 KB 按嵌入模型分组；无命中明确兜底。"
 },
 {
 "lang": "zh",
 "page": "使用说明",
 "url": "usage.html",
-"title": "总结",
-"text": "文档总结与主题总结；同步路径能放进上下文时 SSE 流式返回总结 + 引用；异步路径大文档 / 多文档写 summary_task 入队，worker map-reduce，progress 0–100，客户端轮询 GET /api/v1/app/summaries/{task_id}；失败可重试。"
+"title": "总结（M3 规划）",
+"text": "（M3 规划）文档总结与主题总结；同步路径能放进上下文时 SSE 流式返回总结 + 引用；异步路径大文档 / 多文档写 summary_task 入队，worker map-reduce，progress 0–100，客户端轮询 GET /api/v1/app/summaries/{task_id}；失败可重试。"
 },
 {
 "lang": "zh",
 "page": "使用说明",
 "url": "usage.html",
-"title": "模型配置（管理后台）",
-"text": "供应商 / 模型分离：OpenAI 兼容 API、Anthropic、Ollama；登记或拉取 chat / embedding / rerank 模型；连通性测试；API Key 加密落库只回掩码；组织默认问答模型；全局启停。"
+"title": "模型配置（M3 规划；M2 已有模型表与可用模型列表）",
+"text": "（M3 规划；M2 已实现 llm_provider / llm_model 表与 GET /api/v1/app/models 可用模型列表）供应商 / 模型分离：OpenAI 兼容 API、Anthropic、Ollama；登记或拉取 chat / embedding / rerank 模型；连通性测试；API Key 加密存储只回掩码；组织默认模型；向量维度决定 Qdrant collection。"
 },
 {
 "lang": "zh",
 "page": "使用说明",
 "url": "usage.html",
-"title": "组织、用量与配额",
-"text": "成员与邀请码（角色与有效期）；组织月度 token 配额；每次问答、嵌入、rerank 记录 usage_daily；超额在发起时即拒绝；Flutter 我的用量与管理后台用量页。"
+"title": "组织、用量与配额（成员 / 邀请码 M1；用量配额 M3）",
+"text": "成员与邀请码（M1 已实现，角色与有效期）；组织月度 token 配额与用量统计（M3）：每次问答、嵌入、rerank 记录 usage_daily / usage_log；超额在发起时即拒绝；Flutter 我的用量与管理后台用量页随 M3。"
 },
 {
 "lang": "zh",
 "page": "使用说明",
 "url": "usage.html",
-"title": "管理后台（平台运营）",
-"text": "租户、用户、知识库、文档、分块、任务队列、用量、模型供应商、仪表盘；RBAC 菜单与按钮权限码、部门数据权限、操作审计；定时任务多副本互斥；hashids 短串 ID；统一信封 {code, msg, data}。"
+"title": "管理后台（平台运营；页面随 M3 补全）",
+"text": "页面（随 M3 补全）：租户、用户、知识库、文档、分块、任务队列、用量、模型供应商、仪表盘；RBAC 菜单与按钮权限码、部门数据权限、操作审计；定时任务多副本互斥；hashids 短串 ID；统一信封 {code, msg, data}。"
 },
 {
 "lang": "zh",
@@ -354,7 +368,7 @@
 "page": "Home",
 "url": "en/index.html",
 "title": "Feature iterations",
-"text": "v1.0.0 baseline; v1 four milestones with 45 tasks; v1.1 first iteration with 130 tasks; v2 roadmap with 67 tasks; 242 development tasks across 14 modules A–N."
+"text": "Current release v1.2.0: v1.1.0 (M1 skeleton & accounts), v1.1.1 (lock files untracked) and v1.2.0 (M2 submission & ingestion) are released; v1 four milestones with 45 tasks; first iteration with 130 tasks; v2 roadmap with 67 tasks; 242 development tasks across 14 modules A–N."
 },
 {
 "lang": "en",
@@ -368,7 +382,7 @@
 "page": "Home",
 "url": "en/index.html",
 "title": "Quick start",
-"text": "git clone https://github.com/erikwang2013/ai-knowledge.git, then run ./compose-up.sh in deploy/ to generate secrets, render app.conf and start MySQL / Redis / Qdrant / server / worker / nginx; curl http://127.0.0.1:8080/api/v1/ready checks readiness."
+"text": "git clone https://github.com/erikwang2013/ai-knowledge.git, then run ./compose-up.sh in deploy/ to generate secrets, render app.conf and start MySQL / Redis / Qdrant / server / web (nginx); curl http://127.0.0.1:8081/api/v1/health checks health; start ingestion manually with docker compose run --rm --entrypoint /app/ai_worker server (ai_worker ships in the image). Current release v1.2.0."
 },
 {
 "lang": "en",
@@ -396,21 +410,21 @@
 "page": "Overview",
 "url": "en/intro.html",
 "title": "Supported directions",
-"text": "Personal knowledge bases, enterprise knowledge bases, private deployment, open-source development, later extensions (Open API + API keys, share links, tag metadata filters, parent-child chunks, connectors, OCR, GraphRAG, MCP, workflows / agents)."
+"text": "Personal knowledge bases, enterprise knowledge bases, private deployment (single-host docker compose for MySQL / Redis / Qdrant / server / web; ai_worker ships in the image and is started manually for now; distributed replicas with M4), open-source development, later extensions (Open API + API keys, share links, tag metadata filters, parent-child chunks, connectors, OCR, GraphRAG, MCP, workflows / agents)."
 },
 {
 "lang": "en",
 "page": "Overview",
 "url": "en/intro.html",
 "title": "Architecture at a glance",
-"text": "server (bee_admin, stateless replicas), ai_worker (replicas, Redis Streams kb:jobs consumer group with XAUTOCLAIM retry and DLQ), three pure-Rust domain crates ai_core / ai_llm / ai_index. MySQL 8.4 is the source of truth; Redis 7 handles cache, Streams queue, captcha and throttling; Qdrant stores dense + sparse vectors; object storage is a local volume or self-developed oss (S3-compatible)."
+"text": "server (bee_admin, stateless replicas: accounts and orgs, KB / document / chunk APIs, retrieval test; chat and summaries with M3), ai_worker (replicas, Redis Streams kb:jobs consumer group with XAUTOCLAIM retry and DLQ; parse / chunk / embed / index delivered in M2, map-reduce summaries with M3), three pure-Rust domain crates ai_core / ai_llm / ai_index; MySQL is the source of truth for business data and chunks, Qdrant stores dense + sparse vectors."
 },
 {
 "lang": "en",
 "page": "Overview",
 "url": "en/intro.html",
 "title": "v1 scope and acceptance",
-"text": "Four v1 acceptance checks: ① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI. Four milestones: M1 skeleton & accounts → M2 submission & ingestion → M3 Q&A & summaries → M4 launch polish."
+"text": "Four v1 acceptance checks: ① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI. Four milestones: M1 skeleton & accounts → M2 submission & ingestion → M3 Q&A & summaries → M4 launch polish. Current progress (2026-12-26): v1.1.0 (M1) and v1.2.0 (M2) are released; M3 (v1.3.0) and M4 (v1.4.0 official v1 release) are in progress."
 },
 {
 "lang": "en",
@@ -431,7 +445,7 @@
 "page": "Features",
 "url": "en/features.html",
 "title": "v1 four milestones (45 tasks)",
-"text": "M1 skeleton & accounts 9 tasks; M2 submission & ingestion 15 tasks; M3 Q&A and summaries 12 tasks; M4 launch polish 9 tasks."
+"text": "M1 skeleton & accounts 9 tasks (Done · v1.1.0); M2 submission & ingestion 15 tasks (Done · v1.2.0: KB / document / chunk APIs, four submission sources, pure-Rust parsing & chunking, Redis Streams + ai_worker ingestion, chunk management, retrieval test, Flutter KB screens); M3 Q&A and summaries 12 tasks (Planned · v1.3.0); M4 launch polish 9 tasks (Planned · v1.4.0)."
 },
 {
 "lang": "en",
@@ -444,8 +458,8 @@
 "lang": "en",
 "page": "Features",
 "url": "en/features.html",
-"title": "v1.1 first iteration (130 tasks)",
-"text": "Tag / metadata filters; parent-child chunks; PDF page anchors; KB export, batch operations and global document search; suggested questions, custom prompts, feedback, retrieval trace view; share links / public Q&A widget / posters; Open API + API keys + OpenAI-compatible endpoint; KB-level grants; org audit; email invites, self-service password reset, device and session management, account deletion; trash, dark mode, k8s manifests. Domain dictionary, auto tags, Q&A analytics, feedback loop, write-API idempotency, zero-downtime reindex, reasoning models, client version check, more formats, and more; registration controls, KB delete protection and trash, retrieval degradation and circuit breaker, mobile system share intake; URL document refresh, parsing safety limits, per-member usage, offsite backups, SBOM and image signing, SIEM forwarding, MASVS baseline; provider key pool and rotation, deletion cache consistency, index reconcile and repair tool; ZIP batch import, email bounce suppression, k8s elasticity, three-stack license inventory, email-domain auto-join, mobile camera upload, IM group-bot notifications; text encoding detection (UTF-8 / UTF-16 / GB18030), CSV delimiter sniffing, multi-sheet XLSX, recall/ranking params and HyDE, Qdrant cluster / capacity / named vectors, LibreOffice conversion, layout formula / table / heading specs, embedding / rerank presets.; round 10: document submission review queue (submit approval), per-KB API key allowlist (kb_ids), batch tag / untag, share-page welcome message and suggested questions + noindex / no-referrer, account deletion personal-data cleanup policy, webhook event idempotency ID (X-Event-Id), non-root containers and read-only rootfs hardening, full re-encryption of all encrypted columns and JWT dual-key grace window, three-stack dependency vulnerability scanning, image ingestion security.; round 11: share link management list, webhook delivery list and redeliver, tag rename / merge / delete, prompt template management, per-session concurrency lock, context window guard, versioned migrations, backup manifest, SSE concurrency caps, provider base_url SSRF guard, XML safe parsing, preview sandbox, audit hash chain, nginx edge hardening; round 12: follow-up suggestions, member offboarding asset handling, async batch jobs, Redis degradation matrix, request ID, panic isolation, quota reserve / settle, rerank truncation, answer cache key completeness, log minimization, share-log privacy switch, email link scanner-prefetch protection, webhook secret rotation grace; round 13: document expiry and review reminders, anonymous multi-turn public shares, document list filters, queue trimming, body and pagination limits, OpenAPI contract check, cache stampede protection, backup deletion replay, no-store headers, admin export read audit; round 15 foolproofing: admin / Flutter foolproof interaction and draft protection, sensitive-operation step-up re-auth, config self-check and ops guards, impact preview + strong confirmation for destructive actions, config cross-validation, model reference protection, chunk edit conflict guard, batch import dry-run, secure defaults and one-time secrets for public surfaces, destructive ops command guards."
+"title": "First iteration (planning code v1.1, 130 tasks)",
+"text": "Planning code v1.1 (not a version number). Tag / metadata filters; parent-child chunks; PDF page anchors; KB export, batch operations and global document search; suggested questions, custom prompts, feedback and retrieval trace; share links / public Q&A widget / posters; Open API + API keys + OpenAI-compatible endpoint; KB-level grants; org audit; trash; dark mode; k8s; optional scale components ES/OpenSearch, ClickHouse, NATS."
 },
 {
 "lang": "en",
@@ -472,64 +486,78 @@
 "lang": "en",
 "page": "Releases",
 "url": "en/releases.html",
+"title": "v1.2.0 M2 submission & ingestion (latest)",
+"text": "2026-12-26: completed M2 (15 tasks) — KB / document / chunk APIs and retrieval-test API; chunked file upload (aetherupload 2.0: preflight, resume, MD5 instant upload, extension allowlist, 50 MB limit) and URL / Q&A pair / note submission; pure-Rust parsing (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV) and structure-aware / QA chunking; Redis Streams + ai_worker pipeline (parse cache → embedding + Redis cache → Qdrant dense + sparse, retry backoff, lease heartbeat, reclaim, DLQ, version guards); chunk management and retrieval test; Flutter KB / submission / chunk / retrieval-test screens. The single-host compose does not yet include a long-lived worker service."
+},
+{
+"lang": "en",
+"page": "Releases",
+"url": "en/releases.html",
+"title": "v1.1.1 lock files no longer tracked",
+"text": "2026-12-25: stop tracking Cargo.lock and app/pubspec.lock (kept locally and ignored); Dockerfile no longer depends on lock files so fresh clones build directly; NOTICE dependency versions synced."
+},
+{
+"lang": "en",
+"page": "Releases",
+"url": "en/releases.html",
+"title": "v1.1.0 M1 skeleton & accounts + single-host Docker",
+"text": "2026-12-25: completed M1 (9 tasks) — Cargo workspace on bee-rust-admin; sign up / sign in / sign out / change password with dedicated App JWT (/api/v1/app/*); image captcha and Redis throttling; orgs / members / invite codes / org settings; admin tenant and platform-user APIs; Flutter auth shell; Dockerfile and compose-up.sh single-host deployment (MySQL / Redis / Qdrant / server / web)."
+},
+{
+"lang": "en",
+"page": "Releases",
+"url": "en/releases.html",
 "title": "v1.0.0 design & planning baseline",
-"text": "2026-12-21: complete platform design, 6 project docs and 11 SVG diagrams; v1 4 milestones 45 tasks, v1.1 130 tasks, v2 67 tasks (242 total); fifteen review rounds and traceability matrix; bilingual static project site launched."
+"text": "2026-12-21: complete platform design, 6 project docs and 11 SVG diagrams; v1 4 milestones with 45 tasks, v1.1 130 tasks, v2 67 tasks (242 total); fifteen review rounds and the traceability matrix; bilingual static site launched."
 },
 {
 "lang": "en",
 "page": "Releases",
 "url": "en/releases.html",
-"title": "v1.1.0 first shippable release (planned)",
-"text": "Four acceptance checks: Docker deployable, sign up / sign in, submit knowledge, get answers from AI. M1 9 tasks, M2 15 tasks, M3 12 tasks, M4 9 tasks. Pure-Rust parsing and chunking, hybrid retrieval with RRF / rerank, SSE streaming chat with citations, document / topic summaries, model gateway, usage quotas, admin console, Flutter client; single-host and distributed compose; self-developed oss object storage."
+"title": "v1.3.0 / v1.4.0 planned (M3 / M4)",
+"text": "M3 (v1.3.0, 12 tasks, planned): streaming chat / rerank / model management, hybrid retrieval and rerank, SSE chat with citations, chat history, document / topic summaries, usage quotas, admin pages, Flutter chat and summaries. M4 (v1.4.0, 9 tasks, planned): security wrap-up and rate limits, readiness probe and metrics, single-host + distributed compose (with long-lived worker and oss), apidoc and docs, load tests, CI, job mutex, official v1 release."
 },
 {
 "lang": "en",
 "page": "Releases",
 "url": "en/releases.html",
-"title": "v1.2.0 first iteration (planned)",
-"text": "130 tasks: tag / metadata filters, parent-child chunks, PDF page anchors, suggested questions, feedback, share links / posters, Open API + API keys + OpenAI-compatible, KB-level grants, org audit, trash, dark mode, k8s manifests, domain dictionary / auto tags, Q&A analytics and feedback loop, write-API idempotency keys, zero-downtime reindex, reasoning model support, client version check and upgrade prompt, more formats, public base URL, fair queueing, storage and document caps, API key call logs, registration controls, KB delete protection and trash, retrieval degradation and circuit breaker, mobile system share intake, provider key pool and rotation, index reconcile and repair tool, ZIP batch import, mobile camera upload, IM group-bot notifications, encoding detection and multi-sheet output, recall/ranking params and HyDE, LibreOffice conversion service, layout formula / table specs, submission review queue, per-KB API key allowlist, non-root container hardening, webhook event IDs, key rotation grace window, three-stack vulnerability scanning, citation preview highlight, image ingestion security, document expiry review, anonymous multi-turn public shares, tag management, prompt template management, follow-up suggestions, async batch jobs, quota reserve / settle, Redis degradation matrix, request ID and panic isolation, backup deletion replay, cache stampede protection, preview sandbox, foolproof interaction and draft protection, step-up re-auth, config self-check and ops guards, secure public-surface defaults and one-time secrets, optional scale components."
-},
-{
-"lang": "en",
-"page": "Releases",
-"url": "en/releases.html",
-"title": "v2.0.0 roadmap (planned)",
-"text": "67 tasks: connectors, OCR, multimodal, GraphRAG, agentic retrieval, MCP, IM, web client, SSO / OIDC, MFA, document-level ACL, eval sets, workflows / agents, public read-only KB portal, KB folders / favorites / pinning, cross-org KB migration, feedback-driven rerank, mobile security hardening, high-risk operation approval workflow (four-eyes principle)."
+"title": "Next iteration and v2.0.0 roadmap (planned)",
+"text": "First iteration (130 tasks): tag metadata filters, parent-child chunks, PDF page anchors, suggested questions, feedback, share links / posters, Open API + API keys + OpenAI-compatible endpoint, KB-level grants, org audit, trash, dark mode, k8s, and more. v2.0.0 roadmap (67 tasks): connectors, OCR, multimodal, GraphRAG, agentic retrieval, MCP, IM, web client, SSO / OIDC, MFA, document-level ACL, eval sets, workflows / agents."
 },
 {
 "lang": "en",
 "page": "Install",
 "url": "en/install.html",
 "title": "Prerequisites",
-"text": "Linux x86_64 / arm64 or Docker Desktop; Docker 24+ with Compose v2; start with 4 cores / 8 GB; a model service (OpenAI-compatible API / Anthropic / Ollama)."
+"text": "Linux x86_64 / arm64 or Docker Desktop; Docker 24+ with Compose v2; start with 4 cores / 8 GB; a model service (OpenAI-compatible / Anthropic / Ollama; embedding required); single-host compose starts MySQL / Redis / Qdrant / server / web, while ai_worker ships in the image and is started manually."
 },
 {
 "lang": "en",
 "page": "Install",
 "url": "en/install.html",
 "title": "Single-host deployment (docker compose)",
-"text": "git clone https://github.com/erikwang2013/ai-knowledge.git; cd deploy; less compose-up.sh && ./compose-up.sh. The script generates random secrets, renders conf/app.conf (mode 600) and runs docker compose up -d --build. Services: nginx 80/443, server 8080, worker, mysql 3306, redis 6379, qdrant 6333/6334."
+"text": "git clone https://github.com/erikwang2013/ai-knowledge.git; cd deploy; less compose-up.sh && ./compose-up.sh generates .env (random secrets) and conf/app.conf (0644), then runs docker compose up -d --build. Services: web (nginx + admin console, default 127.0.0.1:8081), server (bee_admin 8080 internal), mysql, redis, qdrant; ai_worker is built at /app/ai_worker and currently started manually: docker compose run --rm --entrypoint /app/ai_worker server. Without a running worker, documents stay pending."
 },
 {
 "lang": "en",
 "page": "Install",
 "url": "en/install.html",
 "title": "Configuration app.conf",
-"text": "[redis] url, key_prefix; [qdrant] url; [storage] driver=local|s3, dir, endpoint, bucket, access_key, secret_key, region; [queue] stream=kb:jobs, group=kb-workers, max_retries, worker_concurrency; [rag] top_k, rrf_k, vector_weight, sparse_weight, rerank_enabled, rewrite_enabled, max_context_tokens, no_hit_mode, chunk_target_tokens; [app_auth] captcha, max_fail, lock_minutes, jwt_expire_hours, jwt_secret. encrypt_key must not be rotated casually."
+"text": "[redis] url, key_prefix; [qdrant] url; [storage] driver=local (S3 with M4), dir; [queue] stream=kb:jobs, group, max_retries, worker_concurrency, heartbeat_secs, reclaim_idle_ms, max_inflight_per_org, retry_backoff_secs, stream_trim_secs; [rag] retrieval / chunk defaults and parse limits (parse_timeout_secs, pdf_max_pages, max_chunks_per_doc, max_doc_tokens, qdrant_timeout_ms, etc.); [app_auth] captcha, rate limits and a dedicated jwt_secret."
 },
 {
 "lang": "en",
 "page": "Install",
 "url": "en/install.html",
 "title": "Initialization and verification",
-"text": "curl http://127.0.0.1:8080/api/v1/ready returns 200 when MySQL / Redis / Qdrant are all green, 503 names the failed dependency. First start creates tables and seeds (initial admin INITIAL_ADMIN_PASSWORD). Configure model providers and chat / embedding / rerank models in the admin console."
+"text": "curl http://127.0.0.1:8081/api/v1/health returns OK and /api/v1/version returns the version. First start creates tables and seeds the initial admin, menus and permission codes. For M2, insert an enabled embedding model directly into llm_provider / llm_model (model management APIs and admin pages arrive with M3), then start ai_worker manually. In Flutter: sign up → create a KB → upload a document until ready → see hits and scores in retrieval test; Q&A and summaries arrive with M3."
 },
 {
 "lang": "en",
 "page": "Install",
 "url": "en/install.html",
-"title": "Distributed deployment sample",
-"text": "docker compose -f deploy/docker-compose.distributed.yml up -d --build. server-1 / server-2 stateless replicas with AK_SNOWFLAKE_WORKER=1/2; worker replicas in one consumer group; object storage driver=s3 using self-developed oss (S3-compatible) or cloud S3; nginx SSE proxy_buffering off and proxy_read_timeout 300s."
+"title": "Distributed deployment sample (M4 plan)",
+"text": "Planned for M4 (the current repository does not include deploy/docker-compose.distributed.yml, self-developed oss or the S3 storage driver): docker compose -f deploy/docker-compose.distributed.yml up -d --build; server-1 / server-2 stateless replicas (unique [app] snowflake_worker / snowflake_dc per replica); worker replicas in one consumer group; object storage driver=s3; nginx with SSE buffering off."
 },
 {
 "lang": "en",
@@ -557,14 +585,14 @@
 "page": "Install",
 "url": "en/install.html",
 "title": "Troubleshooting",
-"text": "/api/v1/ready 503 check checks; chat answers arrive at once check proxy_buffering; scanned PDFs need OCR (not in v1); duplicate upload (same KB MD5); startup rejected (jwt_secret placeholder / ENCRYPT_KEY not 32 bytes); snowflake IDs odd check NTP."
+"text": "/api/v1/health unreachable: check the server container and logs; documents stuck pending: check the manually started ai_worker, llm_provider / llm_model rows and kb_job; chat answers arriving at once: check proxy_buffering; scanned PDFs need OCR (not supported in v1); duplicate upload (same KB MD5); startup rejected: check secret placeholders / ENCRYPT_KEY; snowflake IDs depend on NTP and unique [app] snowflake_worker / snowflake_dc per process."
 },
 {
 "lang": "en",
 "page": "Usage",
 "url": "en/usage.html",
 "title": "Roles and entry points",
-"text": "Flutter client for individuals and org members; React admin console for platform operators / admins; Open API (v1.1) for external systems (API keys + OpenAI-compatible endpoint)."
+"text": "Flutter client for individuals and org members (available: sign up / in, org switch, KBs, upload / submission, chunk management, retrieval test; chat, summaries and My usage with M3); React admin console for platform operators / admins (pages completed with M3); Open API (v1.1 planned) for external systems."
 },
 {
 "lang": "en",
@@ -578,63 +606,63 @@
 "page": "Usage",
 "url": "en/usage.html",
 "title": "Create a knowledge base",
-"text": "Pick an org → new KB: name, embedding model, chunk config; retrieval params = org default default_retrieval_config + per-request overrides (top_k, rrf_k, weights, rerank, query rewrite, max_context_tokens, no_hit_mode); changing embedding model or chunk config triggers a full-KB reindex."
+"text": "Pick an org → new KB (delivered in M2): name, embedding model (one Qdrant collection per model, emb_{model_id}; enabled models from GET /api/v1/app/models), chunk config (target / overlap / min / max / strategy); retrieval params = org default default_retrieval_config + per-request overrides; changing the embedding model or chunk config triggers a full-KB reindex (API requires confirm_reindex)."
 },
 {
 "lang": "en",
 "page": "Usage",
 "url": "en/usage.html",
 "title": "Submit knowledge (four sources)",
-"text": "Files (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV, chunked upload, resume, MD5 instant upload, magic bytes); web URL (SSRF-safe fetch → Markdown); Q&A pair (one chunk); note (Markdown). Org-wide parse_cache dedupe, duplicate rejection inside one KB. Status pending → parsing → indexing → ready / failed."
+"text": "Files (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV; aetherupload 2.0: kb-upload/preprocess → kb-upload/chunk 1 MB chunks → POST /kbs/{kb_id}/documents; resume, MD5 instant upload, extension allowlist, 50 MB limit); web URL (SSRF guard, 2 MB / 10 s); Q&A pairs; notes. Delivered in M2; parse_cache dedupe per org, duplicates rejected inside one KB; status pending → parsing → indexing → ready / failed."
 },
 {
 "lang": "en",
 "page": "Usage",
 "url": "en/usage.html",
 "title": "Parsing and chunk management",
-"text": "Structure-aware chunking (heading levels / paragraphs + token budget & overlap), QA chunking, tables kept whole; chunk preview, toggle, edit, add, delete; text edits trigger single-chunk re-embedding; retry and index rebuild; scanned PDFs report OCR needed."
+"text": "Structure-aware chunking (heading levels / paragraphs + token budget and overlap), QA chunking, tables kept whole or row-wise with repeated header; chunk preview, toggle, edit (expected_content_hash concurrency guard), add, delete; text edits trigger single-chunk re-embedding; retry and reindex; scanned PDFs report OCR needed; caps max_chunks_per_doc=2000, max_doc_tokens=2000000, PDFs default to 2000 pages. Delivered in M2."
 },
 {
 "lang": "en",
 "page": "Usage",
 "url": "en/usage.html",
 "title": "Retrieval test",
-"text": "Enter a query to get top chunks, scores, source documents and per-stage timings; read-only, no chat model, no token quota, no Qdrant / MySQL writes, no session; shares the retrieval core with real chat for tuning top-k / thresholds / weights / rerank / query rewrite."
+"text": "POST /api/v1/app/kbs/{kb_id}/retrieve-test (delivered in M2, available to members): enter a query to get top chunks, scores, source documents and per-stage timings (embedding / retrieval / fetch text / total); accepts top_k (≤100) and config_override; read-only, no chat model, no token quota, no Qdrant / MySQL writes, no session; current pipeline is embedding → dense + sparse → RRF → MySQL fetch, with query rewrite / rerank arriving with M3."
 },
 {
 "lang": "en",
 "page": "Usage",
 "url": "en/usage.html",
-"title": "Asking questions (SSE streaming chat)",
-"text": "Pick knowledge bases → POST /api/v1/app/chat/sessions/{id}/messages (Accept: text/event-stream): quota check → query rewrite → embedding → Qdrant hybrid retrieval → MySQL chunk text → RRF / rerank → assemble context → streaming generation → SSE delta / citation / done. Citations [1][2] link back to source; stop generation; multi-KB grouped by embedding model; explicit not-found fallback."
+"title": "Asking questions (SSE streaming chat, M3 planned)",
+"text": "(M3 planned) Pick knowledge bases → POST /api/v1/app/chat/sessions/{id}/messages (Accept: text/event-stream): quota check → query rewrite → hybrid retrieval → MySQL text → RRF / rerank → streaming generation → SSE delta / citation / done; citations [1][2] link back to source; stop generation; multi-KB grouped by embedding model; explicit not-found fallback."
 },
 {
 "lang": "en",
 "page": "Usage",
 "url": "en/usage.html",
-"title": "Summaries",
-"text": "Document and topic summaries; sync path streams summary + citations over SSE when it fits the context budget; async path writes summary_task and enqueues large / many docs for worker map-reduce, progress 0–100, client polls GET /api/v1/app/summaries/{task_id}; retry on failure."
+"title": "Summaries (M3 planned)",
+"text": "(M3 planned) Document and topic summaries; sync path streams summary + citations over SSE when it fits the context budget; async path writes summary_task and enqueues large / many docs for worker map-reduce, progress 0–100, client polls GET /api/v1/app/summaries/{task_id}; retry on failure."
 },
 {
 "lang": "en",
 "page": "Usage",
 "url": "en/usage.html",
-"title": "Model configuration (admin console)",
-"text": "Provider / model split: OpenAI-compatible API, Anthropic, Ollama; fetch or register chat / embedding / rerank models; connectivity test; API keys encrypted at rest and returned masked; org default chat model; global enable / disable."
+"title": "Model configuration (M3 planned; M2 has model tables and available-model list)",
+"text": "(M3 planned; M2 provides the llm_provider / llm_model tables and GET /api/v1/app/models) Provider / model split: OpenAI-compatible API, Anthropic, Ollama; fetch or register chat / embedding / rerank models; connectivity test; API keys encrypted at rest and returned masked; org default model; vector dimension defines the Qdrant collection."
 },
 {
 "lang": "en",
 "page": "Usage",
 "url": "en/usage.html",
-"title": "Orgs, usage and quotas",
-"text": "Members and invite codes (role and expiry); org monthly token quota; every chat, embedding and rerank call recorded in usage_daily; over-quota rejected up front; Flutter My usage and admin usage page."
+"title": "Orgs, usage and quotas (members / invites M1; usage quotas M3)",
+"text": "Members and invite codes (delivered in M1; role and expiry); org monthly token quota and usage analytics (M3): every chat, embedding and rerank call recorded in usage_daily / usage_log; over-quota rejected up front; Flutter My usage and admin usage page arrive with M3."
 },
 {
 "lang": "en",
 "page": "Usage",
 "url": "en/usage.html",
-"title": "Admin console (platform operations)",
-"text": "Tenants, users, knowledge bases, documents, chunks, job queue, usage, model providers, dashboards; RBAC menus and button permission codes, department data scope, operation audit; scheduled jobs mutually exclusive across replicas; hashids short IDs; unified envelope {code, msg, data}."
+"title": "Admin console (platform operations; pages completed with M3)",
+"text": "Pages (completed with M3): tenants, users, knowledge bases, documents, chunks, job queue, usage, model providers, dashboards; RBAC menus and button permission codes, department data scope, operation audit; scheduled jobs mutually exclusive across replicas; hashids short IDs; unified envelope {code, msg, data}."
 },
 {
 "lang": "en",

@@ -115,7 +115,7 @@
 <tbody>
 <tr><td>Personal knowledge base</td><td>Ready on signup; upload, ask and summarize on mobile; switch between personal and enterprise orgs</td></tr>
 <tr><td>Enterprise knowledge base</td><td>Multi-tenancy, members and invite codes, role permissions, org-level default models and retrieval params, monthly token quotas</td></tr>
-<tr><td>Private deployment</td><td>One-shot single-host docker compose (MySQL / Redis / Qdrant / server / worker / nginx); the same image scales out to distributed replicas</td></tr>
+<tr><td>Private deployment</td><td>One-shot single-host docker compose for MySQL / Redis / Qdrant / server / web (nginx); <code>ai_worker</code> ships in the image (started manually for now); the same image scales out to distributed replicas (M4)</td></tr>
 <tr><td>Open-source development</td><td>Apache-2.0; Rust backend (bee-rust) + React admin console + Flutter client; reuses erikwang2013 crates first</td></tr>
 <tr><td>Later extensions (v1.1 / v2)</td><td>Open API + API keys (incl. OpenAI-compatible), share links / embeds / posters, tag metadata filters, parent-child chunks, connectors, OCR, GraphRAG, MCP, workflows / agents, and more</td></tr>
 </tbody>
@@ -127,9 +127,9 @@
   <figcaption class="diagram-caption">Flutter / React → nginx → Rust services (server + worker) → MySQL / Redis / Qdrant / object storage → external model services.</figcaption>
 </figure>
 <ul>
-  <li><strong>server</strong> (<code>bee_admin</code>, stateless replicas): accounts and orgs, KB / document APIs, chat SSE, summaries / retrieval test, usage quotas and admin APIs.</li>
-  <li><strong>ai_worker</strong> (replicas): consumes Redis Streams (the <code>kb:jobs</code> consumer group with XAUTOCLAIM retry and DLQ), parses, chunks, embeds, writes indexes and runs map-reduce for long summaries.</li>
-  <li><strong>Three pure-Rust domain crates</strong>: <code>ai_core</code> (parsing / chunking / RRF / prompts / citations), <code>ai_llm</code> (model gateway), <code>ai_index</code> (Qdrant + object storage adapters).</li>
+  <li><strong>server</strong> (<code>bee_admin</code>, stateless replicas): accounts and orgs, KB / document / chunk APIs, retrieval test, chat SSE, summaries, usage quotas and admin APIs (M1 / M2 deliver accounts, orgs, KBs and retrieval test; chat and summaries arrive with M3).</li>
+  <li><strong>ai_worker</strong> (replicas): consumes Redis Streams (the <code>kb:jobs</code> consumer group with XAUTOCLAIM retry and DLQ), parses, chunks, embeds and writes indexes (M2); map-reduce for long summaries arrives with M3.</li>
+  <li><strong>Three pure-Rust domain crates</strong>: <code>ai_core</code> (parsing / chunking / sparse encoding / RRF / retrieval config; prompts and citations with M3), <code>ai_llm</code> (model gateway; embedding implemented, chat / rerank with M3), <code>ai_index</code> (Qdrant + local object storage; S3 with M4).</li>
   <li><strong>Data layer</strong>: MySQL 8.4 is the source of truth for business data and chunks; Redis 7 handles cache, Streams queue, captcha and throttling; Qdrant stores dense + sparse vectors (one collection per embedding model); object storage keeps originals and parsed output (local volume on a single host; self-developed <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a> (S3-compatible) or cloud S3 when distributed).</li>
 </ul>
 <figure class="diagram-frame">
@@ -138,7 +138,7 @@
 </figure>
 
 <h2 id="acceptance">6. v1 scope and acceptance</h2>
-<p>v1 has exactly four acceptance checks: <strong>① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI.</strong> They are split into four milestones (M1 skeleton &amp; accounts → M2 submission &amp; ingestion → M3 Q&amp;A &amp; summaries → M4 launch polish); each milestone is runnable and demoable, and v1.0 is tagged once all are done.</p>
+<p>v1 has exactly four acceptance checks: <strong>① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI.</strong> They are split into four milestones (M1 skeleton &amp; accounts → M2 submission &amp; ingestion → M3 Q&amp;A &amp; summaries → M4 launch polish); each milestone is runnable and demoable. <strong>Current progress (2026-12-26): v1.1.0 (M1) and v1.2.0 (M2) are released; M3 (v1.3.0) and M4 (v1.4.0, official v1 release) are in progress.</strong></p>
 <figure class="diagram-frame">
   <img src="../assets/img/en/diagrams/planning.svg" alt="ai-knowledge roadmap: four v1 milestones, v1.1 first iteration, v2 roadmap and v1 acceptance" width="980" height="740" loading="lazy">
   <figcaption class="diagram-caption">v1 four milestones → v1.1 first iteration (130 tasks) → v2 roadmap (67 tasks).</figcaption>

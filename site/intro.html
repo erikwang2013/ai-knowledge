@@ -115,7 +115,7 @@
 <tbody>
 <tr><td>个人知识库</td><td>注册即用；手机上上传资料、提问、总结，支持个人组织与企业组织切换</td></tr>
 <tr><td>企业知识库</td><td>多租户、成员与邀请码、角色权限、组织级默认模型与检索参数、月度 token 配额</td></tr>
-<tr><td>私有化部署</td><td>单机 docker compose 一键起（MySQL / Redis / Qdrant / server / worker / nginx）；同一镜像可水平扩展为分布式多副本</td></tr>
+<tr><td>私有化部署</td><td>单机 docker compose 一键起 MySQL / Redis / Qdrant / server / web（nginx）；<code>ai_worker</code> 随镜像交付（当前需手动启动）；同一镜像可水平扩展为分布式多副本（M4）</td></tr>
 <tr><td>开源二次开发</td><td>Apache-2.0；后端 Rust（bee-rust）+ React 管理后台 + Flutter 客户端；优先复用 erikwang2013 的 crates</td></tr>
 <tr><td>后续扩展（v1.1 / v2）</td><td>对外 API + API Key（含 OpenAI 兼容）、分享链接 / 嵌入 / 海报、标签元数据过滤、父子分块、连接器、OCR 解析、GraphRAG、MCP、工作流 / Agent 等</td></tr>
 </tbody>
@@ -127,9 +127,9 @@
   <figcaption class="diagram-caption">Flutter / React → nginx → Rust 服务（server + worker）→ MySQL / Redis / Qdrant / 对象存储 → 外部模型服务。</figcaption>
 </figure>
 <ul>
-  <li><strong>server</strong>（<code>bee_admin</code>，无状态多副本）：账号组织、知识库 / 文档 API、问答 SSE、总结 / 检索测试、用量配额与管理后台 API。</li>
-  <li><strong>ai_worker</strong>（多副本）：消费 Redis Streams（<code>kb:jobs</code> 消费组，XAUTOCLAIM 重试与死信），做文档解析、分块、嵌入、索引写入，以及长文总结的 map-reduce。</li>
-  <li><strong>三个纯 Rust 领域库</strong>：<code>ai_core</code>（解析 / 分块 / RRF / 提示词 / 引用）、<code>ai_llm</code>（模型网关）、<code>ai_index</code>（Qdrant + 对象存储适配）。</li>
+  <li><strong>server</strong>（<code>bee_admin</code>，无状态多副本）：账号组织、知识库 / 文档 / 分块 API、检索测试、问答 SSE、总结、用量配额与管理后台 API（M1 / M2 已实现账号组织、知识库与检索测试；问答与总结随 M3）。</li>
+  <li><strong>ai_worker</strong>（多副本）：消费 Redis Streams（<code>kb:jobs</code> 消费组，XAUTOCLAIM 重试与死信），做文档解析、分块、嵌入、索引写入（M2 已实现）；长文总结的 map-reduce 随 M3。</li>
+  <li><strong>三个纯 Rust 领域库</strong>：<code>ai_core</code>（解析 / 分块 / 稀疏编码 / RRF / 检索配置；提示词与引用随 M3）、<code>ai_llm</code>（模型网关；embedding 已实现，chat / rerank 随 M3）、<code>ai_index</code>（Qdrant + 本地对象存储；S3 随 M4）。</li>
   <li><strong>数据层</strong>：MySQL 8.4 是业务与分块真源；Redis 7 做缓存、Streams 队列、验证码与限流；Qdrant 存 dense + sparse 向量（每个嵌入模型一个 collection）；对象存储存原件与解析产物（单机本地卷，分布式用自研 <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a>（S3 兼容）或云 S3）。</li>
 </ul>
 <figure class="diagram-frame">
@@ -138,7 +138,7 @@
 </figure>
 
 <h2 id="acceptance">6. v1 范围与验收</h2>
-<p>v1 的验收口径只有四条：<strong>① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。</strong>拆成四个里程碑（M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨），每个里程碑都可运行、可演示，全部完成后打 v1.0 标签。</p>
+<p>v1 的验收口径只有四条：<strong>① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。</strong>拆成四个里程碑（M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨），每个里程碑都可运行、可演示。<strong>当前进度（2026-12-26）：v1.1.0（M1）与 v1.2.0（M2）已发布，M3（v1.3.0）与 M4（v1.4.0 正式版）推进中。</strong></p>
 <figure class="diagram-frame">
   <img src="assets/img/zh/diagrams/planning.svg" alt="ai-knowledge 项目规划路线图：v1 四个里程碑、v1.1 第一批迭代、v2 路线图与 v1 验收口径" width="980" height="740" loading="lazy">
   <figcaption class="diagram-caption">v1 四个里程碑 → v1.1 第一批迭代（130 项）→ v2 路线图（67 项）。</figcaption>

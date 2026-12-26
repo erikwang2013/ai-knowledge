@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">安装文档</p>
     <h1>从空机到能问能答</h1>
-    <p class="lead">单机 docker compose 一条命令起全套（MySQL / Redis / Qdrant / server / worker / nginx）；同一套镜像可拆成分布式多副本。本文命令对应仓库 <code>deploy/</code> 目录。</p>
+    <p class="lead">当前版本 v1.2.0（M1、M2 已完成）。单机 docker compose 一条命令起全套（MySQL / Redis / Qdrant / server / web nginx）；<code>ai_worker</code> 随镜像交付，当前需手动启动（见 §1 Worker 说明）。分布式多副本样例随 M4 提供。本文命令对应仓库 <code>deploy/</code> 目录。</p>
     <div class="doc-actions">
       <a class="btn" href="index.html#quickstart">回到快速开始</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks-m4-release.md" target="_blank" rel="noopener">部署任务细节 ↗</a>
@@ -78,7 +78,7 @@
 <tbody>
 <tr><td>系统</td><td><strong>Linux x86_64 / arm64</strong>（或 Docker Desktop）</td><td>生产建议 Linux；Windows / macOS 仅建议体验</td></tr>
 <tr><td>Docker</td><td><strong>Docker 24+ 与 Compose v2</strong></td><td>单机与分布式都走 compose</td></tr>
-<tr><td>硬件</td><td><strong>起步 4 核 8 GB</strong></td><td>MySQL、Redis、Qdrant、server、worker、nginx 同机；磁盘按原件 + 解析产物 + 向量估算</td></tr>
+<tr><td>硬件</td><td><strong>起步 4 核 8 GB</strong></td><td>MySQL、Redis、Qdrant、server、web（nginx）与手动运行的 worker 同机；磁盘按原件 + 解析产物 + 向量估算</td></tr>
 <tr><td>模型服务</td><td><strong>OpenAI 兼容 API / Anthropic / Ollama 任选</strong></td><td>需要 chat 与 embedding（rerank 可选）；本地可用 Ollama 起步</td></tr>
 <tr><td>网络</td><td>可拉取镜像与访问模型服务</td><td>浏览器 / Flutter 客户端只访问 nginx 暴露的端口</td></tr>
 </tbody>
@@ -89,18 +89,23 @@
 cd ai-knowledge/deploy
 less compose-up.sh &amp;&amp; ./compose-up.sh
 </code></pre>
-<p><code>compose-up.sh</code> 会：若 <code>deploy/.env</code> 不存在则生成随机密钥（<code>MYSQL_ROOT_PASSWORD</code>、<code>MYSQL_PASSWORD</code>、<code>REDIS_PASSWORD</code>、<code>JWT_SECRET</code>、<code>APP_JWT_SECRET</code>、<code>HASHIDS_SALT</code>、<code>ENCRYPT_KEY</code>、<code>INITIAL_ADMIN_PASSWORD</code>）；按 <code>app.conf.template</code> 渲染 <code>deploy/conf/app.conf</code>（权限 600）；然后 <code>docker compose up -d --build</code> 启动全套。</p>
+<p><code>compose-up.sh</code> 会：若 <code>deploy/.env</code> 不存在则生成随机密钥（<code>MYSQL_ROOT_PASSWORD</code>、<code>MYSQL_DATABASE</code>、<code>REDIS_PASSWORD</code>、<code>JWT_SECRET</code>、<code>APP_JWT_SECRET</code>、<code>HASHIDS_SALT</code>、<code>ENCRYPT_KEY</code>、<code>INITIAL_ADMIN_PASSWORD</code>、<code>CAPTCHA</code>）；按 <code>app.conf.template</code> 渲染 <code>deploy/conf/app.conf</code>（权限 0644，容器以 uid 10001 读取）；校验密钥后 <code>docker compose up -d --build</code> 启动全套。</p>
 <table>
 <thead><tr><th>服务</th><th>默认端口</th><th>说明</th></tr></thead>
 <tbody>
-<tr><td><code>nginx</code></td><td>80 / 443</td><td>唯一对外入口：管理后台静态资源 + <code>/api</code> 反向代理，SSE 关闭缓冲</td></tr>
-<tr><td><code>server</code></td><td>8080（仅内网）</td><td><code>bee_admin</code>：<code>/api/v1/app</code> 平台用户 API、<code>/api/v1</code> 管理后台 API、<code>/api/v1/ready</code></td></tr>
-<tr><td><code>worker</code></td><td>—</td><td><code>ai_worker</code>：消费 Redis Streams <code>kb:jobs</code>，解析 / 分块 / 嵌入 / 索引 / 总结</td></tr>
+<tr><td><code>web</code></td><td><code>${HTTP_HOST:-127.0.0.1}:${HTTP_PORT:-8081}</code></td><td>nginx + 管理后台静态资源，<code>/api</code> 反向代理到 server（唯一对外入口）</td></tr>
+<tr><td><code>server</code></td><td>8080（仅内网）</td><td><code>bee_admin</code>：<code>/api/v1/app</code> 平台用户 API、<code>/api/v1</code> 管理后台 API、<code>/api/v1/health</code>、<code>/api/v1/version</code></td></tr>
+<tr><td><code>worker</code></td><td>—（手动运行）</td><td><code>ai_worker</code>：随 server 镜像构建在 <code>/app/ai_worker</code>；当前不在 compose 常驻服务中（M4-3 接入），需手动启动，消费 Redis Streams <code>kb:jobs</code> 做解析 / 分块 / 嵌入 / 索引（总结随 M3）</td></tr>
 <tr><td><code>mysql</code></td><td>3306（仅内网）</td><td>MySQL 8.4，业务数据与分块真源（utf8mb4）</td></tr>
 <tr><td><code>redis</code></td><td>6379（仅内网）</td><td>缓存、Streams 队列、验证码、限流；开启 AOF 且 <code>noeviction</code></td></tr>
 <tr><td><code>qdrant</code></td><td>6333 / 6334（仅内网）</td><td>dense + sparse 向量，每个嵌入模型一个 collection</td></tr>
 </tbody>
 </table>
+<p><strong>Worker 说明</strong>：当前单机 compose 只启动 mysql / redis / qdrant / server / web；知识入库需要 <code>ai_worker</code> 在线。在 <code>deploy/</code> 下另开终端运行：</p>
+<pre><code class="language-bash">docker compose run --rm --entrypoint /app/ai_worker server
+# 读取同一份 /app/conf/app.conf 与 uploads-data 卷；Ctrl-C 停止
+</code></pre>
+<p>未运行 worker 时文档停留在 <code>pending</code>，不会变为 <code>ready</code>。多进程部署时 <code>[app] snowflake_worker</code> / <code>snowflake_dc</code> 必须与 server 不同（可用 <code>AK_CONF=/path/to/worker.conf</code> 指定单独配置）。</p>
 
 <h2 id="config">2. 配置说明（<code>app.conf</code>）</h2>
 <p>除 admin 既有配置（<code>[db]</code>、<code>[jwt]</code>、<code>[app]</code>）外，ai-knowledge 新增以下段落：</p>
@@ -127,6 +132,11 @@ stream = kb:jobs
 group = kb-workers
 max_retries = 3
 worker_concurrency = 2
+heartbeat_secs = 60
+reclaim_idle_ms = 900000
+max_inflight_per_org = 2
+retry_backoff_secs = 5,30,120
+stream_trim_secs = 86400
 
 [rag]
 top_k = 6
@@ -141,6 +151,11 @@ chunk_target_tokens = 500
 chunk_overlap_tokens = 50
 chunk_min_tokens = 100
 chunk_max_tokens = 1000
+parse_timeout_secs = 120
+pdf_max_pages = 2000
+max_chunks_per_doc = 2000
+max_doc_tokens = 2000000
+qdrant_timeout_ms = 1500
 
 [app_auth]
 captcha = true
@@ -153,29 +168,28 @@ jwt_secret = change-me-to-another-random-string-of-32-chars
 <ul>
   <li><strong>密钥生成</strong>：<code>openssl rand -base64 32</code>（<code>ENCRYPT_KEY</code> 形如 <code>base64:…</code>，必须 32 字节）或 <code>openssl rand -hex 32</code>（JWT / hashids）。占位符、过短、复用的密钥会被拒绝启动。</li>
   <li><strong>encrypt_key 不可随意更换</strong>：它加密落库的模型供应商 API Key；更换等于需要重新录入各供应商密钥，没有自动解密。备份时与数据库一起保管。</li>
-  <li><strong>[rag]</strong> 是新建组织的 <code>default_retrieval_config</code> 与新建知识库 <code>chunk_config</code> 的初始值，之后可在组织设置与知识库配置里覆盖。</li>
+  <li><strong>[rag]</strong> 是新建组织的 <code>default_retrieval_config</code> 与新建知识库 <code>chunk_config</code> 的初始值，之后可在组织设置与知识库配置里覆盖；其解析 / 文档 / 检索上限（<code>parse_timeout_secs</code>、<code>pdf_max_pages</code>、<code>max_chunks_per_doc</code>、<code>max_doc_tokens</code>、<code>qdrant_timeout_ms</code>）对 worker 与检索生效。完整配置项见仓库 <code>admin/conf/app.conf.example</code>。</li>
 </ul>
 
 <h2 id="verify">3. 初始化与验证</h2>
-<pre><code class="language-bash"># 三项依赖（MySQL / Redis / Qdrant）全绿返回 200；任一失败返回 503 并指出依赖名
-curl -fsS http://127.0.0.1:8080/api/v1/ready
-
-# 通过 nginx 访问
-curl -fsS http://127.0.0.1/api/v1/ready
+<pre><code class="language-bash"># 健康检查与版本（经 web / nginx 访问）
+curl -fsS http://127.0.0.1:8081/api/v1/health   # OK
+curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 </code></pre>
 <ul>
   <li>首次启动自动建表并写入种子：管理后台初始管理员（<code>INITIAL_ADMIN_PASSWORD</code>，登录后请立即改密）、菜单与权限码。</li>
-  <li>登录管理后台 → 新增模型供应商（OpenAI 兼容 / Anthropic / Ollama）→ 拉取或登记 chat / embedding（/ rerank）模型 → 连通性测试 → 启用。</li>
-  <li>在 Flutter 客户端注册 → 建知识库（选嵌入模型）→ 上传文档到 <code>ready</code> → 提问并看到引用 → 做一次文档总结；四条 v1 验收即走通。</li>
+  <li>模型供应商 / 模型管理 API 与后台页面随 M3 提供；当前 M2 需直接在 <code>llm_provider</code> / <code>llm_model</code> 表准备启用的 embedding 模型（<code>type=embedding</code>、<code>dimension</code>、<code>enabled=1</code>，API Key 用配置中的 <code>encrypt_key</code> 加密存储）。</li>
+  <li>启动 <code>ai_worker</code>（见 §1 Worker 说明）。在 Flutter 客户端注册 → 建知识库（选嵌入模型）→ 上传文档到 <code>ready</code> → 在检索测试里看到命中片段与分数；问答与总结随 M3。</li>
 </ul>
 
-<h2 id="distributed">4. 分布式部署样例</h2>
+<h2 id="distributed">4. 分布式部署样例（M4 规划）</h2>
+<p>以下为规划中的分布式样例（<code>deploy/docker-compose.distributed.yml</code>、自研 oss 与 S3 存储驱动随 M4 提供），当前 v1.2.0 仓库尚不包含这些文件。</p>
 <pre><code class="language-bash">docker compose -f deploy/docker-compose.distributed.yml up -d --build
 </code></pre>
 <table>
 <thead><tr><th>能力</th><th>单机</th><th>分布式</th></tr></thead>
 <tbody>
-<tr><td>server</td><td>1 个副本</td><td><code>server-1</code> / <code>server-2</code> 多副本：无状态、无粘性会话；雪花 worker 号每副本独立（<code>AK_SNOWFLAKE_WORKER=1/2</code>）</td></tr>
+<tr><td>server</td><td>1 个副本</td><td><code>server-1</code> / <code>server-2</code> 多副本：无状态、无粘性会话；雪花 worker 号每副本独立（<code>[app] snowflake_worker</code> / <code>snowflake_dc</code>）</td></tr>
 <tr><td>worker</td><td>1 个副本</td><td>多副本同一消费组水平扩容，XAUTOCLAIM 回收 pending，失败进死信</td></tr>
 <tr><td>对象存储</td><td>本地卷 <code>uploads/kb</code></td><td><code>[storage] driver=s3</code>：自研 <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a>（S3 兼容，镜像 <code>ai-knowledge-oss:1.33.0</code>）或云 S3</td></tr>
 <tr><td>入口</td><td>nginx</td><td>nginx / LB：SSE 关闭 <code>proxy_buffering</code>，长连接超时 300s</td></tr>
@@ -209,8 +223,8 @@ curl -fsS http://127.0.0.1/api/v1/ready
 <h2 id="ops">6. 备份、升级与安全</h2>
 <ul>
   <li><strong>备份</strong>：MySQL 走 <code>db_backup</code> 定时任务；对象存储备份原件与解析产物；Qdrant 向量是派生数据，可从 MySQL <code>kb_chunk</code> 全量重建；Redis 开启 AOF，崩溃后由 <code>kb_job</code> 与 reclaim 恢复。</li>
-  <li><strong>升级</strong>：启动时只建表 / 加列，不删列不改类型；破坏性变更需要停服 + 备份 + 手工 SQL；升级后跑一次 <code>/api/v1/ready</code> 与冒烟。</li>
-  <li><strong>安全</strong>：只暴露 nginx；MySQL / Redis / Qdrant / oss 端口只绑 <code>127.0.0.1</code> 或内网；Redis 设置 <code>requirepass</code>；TLS 使用 <code>deploy/nginx-tls.conf</code> 示例；只信任 nginx 注入的 <code>X-Real-IP</code>；对象存储原件不公网暴露；各节点开启 NTP 时钟同步（雪花 ID 依赖时钟）。</li>
+  <li><strong>升级</strong>：启动时只建表 / 加列，不删列不改类型；破坏性变更需要停服 + 备份 + 手工 SQL；升级后跑一次 <code>/api/v1/health</code>、<code>/api/v1/version</code> 与冒烟。</li>
+  <li><strong>安全</strong>：只暴露 nginx；MySQL / Redis / Qdrant / oss 端口只绑 <code>127.0.0.1</code> 或内网；Redis 设置 <code>requirepass</code>；TLS 由前置反向代理或自备 nginx 配置提供；只信任 nginx 注入的 <code>X-Real-IP</code>；对象存储原件不公网暴露；各节点开启 NTP 时钟同步（雪花 ID 依赖时钟）。</li>
 </ul>
 
 <h2 id="site">7. 本站（项目静态站点）部署与性能</h2>
@@ -254,12 +268,13 @@ curl -fsS http://127.0.0.1/api/v1/ready
 <table>
 <thead><tr><th>现象</th><th>排查</th></tr></thead>
 <tbody>
-<tr><td><code>/api/v1/ready</code> 返回 503</td><td>看返回的 <code>checks</code> 哪一项为 false：MySQL 连接串、Redis 密码 / AOF、Qdrant 地址；各 1 秒超时</td></tr>
+<tr><td><code>/api/v1/health</code> 不通</td><td>检查 server 容器是否 healthy（<code>docker compose ps</code>）与 <code>docker compose logs server</code>；依赖连接在启动日志中报出</td></tr>
+<tr><td>提交的文档一直停在 pending</td><td>确认手动运行的 <code>ai_worker</code> 在线、<code>llm_provider</code> / <code>llm_model</code> 中有启用的 embedding 模型，并查看 worker 日志与 <code>kb_job</code> 表状态</td></tr>
 <tr><td>问答像是一次性返回</td><td>nginx 未关闭 <code>proxy_buffering</code> 或中间代理缓冲了 SSE；按第 4 节片段配置</td></tr>
 <tr><td>扫描件 PDF 一直失败</td><td>v1 不做 OCR；错误原因会写明「需要 OCR，v1 不支持」，可改用文字版 PDF 或笔记提交</td></tr>
 <tr><td>上传提示重复</td><td>同一知识库内已存在相同内容（MD5）→ 直接拒绝；不同 KB 可分别入库，同组织解析产物复用 <code>parse_cache</code></td></tr>
 <tr><td>启动被拒绝</td><td>检查 <code>jwt_secret</code> / <code>app_auth.jwt_secret</code> 是否占位符、过短或相同；<code>ENCRYPT_KEY</code> 是否 32 字节</td></tr>
-<tr><td>雪花 ID 异常或时间错乱</td><td>各节点开启 NTP 时钟同步；各 server / worker 副本的 <code>AK_SNOWFLAKE_WORKER</code> 必须不同</td></tr>
+<tr><td>雪花 ID 异常或时间错乱</td><td>各节点开启 NTP 时钟同步；各 server / worker 进程的 <code>[app] snowflake_worker</code> / <code>snowflake_dc</code> 必须不同</td></tr>
 </tbody>
 </table>
 

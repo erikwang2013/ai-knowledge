@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">功能迭代</p>
     <h1>功能地图与三个版本段</h1>
-    <p class="lead">v1 四个里程碑 45 项任务；v1.1 第一批迭代 130 项；v2 路线图 67 项。合计 242 项开发任务，按 A–N 十四个模块深拆。</p>
+    <p class="lead">v1 四个里程碑 45 项任务；v1.1 第一批迭代 130 项；v2 路线图 67 项。合计 242 项开发任务，按 A–N 十四个模块深拆。目前 M1（v1.1.0）与 M2（v1.2.0）已完成，M3 / M4 计划中。</p>
     <div class="doc-actions">
       <a class="btn" href="releases.html">看版本日志</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks.md" target="_blank" rel="noopener">开发任务总清单 ↗</a>
@@ -80,14 +80,15 @@
 
 <h2 id="v1">2. v1 · 四个里程碑（45 项）</h2>
 <table>
-<thead><tr><th>里程碑</th><th>任务数</th><th>交付物</th></tr></thead>
+<thead><tr><th>里程碑</th><th>任务数</th><th>状态</th><th>交付物</th></tr></thead>
 <tbody>
-<tr><td><strong>M1 骨架与账号</strong></td><td>9</td><td>workspace 与 admin 接入；单机 compose（MySQL / Redis / Qdrant）；注册登录（图形验证码 / JWT / 限流 / 登录日志）；个人与企业组织、成员与邀请码；管理后台租户 / 用户 API；Flutter 登录注册壳</td></tr>
-<tr><td><strong>M2 知识提交与入库</strong></td><td>15</td><td>文件分片上传（断点续传 / MD5 秒传 / 魔数校验）；URL / 问答对 / 笔记提交；worker 解析 → 分块 → 嵌入 → Qdrant；文档状态与重试；分块预览 / 启停 / 编辑与单块重嵌入；检索测试；Flutter 知识库与上传页</td></tr>
-<tr><td><strong>M3 问答与总结</strong></td><td>12</td><td>混合检索 + RRF + rerank；SSE 流式问答与引用溯源；会话历史与原文查看；文档总结（大文档 map-reduce）与主题总结；模型供应商 / 模型管理；用量与组织月度配额；管理后台页面；Flutter 聊天与总结页</td></tr>
-<tr><td><strong>M4 上线打磨</strong></td><td>9</td><td>安全收尾与全接口限流；就绪探针与指标；单机 + 分布式 compose；自研 oss（S3 兼容）对象存储接入；apidoc 与部署 / 使用文档；压测基线；CI 流水线；定时任务分布式互斥；v1.0 发布检查</td></tr>
+<tr><td><strong>M1 骨架与账号</strong></td><td>9</td><td>已完成 · v1.1.0</td><td>Cargo workspace 与 admin 接入；单机 compose（MySQL / Redis / Qdrant）与 Docker 镜像；注册登录（图形验证码 / JWT / 限流 / 登录日志）；个人与企业组织、成员与邀请码；管理后台租户 / 用户 API；Flutter 登录注册壳</td></tr>
+<tr><td><strong>M2 知识提交与入库</strong></td><td>15</td><td>已完成 · v1.2.0</td><td>知识库 / 文档 / 分块 API；文件分片上传（断点续传 / MD5 秒传 / 扩展名白名单）；URL / 问答对 / 笔记提交；纯 Rust 解析（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）与结构感知 / QA 分块；Redis Streams + <code>ai_worker</code> 解析 → 分块 → 嵌入 → Qdrant；文档状态、重试、重建索引；分块预览 / 启停 / 编辑与单块重嵌入；检索测试；Flutter 知识库、提交、分块与检索测试页</td></tr>
+<tr><td><strong>M3 问答与总结</strong></td><td>12</td><td>计划中 · v1.3.0</td><td>混合检索 + RRF + rerank；SSE 流式问答与引用溯源；会话历史与原文查看；文档总结（大文档 map-reduce）与主题总结；模型供应商 / 模型管理；用量与组织月度配额；管理后台页面；Flutter 聊天与总结页</td></tr>
+<tr><td><strong>M4 上线打磨</strong></td><td>9</td><td>计划中 · v1.4.0</td><td>安全收尾与全接口限流；就绪探针与指标；单机 + 分布式 compose（含常驻 worker 服务）；自研 oss（S3 兼容）对象存储接入；apidoc 与部署 / 使用文档；压测基线；CI 流水线；定时任务分布式互斥；v1 正式版发布检查</td></tr>
 </tbody>
 </table>
+<p class="lead">版本约定：发布标签按里程碑递增（v1.1.0 = M1、v1.2.0 = M2、v1.3.0 = M3、v1.4.0 = M4）；下文「第一批迭代（规划代号 v1.1）」是功能范围代号，不是版本号。</p>
 <figure class="diagram-frame">
   <img src="assets/img/zh/diagrams/planning.svg" alt="ai-knowledge 项目规划路线图：v1 四个里程碑、v1.1 第一批迭代、v2 路线图与 v1 验收口径" width="980" height="740" loading="lazy">
   <figcaption class="diagram-caption">v1 验收口径：① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。</figcaption>
@@ -115,7 +116,7 @@
 </table>
 <p>合计：v1.1 共 <strong>130</strong> 项、v2 共 <strong>67</strong> 项；每项任务的实现要点与验收见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>。</p>
 
-<h2 id="v11">4. v1.1 · 第一批迭代（130 项）</h2>
+<h2 id="v11">4. 第一批迭代（规划代号 v1.1，130 项）</h2>
 <ul>
   <li><strong>新增（第十五轮复核 · 防呆设计）</strong>：管理后台 / Flutter 防呆交互与草稿保护（V11-K-07 / V11-L-13）、敏感操作二次验证 step-up（V11-N-07）、配置自检与运维防呆护栏（V11-M-19）；破坏性操作影响预览与强确认、配置交叉校验、模型引用保护、分块并发防误、批量导入 dry-run、暴露面安全默认值与一次性密钥、运维危险命令 dry-run 与占位密钥拦截。</li>
   <li><strong>新增（第十三轮复核）</strong>：文档有效期与复审提醒、公开分享匿名多轮追问、文档列表筛选与排序、队列安全裁剪与作业保留期、请求体与分页上限、OpenAPI 契约漂移检查与弃用策略、缓存 singleflight 防击穿、备份删除清单与恢复重放、敏感响应 no-store、管理后台导出读审计。</li>

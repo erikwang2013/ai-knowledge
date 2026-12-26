@@ -2,7 +2,7 @@
 #
 # 一般通过 deploy/compose-up.sh 构建并启动（容器内 mysql/redis/qdrant 主机名由 compose 网络解析）。
 # 单独构建镜像：
-#   docker build --build-arg APP_VERSION=v1.1.0 -t ai-knowledge-server:v1.1.0 .
+#   docker build --build-arg APP_VERSION=v1.2.0 -t ai-knowledge-server:v1.2.0 .
 
 # 基础镜像可用 --build-arg 覆盖（如慢网络下改用镜像站）
 ARG RUST_IMAGE=rust:1-bookworm
@@ -19,7 +19,7 @@ ENV BRA_VERSION=${APP_VERSION}
 # 部分网络环境（代理/NAT）下 HTTP/2 多路复用会让 sparse index 更新卡住，禁用后走多连接稳定
 ENV CARGO_HTTP_MULTIPLEXING=false
 
-# 先拷贝清单/源码，再构建两个二进制（ai_worker 目前是占位入口，随镜像一起交付）
+# 先拷贝清单/源码，再构建两个二进制（server 与 ai_worker 同镜像交付）
 COPY Cargo.toml ./
 COPY crates ./crates
 COPY admin/Cargo.toml admin/build.rs ./admin/

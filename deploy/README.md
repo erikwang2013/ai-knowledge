@@ -2,7 +2,7 @@
 
 `deploy/` 下提供两套用法：
 
-- **单机全栈部署**：`./compose-up.sh` 一条命令生成配置、构建镜像并启动 MySQL / Redis / Qdrant / server / web（nginx）。
+- **单机全栈部署**：`./compose-up.sh` 一条命令生成配置、构建镜像并启动 MySQL / Redis / Qdrant / server / web（nginx）；`ai_worker` 随镜像交付，当前需手动启动（见 [Worker 说明](#worker-说明)）。
 - **本地开发基础设施**：只启动 MySQL / Redis / Qdrant 三个容器，配合本机 `cargo run` / `pnpm dev` 开发。
 
 ## 服务总览
@@ -16,6 +16,8 @@
 | web | 本地构建 `ai-knowledge-web:latest`（nginx + 管理后台静态资源） | 80 | `${HTTP_HOST:-127.0.0.1}:${HTTP_PORT:-8081}` | — |
 
 MySQL 默认字符集 `utf8mb4`、排序规则 `utf8mb4_0900_ai_ci`，首次初始化自动建库 `${MYSQL_DATABASE}`（单机全栈默认 `bee_admin`）。Redis 开启 `appendonly yes` 与 `maxmemory-policy noeviction`，**必须带密码**（`--requirepass ${REDIS_PASSWORD}`）。所有服务同属 `ak-net` 网络。
+
+`ai_worker`（知识入库流水线）随 `server` 镜像构建在 `/app/ai_worker`，当前不在 compose 常驻服务中（`worker` 服务计划 M4-3 接入），需要入库时手动启动，见 [Worker 说明](#worker-说明)。
 
 ---
 
@@ -111,7 +113,7 @@ docker compose logs -f --tail=100 web
 
 ### 修改配置
 
-- 修改服务端配置（如 `[auth] captcha`、`[app_auth] captcha`、`[rag]` 等）：编辑 `deploy/conf/app.conf` 后执行 `docker compose restart server`。`.env` 里的 `CAPTCHA` / `MYSQL_DATABASE` 仅在首次渲染 `conf/app.conf` 时写入，之后改 `.env` 不会自动重渲染配置。可配置项与说明见 `admin/conf/app.conf.example`。
+- 修改服务端配置（如 `[auth] captcha`、`[app_auth] captcha`、`[queue]`、`[rag]` 等）：编辑 `deploy/conf/app.conf` 后执行 `docker compose restart server`；worker 也读取同一份配置，修改 `[queue]` / `[rag]` / 数据库 / Redis / Qdrant 配置后需重启手动运行的 worker 进程。`.env` 里的 `CAPTCHA` / `MYSQL_DATABASE` 仅在首次渲染 `conf/app.conf` 时写入，之后改 `.env` 不会自动重渲染配置。可配置项与说明见 `admin/conf/app.conf.example`。
 - 修改 `.env` 中的端口 / `HTTP_HOST` / `HTTP_PORT` / `APP_VERSION`：直接编辑 `deploy/.env` 后执行 `docker compose up -d`（compose 会按新变量重建受影响的容器）。
 - 需要整组轮换服务端密钥（`JWT_SECRET`、`APP_JWT_SECRET`、`HASHIDS_SALT`、`ENCRYPT_KEY`、`REDIS_PASSWORD` 等）并重渲染 `conf/app.conf`：用 `./compose-up.sh --force-reinit`。它会备份旧文件为 `.bak.<时间戳>`（`.env.bak.*` 已忽略不入库），保留 `MYSQL_ROOT_PASSWORD` / `MYSQL_DATABASE` 与端口映射以兼容已有数据卷（MySQL 只在空数据目录初始化时应用 root 密码），并重建 `server` 容器读取新配置。同时注意：换 `ENCRYPT_KEY` 会使库中已加密的 email / phone 无法解密；换 `JWT_SECRET` / `APP_JWT_SECRET` 会使已签发 token 失效；换 `HASHIDS_SALT` 会使已发出的对外短 id 全部变化。
 - 单机部署里 `app.conf` 的 `[app] http_addr` 固定 `0.0.0.0:8080`（compose 还会用 `BEE_ADMIN_HTTP_ADDR` 覆盖），不要改成 `127.0.0.1`，否则 web 容器连不上。
@@ -157,11 +159,16 @@ cd deploy
 
 ### Worker 说明
 
-`ai_worker` 已随镜像构建在 `/app/ai_worker`，但解析 / 分块 / 嵌入流水线属于 M2 范围，目前是占位入口，因此 compose 默认不启动 worker 服务（避免无意义的重启循环）。M2 落地后会在 compose 中增加 `worker` 服务；需要提前运行时可执行：
+`ai_worker`（解析 → 分块 → 嵌入 → Qdrant 入库流水线）已在 M2 实现，并随服务端镜像构建在 `/app/ai_worker`。当前单机 compose 尚未把它作为常驻服务启动（`worker` 服务计划在 M4-3 接入）；需要入库时在 `deploy/` 下另开终端运行：
 
 ```bash
 docker compose run --rm --entrypoint /app/ai_worker server
 ```
+
+- 它读取与 server 相同的 `conf/app.conf`（默认 `AK_CONF=conf/app.conf`，容器工作目录 `/app`，即挂载的 `/app/conf/app.conf`）和同一个 `uploads-data` 卷。
+- 未运行 worker 时，提交的文档停留在 `pending`（待处理），不会变为 `ready`；停止终端（Ctrl-C）或容器退出后 worker 停止，需要持续入库请自行用 tmux / systemd 托管。
+- 多进程部署时 `[app] snowflake_worker` / `snowflake_dc` 必须与 server 及其他副本不同（雪花 ID 不能重复）；可用 `AK_CONF=/path/to/worker.conf` 指向单独配置。
+- 入库需要 `llm_provider` / `llm_model` 表中有启用且维度明确的 embedding 模型（模型管理 API 与后台页面随 M3 提供，当前 M2 直接写表预置）。
 
 ### 安全说明
 
@@ -178,6 +185,7 @@ docker compose run --rm --entrypoint /app/ai_worker server
 - **server 反复重启 / 读不到配置**：容器以 uid 10001 运行，`deploy/conf/app.conf` 需对其可读（脚本默认 `0644`）。检查 `chmod 0644 deploy/conf/app.conf` 与 `docker compose logs server`；同时确认 `.env` 中 `MYSQL_ROOT_PASSWORD`、`REDIS_PASSWORD` 等未改在 conf 之外。
 - **看到“复用现有配置”但配置未变**：脚本默认不覆盖已有 `.env` / `conf/app.conf`；要重新生成用 `--force-reinit`（会轮换密钥，记得备份）。
 - **构建时拉依赖失败**：确认宿主机能访问 crates.io / npm registry / Docker 镜像仓库，或按需配置镜像源后重试。
+- **提交的文档一直停在 pending**：确认 `ai_worker` 正在运行（Worker 说明）、`conf/app.conf` 中 `[queue]` / `[rag]` / Redis / Qdrant 配置正确、`llm_provider` / `llm_model` 中有启用的 embedding 模型；查看 worker 日志与 `kb_job` 表状态。
 
 ---
 
