@@ -1,6 +1,6 @@
 # ai-knowledge 业务请求周期
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.1）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.2）；M3 剩余、M4 为规划
 > 配套：[项目架构](architecture.md) · [技术架构](technical-architecture.md) · [功能说明](features.md)
 
 本文档按「一次业务请求从客户端到落库返回」的顺序，说明平台的主要请求周期。每张图对应一条主链路，文字部分补充失败分支与边界。
@@ -133,6 +133,12 @@ React 管理后台 → nginx（`/api/` 反代、透传 `X-Real-IP`）→ bee_rou
 - 校验：`backup_verify` 校验最新数据库/上传备份存在、非空、sha256 一致、年龄未超过 `verify_max_age_hours` 与镜像副本一致；失败写 `job_log` 并触发 Webhook 事件 `backup.failed`。
 - 保留：`usage_log_clean` 按 `[usage] retain_days`（默认 180，0=永久）分批删 `erik_usage_log`；`kb_job_clean` 按 `[queue] job_retain_days`（默认 30）只删终态（2/3）`erik_kb_job`；`log_retention` 按 `[log] retain_days` 清日志。
 - 表前缀：服务启动 `seed::migrate` 第一步执行 `rename_legacy_tables`，把旧无前缀表（36 张）RENAME 为 `erik_*` 后再建表/补列；新表与新 SQL 一律使用 `erik_` 前缀。
+
+### 8.3 业务关停开关（v1.3.1 / v1.3.2）
+
+- 入口门禁：`feature::gate_mw` 在 security_scan / 审计之前按路径与请求方法判定 `[features]`，命中即返回 503 `{err:"feature.disabled", args:{feature:"<开关名>"}}`；读接口与已存数据保留。
+- 账号 / 登录 / 注册：`admin_login_enabled`（`POST /api/v1/auth/login`）、`platform_login_enabled`（`POST /api/v1/app/auth/login`）与 `platform_register_enabled`（`POST /api/v1/app/auth/register`，与 `registration_mode` 叠加）只拦新请求；`admin_non_super_enabled` 在 `Auth` 提取器校验，`platform_users_enabled` 在 `AppAuth` 提取器校验，已有 token 的后续请求立即 503；超级管理员不受 `admin_non_super_enabled` 影响。
+- 单账号禁用仍走管理后台状态接口：`PUT /api/v1/admins/{id}/status`、`PUT /api/v1/app-users/{id}/status`。
 
 ## 9. 错误码与状态约定（概要）
 

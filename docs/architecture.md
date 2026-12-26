@@ -1,6 +1,6 @@
 # ai-knowledge 项目架构
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.1）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.2）；M3 剩余、M4 为规划
 > 配套：[项目规划](planning.md) · [功能说明](features.md) · [技术架构](technical-architecture.md) · [业务请求周期](request-flows.md)
 
 ![项目架构图](diagrams/architecture.svg)

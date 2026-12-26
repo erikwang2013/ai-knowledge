@@ -18,7 +18,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "核心能力（v1）",
-    "text": "账号与组织、知识提交、解析与分块、混合检索、问答与总结、模型接入、用量与配额、Flutter 客户端、部署与扩展。模型接入支持国内外主流大模型、管理后台 /kb/model 配置接口地址与 API Key、连通性测试。运维与数据治理：备份校验镜像、保留清理任务、/metrics 表大小监控、erik_ 表前缀自动迁移。v1 验收口径：可 docker 部署、登录注册、提交知识、使用 AI 得到知识。"
+    "text": "账号与组织、知识提交、解析与分块、混合检索、问答与总结、模型接入、用量与配额、Flutter 客户端、部署与扩展。模型接入支持国内外主流大模型、管理后台 /kb/model 配置接口地址与 API Key、连通性测试。运维与数据治理：备份校验镜像、保留清理任务、业务与登录注册关停开关、/metrics 表大小监控、erik_ 表前缀自动迁移。v1 验收口径：可 docker 部署、登录注册、提交知识、使用 AI 得到知识。"
   },
   {
     "lang": "zh",
@@ -32,7 +32,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "功能迭代",
-    "text": "当前版本 v1.3.1：v1.1.0（M1 骨架与账号）、v1.1.1（锁文件不再入库）、v1.2.0（M2 知识提交与入库）、v1.3.0（M3 模型管理与安全加固）、v1.3.1（运维与数据治理加固 / 业务关停开关 / erik_ 表前缀）已发布；v1 四个里程碑 45 项；第一批迭代 130 项；v2 路线图 67 项；合计 242 项开发任务，14 个功能模块 A–N。"
+    "text": "当前版本 v1.3.2：v1.1.0（M1 骨架与账号）、v1.1.1（锁文件不再入库）、v1.2.0（M2 知识提交与入库）、v1.3.0（M3 模型管理与安全加固）、v1.3.1（运维与数据治理加固 / 业务关停开关 / erik_ 表前缀）、v1.3.2（账号 / 登录 / 注册关停开关补齐）已发布；v1 四个里程碑 45 项；第一批迭代 130 项；v2 路线图 67 项；合计 242 项开发任务，14 个功能模块 A–N。"
   },
   {
     "lang": "zh",
@@ -46,7 +46,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "快速开始",
-    "text": "git clone https://github.com/erikwang2013/ai-knowledge.git，进入 deploy/ 运行 ./compose-up.sh 生成密钥、渲染 app.conf 并启动 MySQL / Redis / Qdrant / server / web（nginx）；curl http://127.0.0.1:8081/api/v1/health 检查健康；在管理后台「模型管理」（/kb/model）配置供应商接口地址与 API Key 及模型；知识入库需手动运行 docker compose run --rm --entrypoint /app/ai_worker server（ai_worker 随镜像交付）。当前版本 v1.3.0。"
+    "text": "git clone https://github.com/erikwang2013/ai-knowledge.git，进入 deploy/ 运行 ./compose-up.sh 生成密钥、渲染 app.conf 并启动 MySQL / Redis / Qdrant / server / web（nginx）；curl http://127.0.0.1:8081/api/v1/health 检查健康；在管理后台「模型管理」（/kb/model）配置供应商接口地址与 API Key 及模型；知识入库需手动运行 docker compose run --rm --entrypoint /app/ai_worker server（ai_worker 随镜像交付）。当前版本 v1.3.2。"
   },
   {
     "lang": "zh",
@@ -81,14 +81,14 @@
     "page": "项目介绍",
     "url": "intro.html",
     "title": "架构概览",
-    "text": "server（bee_admin，无状态多副本：账号组织、知识库 / 文档 / 分块 API、检索测试、模型供应商 / 模型管理与连通性测试 v1.3.0 已实现，问答与总结随 M3 剩余）、ai_worker（多副本，Redis Streams kb:jobs 消费组，XAUTOCLAIM 重试与死信，解析 / 分块 / 嵌入 / 索引写入 M2 已实现，长文总结 map-reduce 随 M3）、三个纯 Rust 领域库 ai_core / ai_llm / ai_index（ai_llm 支持 chat 流式 SSE、embedding 批量、rerank、Anthropic 与连通性测试）；MySQL 是业务与分块真源，Qdrant 存 dense + sparse 向量。 数据表统一 erik_ 前缀；备份/上传备份/校验镜像、保留清理与 /metrics 表增长监控见 docs/operations.md。"
+    "text": "server（bee_admin，无状态多副本：账号组织、知识库 / 文档 / 分块 API、检索测试、模型供应商 / 模型管理与连通性测试 v1.3.0 已实现，问答与总结随 M3 剩余）、ai_worker（多副本，Redis Streams kb:jobs 消费组，XAUTOCLAIM 重试与死信，解析 / 分块 / 嵌入 / 索引写入 M2 已实现，长文总结 map-reduce 随 M3）、三个纯 Rust 领域库 ai_core / ai_llm / ai_index（ai_llm 支持 chat 流式 SSE、embedding 批量、rerank、Anthropic 与连通性测试）；MySQL 是业务与分块真源，Qdrant 存 dense + sparse 向量。 数据表统一 erik_ 前缀；备份/上传备份/校验镜像、保留清理、业务与登录注册关停开关（[features] / registration_mode / worker_enabled）与 /metrics 表增长监控见 docs/operations.md。"
   },
   {
     "lang": "zh",
     "page": "项目介绍",
     "url": "intro.html",
     "title": "v1 范围与验收",
-    "text": "v1 验收四条：① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。四个里程碑：M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨。当前进度（2026-12-26）：v1.1.0（M1）、v1.2.0（M2）、v1.3.0（模型管理 / 安全加固）与 v1.3.1（运维加固 / 业务关停开关）已发布；M3 剩余（问答与总结）与 M4（v1.4.0 正式版）推进中。"
+    "text": "v1 验收四条：① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。四个里程碑：M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨。当前进度（2026-12-26）：v1.1.0（M1）、v1.2.0（M2）、v1.3.0（模型管理 / 安全加固）、v1.3.1（运维加固 / 业务关停开关）与 v1.3.2（账号 / 登录 / 注册关停开关补齐）已发布；M3 剩余（问答与总结）与 M4（v1.4.0 正式版）推进中。"
   },
   {
     "lang": "zh",
@@ -109,7 +109,7 @@
     "page": "功能迭代",
     "url": "features.html",
     "title": "v1 四个里程碑 45 项",
-    "text": "M1 骨架与账号 9 项（已完成 · v1.1.0）；M2 知识提交与入库 15 项（已完成 · v1.2.0：知识库 / 文档 / 分块 API、四种提交、纯 Rust 解析分块、Redis Streams + ai_worker 入库、分块管理、检索测试、Flutter 知识库页面）；M3 问答与总结 12 项（v1.3.0 已交付模型管理：国内外主流大模型支持、管理后台 /kb/model 与接口、连通性测试与安全可靠性加固；运维与数据治理加固（备份校验镜像、保留清理、/metrics、erik_ 表前缀）加固；问答 / 总结 / 用量配额待续）；v1.3.1 另交付运维与数据治理加固（备份校验镜像、保留清理、/metrics、erik_ 表前缀自动迁移）与业务关停开关（[features] / registration_mode / worker_enabled）；M4 上线打磨 9 项（计划中 · v1.4.0）。"
+    "text": "M1 骨架与账号 9 项（已完成 · v1.1.0）；M2 知识提交与入库 15 项（已完成 · v1.2.0：知识库 / 文档 / 分块 API、四种提交、纯 Rust 解析分块、Redis Streams + ai_worker 入库、分块管理、检索测试、Flutter 知识库页面）；M3 问答与总结 12 项（v1.3.0 已交付模型管理：国内外主流大模型支持、管理后台 /kb/model 与接口、连通性测试与安全可靠性加固；v1.3.1 交付运维与数据治理加固（备份校验镜像、保留清理、/metrics、erik_ 表前缀自动迁移）与业务关停开关（[features] / registration_mode / worker_enabled）；v1.3.2 补齐管理后台登录 / 非超管 / 平台用户 / 平台登录 / 平台注册关停开关；问答 / 总结 / 用量配额待续）；M4 上线打磨 9 项（计划中 · v1.4.0）。"
   },
   {
     "lang": "zh",
@@ -150,7 +150,14 @@
     "lang": "zh",
     "page": "版本日志",
     "url": "releases.html",
-    "title": "v1.3.1 运维与数据治理加固、业务关停开关与 erik_ 表前缀（最新）",
+    "title": "v1.3.2 账号 / 登录 / 注册关停开关补齐（最新）",
+    "text": "2026-12-26：在 v1.3.1 业务关停开关基础上补齐管理后台与平台账号全局开关：[features] 新增 admin_login_enabled（管理后台登录开关，POST /api/v1/auth/login 关停 503，已有会话不受影响）、admin_non_super_enabled（非超级管理员关停：非超管登录与已有 token 均 503，超级管理员不受影响）、platform_users_enabled（平台用户关停：登录 / 注册与已有平台 token 均 503，管理后台不受影响）、platform_login_enabled（平台登录开关）与 platform_register_enabled（平台注册开关，与 [app_auth] registration_mode 叠加）；关停统一返回 503 feature.disabled，读接口与已存数据保留；单账号禁用继续使用管理员 / 平台用户状态接口；同步更新配置示例 / 模板、运维文档与集成测试。"
+  },
+  {
+    "lang": "zh",
+    "page": "版本日志",
+    "url": "releases.html",
+    "title": "v1.3.1 运维与数据治理加固、业务关停开关与 erik_ 表前缀",
     "text": "2026-12-26：备份与恢复（uploads_backup 上传目录 tar.gz + .sha256、backup_verify 校验存在/非空/sha256/时效/镜像并触发 Webhook backup.failed、db_backup 写 .sha256；compose 拆分 backups-data / backups-mirror-data 卷与 MySQL ROW binlog PITR；恢复演练与 3-2-1 见 docs/operations.md）。数据增长治理（usage_log_clean 默认保留 180 天、kb_job_clean 仅清终态默认 30 天、/metrics 暴露 db_table_size_bytes / db_table_rows_est）。表前缀全部 36 张表统一 erik_，启动自动 RENAME 旧无前缀表保留数据。业务关停开关 [features]（平台 API 总开关 + 组织/KB 写/上传/URL/QA 笔记/检索测试/模型管理/连通性测试，503 feature.disabled，读接口保留）、registration_mode = open | invite_only | closed、[queue] worker_enabled 消费开关。"
   },
   {
@@ -221,7 +228,7 @@
     "page": "安装文档",
     "url": "install.html",
     "title": "配置说明 app.conf",
-    "text": "[redis] url、key_prefix；[qdrant] url；[storage] driver=local（S3 随 M4）、dir；[queue] stream=kb:jobs、group、max_retries、worker_concurrency、heartbeat_secs、reclaim_idle_ms、max_inflight_per_org、retry_backoff_secs、stream_trim_secs；[rag] 检索 / 分块默认值与解析上限（parse_timeout_secs、pdf_max_pages、max_chunks_per_doc、max_doc_tokens、qdrant_timeout_ms 等）；[app_auth] 验证码、限流与独立 jwt_secret。"
+    "text": "[redis] url、key_prefix；[qdrant] url；[storage] driver=local（S3 随 M4）、dir；[queue] stream=kb:jobs、group、max_retries、worker_concurrency、heartbeat_secs、reclaim_idle_ms、max_inflight_per_org、retry_backoff_secs、stream_trim_secs、job_retain_days、worker_enabled；[rag] 检索 / 分块默认值与解析上限（parse_timeout_secs、pdf_max_pages、max_chunks_per_doc、max_doc_tokens、qdrant_timeout_ms 等）；[backup] dir / mirror_dir / keep / uploads / verify / verify_max_age_hours；[usage] / [log] retain_days；[features] 业务关停开关（platform_api_enabled 总开关；admin_login_enabled、admin_non_super_enabled、platform_users_enabled、platform_login_enabled、platform_register_enabled；组织 / KB 写 / 上传 / URL / QA 笔记 / 检索测试 / 模型管理 / 连通性测试子开关，关停返回 503 feature.disabled）；[app_auth] 验证码、限流、registration_mode（open / invite_only / closed）与独立 jwt_secret。"
   },
   {
     "lang": "zh",
@@ -249,7 +256,7 @@
     "page": "安装文档",
     "url": "install.html",
     "title": "备份、升级与安全",
-    "text": "MySQL 走 db_backup 每日备份（mysqldump + .sha256）；上传目录 uploads_backup 归档、backup_verify 校验并支持 mirror_dir 镜像与 Webhook backup.failed 告警；compose 拆分 backups-data / backups-mirror-data，MySQL 开启 ROW binlog 支持 PITR；对象存储备份原件与解析产物；Qdrant 可从 MySQL erik_kb_chunk 重建；Redis 开启 AOF；全部表统一 erik_ 前缀并自动迁移旧表。"
+    "text": "MySQL 走 db_backup 每日备份（mysqldump + .sha256）；上传目录 uploads_backup 归档、backup_verify 校验并支持 mirror_dir 镜像与 Webhook backup.failed 告警；compose 拆分 backups-data / backups-mirror-data，MySQL 开启 ROW binlog 支持 PITR；对象存储备份原件与解析产物；Qdrant 可从 MySQL erik_kb_chunk 重建；Redis 开启 AOF；全部表统一 erik_ 前缀并自动迁移旧表。业务关停开关 [features]（平台 API 总开关、管理后台登录 / 非超管 / 平台用户 / 平台登录 / 平台注册与组织 / KB 写 / 上传 / URL / QA 笔记 / 检索测试 / 模型管理 / 连通性测试，关停 503 feature.disabled，读接口保留；单账号禁用走管理员 / 平台用户状态接口）、registration_mode 与 worker_enabled。"
   },
   {
     "lang": "zh",
@@ -340,7 +347,7 @@
     "page": "使用说明",
     "url": "usage.html",
     "title": "管理后台（平台运营；模型管理已交付，其余页面随后续）",
-    "text": "已交付：模型管理 /kb/model（供应商配置、模型列表、主流供应商预设、接口地址 / API Key、连通性测试、引用保护）；运维任务：db_backup/uploads_backup/backup_verify、usage_log_clean/kb_job_clean/log_retention、/metrics 表大小指标；全部表 erik_ 前缀自动迁移。其余页面随后续里程碑：租户、用户、知识库、文档、分块、任务队列、用量、仪表盘。"
+    "text": "已交付：模型管理 /kb/model（供应商配置、模型列表、主流供应商预设、接口地址 / API Key、连通性测试、引用保护）；运维任务：db_backup/uploads_backup/backup_verify、usage_log_clean/kb_job_clean/log_retention、/metrics 表大小指标；全部表 erik_ 前缀自动迁移；业务关停开关 [features]（平台 API 总开关、管理后台登录 / 非超管 / 平台用户 / 平台登录 / 平台注册与组织 / KB 写 / 上传 / URL / QA 笔记 / 检索测试 / 模型管理 / 连通性测试，单账号禁用走状态接口）、registration_mode 与 worker_enabled，关停 503 feature.disabled。其余页面随后续里程碑：租户、用户、知识库、文档、分块、任务队列、用量、仪表盘。"
   },
   {
     "lang": "zh",
@@ -368,7 +375,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "Core capabilities (v1)",
-    "text": "Accounts & organizations, knowledge submission, parsing & chunking, hybrid retrieval, Q&A and summaries, model gateway, usage & quotas, Flutter client, deployment & scale. v1 acceptance: Docker deployable, sign up / sign in, submit knowledge, get answers from AI."
+    "text": "Accounts & organizations, knowledge submission, parsing & chunking, hybrid retrieval, Q&A and summaries, model gateway, usage & quotas, Flutter client, deployment & scale. Model integration supports mainstream domestic and international providers with admin /kb/model base URL and API key configuration and connectivity tests; operations: verified mirror backups, retention jobs, business and login/registration kill switches, /metrics table-size gauges, erik_ table prefix auto-migration. v1 acceptance: Docker deployable, sign up / sign in, submit knowledge, get answers from AI."
   },
   {
     "lang": "en",
@@ -382,7 +389,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "Feature iterations",
-    "text": "Current release v1.3.1: v1.1.0 (M1 skeleton & accounts), v1.1.1 (lock files untracked), v1.2.0 (M2 submission & ingestion), v1.3.0 (M3 model management & hardening) and v1.3.1 (operations & data governance hardening / business kill switches / erik_ table prefix) are released; v1 four milestones with 45 tasks; first iteration with 130 tasks; v2 roadmap with 67 tasks; 242 development tasks across 14 modules A–N."
+    "text": "Current release v1.3.2: v1.1.0 (M1 skeleton & accounts), v1.1.1 (lock files untracked), v1.2.0 (M2 submission & ingestion), v1.3.0 (M3 model management & hardening), v1.3.1 (operations & data governance hardening / business kill switches / erik_ table prefix) and v1.3.2 (account / login / registration kill switches) are released; v1 four milestones with 45 tasks; first iteration with 130 tasks; v2 roadmap with 67 tasks; 242 development tasks across 14 modules A–N."
   },
   {
     "lang": "en",
@@ -396,7 +403,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "Quick start",
-    "text": "git clone https://github.com/erikwang2013/ai-knowledge.git, then run ./compose-up.sh in deploy/ to generate secrets, render app.conf and start MySQL / Redis / Qdrant / server / web (nginx); curl http://127.0.0.1:8081/api/v1/health checks health; configure providers (base URL + API key) and models in the admin console Model management (/kb/model); start ingestion manually with docker compose run --rm --entrypoint /app/ai_worker server (ai_worker ships in the image). Current release v1.3.0."
+    "text": "git clone https://github.com/erikwang2013/ai-knowledge.git, then run ./compose-up.sh in deploy/ to generate secrets, render app.conf and start MySQL / Redis / Qdrant / server / web (nginx); curl http://127.0.0.1:8081/api/v1/health checks health; configure providers (base URL + API key) and models in the admin console Model management (/kb/model); start ingestion manually with docker compose run --rm --entrypoint /app/ai_worker server (ai_worker ships in the image). Current release v1.3.2."
   },
   {
     "lang": "en",
@@ -431,14 +438,14 @@
     "page": "Overview",
     "url": "en/intro.html",
     "title": "Architecture at a glance",
-    "text": "server (bee_admin, stateless replicas: accounts and orgs, KB / document / chunk APIs, retrieval test, model provider / model management and connectivity tests delivered in v1.3.0; chat and summaries with remaining M3), ai_worker (replicas, Redis Streams kb:jobs consumer group with XAUTOCLAIM retry and DLQ; parse / chunk / embed / index delivered in M2, map-reduce summaries with M3), three pure-Rust domain crates ai_core / ai_llm / ai_index (ai_llm: streaming chat SSE, batched embedding, rerank, Anthropic adapter, connectivity tests); MySQL is the source of truth for business data and chunks, Qdrant stores dense + sparse vectors. All tables use the erik_ prefix; backups/uploads backup/verified mirror, retention cleanup and /metrics table growth metrics are documented in docs/operations.md."
+    "text": "server (bee_admin, stateless replicas: accounts and orgs, KB / document / chunk APIs, retrieval test, model provider / model management and connectivity tests delivered in v1.3.0; chat and summaries with remaining M3), ai_worker (replicas, Redis Streams kb:jobs consumer group with XAUTOCLAIM retry and DLQ; parse / chunk / embed / index delivered in M2, map-reduce summaries with M3), three pure-Rust domain crates ai_core / ai_llm / ai_index (ai_llm: streaming chat SSE, batched embedding, rerank, Anthropic adapter, connectivity tests); MySQL is the source of truth for business data and chunks, Qdrant stores dense + sparse vectors. All tables use the erik_ prefix; backups/uploads backup/verified mirror, retention cleanup, business and login/registration kill switches ([features] / registration_mode / worker_enabled) and /metrics table growth metrics are documented in docs/operations.md."
   },
   {
     "lang": "en",
     "page": "Overview",
     "url": "en/intro.html",
     "title": "v1 scope and acceptance",
-    "text": "Four v1 acceptance checks: ① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI. Four milestones: M1 skeleton & accounts → M2 submission & ingestion → M3 Q&A & summaries → M4 launch polish. Current progress (2026-12-26): v1.1.0 (M1), v1.2.0 (M2), v1.3.0 (model management / hardening) and v1.3.1 (operations hardening / business kill switches) are released; remaining M3 (Q&A and summaries) and M4 (v1.4.0 official v1 release) are in progress."
+    "text": "Four v1 acceptance checks: ① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI. Four milestones: M1 skeleton & accounts → M2 submission & ingestion → M3 Q&A & summaries → M4 launch polish. Current progress (2026-12-26): v1.1.0 (M1), v1.2.0 (M2), v1.3.0 (model management / hardening), v1.3.1 (operations hardening / business kill switches) and v1.3.2 (account / login / registration kill switches) are released; remaining M3 (Q&A and summaries) and M4 (v1.4.0 official v1 release) are in progress."
   },
   {
     "lang": "en",
@@ -459,7 +466,7 @@
     "page": "Features",
     "url": "en/features.html",
     "title": "v1 four milestones (45 tasks)",
-    "text": "M1 skeleton & accounts 9 tasks (Done · v1.1.0); M2 submission & ingestion 15 tasks (Done · v1.2.0: KB / document / chunk APIs, four submission sources, pure-Rust parsing & chunking, Redis Streams + ai_worker ingestion, chunk management, retrieval test, Flutter KB screens); M3 Q&A and summaries 12 tasks (v1.3.0 shipped model management: mainstream LLM support, admin /kb/model & APIs, connectivity tests and hardening; Q&A / summaries / usage quotas pending); v1.3.1 additionally ships operations & data governance hardening (verified mirror backups, retention cleanup, /metrics, erik_ table prefix auto-migration) and business kill switches ([features] / registration_mode / worker_enabled); M4 launch polish 9 tasks (Planned · v1.4.0)."
+    "text": "M1 skeleton & accounts 9 tasks (Done · v1.1.0); M2 submission & ingestion 15 tasks (Done · v1.2.0: KB / document / chunk APIs, four submission sources, pure-Rust parsing & chunking, Redis Streams + ai_worker ingestion, chunk management, retrieval test, Flutter KB screens); M3 Q&A and summaries 12 tasks (v1.3.0 shipped model management: mainstream LLM support, admin /kb/model & APIs, connectivity tests and hardening; v1.3.1 shipped operations & data governance hardening (verified mirror backups, retention cleanup, /metrics, erik_ table prefix auto-migration) and business kill switches ([features] / registration_mode / worker_enabled); v1.3.2 completes admin login / non-super-admin / platform user / platform login / platform registration switches; Q&A / summaries / usage quotas pending); M4 launch polish 9 tasks (Planned · v1.4.0)."
   },
   {
     "lang": "en",
@@ -500,7 +507,14 @@
     "lang": "en",
     "page": "Releases",
     "url": "en/releases.html",
-    "title": "v1.3.1 operations & data governance hardening, business kill switches and erik_ table prefix (latest)",
+    "title": "v1.3.2 account, login and registration kill switches (latest)",
+    "text": "2026-12-26: builds on the v1.3.1 business kill switches with global admin and platform-account switches under [features]: admin_login_enabled (admin console login; POST /api/v1/auth/login returns 503 when off and existing sessions keep working), admin_non_super_enabled (non-super-admin shutdown: login and existing tokens return 503; super admins unaffected), platform_users_enabled (platform user shutdown: login / registration and existing platform tokens return 503; admin console unaffected), platform_login_enabled (platform login) and platform_register_enabled (platform registration, stacking with [app_auth] registration_mode); disabled entries return 503 feature.disabled while reads and stored data remain; per-account disable uses the admin / platform-user status APIs; config examples / templates, operations docs and integration tests updated."
+  },
+  {
+    "lang": "en",
+    "page": "Releases",
+    "url": "en/releases.html",
+    "title": "v1.3.1 operations & data governance hardening, business kill switches and erik_ table prefix",
     "text": "2026-12-26: backup & restore (uploads_backup uploads tar.gz + .sha256, backup_verify existence/non-empty/sha256/freshness/mirror checks and Webhook backup.failed, db_backup writes .sha256; compose splits backups-data / backups-mirror-data volumes and MySQL ROW binlog PITR; restore drills and 3-2-1 in docs/operations.md). Data growth governance (usage_log_clean default 180 days, kb_job_clean only terminal jobs default 30 days, /metrics exposes db_table_size_bytes / db_table_rows_est). All 36 tables use the erik_ prefix with automatic startup RENAME of legacy tables preserving data. Business kill switches [features] (platform API master switch plus org/KB writes/uploads/URL/Q&A-note/retrieval test/model management/connectivity test, 503 feature.disabled, reads remain), registration_mode = open | invite_only | closed, [queue] worker_enabled consumption switch."
   },
   {
@@ -571,7 +585,7 @@
     "page": "Install",
     "url": "en/install.html",
     "title": "Configuration app.conf",
-    "text": "[redis] url, key_prefix; [qdrant] url; [storage] driver=local (S3 with M4), dir; [queue] stream=kb:jobs, group, max_retries, worker_concurrency, heartbeat_secs, reclaim_idle_ms, max_inflight_per_org, retry_backoff_secs, stream_trim_secs; [rag] retrieval / chunk defaults and parse limits (parse_timeout_secs, pdf_max_pages, max_chunks_per_doc, max_doc_tokens, qdrant_timeout_ms, etc.); [app_auth] captcha, rate limits and a dedicated jwt_secret."
+    "text": "[redis] url, key_prefix; [qdrant] url; [storage] driver=local (S3 with M4), dir; [queue] stream=kb:jobs, group, max_retries, worker_concurrency, heartbeat_secs, reclaim_idle_ms, max_inflight_per_org, retry_backoff_secs, stream_trim_secs, job_retain_days, worker_enabled; [rag] retrieval / chunk defaults and parse limits (parse_timeout_secs, pdf_max_pages, max_chunks_per_doc, max_doc_tokens, qdrant_timeout_ms, etc.); [backup] dir / mirror_dir / keep / uploads / verify / verify_max_age_hours; [usage] / [log] retain_days; [features] kill switches (platform_api_enabled master; admin_login_enabled, admin_non_super_enabled, platform_users_enabled, platform_login_enabled, platform_register_enabled; org / KB writes / uploads / URL / Q&A-note / retrieval test / model management / connectivity test sub-switches return 503 feature.disabled when off); [app_auth] captcha, rate limits, registration_mode (open / invite_only / closed) and a dedicated jwt_secret."
   },
   {
     "lang": "en",
@@ -599,7 +613,7 @@
     "page": "Install",
     "url": "en/install.html",
     "title": "Backup, upgrade and security",
-    "text": "MySQL via daily db_backup (mysqldump + .sha256); uploads_backup archives uploads, backup_verify checks freshness/digest/mirror and emits Webhook backup.failed; compose splits backups-data / backups-mirror-data; MySQL enables ROW binlog for PITR; object storage backs up originals and parsed output; Qdrant can be rebuilt from MySQL erik_kb_chunk; Redis AOF; all tables use erik_ prefix with automatic legacy rename."
+    "text": "MySQL via daily db_backup (mysqldump + .sha256); uploads_backup archives uploads, backup_verify checks freshness/digest/mirror and emits Webhook backup.failed; compose splits backups-data / backups-mirror-data; MySQL enables ROW binlog for PITR; object storage backs up originals and parsed output; Qdrant can be rebuilt from MySQL erik_kb_chunk; Redis AOF; all tables use erik_ prefix with automatic legacy rename. Business kill switches [features] (platform API master switch, admin login / non-super-admin / platform user / platform login / platform registration plus org / KB writes / uploads / URL / Q&A-note / retrieval test / model management / connectivity tests, 503 feature.disabled, reads remain; per-account disable via admin / platform-user status APIs), registration_mode and worker_enabled."
   },
   {
     "lang": "en",
@@ -690,7 +704,7 @@
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Admin console (platform operations; model management shipped, remaining pages follow)",
-    "text": "Shipped: model management /kb/model (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection); operations jobs: db_backup/uploads_backup/backup_verify, usage_log_clean/kb_job_clean/log_retention; /metrics table-size gauges; all tables use the erik_ prefix with automatic migration. Remaining pages: tenants, users, knowledge bases, documents, chunks, job queue, usage, dashboards."
+    "text": "Shipped: model management /kb/model (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection); operations jobs: db_backup/uploads_backup/backup_verify, usage_log_clean/kb_job_clean/log_retention; /metrics table-size gauges; all tables use the erik_ prefix with automatic migration; business kill switches [features] (platform API master switch, admin login / non-super-admin / platform user / platform login / platform registration plus org / KB writes / uploads / URL / Q&A-note / retrieval test / model management / connectivity test, per-account disable via status APIs), registration_mode and worker_enabled, returning 503 feature.disabled when off. Remaining pages: tenants, users, knowledge bases, documents, chunks, job queue, usage, dashboards."
   },
   {
     "lang": "en",

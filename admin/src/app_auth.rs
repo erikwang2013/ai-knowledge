@@ -106,6 +106,10 @@ impl FromRequestParts<AppState> for AppAuth {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
+        crate::feature::ensure(
+            state.cfg.features.platform_users_enabled,
+            "platform_users_enabled",
+        )?;
         let token = parts
             .headers
             .get(header::AUTHORIZATION)

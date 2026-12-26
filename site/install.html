@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">安装文档</p>
     <h1>从空机到能问能答</h1>
-    <p class="lead">当前版本 v1.3.1（M1、M2、模型管理与运维加固 / 业务关停开关已完成）。单机 docker compose 一条命令起全套（MySQL / Redis / Qdrant / server / web nginx）；<code>ai_worker</code> 随镜像交付，当前需手动启动（见 §1 Worker 说明）。分布式多副本样例随 M4 提供。本文命令对应仓库 <code>deploy/</code> 目录。</p>
+    <p class="lead">当前版本 v1.3.2（M1、M2、模型管理与运维加固 / 账号登录注册关停开关已完成）。单机 docker compose 一条命令起全套（MySQL / Redis / Qdrant / server / web nginx）；<code>ai_worker</code> 随镜像交付，当前需手动启动（见 §1 Worker 说明）。分布式多副本样例随 M4 提供。本文命令对应仓库 <code>deploy/</code> 目录。</p>
     <div class="doc-actions">
       <a class="btn" href="index.html#quickstart">回到快速开始</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks-m4-release.md" target="_blank" rel="noopener">部署任务细节 ↗</a>
@@ -183,7 +183,7 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 </ul>
 
 <h2 id="distributed">4. 分布式部署样例（M4 规划）</h2>
-<p>以下为规划中的分布式样例（<code>deploy/docker-compose.distributed.yml</code>、自研 oss 与 S3 存储驱动随 M4 提供），当前 v1.3.1 仓库尚不包含这些文件。</p>
+<p>以下为规划中的分布式样例（<code>deploy/docker-compose.distributed.yml</code>、自研 oss 与 S3 存储驱动随 M4 提供），当前 v1.3.2 仓库尚不包含这些文件。</p>
 <pre><code class="language-bash">docker compose -f deploy/docker-compose.distributed.yml up -d --build
 </code></pre>
 <table>
@@ -224,7 +224,7 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 <ul>
   <li><strong>备份</strong>：内置 <code>db_backup</code>（mysqldump + <code>.sha256</code>）、<code>uploads_backup</code>（上传目录 tar.gz + <code>.sha256</code>）与 <code>backup_verify</code>（校验存在/非空/摘要/时效与镜像，失败发 Webhook <code>backup.failed</code>）；compose 把备份目录与镜像目录拆成 <code>backups-data</code> / <code>backups-mirror-data</code> 两个独立卷（生产建议把镜像卷绑定到独立磁盘/异地存储）。MySQL 开启 ROW binlog（7 天）支持 PITR；<code>.env</code> / <code>app.conf</code>（含 <code>ENCRYPT_KEY</code>）需单独加密备份。对象存储备份原件与解析产物；Qdrant 向量是派生数据，可从 MySQL <code>erik_kb_chunk</code> 全量重建；Redis 开启 AOF，崩溃后由 <code>erik_kb_job</code> 与 reclaim 恢复。详细恢复演练与分库分表路线见仓库 <code>docs/operations.md</code>。</li>
   <li><strong>升级</strong>：启动时只建表 / 加列，不删列不改类型；全部业务表使用 <code>erik_</code> 前缀，旧库启动时自动 RENAME 迁移并保留数据；破坏性变更需要停服 + 备份 + 手工 SQL；升级后跑一次 <code>/api/v1/health</code>、<code>/api/v1/version</code> 与冒烟。</li>
-  <li><strong>业务关停开关</strong>：<code>[features]</code> 提供平台 API 总开关与组织 / KB 写 / 上传 / URL / QA 笔记 / 检索测试 / 模型管理 / 连通性测试子开关（关停返回 503 <code>feature.disabled</code>，读接口保留）；<code>[app_auth] registration_mode = open | invite_only | closed</code> 控制注册；<code>[queue] worker_enabled = false</code> 停止 worker 消费；详见 <code>docs/operations.md</code>。</li>
+  <li><strong>业务关停开关</strong>：<code>[features]</code> 提供平台 API 总开关、管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册，以及组织 / KB 写 / 上传 / URL / QA 笔记 / 检索测试 / 模型管理 / 连通性测试子开关（关停返回 503 <code>feature.disabled</code>，读接口保留）；<code>[app_auth] registration_mode = open | invite_only | closed</code> 控制注册；<code>[queue] worker_enabled = false</code> 停止 worker 消费；单个管理员 / 平台用户禁用使用状态接口；详见 <code>docs/operations.md</code>。</li>
   <li><strong>保留与增长监控</strong>：<code>usage_log_clean</code> 清理超过 <code>[usage] retain_days</code>（默认 180 天）的用量明细（<code>erik_usage_daily</code> 长期汇总）；<code>kb_job_clean</code> 只清终态任务（<code>[queue] job_retain_days</code> 默认 30 天）；<code>log_retention</code> 保留日志 90 天；<code>/metrics</code> 暴露 <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>，完整治理与分库分表路线见 <code>docs/operations.md</code>。</li>
   <li><strong>安全</strong>：只暴露 nginx；MySQL / Redis / Qdrant / oss 端口只绑 <code>127.0.0.1</code> 或内网；Redis 设置 <code>requirepass</code>；TLS 由前置反向代理或自备 nginx 配置提供；只信任 nginx 注入的 <code>X-Real-IP</code>；对象存储原件不公网暴露；各节点开启 NTP 时钟同步（雪花 ID 依赖时钟）。</li>
 </ul>

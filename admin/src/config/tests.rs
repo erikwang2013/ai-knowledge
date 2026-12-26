@@ -181,6 +181,11 @@ fn retention_and_backup_verify_config_validates() {
 fn feature_switches_default_on_and_parse() {
     let cfg = AppConfig::from_ini(&parse()).unwrap();
     assert!(cfg.features.platform_api_enabled);
+    assert!(cfg.features.admin_login_enabled);
+    assert!(cfg.features.admin_non_super_enabled);
+    assert!(cfg.features.platform_users_enabled);
+    assert!(cfg.features.platform_login_enabled);
+    assert!(cfg.features.platform_register_enabled);
     assert!(cfg.features.platform_kb_write_enabled);
     assert!(cfg.features.platform_retrieval_test_enabled);
     assert!(cfg.features.model_test_enabled);

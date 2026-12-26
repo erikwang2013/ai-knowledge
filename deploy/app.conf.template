@@ -68,6 +68,11 @@ worker_enabled = true
 
 [features]
 platform_api_enabled = true
+admin_login_enabled = true
+admin_non_super_enabled = true
+platform_users_enabled = true
+platform_login_enabled = true
+platform_register_enabled = true
 platform_org_create_enabled = true
 platform_org_join_enabled = true
 platform_org_manage_enabled = true

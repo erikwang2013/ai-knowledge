@@ -34,11 +34,30 @@ pub fn blocked_feature(f: &FeaturesConf, method: &Method, path: &str) -> Option<
         return None;
     }
     let rest = &seg[2..];
+    if rest == ["auth", "login"] && *method == Method::POST && !f.admin_login_enabled {
+        return Some("admin_login_enabled");
+    }
     if rest.first() == Some(&"app") {
         if !f.platform_api_enabled {
             return Some("platform_api_enabled");
         }
         let sub = &rest[1..];
+        if *method == Method::POST && sub == ["auth", "login"] {
+            if !f.platform_users_enabled {
+                return Some("platform_users_enabled");
+            }
+            if !f.platform_login_enabled {
+                return Some("platform_login_enabled");
+            }
+        }
+        if *method == Method::POST && sub == ["auth", "register"] {
+            if !f.platform_users_enabled {
+                return Some("platform_users_enabled");
+            }
+            if !f.platform_register_enabled {
+                return Some("platform_register_enabled");
+            }
+        }
         if *method == Method::POST {
             if sub == ["orgs"] && !f.platform_org_create_enabled {
                 return Some("platform_org_create_enabled");
@@ -175,6 +194,33 @@ mod tests {
         assert_eq!(
             blocked_feature(&f, &Method::GET, "/api/v1/llm-providers/presets"),
             None
+        );
+        f.admin_login_enabled = false;
+        assert_eq!(
+            blocked_feature(&f, &Method::POST, "/api/v1/auth/login"),
+            Some("admin_login_enabled")
+        );
+        assert_eq!(blocked_feature(&f, &Method::POST, "/api/v1/app/auth/login"), None, "总开关已恢复为 true 时只看平台开关");
+        f.platform_users_enabled = false;
+        assert_eq!(
+            blocked_feature(&f, &Method::POST, "/api/v1/app/auth/login"),
+            Some("platform_users_enabled")
+        );
+        assert_eq!(
+            blocked_feature(&f, &Method::POST, "/api/v1/app/auth/register"),
+            Some("platform_users_enabled")
+        );
+        f.platform_users_enabled = true;
+        f.platform_login_enabled = false;
+        assert_eq!(
+            blocked_feature(&f, &Method::POST, "/api/v1/app/auth/login"),
+            Some("platform_login_enabled")
+        );
+        f.platform_login_enabled = true;
+        f.platform_register_enabled = false;
+        assert_eq!(
+            blocked_feature(&f, &Method::POST, "/api/v1/app/auth/register"),
+            Some("platform_register_enabled")
         );
     }
 }

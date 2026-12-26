@@ -3,6 +3,8 @@ mod common;
 use reqwest::Method;
 use serde_json::{Value, json};
 
+static TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 async fn call(
     c: &reqwest::Client,
     method: Method,
@@ -46,6 +48,7 @@ fn assert_feature(v: &Value, name: &str, status: u16) {
 #[tokio::test]
 async fn feature_switches_and_registration_mode() {
     let Some(dsn) = common::dsn() else { return };
+    let _guard = TEST_LOCK.lock().await;
     let c = reqwest::Client::new();
 
     // ── 1. 平台 API 总开关 ──
@@ -187,4 +190,101 @@ async fn feature_switches_and_registration_mode() {
         assert_eq!(v["err"], err, "{v}");
         drop(server);
     }
+}
+
+#[tokio::test]
+async fn login_registration_user_and_non_super_admin_switches() {
+    let Some(dsn) = common::dsn() else { return };
+    let _guard = TEST_LOCK.lock().await;
+    let c = reqwest::Client::new();
+
+    // 1. 管理后台登录关停（含超管）
+    common::reset_db(&dsn).await;
+    let (server, base) = common::start_server_conf(|s| {
+        format!("{s}\n[features]\nadmin_login_enabled = false\n")
+    })
+    .await;
+    let (st, v) = call(
+        &c, Method::POST, format!("{base}/api/v1/auth/login"), None,
+        Some(json!({"username": "admin", "password": "admin123"})),
+    ).await;
+    assert_feature(&v, "admin_login_enabled", st);
+    drop(server);
+
+    // 2. 平台登录 / 注册开关
+    common::reset_db(&dsn).await;
+    let (server, base) = common::start_server_conf(|s| {
+        format!(
+            "{s}\n[features]\nplatform_login_enabled = false\nplatform_register_enabled = false\n"
+        )
+    })
+    .await;
+    let (st, v) = call(
+        &c, Method::POST, format!("{base}/api/v1/app/auth/login"), None,
+        Some(json!({"username": "x", "password": "password123"})),
+    ).await;
+    assert_feature(&v, "platform_login_enabled", st);
+    let (st, v) = call(
+        &c, Method::POST, format!("{base}/api/v1/app/auth/register"), None,
+        Some(json!({"username": "x", "password": "password123", "captcha_id": "", "captcha": ""})),
+    ).await;
+    assert_feature(&v, "platform_register_enabled", st);
+    drop(server);
+
+    // 3. 平台用户总关停：登录 / 注册 503，已有 token 也立即 503
+    common::reset_db(&dsn).await;
+    let (server, base) = common::start_server().await;
+    let app_token = register_app(&c, &base).await;
+    drop(server);
+    let (server, base) = common::start_server_conf(|s| {
+        format!("{s}\n[features]\nplatform_users_enabled = false\n")
+    })
+    .await;
+    let (st, v) = call(
+        &c, Method::POST, format!("{base}/api/v1/app/auth/login"), None,
+        Some(json!({"username": "switchuser", "password": "password123"})),
+    ).await;
+    assert_feature(&v, "platform_users_enabled", st);
+    let (st, v) = call(
+        &c, Method::POST, format!("{base}/api/v1/app/auth/register"), None,
+        Some(json!({"username": "other", "password": "password123", "captcha_id": "", "captcha": ""})),
+    ).await;
+    assert_feature(&v, "platform_users_enabled", st);
+    let (st, v) = call(
+        &c, Method::GET, format!("{base}/api/v1/app/me"), Some(&app_token), None,
+    ).await;
+    assert_feature(&v, "platform_users_enabled", st);
+    drop(server);
+
+    // 4. 非超级管理员关停：超管可登录/已有 token 可用；非超管登录与已有 token 均 503
+    common::reset_db(&dsn).await;
+    let (server, base) = common::start_server().await;
+    let super_token = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let (st, v) = call(
+        &c, Method::POST, format!("{base}/api/v1/admins"), Some(&super_token),
+        Some(json!({"username": "ops", "password": "ops123456", "nickname": "运营"})),
+    ).await;
+    assert_eq!(st, 200, "创建普通管理员: {v}");
+    let ops_token = common::login(&base, "ops", "ops123456").await.expect("普通管理员登录");
+    drop(server);
+
+    let (server, base) = common::start_server_conf(|s| {
+        format!("{s}\n[features]\nadmin_non_super_enabled = false\n")
+    })
+    .await;
+    let new_super = common::login(&base, "admin", "admin123").await.expect("关停非超管后超管仍可登录");
+    let (st, v) = call(
+        &c, Method::POST, format!("{base}/api/v1/auth/login"), None,
+        Some(json!({"username": "ops", "password": "ops123456"})),
+    ).await;
+    assert_feature(&v, "admin_non_super_enabled", st);
+    let (st, v) = call(
+        &c, Method::GET, format!("{base}/api/v1/auth/profile"), Some(&ops_token), None,
+    ).await;
+    assert_feature(&v, "admin_non_super_enabled", st);
+    let (st, v) = call(
+        &c, Method::GET, format!("{base}/api/v1/auth/profile"), Some(&new_super), None,
+    ).await;
+    assert_eq!(st, 200, "超管会话不受非超管关停影响: {v}");
+    drop(server);
 }

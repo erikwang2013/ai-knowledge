@@ -36,6 +36,7 @@ pub async fn login(
     headers: HeaderMap,
     AppJson(body): AppJson<LoginBody>,
 ) -> Result<Json<Value>, ApiError> {
+    crate::feature::ensure(state.cfg.features.admin_login_enabled, "admin_login_enabled")?;
     if body.username.trim().is_empty() || body.password.is_empty() {
         return Err(ApiError::BadRequest("用户名和密码不能为空".into()));
     }
@@ -118,6 +119,10 @@ pub async fn login(
         write_login_log(&state, admin.id, &admin.username, &headers, 0, "密码错误").await;
         record_login_failure(&state, username, &ip);
         return Err(ApiError::BadRequest("用户名或密码错误".into()));
+    }
+    if admin.is_super != 1 && !state.cfg.features.admin_non_super_enabled {
+        write_login_log(&state, admin.id, &admin.username, &headers, 0, "非超级管理员登录已关闭").await;
+        return Err(crate::feature::disabled("admin_non_super_enabled"));
     }
     if admin.status != 1 {
         write_login_log(&state, admin.id, &admin.username, &headers, 0, "账号已禁用").await;
