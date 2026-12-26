@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/login_page.dart';
 import '../features/auth/register_page.dart';
 import '../features/home/home_page.dart';
+import '../features/kb/kb_create_page.dart';
+import '../features/kb/kb_detail_page.dart';
+import '../features/kb/kb_list_page.dart';
 import 'session.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -26,6 +29,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const RegisterPage(),
       ),
       GoRoute(path: '/', builder: (context, state) => const HomePage()),
+      GoRoute(path: '/kbs', builder: (context, state) => const KbListPage()),
+      GoRoute(
+        path: '/kbs/create',
+        builder: (context, state) => const KbCreatePage(),
+      ),
+      GoRoute(
+        path: '/kbs/:id',
+        builder: (context, state) =>
+            KbDetailPage(kbId: state.pathParameters['id']!),
+      ),
     ],
   );
   ref.onDispose(router.dispose);

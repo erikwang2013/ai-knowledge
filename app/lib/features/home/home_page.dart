@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
 import '../../core/session.dart';
@@ -70,11 +71,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         data: (data) => ListenableBuilder(
           listenable: session,
           builder: (context, _) {
-            final selected = data.orgs
-                    .where((o) => o.id == session.currentOrgId)
-                    .firstOrNull ??
-                data.orgs.where((o) => o.id == data.defaultOrgId).firstOrNull ??
-                data.orgs.firstOrNull;
+            final selected = pickSelectedOrg(data, session.currentOrgId);
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -95,7 +92,15 @@ class _HomePageState extends ConsumerState<HomePage> {
                     onSelected: session.switchOrg,
                   ),
                   const SizedBox(height: 32),
-                  const Center(child: Text('知识库即将上线')),
+                  Center(
+                    child: FilledButton.icon(
+                      key: const Key('home_kb_entry'),
+                      onPressed:
+                          selected == null ? null : () => context.push('/kbs'),
+                      icon: const Icon(Icons.menu_book_outlined),
+                      label: const Text('进入知识库'),
+                    ),
+                  ),
                 ],
               ),
             );

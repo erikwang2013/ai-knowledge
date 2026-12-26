@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../auth/auth_repository.dart';
 
+OrgInfo? pickSelectedOrg(MeData me, String? currentOrgId) =>
+    me.orgs.where((o) => o.id == currentOrgId).firstOrNull ??
+    me.orgs.where((o) => o.id == me.defaultOrgId).firstOrNull ??
+    me.orgs.firstOrNull;
+
 class OrgSwitch extends StatelessWidget {
   const OrgSwitch({
     super.key,

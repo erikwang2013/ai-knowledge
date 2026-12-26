@@ -49,6 +49,14 @@ class ApiClient {
         () => _dio.put<dynamic>(path, data: data, options: _options()),
       );
 
+  Future<Object?> delete(String path, {Object? data}) => _request(
+        () => _dio.delete<dynamic>(path, data: data, options: _options()),
+      );
+
+  Future<Object?> postMultipart(String path, FormData formData) => _request(
+        () => _dio.post<dynamic>(path, data: formData, options: _options()),
+      );
+
   Options _options() {
     final token = session.token;
     return Options(
