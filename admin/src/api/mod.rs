@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use crate::error::ApiError;
 use crate::state::AppState;
 use bee_orm::pool::mysql::Pool;

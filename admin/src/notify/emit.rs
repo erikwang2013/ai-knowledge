@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 事件分发：异步 Webhook + 公告邮件。
 
 use super::*;

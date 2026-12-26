@@ -32,6 +32,8 @@ expire_hours = 24
 # 登录失败锁定：lock_minutes 分钟内失败 max_fail 次即锁定；填 0 关闭锁定
 max_fail = 5
 lock_minutes = 10
+# 登录失败锁定状态存储：redis（默认，多实例共享）| memory（单实例/测试，进程重启清零）
+throttle_store = redis
 # 登录图形验证码（poster-rust：点击 / 旋转 / 滑块，每次随机切）。false = 关闭。
 # 默认开：登录是唯一没有鉴权的写入口，验证码是加在限流之前的一道；
 # 代价只是每次登录多一次点选/拖动。验证码答错**不计入**上面的失败次数（不会因此锁号）。
@@ -192,10 +194,15 @@ jwt_expire_hours = 168
 jwt_secret = change-me-to-another-random-string-of-32-chars
 # 密钥轮换宽限期（第十轮复核，V11-N-03）：轮换期间旧密钥仍可验签，留空或过期后旧 token 401
 # jwt_secret_previous =
-# 新增限流（第六轮复核）
+# 新增限流（第六轮复核；0 = 不限制，单位：次/分钟/用户；register 按 IP）
 rate_join_per_min = 10
 rate_org_create_per_min = 10
 rate_write_per_min = 120
+rate_register_per_min = 10
+rate_upload_per_min = 60
+rate_retrieve_per_min = 60
+# 平台验证码生成：单 IP 每分钟上限（全局 150 次/分是固定上限）
+rate_captcha_per_min = 60
 # 注册控制（第七轮复核，V11-A-07）：open / invite_only / closed
 registration_mode = open
 # email_domains_allow = example.com

@@ -25,62 +25,62 @@
 
   <rect class="bg" x="0" y="0" width="980" height="720"/>
   <text class="t-title" x="24" y="32">ai-knowledge · 请求周期 · 知识提交与入库</text>
-  <text class="t-sub" x="24" y="52">提交入口（Flutter / 后台）→ server 同步入队 → Redis Streams → ai_worker 异步解析 / 分块 / 嵌入 / 索引 → 文档 ready</text>
+  <text class="t-sub" x="24" y="52">提交入口 → server 同步校验/入队 → Redis Streams → ai_worker 解析 / 分块 / 嵌入 / 索引 → ready（M2 已实现）</text>
 
   <!-- 步骤行 -->
   <rect class="row-frontend" x="24" y="84" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="108">① 提交入口 —— 四种知识来源</text>
-  <text class="t-desc" x="38" y="126">文件分片上传（aetherupload 2.0：初始化 → 分片追加 → 完成；断线续传 · MD5 秒传 · 魔数校验）</text>
-  <text class="t-desc" x="38" y="142">网页 URL（SSRF 防护抓取 → 正文抽取 → Markdown）· 问答对（Q/A 一块）· 笔记（Markdown）</text>
+  <text class="t-desc" x="38" y="126">文件分片上传（aetherupload 2.0：preprocess → chunk 1MB 分片 → 完成；续传 · 秒传 · 扩展名白名单 / 50MB）</text>
+  <text class="t-desc" x="38" y="142">网页 URL（SSRF 防护 2MB/10s → Markdown）· 问答对（Q/A 一块）· 笔记（Markdown）</text>
 
   <path class="a" d="M366,150 L366,162" marker-end="url(#ar)"/>
 
   <rect class="row-backend" x="24" y="164" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="188">② server 同步处理（bee_admin）</text>
-  <text class="t-desc" x="38" y="206">JWT 鉴权 → org 校验 → 限流 / 配额 → 同 KB 内 MD5 重复检查 → 写 kb_document（status=pending）</text>
-  <text class="t-desc" x="38" y="222">原件落对象存储（MD5 命名）→ 入队 Redis Streams（幂等键 = 文档版本）→ 返回 doc id</text>
+  <text class="t-desc" x="38" y="206">JWT 鉴权 → org/角色校验 → 限流（rate_* · Redis）→ 同 KB MD5 查重 → 写 kb_document(0) + kb_job(0)</text>
+  <text class="t-desc" x="38" y="222">原件落 {storage_dir}/kb（MD5 命名）→ XADD kb:jobs（幂等键 = 文档版本）→ 失败补偿 → 返回 doc id</text>
 
   <path class="a" d="M366,230 L366,242" marker-end="url(#ar)"/>
 
   <rect class="row-backend" x="24" y="244" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="268">③ Redis Streams 任务队列</text>
-  <text class="t-desc" x="38" y="286">消费组 · pending 重试 · 死信 · 幂等消费；worker 多副本同组消费、水平扩容</text>
-  <text class="t-desc" x="38" y="302">任务类型：解析入库 / 重建索引 / 分块编辑后的单块重嵌入</text>
+  <text class="t-desc" x="38" y="286">消费组 kb-workers · 文档/分块锁（SET NX + 心跳）· 延迟退避 5/30/120s · 死信 · XAUTOCLAIM 回收</text>
+  <text class="t-desc" x="38" y="302">任务类型：ingest / reindex / chunk_reembed；终态（2/3）重投直接 ACK 不重跑</text>
 
   <path class="a" d="M366,310 L366,322" marker-end="url(#ar)"/>
 
   <rect class="row-ai" x="24" y="324" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="348">④ ai_worker：解析（可跳过）</text>
   <text class="t-desc" x="38" y="366">查 parse_cache（org_id + content_md5）：同组织同内容已解析过 → 复用解析产物，跳过解析</text>
-  <text class="t-desc" x="38" y="382">未命中 → 纯 Rust 解析器解析为规范化 Markdown / 结构块（标题路径、表格）→ 写 parse_cache</text>
+  <text class="t-desc" x="38" y="382">未命中 → 纯 Rust 解析（PDF/DOCX/XLSX/PPTX/MD/TXT/HTML/CSV；PDF ≤2000 页）→ 写 parse_cache</text>
 
   <path class="a" d="M366,390 L366,402" marker-end="url(#ar)"/>
 
   <rect class="row-ai" x="24" y="404" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="428">⑤ 分块并写入真源</text>
-  <text class="t-desc" x="38" y="446">结构感知分块（标题层级 / 段落，目标 token 数 + 重叠，最大 / 最小阈值）· QA 分块（一问一答一块）</text>
-  <text class="t-desc" x="38" y="462">表格整表保留（或按行带表头）→ 写 MySQL kb_chunk（可预览、启停、编辑增删；改动 → 单块重嵌入）</text>
+  <text class="t-desc" x="38" y="446">结构感知分块（标题 / 段落 + token 预算与重叠）· QA 分块；校验文档上限 2000 块 / 2M token</text>
+  <text class="t-desc" x="38" y="462">表格整表保留（超长按行重复表头）→ 写 MySQL kb_chunk（编辑带 expected_content_hash）</text>
 
   <path class="a" d="M366,470 L366,482" marker-end="url(#ar)"/>
 
   <rect class="row-ai" x="24" y="484" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="508">⑥ 嵌入 + 写 Qdrant</text>
-  <text class="t-desc" x="38" y="526">批量 embedding（同一 model_id + content_hash 缓存，不重复请求上游）</text>
-  <text class="t-desc" x="38" y="542">写 Qdrant：collection = 嵌入模型；dense + sparse（BM25，中文分词）+ payload（org / kb / doc / chunk / enabled）</text>
+  <text class="t-desc" x="38" y="526">批量 embedding（32 条/批；Redis 内容哈希缓存 TTL 7 天 ±10%；单飞锁防重复上游调用）</text>
+  <text class="t-desc" x="38" y="542">写 Qdrant：collection emb_{model_id}；dense + sparse（jieba + xxh3）+ payload 5 字段索引</text>
 
   <path class="a" d="M366,550 L366,562" marker-end="url(#ar)"/>
 
   <rect class="row-ai" x="24" y="564" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="588">⑦ 状态收尾与失败处理</text>
-  <text class="t-desc" x="38" y="606">更新 kb_document：status=ready · chunk_count · token_count；任一步失败 → status=failed + 可读原因</text>
-  <text class="t-desc" x="38" y="622">重试 / 重建索引（复用 parse_cache 重切块 + 重嵌入）；扫描件 PDF →「需要 OCR，v1 不支持」</text>
+  <text class="t-desc" x="38" y="606">更新 kb_document：status=3(ready) · chunk_count · token_count；Fatal / 重试耗尽 → status=4(failed) + 原因</text>
+  <text class="t-desc" x="38" y="622">重试 / 重建索引（parse_cache 重切块 + 重嵌入）；扫描件 PDF →「需要 OCR」；版本守卫防并发覆盖</text>
 
   <!-- 右侧卡片 -->
   <rect class="card" x="724" y="84" width="232" height="124" rx="7"/>
   <text class="t-card" x="738" y="104">文档状态机</text>
-  <text class="t-li" x="738" y="126">pending → parsing → indexing</text>
-  <text class="t-li" x="738" y="146">→ ready（可检索、可问答）</text>
-  <text class="t-li" x="738" y="166">→ failed（可读原因，可重试）</text>
+  <text class="t-li" x="738" y="126">0 pending → 1 parsing → 2 indexing</text>
+  <text class="t-li" x="738" y="146">→ 3 ready（可检索、可问答）</text>
+  <text class="t-li" x="738" y="166">→ 4 failed（可读原因，可重试）</text>
   <text class="t-li" x="738" y="186">重建索引从 parse_cache 起步</text>
 
   <rect class="card" x="724" y="222" width="232" height="152" rx="7"/>
@@ -103,8 +103,8 @@
   <rect class="card" x="724" y="534" width="232" height="96" rx="7"/>
   <text class="t-card" x="738" y="554">可靠性</text>
   <text class="t-li" x="738" y="576">幂等键 = 文档版本</text>
-  <text class="t-li" x="738" y="596">pending 重试 + 死信</text>
-  <text class="t-li" x="738" y="616">后台任务队列可查看 / 重试</text>
+  <text class="t-li" x="738" y="596">退避重试 5/30/120s + 死信</text>
+  <text class="t-li" x="738" y="616">锁忙碌 5s 重投 · 回收 15min · 任务队列</text>
 
-  <text class="t-foot" x="24" y="704">ai-knowledge · 业务请求周期 · 知识提交与入库</text>
+  <text class="t-foot" x="24" y="704">ai-knowledge · 业务请求周期 · 知识提交与入库 · 2026-12-26 · https://erik.xyz</text>
 </svg>

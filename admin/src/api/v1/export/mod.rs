@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 导出中心（项 4）：导出任务的列表 / 发起 / 下载 / 删除。
 //!
 //! 执行不在请求里——任务落库后由 `crate::export` 的 job（`export_run`）跑，过期由

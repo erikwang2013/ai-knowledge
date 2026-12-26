@@ -161,6 +161,34 @@ impl QdrantIndex {
         Ok(())
     }
 
+    pub async fn count_points(&self, model_id: i64) -> Result<u64, IndexError> {
+        let name = collection(model_id);
+        match self
+            .send(
+                reqwest::Method::POST,
+                &format!("/collections/{name}/points/count"),
+                Some(json!({"exact": true})),
+            )
+            .await
+        {
+            Ok(v) => Ok(v["result"]["count"].as_u64().unwrap_or(0)),
+            Err(IndexError::Status(404, _)) => Ok(0),
+            Err(e) => Err(e),
+        }
+    }
+
+    pub async fn delete_collection(&self, model_id: i64) -> Result<(), IndexError> {
+        let name = collection(model_id);
+        match self
+            .send(reqwest::Method::DELETE, &format!("/collections/{name}"), None)
+            .await
+        {
+            Ok(_) => Ok(()),
+            Err(IndexError::Status(404, _)) => Ok(()),
+            Err(e) => Err(e),
+        }
+    }
+
     pub async fn upsert(&self, model_id: i64, points: &[Point]) -> Result<(), IndexError> {
         if points.is_empty() {
             return Ok(());

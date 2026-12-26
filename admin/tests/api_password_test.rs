@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 密码复杂度最小加固（P6）集成测试：**新设 / 新改**密码必须 ≥ 8 字符且至少两类字符。
 //! 三处调用点走同一份规则（建管理员 / 重置密码 / 个人改密），这里钉两端：
 //! 建管理员（`POST /admins`）与个人改密（`PUT /auth/password`）。

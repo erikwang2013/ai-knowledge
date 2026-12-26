@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! I2（批次 E 修复轮 1）：归属 fencing 的行为面。
 //!
 //! 现场：一行停在「执行中」、认领与心跳都是 20 分钟前（> STALE_CLAIM_SECS=600），

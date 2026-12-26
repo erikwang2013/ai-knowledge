@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 附件集成测试的本地构造（F3 拆分：主文件只留用例）。
 
 use crate::common;

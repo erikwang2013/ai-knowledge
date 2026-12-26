@@ -39,7 +39,7 @@
 
   <rect class="bg" x="0" y="0" width="980" height="700"/>
   <text class="t-title" x="24" y="32">ai-knowledge · 项目架构</text>
-  <text class="t-sub" x="24" y="52">客户端 → 接入层 → 应用服务（server + worker）→ 数据与检索 → 外部模型服务</text>
+  <text class="t-sub" x="24" y="52">客户端 → 接入层 → 应用服务（server + worker）→ 数据与检索 → 外部模型服务 · v1.3.0（M1/M2 + 模型管理已实现）</text>
 
   <!-- 客户端层 -->
   <rect class="band" x="24" y="68" width="932" height="80" rx="8"/>
@@ -75,14 +75,14 @@
   <rect class="chip" x="226" y="296" width="164" height="36" rx="6"/>
   <text class="t-chip" x="308" y="319" text-anchor="middle">平台管理 API</text>
   <rect class="chip" x="398" y="296" width="164" height="36" rx="6"/>
-  <text class="t-chip" x="480" y="319" text-anchor="middle">知识库 / 文档 API</text>
+  <text class="t-chip" x="480" y="319" text-anchor="middle">知识库 / 文档 / 分块 API</text>
   <rect class="chip" x="54" y="340" width="164" height="36" rx="6"/>
   <text class="t-chip" x="136" y="363" text-anchor="middle">问答 SSE 网关</text>
   <rect class="chip" x="226" y="340" width="164" height="36" rx="6"/>
-  <text class="t-chip" x="308" y="363" text-anchor="middle">总结 / 检索测试</text>
+  <text class="t-chip" x="308" y="363" text-anchor="middle">检索测试 · 问答/总结 M3</text>
   <rect class="chip" x="398" y="340" width="164" height="36" rx="6"/>
-  <text class="t-chip" x="480" y="363" text-anchor="middle">用量 · 配额 · 审计</text>
-  <text class="t-small" x="54" y="402">统一信封 · 细粒度权限码 · 数据权限 · request security_scan · 审计日志</text>
+  <text class="t-chip" x="480" y="363" text-anchor="middle">限流 · 配额 · 审计</text>
+  <text class="t-small" x="54" y="402">统一信封 · 权限码 · 数据权限 · security_scan · 登录/业务限流（Redis） · 审计</text>
 
   <rect class="box-backend" x="592" y="262" width="348" height="158" rx="8"/>
   <text class="t-name" x="606" y="284">ai_worker 二进制（多副本 · 异步）</text>
@@ -93,11 +93,11 @@
   <rect class="chip" x="606" y="336" width="156" height="34" rx="6"/>
   <text class="t-chip" x="684" y="358" text-anchor="middle">分块</text>
   <rect class="chip" x="774" y="336" width="156" height="34" rx="6"/>
-  <text class="t-chip" x="852" y="358" text-anchor="middle">嵌入批量</text>
+  <text class="t-chip" x="852" y="358" text-anchor="middle">嵌入 + 缓存</text>
   <rect class="chip" x="606" y="376" width="156" height="34" rx="6"/>
   <text class="t-chip" x="684" y="398" text-anchor="middle">索引写入</text>
   <rect class="chip" x="774" y="376" width="156" height="34" rx="6"/>
-  <text class="t-chip" x="852" y="398" text-anchor="middle">总结 map-reduce</text>
+  <text class="t-chip" x="852" y="398" text-anchor="middle">锁 · 重试 · 死信</text>
 
   <!-- 数据层与外部 -->
   <rect class="band" x="24" y="446" width="932" height="186" rx="8"/>
@@ -108,7 +108,7 @@
   <text class="t-small" x="149" y="514" text-anchor="middle">业务数据 · 分块真源 · 用量审计</text>
   <rect class="box-queue" x="270" y="474" width="218" height="64" rx="7"/>
   <text class="t-name" x="379" y="497" text-anchor="middle">Redis 7</text>
-  <text class="t-small" x="379" y="514" text-anchor="middle">缓存 · Streams 队列 · 限流/验证码</text>
+  <text class="t-small" x="379" y="514" text-anchor="middle">Streams 队列 · 锁 · 嵌入缓存 · 限流/验证码</text>
   <rect class="box-db" x="500" y="474" width="218" height="64" rx="7"/>
   <text class="t-name" x="609" y="497" text-anchor="middle">Qdrant</text>
   <text class="t-small" x="609" y="514" text-anchor="middle">每嵌入模型一 collection · dense+sparse</text>
@@ -119,11 +119,11 @@
   <rect class="box-external" x="40" y="552" width="560" height="64" rx="7"/>
   <text class="t-name" x="54" y="575">模型服务（外部）</text>
   <text class="t-small" x="54" y="591">OpenAI 兼容 API / Anthropic / Ollama</text>
-  <text class="t-small" x="54" y="606">ai_llm 统一网关：chat 流式 · embedding · rerank · 上游限流</text>
+  <text class="t-small" x="54" y="606">ai_llm 网关：embedding / chat / rerank · 重试/并发/限流 · 连通性测试</text>
   <rect class="box-security" x="612" y="552" width="336" height="64" rx="7"/>
   <text class="t-name" x="626" y="575">隔离与安全</text>
   <text class="t-small" x="626" y="591">org_id 全链路过滤 · Qdrant payload 过滤</text>
-  <text class="t-small" x="626" y="606">API Key 加密落库 · security-rust 扫描 / 限流</text>
+  <text class="t-small" x="626" y="606">敏感字段 AES-256-GCM · 限流/登录锁定（Redis） · SSRF 防护</text>
 
   <!-- 连线 -->
   <path class="a" d="M180,138 L180,184" marker-end="url(#ar)"/>
@@ -141,5 +141,5 @@
   <text class="t-edge" x="848" y="441">文件 / 解析产物</text>
   <path class="a-dash" d="M40,330 L30,330 L30,584 L38,584" marker-end="url(#ar)"/>
 
-  <text class="t-foot" x="24" y="682">ai-knowledge · 项目架构 · 2026-12-21</text>
+  <text class="t-foot" x="24" y="682">ai-knowledge · 项目架构 · 2026-12-26 · https://erik.xyz</text>
 </svg>

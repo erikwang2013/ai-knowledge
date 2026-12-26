@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! Webhook 失败落库与重投任务（F4-3）。
 //!
 //! 语义：首发失败（非 2xx / 超时 / 连接错 / DNS 解析失败 / 3xx）落 `pending`、

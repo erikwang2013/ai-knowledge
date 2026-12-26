@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! `WorkerConf::from_ini`：worker 读与 admin 同源的配置文本。
 use ai_worker::conf::WorkerConf;
 

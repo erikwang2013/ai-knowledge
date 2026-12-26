@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 720" width="980" height="720" role="img" aria-label="ai-knowledge knowledge submission and ingestion flow">
+  <title>ai-knowledge — Request cycle · Knowledge submission &amp; ingestion</title>
+  <desc>Four submission modes → server validates and enqueues synchronously → Redis Streams → ai_worker parses, chunks, embeds, writes Qdrant → document status ready / failed</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .row { fill: #ffffff; stroke: #e5e7eb; stroke-width: 1.2; }
+    .row-frontend { fill: #ffffff; stroke: #3b82f6; stroke-width: 1.4; }
+    .row-backend { fill: #ffffff; stroke: #22c55e; stroke-width: 1.4; }
+    .row-ai { fill: #ffffff; stroke: #8b5cf6; stroke-width: 1.4; }
+    .card { fill: #f7f8fa; stroke: #e5e7eb; stroke-width: 1.2; }
+    .t-title { font: 700 16px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #0f172a; }
+    .t-sub { font: 10.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-step { font: 600 11.5px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #111827; }
+    .t-desc { font: 9.8px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #4b5563; }
+    .t-card { font: 600 11px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #374151; }
+    .t-li { font: 9.6px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #6b7280; }
+    .t-foot { font: 10px "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; fill: #9ca3af; }
+    .a { stroke: #94a3b8; stroke-width: 1.5; fill: none; }
+
+    .t-desc { font-size: 9px; }
+    .t-li, .t-li11, .t-li2 { font-size: 9.6px; }
+    .t-line { font-size: 9.2px; }
+    .t-chip { font-size: 9.6px; }
+    .t-msg { font-size: 9.2px; }
+    .t-note, .t-box { font-size: 9.2px; }
+    .t-small { font-size: 9.2px; }
+    .t-sub { font-size: 9.6px; }
+    .t-edge { font-size: 8.6px; }
+  </style>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="720"/>
+  <text class="t-title" x="24" y="32">ai-knowledge · Request cycle · Knowledge submission &amp; ingestion · 2026-12-26 · https://erik.xyz</text>
+  <text class="t-sub" x="24" y="52">Submit → server validates/enqueues → Redis Streams → ai_worker parses / chunks / embeds / indexes → ready (M2 shipped)</text>
+
+  <!-- 步骤行 -->
+  <rect class="row-frontend" x="24" y="84" width="684" height="66" rx="7"/>
+  <text class="t-step" x="38" y="108">① Entry — four knowledge sources</text>
+  <text class="t-desc" x="38" y="126">Chunked upload (aetherupload 2.0: preprocess → 1MB chunks → complete; resume · instant upload · allowlist / 50MB)</text>
+  <text class="t-desc" x="38" y="142">Web URL (SSRF-safe 2MB/10s → Markdown) · Q&amp;A pair (one chunk) · note (Markdown)</text>
+
+  <path class="a" d="M366,150 L366,162" marker-end="url(#ar)"/>
+
+  <rect class="row-backend" x="24" y="164" width="684" height="66" rx="7"/>
+  <text class="t-step" x="38" y="188">② Server synchronous work (bee_admin)</text>
+  <text class="t-desc" x="38" y="206">JWT auth → org/role check → rate limit (rate_* · Redis) → KB MD5 dedupe → insert kb_document(0) + kb_job(0)</text>
+  <text class="t-desc" x="38" y="222">Store original under {storage_dir}/kb (MD5 name) → XADD kb:jobs (idempotency = doc version) → compensate → doc id</text>
+
+  <path class="a" d="M366,230 L366,242" marker-end="url(#ar)"/>
+
+  <rect class="row-backend" x="24" y="244" width="684" height="66" rx="7"/>
+  <text class="t-step" x="38" y="268">③ Redis Streams job queue</text>
+  <text class="t-desc" x="38" y="286">Consumer group kb-workers · doc/chunk locks (SET NX + heartbeat) · backoff 5/30/120s · DLQ · XAUTOCLAIM</text>
+  <text class="t-desc" x="38" y="302">Job types: ingest / reindex / chunk_reembed; terminal (2/3) redelivery ACKed without rerun</text>
+
+  <path class="a" d="M366,310 L366,322" marker-end="url(#ar)"/>
+
+  <rect class="row-ai" x="24" y="324" width="684" height="66" rx="7"/>
+  <text class="t-step" x="38" y="348">④ ai_worker: parse (skippable)</text>
+  <text class="t-desc" x="38" y="366">Check parse_cache (org_id + content_md5): same org + content already parsed → reuse output, skip parsing</text>
+  <text class="t-desc" x="38" y="382">Miss → pure-Rust parse (PDF/DOCX/XLSX/PPTX/MD/TXT/HTML/CSV; PDF ≤2000 pages) → write parse_cache</text>
+
+  <path class="a" d="M366,390 L366,402" marker-end="url(#ar)"/>
+
+  <rect class="row-ai" x="24" y="404" width="684" height="66" rx="7"/>
+  <text class="t-step" x="38" y="428">⑤ Chunk and write source of truth</text>
+  <text class="t-desc" x="38" y="446">Structure-aware chunking (headings / paragraphs + token budget) · QA chunking; caps 2000 chunks / 2M tokens</text>
+  <text class="t-desc" x="38" y="462">Keep tables whole (repeat header when split) → MySQL kb_chunk (edit guarded by expected_content_hash)</text>
+
+  <path class="a" d="M366,470 L366,482" marker-end="url(#ar)"/>
+
+  <rect class="row-ai" x="24" y="484" width="684" height="66" rx="7"/>
+  <text class="t-step" x="38" y="508">⑥ Embed + write Qdrant</text>
+  <text class="t-desc" x="38" y="526">Batch embedding (32/batch; Redis content-hash cache TTL 7d ±10%; singleflight lock)</text>
+  <text class="t-desc" x="38" y="542">Write Qdrant: collection emb_{model_id}; dense + sparse (jieba + xxh3) + 5 indexed payload fields</text>
+
+  <path class="a" d="M366,550 L366,562" marker-end="url(#ar)"/>
+
+  <rect class="row-ai" x="24" y="564" width="684" height="66" rx="7"/>
+  <text class="t-step" x="38" y="588">⑦ Finalize status &amp; failure handling</text>
+  <text class="t-desc" x="38" y="606">Update kb_document: status=3(ready) · chunk_count · token_count; Fatal/exhausted → status=4(failed) + reason</text>
+  <text class="t-desc" x="38" y="622">Retry / rebuild index (parse_cache re-chunk + re-embed); scanned PDFs → "OCR needed"; version guards</text>
+
+  <!-- 右侧卡片 -->
+  <rect class="card" x="724" y="84" width="232" height="124" rx="7"/>
+  <text class="t-card" x="738" y="104">Document state machine</text>
+  <text class="t-li" x="738" y="126">0 pending → 1 parsing → 2 indexing</text>
+  <text class="t-li" x="738" y="146">→ 3 ready (searchable, answerable)</text>
+  <text class="t-li" x="738" y="166">→ 4 failed (readable reason, retryable)</text>
+  <text class="t-li" x="738" y="186">Rebuild starts from parse_cache</text>
+
+  <rect class="card" x="724" y="222" width="232" height="152" rx="7"/>
+  <text class="t-card" x="738" y="242">Dedupe semantics</text>
+  <text class="t-li" x="738" y="264">parse_cache: (org_id, content_md5)</text>
+  <text class="t-li" x="738" y="284">Same org + content parsed once</text>
+  <text class="t-li" x="738" y="304">Chunks &amp; vectors are per-KB</text>
+  <text class="t-li" x="738" y="324">Duplicate upload in KB → rejected</text>
+  <text class="t-li" x="738" y="344">Delete doc → drop chunks &amp; vectors;</text>
+  <text class="t-li" x="738" y="364">clean files when unreferenced</text>
+
+  <rect class="card" x="724" y="388" width="232" height="132" rx="7"/>
+  <text class="t-card" x="738" y="408">Admin actions</text>
+  <text class="t-li" x="738" y="430">Chunk preview / toggle</text>
+  <text class="t-li" x="738" y="450">Edit / add / delete chunks</text>
+  <text class="t-li" x="738" y="470">Text edit → re-embed chunk</text>
+  <text class="t-li" x="738" y="490">Doc retry / rebuild index</text>
+  <text class="t-li" x="738" y="510">Retrieval test (see its flow)</text>
+
+  <rect class="card" x="724" y="534" width="232" height="96" rx="7"/>
+  <text class="t-card" x="738" y="554">Reliability</text>
+  <text class="t-li" x="738" y="576">Idempotency key = doc version</text>
+  <text class="t-li" x="738" y="596">Backoff retry 5/30/120s + DLQ</text>
+  <text class="t-li" x="738" y="616">Lock-busy 5s requeue · 15min reclaim · job queue</text>
+
+  <text class="t-foot" x="24" y="704">ai-knowledge · Request cycle · Knowledge submission &amp; ingestion · 2026-12-26 · https://erik.xyz</text>
+</svg>

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! F4-2 / F4-3 / F4-4：Webhook HMAC 签名、失败落库重投、发送时 DNS 封禁。
 //! 起真实进程 + 真库（bee_admin_test），需要 `BEE_ADMIN_DB_DSN`。
 //!

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! `/metrics` 指标端点（项 12）：Prometheus 文本格式，**手写零依赖** ——
 //! 这里只要几个计数器和一档固定直方图，引 prometheus 客户端等于为几十行输出
 //! 拖进一整套库；格式本身（文本 0.0.4）就那几条规则。

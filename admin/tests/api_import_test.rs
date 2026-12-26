@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! CSV 导入（扩展工程项 3）：模板下载 + 上传导入的后端契约。
 //!
 //! 一个用例钉住施工图的四条验收：

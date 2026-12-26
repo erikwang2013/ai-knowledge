@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台可用模型列表（`GET /api/v1/app/models`）。
 
 use crate::app_auth::AppAuth;

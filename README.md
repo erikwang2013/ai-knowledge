@@ -6,7 +6,7 @@
 
 Rust（bee-rust 框架）· Flutter 客户端 · React 管理后台（基于 [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)）· 参考 Dify / FastGPT / RAGFlow 取长补短 · Docker 单机与分布式部署。
 
-> 当前状态：v1.2.0 —— M1（骨架与账号）与 M2（知识提交与入库）已完成：账号/组织/邀请码、知识库与文档 API、四种知识提交、纯 Rust 解析分块、`ai_worker` 入库流水线（Redis Streams 队列 → 嵌入 → Qdrant）、分块管理与检索测试、Flutter 知识库页面、Docker 单机部署；M3–M4（问答与总结、上线打磨）按规划推进，详见下方[文档](#文档)。
+> 当前状态：v1.3.0 —— M1（骨架与账号）与 M2（知识提交与入库）已完成；v1.3.0 新增国内外主流大模型支持（OpenAI 兼容 / Anthropic Messages / Ollama；流式对话、rerank、连通性测试）与管理后台模型管理（供应商 / 模型 / 预设 / 接口地址与密钥配置），并完成限流、AES-256-GCM 落库加密、嵌入缓存防击穿与模型调用重试/并发/限流加固。M3 剩余（问答与总结）与 M4（上线打磨）按规划推进，详见下方[文档](#文档)。
 
 ## 这是什么
 
@@ -20,14 +20,21 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 
 ## 核心能力（v1）
 
-- **账号与组织**：用户名 + 密码 + 图形验证码注册登录；个人组织自动创建；企业组织、邀请码、角色（owner / admin / member）；JWT 失效可控。
-- **提交知识**：文件分片上传（断线续传、MD5 秒传、魔数校验）、网页 URL、问答对、笔记；同组织解析产物去重。
-- **解析与分块**：纯 Rust 解析器；结构感知 / QA / 表格分块；分块预览、启停、编辑增删（单块重嵌入）；失败重试与重建索引；**检索测试**。
-- **检索**：dense 向量 + BM25 sparse 混合检索 → RRF → 可选 rerank；多知识库联合查询（按嵌入模型分组）；查询改写开关。
-- **问答与总结**：SSE 流式回答、引用溯源与原文查看、会话历史；文档总结（大文档 map-reduce 异步任务）与主题总结；无命中明确说「未找到」。
-- **模型接入**：供应商 / 模型分离（chat / embedding / rerank）；OpenAI 兼容、Anthropic、Ollama；密钥加密存储；组织默认模型。
-- **运营与配额**：逐次 token 用量、组织月度配额、管理后台（租户、用户、知识库、任务队列、用量、仪表盘）。
-- **客户端**：Flutter（Android / iOS）面向最终用户；React 管理后台面向平台运营。
+- **账号与组织**（M1 已实现）：用户名 + 密码 + 图形验证码注册登录；个人组织自动创建；企业组织、邀请码、角色（owner / admin / member）；JWT（`token_version`）失效可控。
+- **提交知识**（M2 已实现）：文件分片上传（断线续传、MD5 秒传、扩展名白名单 / 50 MB 上限）、网页 URL（SSRF 防护）、问答对、笔记；同组织解析产物去重。
+- **解析与分块**（M2 已实现）：纯 Rust 解析器（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）；结构感知 / QA / 表格分块；分块预览、启停、编辑增删（单块重嵌入）；失败重试与重建索引；**检索测试**。
+- **检索**（检索测试 M2 已实现；完整问答 / 多 KB 联合随 M3）：dense 向量 + BM25 sparse 混合检索 → RRF；rerank 网关能力已就绪，查询改写与问答链路随 M3。
+- **问答与总结**（M3 规划）：SSE 流式回答、引用溯源与原文查看、会话历史；文档总结（大文档 map-reduce 异步任务）与主题总结；无命中明确说「未找到」。
+- **模型接入**（v1.3.0 已实现）：供应商 / 模型分离（chat / embedding / rerank）；OpenAI 兼容（OpenAI / DeepSeek / 通义千问 / 智谱 GLM / Kimi / 豆包 / MiniMax / 百度千帆 / 腾讯混元 / 硅基流动等）、Anthropic Messages 与 Ollama；流式对话 SSE、rerank、连通性测试；管理后台 `/kb/model` 与 `/api/v1/llm-providers`、`/api/v1/llm-models` 配置接口地址与 API Key（AES-256-GCM 加密、只回末四位掩码）；被引用的模型保护；组织默认模型。
+- **运营与配额**（M3 规划）：逐次 token 用量、组织月度配额、管理后台（租户、用户、知识库、任务队列、用量、仪表盘）。
+- **客户端**（Flutter M1/M2 已实现登录/组织/知识库/提交/分块管理/检索测试）：Flutter（Android / iOS）面向最终用户；React 管理后台面向平台运营。
+- **安全与可靠性**（v1.3.0）：登录 / 注册 / 验证码 / 业务接口限流（Redis 共享，`[app_auth] rate_*` / 管理员登录锁定 Redis）；敏感字段与模型 API Key AES-256-GCM 落库加密；上传白名单与 URL SSRF 防护；队列重试退避 / 死信 / 版本守卫；嵌入缓存 TTL 抖动、单飞锁与坏值自愈；模型调用超时 60s、重试退避、并发与 Redis 限流；nginx 边缘限流。
+
+## 功能地图
+
+![功能地图](docs/diagrams/features.svg)
+
+六大功能域与 v1 / v1.1 / v2 规划见 [docs/features.md](docs/features.md)。
 
 ## 架构概览
 
@@ -35,12 +42,26 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 
 一句话版本：**Flutter / React → nginx → Rust 服务（server + worker 两个二进制）→ MySQL / Redis / Qdrant / 对象存储 → 外部模型服务**。
 
-- `server`（`bee_admin`，无状态多副本）：账号组织、知识库 / 文档 API、问答 SSE、总结 / 检索测试、用量配额与管理后台 API。
-- `ai_worker`（多副本）：消费 Redis Streams，做文档解析、分块、嵌入与索引写入，以及长文总结。
-- 三个纯 Rust 领域库：`ai_core`（解析 / 分块 / RRF / 提示词 / 引用）、`ai_llm`（模型网关）、`ai_index`（Qdrant + 对象存储适配）。
-- MySQL 是业务与分块真源；Redis 做缓存、队列、验证码与限流；Qdrant 存 dense + sparse 向量；对象存储存原件与解析产物（单机本地卷，分布式用自研 [oss](https://github.com/erikwang2013/oss)（S3 兼容））。
+- `server`（`bee_admin`，无状态多副本）：账号组织、知识库 / 文档 / 分块 API、检索测试、模型供应商 / 模型管理与连通性测试（问答 SSE、总结随 M3）、限流 / 审计 / 用量配额与管理后台 API。
+- `ai_worker`（多副本）：消费 Redis Streams（文档 / 分块锁、心跳续期、退避重试 5/30/120s、回收、死信），做解析缓存、分块、嵌入 + 缓存与索引写入（长文总结 map-reduce 随 M3）。
+- 三个纯 Rust 领域库：`ai_core`（解析 / 分块 / 稀疏编码 / RRF / 检索配置；提示词与引用随 M3）、`ai_llm`（模型网关：chat 流式 SSE / embedding 批量 / rerank、Anthropic 适配、重试退避、并发与 Redis 限流、连通性测试）、`ai_index`（Qdrant + 本地对象存储；S3 随 M4）。
+- MySQL 是业务与分块真源；Redis 做缓存、队列、锁、限流与验证码；Qdrant 存 dense + sparse 向量；对象存储存原件与解析产物（单机本地卷，分布式用自研 [oss](https://github.com/erikwang2013/oss)（S3 兼容））。
 
 更多见 [项目架构文档](docs/architecture.md) 与 [技术架构文档](docs/technical-architecture.md)。
+
+### 业务请求周期
+
+![知识提交与入库请求周期](docs/diagrams/request-ingest.svg)
+
+![检索测试请求周期](docs/diagrams/request-retrieval-test.svg)
+
+提交入库、检索测试的完整步骤与失败分支见 [docs/request-flows.md](docs/request-flows.md)。
+
+### 生命周期
+
+![知识文档与任务生命周期](docs/diagrams/lifecycle.svg)
+
+文档状态机（`pending → parsing → indexing → ready / failed`）与异步任务生命周期（`queued → running → done / failed`，含锁、退避、回收、死信）已在 M2 实现，详见 [docs/request-flows.md](docs/request-flows.md) 与 [docs/technical-architecture.md](docs/technical-architecture.md)。
 
 ## 支持方向
 
@@ -165,10 +186,10 @@ curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
 ```
 
    开启验证码时先 `GET /api/v1/app/captcha/new` 获取 `captcha_id` 与 `image`，将答案作为 `captcha` 随注册/登录请求提交；管理后台登录对应 `GET /api/v1/captcha/new` 与 `POST /api/v1/auth/login`。
-3. **知识库与知识提交（M2）**：需要先在 `llm_provider` / `llm_model` 表准备已启用的 embedding 模型（模型管理 API 与后台页面随 M3 提供；`GET /api/v1/app/models?org_id=...` 可查询可用模型）。`POST /api/v1/app/kbs` 创建知识库；文件走 `/api/v1/app/kb-upload/preprocess` → `/api/v1/app/kb-upload/chunk` 上传后，调用 `POST /api/v1/app/kbs/{kb_id}/documents`（`source_type=file`）登记，URL / 问答对 / 笔记也通过该接口提交；`POST /api/v1/app/kbs/{kb_id}/retrieve-test` 做检索测试。同时需要 `ai_worker` 在线消费队列。
+3. **模型配置与知识库/提交（M2/M3）**：登录管理后台 `http://127.0.0.1:8081` →「模型管理（`/kb/model`）」添加供应商（接口地址 + API Key，可选用国内外主流供应商预设）与模型（chat / embedding / rerank）并测试连通性；`GET /api/v1/app/models?org_id=...` 可查询已启用模型。`POST /api/v1/app/kbs` 创建知识库；文件走 `/api/v1/app/kb-upload/preprocess` → `/api/v1/app/kb-upload/chunk` 上传后，调用 `POST /api/v1/app/kbs/{kb_id}/documents`（`source_type=file`）登记，URL / 问答对 / 笔记也通过该接口提交；`POST /api/v1/app/kbs/{kb_id}/retrieve-test` 做检索测试。同时需要 `ai_worker` 在线消费队列。
 4. **Flutter 客户端**：使用注册账号登录，首页展示个人/企业组织并可切换；已提供知识库列表 / 创建 / 详情、文档提交（文件 / URL / 问答对 / 笔记）、文档详情（分块管理）与检索测试；聊天、总结与用量随 M3 开放。
 
-当前版本（v1.2.0，对应里程碑 M2）提供账号、组织、成员、邀请码与管理后台租户/平台用户 API，以及知识库、文档提交（文件分片 / URL / 问答对 / 笔记）、纯 Rust 解析分块、`ai_worker` 入库流水线、分块管理与检索测试 API 与 Flutter 页面；问答、总结与模型管理后台页面在 M3 提供。
+当前版本（v1.3.0）提供账号、组织、成员、邀请码与管理后台租户/平台用户 API、国内外主流模型供应商与模型管理（管理后台 `/kb/model` 与 `/api/v1/llm-providers` 接口），以及知识库、文档提交（文件分片 / URL / 问答对 / 笔记）、纯 Rust 解析分块、`ai_worker` 入库流水线、分块管理与检索测试 API 与 Flutter 页面；问答、总结与管理后台其余页面在后续里程碑提供。
 
 ## 文档
 
@@ -188,29 +209,50 @@ curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
 
 ```
 ai-knowledge/
-├── admin/                 # Rust 服务端（bee_admin，基于 bee-rust-admin 扩展）+ web/ 管理前端
+├── admin/                     # Rust 服务端（bee_admin，基于 bee-rust-admin 扩展）+ web/ 管理前端
+│   ├── src/api/v1/app/        # 平台用户 API：auth / orgs / models / kbs / documents / chunks / upload / retrieval
+│   ├── src/api/v1/            # 管理后台 API（模型管理 / 租户 / 平台用户 / 角色 / 菜单 / 任务 / 审计 / 配置 / 通知 等）
+│   ├── src/{auth,app_auth,crypto,hid,job_queue,llm_gate,retrieval,url_fetch,security_scan}.rs
+│   ├── src/jobs/              # 内置任务（含 kb_requeue_stuck 任务补偿入队）
+│   ├── tests/                 # 平台与管理后台集成测试（限流 / 入库 / 检索 / 安全 / 隔离等）
+│   └── web/                   # React 19 + Ant Design 6 管理前端（Vite 8）
 ├── crates/
-│   ├── ai_core/           # 解析器（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）、分块、稀疏编码与 RRF、检索配置
-│   ├── ai_llm/            # 模型供应商网关（OpenAI 兼容 embedding 批量；chat 流式 / rerank 随 M3）
-│   ├── ai_index/          # Qdrant 适配 + 对象存储适配（本地卷；S3 随 M4）
-│   └── ai_worker/         # worker 二进制：Redis Streams 队列 + 解析 → 分块 → 嵌入 → 索引（总结 map-reduce 随 M3）
-├── app/                   # Flutter 客户端（Android / iOS）
-├── deploy/                # 单机 compose、配置模板与一键启动脚本（服务端 Dockerfile 位于根目录）
-├── docs/                  # 项目文档与 docs/diagrams/*.svg
-├── site/                  # 项目静态站点（中英双语，可直接用 nginx 托管）
-└── README.md              # 中文说明（英文版：README.en.md）
+│   ├── ai_core/               # 解析器（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）、分块、稀疏编码与 RRF、检索配置
+│   ├── ai_llm/                # 模型网关：chat 流式 SSE · embedding 批量 · rerank · 重试退避 · 并发信号量 · Redis 限流
+│   ├── ai_index/              # Qdrant 适配（dense + sparse、emb_{model_id}）+ 本地对象存储（S3 随 M4）
+│   ├── ai_store/              # 数据模型 / 建表 DDL / 雪花发号 / 用量记账
+│   └── ai_worker/             # worker：Redis Streams 队列 + 入库流水线 + 重嵌入 / 重建索引 + 生命周期维护
+│       ├── src/pipeline/      # ingest / reembed / lock / orphans / common（嵌入缓存单飞 + 失败清理）
+│       └── src/{queue,conf,main}.rs
+├── app/                       # Flutter 客户端（Android / iOS）
+│   ├── lib/core/              # api_client · session · router · aether_upload 分片客户端
+│   ├── lib/features/          # auth · home · org · kb（知识库 / 提交 / 分块 / 检索测试）
+│   └── test/                  # Flutter 单元 / 页面测试（63 项）
+├── assets/                    # 项目宠物「明眸」中英文图集
+├── deploy/                    # 单机 compose、配置模板、compose-up.sh 与部署文档
+├── docs/                      # 项目文档 + docs/diagrams/*.svg（含 en/）
+├── plan/                      # 开发规划 / 任务 / 复核矩阵（dev 分支维护）
+├── site/                      # 项目静态站点（中英双语，dev 分支维护；main 不包含）
+├── Dockerfile                 # 服务端多阶段镜像（server + worker 两入口，非 root）
+├── Cargo.toml                 # Cargo workspace 与 release 构建配置
+└── README.md                  # 中文说明（英文版：README.en.md）
 ```
 
 ## 路线图
 
-- **v1**（进行中，M1、M2 已完成）：docker 部署、登录注册、提交知识、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
+- **v1**（进行中，M1、M2 与 v1.3.0 模型管理/安全加固已完成）：docker 部署、登录注册、提交知识、模型接入管理、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
 - **v1.1**：标签 / 元数据过滤、父子分块、PDF 页码定位、分享链接 / 嵌入 / 海报、对外 API + API Key + OpenAI 兼容端点、知识库级授权、组织审计、回收站、暗色模式、k8s manifests。
 - **v2**：第三方连接器与批量爬取、OCR / 版面解析可选服务、模板分块、图片 / 音视频、GraphRAG / Wiki / RAPTOR、Agentic 检索、联网搜索、MCP、IM 渠道、SSO / OIDC、文档级 ACL、评测集、Web 用户端、工作流 / Agent。
 
 ## 开源许可
 
-- 项目代码以 [Apache-2.0](LICENSE) 许可开源，版权声明与第三方组件许可见 [NOTICE](NOTICE)。
+- 项目代码以 [Apache-2.0](LICENSE) 许可开源，第三方组件许可见 [NOTICE](NOTICE)。
 - 管理后台（`admin/`）基于 [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)（Apache-2.0）扩展。
 - 项目原创宠物「明眸（Mingmou）」及其图集（`assets/pet/`、`site/assets/img/{zh,en}/pet/`、`site/assets/img/{zh,en}/og.*`、`assets/favicon.svg`）为原创作品，随项目以 Apache-2.0 许可分发（见 [docs/pet.md](docs/pet.md) §5）。
 - 从 bee-rust-admin 沿用的视觉资产（如 `admin/web/public/keeper*.svg` 等）**不在开源许可范围内**，商业使用需取得授权，详见 [ASSETS-LICENSE.md](ASSETS-LICENSE.md)。
 - Flutter 客户端（`app/`）内附有同一份许可证副本 `app/LICENSE`。
+## 构建与混淆
+
+- **Rust**：`[profile.release]` 启用 LTO、`codegen-units = 1` 与 `strip = "symbols"`（去符号，保留 unwind 以支持 worker 任务级 panic 隔离）。
+- **管理后台**：`pnpm build` 使用 Vite 生产压缩（Oxc minify、CSS 压缩、无 sourcemap）。
+- **Flutter**：发布构建可开启代码混淆：`cd app && flutter build apk --release --obfuscate --split-debug-info=build/symbols`。

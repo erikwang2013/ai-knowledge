@@ -48,7 +48,7 @@
   </defs>
 
   <rect class="bg" x="0" y="0" width="980" height="680"/>
-  <text class="t-title" x="24" y="32">ai-knowledge · Request cycle · Sign up / in / auth</text>
+  <text class="t-title" x="24" y="32">ai-knowledge · Request cycle · Sign up / in / auth · 2026-12-26 · https://erik.xyz</text>
   <text class="t-sub" x="24" y="50">Image captcha → username/password → JWT (token_version) → request auth; enterprise orgs join by invite code</text>
 
   <!-- 生命线 -->
@@ -90,7 +90,7 @@
   <text class="t-msg" x="96" y="276">⑤ POST /auth/register or /auth/login (with captcha answer)</text>
 
   <path class="msg-sec" d="M390,320 L540,320" marker-end="url(#m-sec)"/>
-  <text class="t-msg" x="396" y="314">⑥ Captcha check + throttle (security-rust Throttle)</text>
+  <text class="t-msg" x="396" y="314">⑥ Captcha check + throttle (Redis-shared; login lockout / API rate_*)</text>
 
   <path class="msg" d="M390,358 L690,358" marker-end="url(#m)"/>
   <text class="t-msg" x="396" y="352">⑦ Query user_account (unique username; fail count / lockout)</text>
@@ -111,7 +111,7 @@
   <rect class="notebox" x="24" y="560" width="932" height="88" rx="6"/>
   <text class="t-note" x="38" y="580">Failures: wrong captcha 400 · throttled 429 · wrong-password lockout · invalid/expired token 401 (sign in again); password change / disable / sign-out → token_version+1, old tokens die at once.</text>
   <text class="t-note" x="38" y="600">Enterprise orgs: after sign-in, create one in Flutter (become owner) or join by invite code; roles owner / admin / member; org isolation applies to every knowledge query.</text>
-  <text class="t-note" x="38" y="620">Implementation: poster-rust captcha (Redis store for multiple instances) · security-rust Throttle (shared Redis store) · jwt-rust + token_version · argon2id.</text>
+  <text class="t-note" x="38" y="620">Implementation: poster-rust captcha (Redis) · rate limits and login lockout (Redis-shared) · jwt-rust + token_version · argon2id · AES-256-GCM at rest.</text>
   <text class="t-note" x="38" y="640">Sign-in methods: v1 ships username + password + image captcha only; email / SMS / SSO are on the roadmap.</text>
-  <text class="t-foot" x="24" y="668">ai-knowledge · Request cycle · Sign up / in / auth</text>
+  <text class="t-foot" x="24" y="668">ai-knowledge · Request cycle · Sign up / in / auth · 2026-12-26 · https://erik.xyz</text>
 </svg>

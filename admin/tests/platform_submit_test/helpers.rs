@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! M2-11 提交测试辅助：本地假网页、multipart 表单、saved_path 归一化与孤儿对象扫描。
 
 use axum::Router;

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 构建期注入版本号（项 11）：release.sh 构建时传 `BRA_VERSION=$TAG`，这里原样
 //! 透给代码里的 `env!("BEE_ADMIN_VERSION")`；没传（本地 cargo build / CI 测试）
 //! 回落 `dev`。只用 std —— 不值得为读一个环境变量引构建依赖。

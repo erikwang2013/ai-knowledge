@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台知识库 / 文档 / QA / 笔记 API（M2-10）：模型列表、KB CRUD、ACL、提交、去重、retry、reindex。
 //! 需要 MySQL（`BEE_ADMIN_DB_DSN`，*_test 库）+ Redis（`AK_TEST_REDIS_URL`）+ Qdrant，缺一跳过。
 mod common;

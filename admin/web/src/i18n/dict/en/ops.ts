@@ -81,6 +81,7 @@ export const ops = {
   'notify.url_too_long': 'At most 512 characters (enforced even when off: an over-long value breaks the audit summary)',
   'auditlog.module.notify': 'Notification settings',
   'auditlog.module.attach': 'Attachments',
+  'auditlog.module.llm': 'Model management',
 
   // ---- Operation logs ----
   'auditlog.clear_confirm': 'Clear operation logs matching the current filters?',

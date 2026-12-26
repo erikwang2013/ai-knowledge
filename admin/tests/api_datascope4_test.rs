@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 数据权限 4 档（仅本人）集成测试。4 档**不碰 `dept_ids`**，只把 `self_only` 置真，
 //! 于是条件生成（`DataScope::condition` / `admin_id_condition`）退化成
 //! `(id = 自己)` / `(admin_id = 自己)`。一个用例钉四件事：

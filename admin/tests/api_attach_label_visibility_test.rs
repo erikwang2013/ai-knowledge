@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 附件列表的 `entity_label` 不能绕过公告可见性：只有 `system:notice:list`
 //! （或超管）能通过附件行看到**草稿**公告的标题；已发布公告的标题照常展示。
 mod common;

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use super::*;
 
 /// 上传分组名（落盘子目录）。与 `avatar` 一样**不能含下划线**：`saved_path` 是

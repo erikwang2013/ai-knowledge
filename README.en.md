@@ -6,7 +6,7 @@
 
 Rust (bee-rust framework) · Flutter client · React admin console (based on [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)) · drawing on the best of Dify / FastGPT / RAGFlow · single-host and distributed Docker deployment.
 
-> Current status: v1.2.0 — M1 (foundation and accounts) and M2 (knowledge submission and ingestion) are complete: accounts/organizations/invite codes, knowledge-base and document APIs, four knowledge sources, pure-Rust parsing and chunking, the `ai_worker` ingestion pipeline (Redis Streams queue → embeddings → Qdrant), chunk management and retrieval testing, Flutter knowledge-base screens, and single-host Docker deployment. M3–M4 (Q&A and summaries, launch polish) follow the roadmap; see the [documentation](#documentation) below.
+> Current status: v1.3.0 — M1 (foundation and accounts) and M2 (knowledge submission and ingestion) are complete; v1.3.0 adds mainstream domestic and international LLM support (OpenAI-compatible / Anthropic Messages / Ollama; streaming chat, rerank, connectivity tests) and admin model management (providers / models / presets / base URL and API key configuration), plus rate limiting, AES-256-GCM encryption at rest, embedding-cache stampede protection, and model-call retry/concurrency/rate-limit hardening. Remaining M3 work (Q&A and summaries) and M4 (launch polish) follow the roadmap; see the [documentation](#documentation) below.
 
 ## What is this
 
@@ -20,14 +20,21 @@ Submit documents (PDF, Word, Excel, PPT, Markdown, TXT, HTML, CSV), web pages, Q
 
 ## Core capabilities (v1)
 
-- **Accounts and organizations**: username + password + graphical captcha registration/login; personal organization created automatically; enterprise organizations, invite codes, roles (owner / admin / member); revocable JWTs.
-- **Submitting knowledge**: chunked file uploads (resume, MD5 instant upload, magic-number checks), web URLs, Q&A pairs, notes; per-organization parse-artifact deduplication.
-- **Parsing and chunking**: pure-Rust parsers; structure-aware / QA / table chunking; chunk preview, enable/disable, edit/add/delete (single-chunk re-embedding); retry and reindex on failure; **retrieval testing**.
-- **Retrieval**: dense vector + BM25 sparse hybrid retrieval → RRF → optional rerank; multi-KB queries (grouped by embedding model); query-rewrite toggle.
-- **Q&A and summaries**: SSE streaming answers, citations with source viewing, conversation history; document summaries (map-reduce async jobs for large documents) and topic summaries; explicit "not found" when there are no hits.
-- **Model integration**: providers / models separated (chat / embedding / rerank); OpenAI-compatible, Anthropic, Ollama; encrypted API keys; organization default models.
-- **Operations and quotas**: per-call token usage, organization monthly quotas, admin console (tenants, users, knowledge bases, job queue, usage, dashboard).
-- **Clients**: Flutter (Android / iOS) for end users; React admin console for platform operators.
+- **Accounts and organizations** (M1): username + password + graphical captcha registration/login; personal organization created automatically; enterprise organizations, invite codes, roles (owner / admin / member); revocable JWTs (`token_version`).
+- **Submitting knowledge** (M2): chunked file uploads (resume, MD5 instant upload, extension allowlist / 50 MB limit), web URLs (SSRF-safe), Q&A pairs, notes; per-organization parse-artifact deduplication.
+- **Parsing and chunking** (M2): pure-Rust parsers (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV); structure-aware / QA / table chunking; chunk preview, enable/disable, edit/add/delete (single-chunk re-embedding); retry and reindex on failure; **retrieval testing**.
+- **Retrieval** (retrieval test shipped in M2; full chat / multi-KB with M3): dense vector + BM25 sparse hybrid retrieval → RRF; the rerank gateway is ready, query rewrite and the chat pipeline arrive with M3.
+- **Q&A and summaries** (M3 planned): SSE streaming answers, citations with source viewing, conversation history; document summaries (map-reduce async jobs for large documents) and topic summaries; explicit "not found" when there are no hits.
+- **Model integration** (shipped in v1.3.0): providers / models separated (chat / embedding / rerank); OpenAI-compatible (OpenAI / DeepSeek / Qwen / Zhipu GLM / Kimi / Doubao / MiniMax / Baidu Qianfan / Tencent Hunyuan / SiliconFlow, etc.), Anthropic Messages and Ollama; streaming chat SSE, rerank, connectivity tests; admin page `/kb/model` and APIs `/api/v1/llm-providers`, `/api/v1/llm-models` to configure base URLs and API keys (AES-256-GCM at rest, only the last four characters returned); in-use model protection; organization default models.
+- **Operations and quotas** (M3 planned): per-call token usage, organization monthly quotas, admin console (tenants, users, knowledge bases, job queue, usage, dashboard).
+- **Clients** (Flutter M1/M2: sign in, orgs, knowledge bases, submission, chunk management, retrieval test): Flutter (Android / iOS) for end users; React admin console for platform operators.
+- **Security and reliability** (v1.3.0): login / signup / captcha / API rate limits (Redis-shared, `[app_auth] rate_*` and Redis admin login lockout); AES-256-GCM encryption of sensitive fields and model API keys; upload allowlist and URL SSRF guard; queue retry backoff / DLQ / version guards; embedding cache TTL jitter, singleflight lock and corrupt-value self-heal; model calls with 60s timeout, retry backoff, concurrency and Redis rate limit; nginx edge rate limits.
+
+## Feature map
+
+![Feature map](docs/diagrams/en/features.svg)
+
+Six feature domains and the v1 / v1.1 / v2 roadmap: [docs/features.md](docs/features.md).
 
 ## Architecture overview
 
@@ -35,12 +42,26 @@ Submit documents (PDF, Word, Excel, PPT, Markdown, TXT, HTML, CSV), web pages, Q
 
 In one line: **Flutter / React → nginx → Rust services (server + worker binaries) → MySQL / Redis / Qdrant / object storage → external model services**.
 
-- `server` (`bee_admin`, stateless replicas): accounts and organizations, knowledge base / document APIs, Q&A SSE, summaries / retrieval tests, usage quotas, and admin APIs.
-- `ai_worker` (replicas): consumes Redis Streams to parse documents, chunk, embed, and write indexes, plus map-reduce summaries for long documents.
-- Three pure-Rust domain libraries: `ai_core` (parsing / chunking / RRF / prompts / citations), `ai_llm` (model gateway), `ai_index` (Qdrant + object storage adapters).
-- MySQL is the source of truth for business data and chunks; Redis handles cache, queues, captcha, and rate limiting; Qdrant stores dense + sparse vectors; object storage keeps originals and parse artifacts (local volume for single-host, self-hosted [oss](https://github.com/erikwang2013/oss) (S3-compatible) for distributed setups).
+- `server` (`bee_admin`, stateless replicas): accounts and organizations, knowledge base / document / chunk APIs, retrieval test, model provider / model management and connectivity tests (chat SSE and summaries with M3), rate limits / audit / usage quotas and admin APIs.
+- `ai_worker` (replicas): consumes Redis Streams (doc/chunk locks, heartbeat renewal, 5/30/120s retry backoff, reclaim, DLQ), parsing cache, chunking, embedding + cache and index writes (map-reduce summaries with M3).
+- Three pure-Rust domain libraries: `ai_core` (parsing / chunking / sparse encoding / RRF / retrieval config; prompts and citations with M3), `ai_llm` (model gateway: streaming chat SSE / batched embedding / rerank, Anthropic adapter, retry backoff, concurrency and Redis rate limit, connectivity tests), `ai_index` (Qdrant + local object store; S3 with M4).
+- MySQL is the source of truth for business data and chunks; Redis handles cache, queues, locks, rate limiting and captcha; Qdrant stores dense + sparse vectors; object storage keeps originals and parse artifacts (local volume for single-host, self-hosted [oss](https://github.com/erikwang2013/oss) (S3-compatible) for distributed setups).
 
 See [docs/architecture.md](docs/architecture.md) and [docs/technical-architecture.md](docs/technical-architecture.md) for details.
+
+### Request cycles
+
+![Knowledge submission and ingestion request cycle](docs/diagrams/en/request-ingest.svg)
+
+![Retrieval test request cycle](docs/diagrams/en/request-retrieval-test.svg)
+
+Full steps and failure branches: [docs/request-flows.md](docs/request-flows.md).
+
+### Lifecycle
+
+![Document and job lifecycle](docs/diagrams/en/lifecycle.svg)
+
+The document state machine (`pending → parsing → indexing → ready / failed`) and async job lifecycle (`queued → running → done / failed` with locks, backoff, reclaim and DLQ) are implemented in M2; see [docs/request-flows.md](docs/request-flows.md) and [docs/technical-architecture.md](docs/technical-architecture.md).
 
 ## Use cases
 
@@ -167,10 +188,10 @@ curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
 ```
 
    With captcha enabled, first call `GET /api/v1/app/captcha/new` for `captcha_id` and `image`, then submit the answer as `captcha` in the register/login request; the admin console uses `GET /api/v1/captcha/new` and `POST /api/v1/auth/login`.
-3. **Knowledge bases and submission (M2)**: first create an enabled embedding model in the `llm_provider` / `llm_model` tables (model management APIs and admin pages arrive with M3; `GET /api/v1/app/models?org_id=...` lists enabled models). `POST /api/v1/app/kbs` creates a knowledge base; for files call `/api/v1/app/kb-upload/preprocess` → `/api/v1/app/kb-upload/chunk`, then register the document with `POST /api/v1/app/kbs/{kb_id}/documents` (`source_type=file`); URL / Q&A pair / note submissions use the same endpoint. `POST /api/v1/app/kbs/{kb_id}/retrieve-test` runs a retrieval test. A running `ai_worker` is required to consume the queue.
+3. **Model setup and knowledge bases (M2/M3)**: sign in to the admin console at `http://127.0.0.1:8081` → “Model management (`/kb/model`)” to add a provider (base URL + API key, with presets for mainstream international and domestic providers) and models (chat / embedding / rerank), and test connectivity; `GET /api/v1/app/models?org_id=...` lists enabled models. `POST /api/v1/app/kbs` creates a knowledge base; for files call `/api/v1/app/kb-upload/preprocess` → `/api/v1/app/kb-upload/chunk`, then register the document with `POST /api/v1/app/kbs/{kb_id}/documents` (`source_type=file`); URL / Q&A pair / note submissions use the same endpoint. `POST /api/v1/app/kbs/{kb_id}/retrieve-test` runs a retrieval test. A running `ai_worker` is required to consume the queue.
 4. **Flutter client**: sign in with a registered account; the home page lists your personal/enterprise organizations and lets you switch. Knowledge-base list / create / detail, document submission (file / URL / Q&A / note), document detail (chunk management) and retrieval testing are available; chat, summaries and usage arrive with M3.
 
-The current release (v1.2.0, milestone M2) provides accounts, organizations, members, invite codes, admin tenant/platform-user APIs, plus knowledge bases, document submission (chunked file / URL / Q&A / note), pure-Rust parsing and chunking, the `ai_worker` ingestion pipeline, chunk management and retrieval-testing APIs and Flutter screens; Q&A, summaries and model-management admin pages arrive in M3.
+The current release (v1.3.0) provides accounts, organizations, members, invite codes, admin tenant/platform-user APIs, mainstream domestic and international model provider / model management (admin `/kb/model` and `/api/v1/llm-providers`, `/api/v1/llm-models` APIs), plus knowledge bases, document submission (chunked file / URL / Q&A / note), pure-Rust parsing and chunking, the `ai_worker` ingestion pipeline, chunk management and retrieval-testing APIs and Flutter screens; Q&A, summaries and the remaining admin pages follow in later milestones.
 
 ## Documentation
 
@@ -190,29 +211,50 @@ The current release (v1.2.0, milestone M2) provides accounts, organizations, mem
 
 ```
 ai-knowledge/
-├── admin/                 # Rust server (bee_admin, extending bee-rust-admin) + web/ admin frontend
+├── admin/                     # Rust server (bee_admin, extending bee-rust-admin) + web/ admin frontend
+│   ├── src/api/v1/app/        # Platform user APIs: auth / orgs / models / kbs / documents / chunks / upload / retrieval
+│   ├── src/api/v1/            # Admin APIs (model management / tenants / app users / roles / menus / jobs / audit / config / notify, ...)
+│   ├── src/{auth,app_auth,crypto,hid,job_queue,llm_gate,retrieval,url_fetch,security_scan}.rs
+│   ├── src/jobs/              # Built-in jobs (incl. kb_requeue_stuck compensation)
+│   ├── tests/                 # Platform and admin integration tests (rate limits / ingest / retrieval / security / isolation)
+│   └── web/                   # React 19 + Ant Design 6 admin console (Vite 8; includes /kb/model model management)
 ├── crates/
-│   ├── ai_core/           # parsers (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV), chunking, sparse encoding & RRF, retrieval config
-│   ├── ai_llm/            # model provider gateway (OpenAI-compatible embedding batches; streaming chat / rerank with M3)
-│   ├── ai_index/          # Qdrant adapter + object storage adapter (local volume; S3 with M4)
-│   └── ai_worker/         # worker binary: Redis Streams queue + parse → chunk → embed → index (map-reduce summaries with M3)
-├── app/                   # Flutter client (Android / iOS)
-├── deploy/                # single-host compose, config template and one-command startup script (server Dockerfile at repo root)
-├── docs/                  # project docs and docs/diagrams/*.svg
-├── site/                  # project static site (Chinese/English, served directly by nginx)
-└── README.md              # Chinese README (English version: README.en.md)
+│   ├── ai_core/               # Parsers (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV), chunking, sparse encoding & RRF, retrieval config
+│   ├── ai_llm/                # Model gateway: streaming chat SSE · batched embedding · rerank · retry backoff · semaphore · Redis limiter
+│   ├── ai_index/              # Qdrant adapter (dense + sparse, emb_{model_id}) + local object store (S3 with M4)
+│   ├── ai_store/              # Data models / DDL / snowflake / usage accounting
+│   └── ai_worker/             # Worker: Redis Streams queue + ingestion pipeline + re-embed / reindex + lifecycle maintenance
+│       ├── src/pipeline/      # ingest / reembed / lock / orphans / common (embed cache singleflight + failure cleanup)
+│       └── src/{queue,conf,main}.rs
+├── app/                       # Flutter client (Android / iOS)
+│   ├── lib/core/              # api_client · session · router · aether_upload chunked client
+│   ├── lib/features/          # auth · home · org · kb (KB / submission / chunks / retrieval test)
+│   └── test/                  # Flutter unit / screen tests (63)
+├── assets/                    # Project pet Mingmou zh/en assets
+├── deploy/                    # Single-host compose, config template, compose-up.sh and deployment docs
+├── docs/                      # Project docs + docs/diagrams/*.svg (including en/)
+├── plan/                      # Development plans / tasks / review matrices (maintained on dev)
+├── site/                      # Static project site (zh/en, maintained on dev; not on main)
+├── Dockerfile                 # Multi-stage server image (server + worker entrypoints, non-root)
+├── Cargo.toml                 # Cargo workspace and release profile
+└── README.md                  # Chinese README (English version: README.en.md)
 ```
 
 ## Roadmap
 
-- **v1** (in progress, M1 and M2 complete): Docker deployment, registration/login, submitting knowledge, AI Q&A and summaries — four milestones M1–M4; see [docs/planning.md](docs/planning.md).
+- **v1** (in progress; M1, M2 and v1.3.0 model management / hardening complete): Docker deployment, registration/login, submitting knowledge, model integration management, AI Q&A and summaries — four milestones M1–M4; see [docs/planning.md](docs/planning.md).
 - **v1.1**: tag / metadata filtering, parent-child chunking, PDF page locations, share links / embeds / posters, external API + API keys + OpenAI-compatible endpoints, knowledge-base-level authorization, organization audit, recycle bin, dark mode, k8s manifests.
 - **v2**: third-party connectors and batch crawling, optional OCR / layout analysis service, template chunking, image / audio-video knowledge, GraphRAG / Wiki / RAPTOR, agentic retrieval, web search, MCP, IM channels, SSO / OIDC, document-level ACL, evaluation sets, web client, workflows / agents.
 
 ## License
 
-- Project code is open source under [Apache-2.0](LICENSE); copyright notices and third-party components are listed in [NOTICE](NOTICE).
+- Project code is open source under [Apache-2.0](LICENSE); third-party components are listed in [NOTICE](NOTICE).
 - The admin console (`admin/`) extends [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin) (Apache-2.0).
 - The original project pet Mingmou and its assets (`assets/pet/`, `site/assets/img/{zh,en}/pet/`, `site/assets/img/{zh,en}/og.*`, `assets/favicon.svg`) are original works distributed under Apache-2.0 (see [docs/pet.md](docs/pet.md) §5).
 - Visual assets inherited from bee-rust-admin (such as `admin/web/public/keeper*.svg`) are **not open source**; commercial use requires a license, see [ASSETS-LICENSE.md](ASSETS-LICENSE.md).
 - The Flutter client (`app/`) includes a copy of the same license at `app/LICENSE`.
+## Build and obfuscation
+
+- **Rust**: `[profile.release]` enables LTO, `codegen-units = 1` and `strip = "symbols"` (unwind kept so worker job-level panic isolation still works).
+- **Admin console**: `pnpm build` uses Vite production minification (Oxc minify, CSS minify, no sourcemap).
+- **Flutter**: release builds can enable obfuscation: `cd app && flutter build apk --release --obfuscate --split-debug-info=build/symbols`.

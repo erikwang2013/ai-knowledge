@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 知识库混合检索（M2 版）：嵌入查询 → 稠密 / 稀疏召回 → RRF 融合 → 回表。
 
 use crate::error::ApiError;
@@ -9,7 +8,7 @@ use ai_core::retrieval::RetrievalConfig;
 use ai_core::sparse::sparse_encode;
 use ai_index::error::IndexError;
 use ai_index::qdrant::{QdrantHit, SearchFilter};
-use ai_llm::{Gateway, LlmError};
+use ai_llm::LlmError;
 use ai_store::models::KnowledgeBase;
 use axum::http::StatusCode;
 use bee_orm::Row;
@@ -89,7 +88,8 @@ pub async fn hybrid_search_kb(
     let (model, _provider, provider_cfg) =
         load_embedding_model(state, kb.embedding_model_id).await?;
     let embed_start = Instant::now();
-    let vectors = Gateway::new(reqwest::Client::new())
+    let vectors = crate::llm_gate::gateway_for(state, &provider_cfg)
+        .await
         .embed(&provider_cfg, &model.model_name, &[query.to_string()])
         .await
         .map_err(map_llm_error)?;

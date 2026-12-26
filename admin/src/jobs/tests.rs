@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 
 use super::retention::{too_fresh, ATTACH_MIN_AGE_SECS};
 use super::*;

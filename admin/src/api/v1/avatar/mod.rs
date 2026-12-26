@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 头像：分片上传（aetherupload-rust 内核接线）+ 读取。
 //!
 //! 契约见 `docs/superpowers/plans/2026-10-06-bra-v1.5-c-modules.md`

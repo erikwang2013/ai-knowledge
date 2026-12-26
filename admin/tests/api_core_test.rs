@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 起真实进程 + 真库（bee_admin_test）跑登录链路。需要 BEE_ADMIN_DB_DSN。
 mod common;
 
@@ -55,10 +54,10 @@ async fn login_profile_menus_logout() {
     assert_eq!(body["data"]["user"]["username"], "admin");
     assert_eq!(body["data"]["perms"][0], "*:*:*");
 
-    // menus：目录 + 15 个菜单（v1.2 多了「操作日志」，v1.5 多了「字典管理」，
+    // menus：目录 + 16 个菜单（v1.2 多了「操作日志」，v1.5 多了「字典管理」，
     // v1.6 多了「定时任务」「通知公告」，扩展工程项 1 多了「系统配置」、项 4 多了
     // 「导出中心」、项 6 多了「通知设置」、项 5 多了「附件中心」、M1-6 多了
-    // 「租户管理」「平台用户」）
+    // 「租户管理」「平台用户」、M3 多了「模型管理」）
     let r = client
         .get(format!("{base}/api/v1/auth/menus"))
         .bearer_auth(&token)
@@ -68,7 +67,7 @@ async fn login_profile_menus_logout() {
     let body: serde_json::Value = r.json().await.unwrap();
     let root = &body["data"][0];
     assert_eq!(root["path"], "/system");
-    assert_eq!(root["children"].as_array().unwrap().len(), 15);
+    assert_eq!(root["children"].as_array().unwrap().len(), 16);
 
     // 登出后旧 token 失效（token_version +1）
     let r = client

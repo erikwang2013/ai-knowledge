@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 入队失败补偿（M2-10 用例 9e + M2-9 enqueue 覆盖）：Redis 不可达 → 500，文档 failed，
 //! kb_job failed，对象保留且被 kb_document 引用；正常服务 retry 恢复并清旧失败任务。
 mod common;

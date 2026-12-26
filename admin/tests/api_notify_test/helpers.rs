@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 通知用例的本机假服务与 HTTP 辅助（F3 拆行数：断言零改动）。
 use axum::Router;
 use axum::extract::State;

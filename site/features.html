@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">功能迭代</p>
     <h1>功能地图与三个版本段</h1>
-    <p class="lead">v1 四个里程碑 45 项任务；v1.1 第一批迭代 130 项；v2 路线图 67 项。合计 242 项开发任务，按 A–N 十四个模块深拆。目前 M1（v1.1.0）与 M2（v1.2.0）已完成，M3 / M4 计划中。</p>
+    <p class="lead">v1 四个里程碑 45 项任务；v1.1 第一批迭代 130 项；v2 路线图 67 项。合计 242 项开发任务，按 A–N 十四个模块深拆。目前 M1（v1.1.0）、M2（v1.2.0）与 v1.3.0（M3 模型管理 / 安全加固）已完成，M3 剩余（问答与总结）与 M4 计划中。</p>
     <div class="doc-actions">
       <a class="btn" href="releases.html">看版本日志</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks.md" target="_blank" rel="noopener">开发任务总清单 ↗</a>
@@ -84,11 +84,11 @@
 <tbody>
 <tr><td><strong>M1 骨架与账号</strong></td><td>9</td><td>已完成 · v1.1.0</td><td>Cargo workspace 与 admin 接入；单机 compose（MySQL / Redis / Qdrant）与 Docker 镜像；注册登录（图形验证码 / JWT / 限流 / 登录日志）；个人与企业组织、成员与邀请码；管理后台租户 / 用户 API；Flutter 登录注册壳</td></tr>
 <tr><td><strong>M2 知识提交与入库</strong></td><td>15</td><td>已完成 · v1.2.0</td><td>知识库 / 文档 / 分块 API；文件分片上传（断点续传 / MD5 秒传 / 扩展名白名单）；URL / 问答对 / 笔记提交；纯 Rust 解析（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）与结构感知 / QA 分块；Redis Streams + <code>ai_worker</code> 解析 → 分块 → 嵌入 → Qdrant；文档状态、重试、重建索引；分块预览 / 启停 / 编辑与单块重嵌入；检索测试；Flutter 知识库、提交、分块与检索测试页</td></tr>
-<tr><td><strong>M3 问答与总结</strong></td><td>12</td><td>计划中 · v1.3.0</td><td>混合检索 + RRF + rerank；SSE 流式问答与引用溯源；会话历史与原文查看；文档总结（大文档 map-reduce）与主题总结；模型供应商 / 模型管理；用量与组织月度配额；管理后台页面；Flutter 聊天与总结页</td></tr>
+<tr><td><strong>M3 问答与总结</strong></td><td>12</td><td>部分完成 · v1.3.0 已交付模型管理；问答 / 总结待续</td><td>已交付（v1.3.0）：国内外主流大模型支持（OpenAI 兼容 / Anthropic Messages / Ollama）、ai_llm chat 流式 SSE / embedding 批量 / rerank / 连通性测试、模型供应商与模型管理 API + 后台 <code>/kb/model</code>（预设、接口地址与密钥配置、引用保护）与安全可靠性加固；待续：混合检索 + RRF + rerank 接入问答、SSE 流式问答与引用溯源、会话历史、文档 / 主题总结、用量配额、其余管理后台页面与 Flutter 聊天 / 总结页</td></tr>
 <tr><td><strong>M4 上线打磨</strong></td><td>9</td><td>计划中 · v1.4.0</td><td>安全收尾与全接口限流；就绪探针与指标；单机 + 分布式 compose（含常驻 worker 服务）；自研 oss（S3 兼容）对象存储接入；apidoc 与部署 / 使用文档；压测基线；CI 流水线；定时任务分布式互斥；v1 正式版发布检查</td></tr>
 </tbody>
 </table>
-<p class="lead">版本约定：发布标签按里程碑递增（v1.1.0 = M1、v1.2.0 = M2、v1.3.0 = M3、v1.4.0 = M4）；下文「第一批迭代（规划代号 v1.1）」是功能范围代号，不是版本号。</p>
+<p class="lead">版本约定：发布标签按里程碑推进（v1.1.0 = M1、v1.2.0 = M2、v1.3.0 = M3 模型管理批次、v1.4.0 = M4）；下文「第一批迭代（规划代号 v1.1）」是功能范围代号，不是版本号。</p>
 <figure class="diagram-frame">
   <img src="assets/img/zh/diagrams/planning.svg" alt="ai-knowledge 项目规划路线图：v1 四个里程碑、v1.1 第一批迭代、v2 路线图与 v1 验收口径" width="980" height="740" loading="lazy">
   <figcaption class="diagram-caption">v1 验收口径：① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。</figcaption>

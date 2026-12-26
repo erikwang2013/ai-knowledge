@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! ChunkReembed：单分块重嵌入并回写 Qdrant 点（payload 取最新分块行）。
 
 use ai_core::chunk::estimate_tokens;
@@ -31,25 +30,7 @@ pub async fn run(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
     };
     let prompt_tokens = estimate_tokens(&text) as i64;
 
-    let dense = match common::cache_get(ctx, embed.model_id, &chunk.content_hash).await? {
-        Some(v) if v.len() == embed.dimension => v,
-        _ => {
-            let out = common::embed_batch(
-                ctx,
-                &embed.provider,
-                &embed.model_name,
-                std::slice::from_ref(&text),
-                embed.dimension,
-            )
-            .await?;
-            let v = out
-                .into_iter()
-                .next()
-                .ok_or_else(|| JobError::Retry("嵌入向量缺失".into()))?;
-            common::cache_set(ctx, embed.model_id, &chunk.content_hash, &v).await?;
-            v
-        }
-    };
+    let dense = common::embed_single(ctx, &embed, &text, &chunk.content_hash).await?;
 
     ai_store::usage::record_usage(
         &ctx.db,

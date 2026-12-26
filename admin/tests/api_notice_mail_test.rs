@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! E2-6：公告发布的**邮件推送**（`notify.email_notice_enabled`）。
 //!
 //! 起真实进程 + 真库（bee_admin_test），SMTP 是本文件里现起的**本机假服务**：断言的是

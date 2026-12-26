@@ -1,6 +1,6 @@
 # ai-knowledge 业务请求周期
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 已实现（当前版本 v1.2.0）；M3、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.0）；M3 剩余、M4 为规划
 > 配套：[项目架构](architecture.md) · [技术架构](technical-architecture.md) · [功能说明](features.md)
 
 本文档按「一次业务请求从客户端到落库返回」的顺序，说明平台的主要请求周期。每张图对应一条主链路，文字部分补充失败分支与边界。
@@ -74,7 +74,7 @@
 
 **M2 已实现** `POST /api/v1/app/kbs/{kb_id}/retrieve-test`：组织成员在知识库里输入 query → 鉴权 + org / KB 成员校验 → 组织默认检索配置叠加请求 `top_k`（≤100）/ `config_override` 并校验 → 按 KB 嵌入模型 embedding → Qdrant 混合检索（dense + sparse，filter org_id / kb_id / enabled）→ RRF 融合（`rrf_k` / 权重 / 阈值）→ 截断 top-k → MySQL 取启用片段正文与文档标题 → 返回片段、分数、来源文档（hashids id）与 embed / search / fetch / total 耗时。
 
-**边界**：只读接口，不写 Qdrant / MySQL；不调用 chat 模型、不计 token 配额、不落会话记录；无命中时返回空列表；当前 M2 未接入查询改写与 rerank（随 M3），与正式问答共用 `ai_core` 的稀疏编码 / RRF / 检索配置。
+**边界**：只读接口，不写 Qdrant / MySQL；不调用 chat 模型、不计 token 配额、不落会话记录；无命中时返回空列表；当前检索测试尚未接入查询改写与 rerank（随 M3 剩余里程碑），与正式问答共用 `ai_core` 的稀疏编码 / RRF / 检索配置。
 
 ## 6. 问答（SSE 流式，M3 规划）
 
@@ -113,9 +113,18 @@
 
 React 管理后台 → nginx（`/api/` 反代、透传 `X-Real-IP`）→ bee_router → security_scan 中间件（URL 原文 + 解码、头、JSON ≤64KB；默认只报告并记审计，high / critical 且开启拦截时 403）→ Auth 提取器（校验 JWT、`token_version`、账号状态，查管理员 / 角色 / 权限码；无效 401）→ handler 先 `require(权限码)`（缺权限 403，不查库）→ `bee_orm` QuerySet + 数据权限条件 → MySQL → 统一信封返回 → 有副作用的操作写入操作日志（变更摘要）。
 
-**说明**：管理后台跨租户查看与管理知识库、租户、模型、任务、用量（M3 补全页面）；平台用户 API（`/api/v1/app/...`）也走同一套 security_scan 与 Auth 基础能力，但身份与权限模型分开。模型 `api_key` 加密存储，管理端只回掩码。
+**说明**：管理后台跨租户查看与管理知识库、租户、模型、任务、用量（模型管理已交付，其余页面随后续里程碑）；平台用户 API（`/api/v1/app/...`）也走同一套 security_scan 与 Auth 基础能力，但身份与权限模型分开。模型 `api_key` 加密存储，管理端只回掩码。
 
-**M2 已实现的管理能力**：管理后台租户 / 平台用户 API（M1），平台知识库 / 文档 / 分块 / 检索测试 API（`/api/v1/app/...`），以及内置任务 `kb_requeue_stuck`（把卡在 queued 的 `kb_job` 重新入队，默认每 60 秒）。
+**已实现的管理能力**：管理后台租户 / 平台用户 API（M1）；平台知识库 / 文档 / 分块 / 检索测试 API（`/api/v1/app/...`）；模型供应商 / 模型管理 API 与后台 `/kb/model` 页面（v1.3.0，权限码 `kb:model:list/add/edit/remove/test`）；内置任务 `kb_requeue_stuck`（把卡在 queued 的 `kb_job` 重新入队，默认每 60 秒）。
+
+### 8.1 模型管理请求周期（v1.3.0）
+
+1. React 管理后台 `/kb/model`（「供应商配置」/「模型列表」页签）→ nginx → Auth 提取器 → `kb:model:*` 权限码校验。
+2. 供应商：`GET /api/v1/llm-providers/presets` 拉取国内外主流供应商预设（OpenAI / Anthropic / Gemini / DeepSeek / 通义千问 / 智谱 GLM / Kimi / 豆包 / MiniMax / 百度千帆 / 腾讯混元 / 硅基流动 / Ollama / vLLM 等）；`POST/PUT /api/v1/llm-providers` 校验名称、类型（`openai_compatible` / `anthropic` / `ollama`）、http(s) 地址、限流 RPS / 并发，API Key 缺省不改、空串清空、非空换新用 AES-256-GCM 落库，响应只回 `has_key` 与末四位掩码，审计只记 `api_key` 已变更。
+3. 模型：`POST/PUT /api/v1/llm-models` 校验供应商、模型名、类型（chat / embedding / rerank）、嵌入维度（1-8192）、上下文 / 输出上限，`is_default=1` 自动清除同类型其他默认；Anthropic 仅允许 chat；列表带知识库 / 组织引用计数。
+4. 引用保护：被 `knowledge_base.embedding_model_id` 或 `org.default_chat_model_id` 引用的模型，停用 / 删除 / 改供应商 / 改名 / 改类型 / 改维度返回 409 `llm.model_in_use`（带 `kb_count` / `org_count`）；供应商下仍有模型或引用时不可删除 / 停用（409 `llm.provider_in_use`）；未引用嵌入模型修改维度前检查旧 Qdrant 集合点数，非零返回 409 `llm.dimension_in_use`，零则删除旧集合。
+5. 连通性测试：`POST /api/v1/llm-providers/{id}/test`（可选 `model_id`，缺省取该供应商首个启用模型）或 `POST /api/v1/llm-models/{id}/test` → 解密密钥组装 `ProviderConfig` → 15s 超时、0 重试网关 → chat 消费首个 SSE 事件 / embedding 探针 / rerank 探针 → 始终 200 返回 `{ok, latency_ms, message}` 并写审计。
+6. 错误统一走 `{code, msg, data}` + 稳定 `err`（`llm.invalid_url`、`llm.invalid_kind`、`llm.invalid_dimension`、`llm.model_in_use` 等）；列表 / 详情绝不下发明文密钥。
 
 ## 9. 错误码与状态约定（概要）
 

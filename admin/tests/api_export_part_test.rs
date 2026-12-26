@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! T5（批次 E）：`{id}.csv.part` 的收尾 —— 半份导出文件的最后一个窄口。
 //!
 //! `.part` 正常有两条归宿：跑完改名成 `.csv`、跑挂由 `PartFile` 看守清掉。兜不住的是

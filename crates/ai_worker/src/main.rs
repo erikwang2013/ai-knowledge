@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! worker 主循环：读 stream、并发执行任务、定时重投/回收/清扫、优雅退出。
 
 use std::sync::Arc;
@@ -74,10 +73,11 @@ async fn run() -> Result<(), String> {
     let consumer_name = format!("{host}:{}:{nanos}", std::process::id());
     let stream = conf.stream.clone();
     let group = conf.group.clone();
+    let limiter = ai_llm::Limiter::new(redis.clone(), conf.redis_key_prefix.clone());
     let ctx = Arc::new(WorkerCtx {
         db: pool,
         redis: redis.clone(),
-        gateway: Gateway::new(reqwest::Client::new()),
+        gateway: Gateway::new(reqwest::Client::new()).with_limiter(limiter),
         index,
         store,
         conf,

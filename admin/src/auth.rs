@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use crate::config::AppConfig;
 use crate::error::ApiError;
 use crate::models::{Admin, AdminLoginDevice, Menu, Role};
@@ -399,6 +398,7 @@ mod tests {
             upload_dir: "uploads".into(),
             max_fail: 5,
             lock_minutes: 10,
+            login_throttle_store: "memory".into(),
             captcha: true,
             captcha_trajectory: false,
             device_keep_days: 30,
@@ -475,6 +475,10 @@ mod tests {
                 rate_join_per_min: 10,
                 rate_org_create_per_min: 10,
                 rate_write_per_min: 120,
+                rate_register_per_min: 10,
+                rate_upload_per_min: 60,
+                rate_retrieve_per_min: 60,
+                rate_captcha_per_min: 60,
                 registration_mode: "open".into(),
                 email_domains_allow: Vec::new(),
                 email_domains_deny: Vec::new(),

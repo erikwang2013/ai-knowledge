@@ -49,7 +49,7 @@
 
   <rect class="bg" x="0" y="0" width="980" height="700"/>
   <text class="t-title" x="24" y="32">ai-knowledge · Architecture</text>
-  <text class="t-sub" x="24" y="52">Clients → ingress → services (server + worker) → data &amp; retrieval → external model services</text>
+  <text class="t-sub" x="24" y="52">Clients → ingress → services (server + worker) → data &amp; retrieval → external model services · v1.3.0 (M1/M2 + model management shipped)</text>
 
   <!-- 客户端层 -->
   <rect class="band" x="24" y="68" width="932" height="80" rx="8"/>
@@ -85,14 +85,14 @@
   <rect class="chip" x="226" y="296" width="164" height="36" rx="6"/>
   <text class="t-chip" x="308" y="319" text-anchor="middle">Admin API</text>
   <rect class="chip" x="398" y="296" width="164" height="36" rx="6"/>
-  <text class="t-chip" x="480" y="319" text-anchor="middle">KB / document API</text>
+  <text class="t-chip" x="480" y="319" text-anchor="middle">KB / document / chunk API</text>
   <rect class="chip" x="54" y="340" width="164" height="36" rx="6"/>
   <text class="t-chip" x="136" y="363" text-anchor="middle">Chat SSE gateway</text>
   <rect class="chip" x="226" y="340" width="164" height="36" rx="6"/>
-  <text class="t-chip" x="308" y="363" text-anchor="middle">Summary / retrieval test</text>
+  <text class="t-chip" x="308" y="363" text-anchor="middle">Retrieval test · chat/summary M3</text>
   <rect class="chip" x="398" y="340" width="164" height="36" rx="6"/>
-  <text class="t-chip" x="480" y="363" text-anchor="middle">Usage · quota · audit</text>
-  <text class="t-small" x="54" y="402">Envelope · permission codes · data scope · security_scan · audit log</text>
+  <text class="t-chip" x="480" y="363" text-anchor="middle">Rate limits · quota · audit</text>
+  <text class="t-small" x="54" y="402">Envelope · permissions · data scope · security_scan · login/API rate limits (Redis) · audit</text>
 
   <rect class="box-backend" x="592" y="262" width="348" height="158" rx="8"/>
   <text class="t-name" x="606" y="284">ai_worker binary (replicas · async)</text>
@@ -103,11 +103,11 @@
   <rect class="chip" x="606" y="336" width="156" height="34" rx="6"/>
   <text class="t-chip" x="684" y="358" text-anchor="middle">Chunk</text>
   <rect class="chip" x="774" y="336" width="156" height="34" rx="6"/>
-  <text class="t-chip" x="852" y="358" text-anchor="middle">Embed batch</text>
+  <text class="t-chip" x="852" y="358" text-anchor="middle">Embed + cache</text>
   <rect class="chip" x="606" y="376" width="156" height="34" rx="6"/>
   <text class="t-chip" x="684" y="398" text-anchor="middle">Write index</text>
   <rect class="chip" x="774" y="376" width="156" height="34" rx="6"/>
-  <text class="t-chip" x="852" y="398" text-anchor="middle">Summary map-reduce</text>
+  <text class="t-chip" x="852" y="398" text-anchor="middle">Locks · retry · DLQ</text>
 
   <!-- 数据层与外部 -->
   <rect class="band" x="24" y="446" width="932" height="186" rx="8"/>
@@ -118,7 +118,7 @@
   <text class="t-small" x="149" y="514" text-anchor="middle">Business data · chunk truth · usage &amp; audit</text>
   <rect class="box-queue" x="270" y="474" width="218" height="64" rx="7"/>
   <text class="t-name" x="379" y="497" text-anchor="middle">Redis 7</text>
-  <text class="t-small" x="379" y="514" text-anchor="middle">Cache · Streams queue · throttle/captcha</text>
+  <text class="t-small" x="379" y="514" text-anchor="middle">Streams queue · locks · embed cache · throttles/captcha</text>
   <rect class="box-db" x="500" y="474" width="218" height="64" rx="7"/>
   <text class="t-name" x="609" y="497" text-anchor="middle">Qdrant</text>
   <text class="t-small" x="609" y="514" text-anchor="middle">Per embedding model · dense+sparse</text>
@@ -129,11 +129,11 @@
   <rect class="box-external" x="40" y="552" width="560" height="64" rx="7"/>
   <text class="t-name" x="54" y="575">Model services (external)</text>
   <text class="t-small" x="54" y="591">OpenAI-compatible API / Anthropic / Ollama</text>
-  <text class="t-small" x="54" y="606">ai_llm gateway: chat streaming · embedding · rerank · upstream throttle</text>
+  <text class="t-small" x="54" y="606">ai_llm gateway: embedding / chat / rerank · retry/backoff · concurrency/rate limit · connectivity tests</text>
   <rect class="box-security" x="612" y="552" width="336" height="64" rx="7"/>
   <text class="t-name" x="626" y="575">Isolation &amp; security</text>
   <text class="t-small" x="626" y="591">org_id filtered end to end · Qdrant payload filter</text>
-  <text class="t-small" x="626" y="606">API keys encrypted at rest · security-rust scan / throttle</text>
+  <text class="t-small" x="626" y="606">Sensitive fields AES-256-GCM · Redis rate limits/login lockout · SSRF guard</text>
 
   <!-- 连线 -->
   <path class="a" d="M180,138 L180,184" marker-end="url(#ar)"/>
@@ -151,5 +151,5 @@
   <text class="t-edge" x="848" y="441">Files / parsed output</text>
   <path class="a-dash" d="M40,330 L30,330 L30,584 L38,584" marker-end="url(#ar)"/>
 
-  <text class="t-foot" x="24" y="682">ai-knowledge · Architecture · 2026-12-21</text>
+  <text class="t-foot" x="24" y="682">ai-knowledge · Architecture · 2026-12-26 · https://erik.xyz</text>
 </svg>

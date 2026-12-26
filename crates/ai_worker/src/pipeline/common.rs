@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! pipeline 公共辅助：DB 行读取、模型/供应商加载、嵌入缓存与分批、token 截断。
 
 use ai_core::chunk::ChunkConfig;
@@ -11,11 +10,62 @@ use bee_orm::Value;
 use encryptable::config::ArrayConfig;
 use encryptable::guard::Guard;
 use serde_json::Value as JsonValue;
+use std::time::{Duration, Instant};
 
 use super::{JobError, WorkerCtx};
 
 pub const EMBED_BATCH: usize = 32;
+/// 嵌入缓存基础 TTL（7 天）；实际写入按 content_hash 加 ±10% 抖动，防集中过期。
 pub const EMBED_CACHE_TTL_SECS: u64 = 7 * 86_400;
+pub const EMBED_CACHE_TTL_JITTER_SECS: u64 = EMBED_CACHE_TTL_SECS / 10;
+/// 单条嵌入缓存锁 TTL（略大于模型请求超时 60s，异常退出后自动释放）。
+const EMBED_LOCK_TTL_SECS: u64 = 90;
+/// 锁被占用时等待缓存回填的轮询间隔 / 上限。
+pub const EMBED_WAIT_STEP_MS: u64 = 100;
+pub const EMBED_WAIT_MAX_MS: u64 = 5_000;
+
+/// 由 content_hash 决定的确定性 TTL（base ±10%），同一内容每次写入稳定。
+pub fn embed_cache_ttl_secs(content_hash: &str) -> u64 {
+    let span = EMBED_CACHE_TTL_JITTER_SECS;
+    let seed = content_hash
+        .get(..8)
+        .and_then(|s| u64::from_str_radix(s, 16).ok())
+        .unwrap_or(0);
+    EMBED_CACHE_TTL_SECS - span + (seed % (2 * span + 1))
+}
+
+fn embed_lock_key(ctx: &WorkerCtx, model_id: i64, content_hash: &str) -> String {
+    format!(
+        "{}lock:emb:{}:{}",
+        ctx.conf.redis_key_prefix, model_id, content_hash
+    )
+}
+
+/// 尝试获取单条内容哈希的嵌入锁；返回 token 表示持有，None 表示被其他 worker 占用。
+pub async fn embed_lock_acquire(
+    ctx: &WorkerCtx,
+    model_id: i64,
+    content_hash: &str,
+) -> Result<Option<String>, JobError> {
+    let key = embed_lock_key(ctx, model_id, content_hash);
+    let token = super::lock::new_lock_token();
+    let mut conn = ctx.redis.clone();
+    let res: Result<Option<String>, redis::RedisError> = redis::cmd("SET")
+        .arg(&key)
+        .arg(&token)
+        .arg("NX")
+        .arg("EX")
+        .arg(EMBED_LOCK_TTL_SECS)
+        .query_async(&mut conn)
+        .await;
+    let res = res.map_err(|e| JobError::Retry(format!("获取嵌入缓存锁失败: {e}")))?;
+    Ok(res.map(|_| token))
+}
+
+pub async fn embed_lock_release(ctx: &WorkerCtx, model_id: i64, content_hash: &str, token: &str) {
+    let key = embed_lock_key(ctx, model_id, content_hash);
+    super::lock::release_lock(ctx, &key, token).await;
+}
 
 pub fn row_i64(row: &Row, key: &str) -> i64 {
     row.get(key).and_then(JsonValue::as_i64).unwrap_or(0)
@@ -202,6 +252,17 @@ pub async fn load_embed_config(ctx: &WorkerCtx, model_id: i64) -> Result<EmbedMo
         }
     };
 
+    let extra: serde_json::Value = serde_json::from_str(row_str(provider, "config")).unwrap_or_default();
+    let rate_limit_rps = extra
+        .get("rate_limit_rps")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0)
+        .min(u32::MAX as u64) as u32;
+    let max_concurrency = extra
+        .get("max_concurrency")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0)
+        .min(u32::MAX as u64) as u32;
     Ok(EmbedModel {
         model_id,
         model_name,
@@ -212,8 +273,8 @@ pub async fn load_embed_config(ctx: &WorkerCtx, model_id: i64) -> Result<EmbedMo
             kind,
             base_url,
             api_key,
-            rate_limit_rps: 0,
-            max_concurrency: 0,
+            rate_limit_rps,
+            max_concurrency,
         },
     })
 }
@@ -250,7 +311,9 @@ pub async fn cache_get(
     match serde_json::from_str::<Vec<f32>>(&body) {
         Ok(v) => Ok(Some(v)),
         Err(e) => {
-            tracing::warn!("嵌入缓存 {key} 非法，按未命中处理: {e}");
+            tracing::warn!("嵌入缓存 {key} 非法，删除后按未命中处理: {e}");
+            let _: Result<i64, redis::RedisError> =
+                redis::cmd("DEL").arg(&key).query_async(&mut conn).await;
             Ok(None)
         }
     }
@@ -270,11 +333,80 @@ pub async fn cache_set(
         .arg(&key)
         .arg(body)
         .arg("EX")
-        .arg(EMBED_CACHE_TTL_SECS)
+        .arg(embed_cache_ttl_secs(content_hash))
         .query_async(&mut conn)
         .await;
     res.map_err(|e| JobError::Retry(format!("写入嵌入缓存失败: {e}")))?;
     Ok(())
+}
+
+/// 单条嵌入：缓存未命中时用 Redis 锁做 singleflight（同内容跨 worker 只调一次模型），
+/// 锁被占用则轮询等待缓存回填；超过等待上限后退化直连模型（不写锁）。
+pub async fn embed_single(
+    ctx: &WorkerCtx,
+    embed: &EmbedModel,
+    text: &str,
+    content_hash: &str,
+) -> Result<Vec<f32>, JobError> {
+    if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await? {
+        if v.len() == embed.dimension {
+            return Ok(v);
+        }
+    }
+    if let Some(token) = embed_lock_acquire(ctx, embed.model_id, content_hash).await? {
+        let result: Result<Vec<f32>, JobError> = async {
+            if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await? {
+                if v.len() == embed.dimension {
+                    return Ok(v);
+                }
+            }
+            let out = embed_batch(
+                ctx,
+                &embed.provider,
+                &embed.model_name,
+                &[text.to_string()],
+                embed.dimension,
+            )
+            .await?;
+            let v = out
+                .into_iter()
+                .next()
+                .ok_or_else(|| JobError::Retry("嵌入向量缺失".into()))?;
+            cache_set(ctx, embed.model_id, content_hash, &v).await?;
+            Ok(v)
+        }
+        .await;
+        embed_lock_release(ctx, embed.model_id, content_hash, &token).await;
+        return result;
+    }
+    // 其他 worker 正在处理：轮询缓存等待结果
+    let deadline = Instant::now() + Duration::from_millis(EMBED_WAIT_MAX_MS);
+    loop {
+        if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await? {
+            if v.len() == embed.dimension {
+                return Ok(v);
+            }
+        }
+        if Instant::now() >= deadline {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(EMBED_WAIT_STEP_MS)).await;
+    }
+    // 等待超时：退化直连（不持锁，避免死等）
+    let out = embed_batch(
+        ctx,
+        &embed.provider,
+        &embed.model_name,
+        &[text.to_string()],
+        embed.dimension,
+    )
+    .await?;
+    let v = out
+        .into_iter()
+        .next()
+        .ok_or_else(|| JobError::Retry("嵌入向量缺失".into()))?;
+    let _ = cache_set(ctx, embed.model_id, content_hash, &v).await;
+    Ok(v)
 }
 
 /// 单次网关调用（调用方负责按 32 条分批）；配置类错误 Fatal，其余 Retry。
@@ -379,4 +511,24 @@ pub fn truncate_to_tokens(text: &str, max_tokens: usize) -> String {
         out.push(ch);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn embed_cache_ttl_has_bounded_deterministic_jitter() {
+        let low = EMBED_CACHE_TTL_SECS - EMBED_CACHE_TTL_JITTER_SECS;
+        let high = EMBED_CACHE_TTL_SECS + EMBED_CACHE_TTL_JITTER_SECS;
+        for hash in ["00000000000000000000000000000000", "ffffffffffffffffffffffffffffffff", "abcdef0123456789abcdef0123456789"] {
+            let ttl = embed_cache_ttl_secs(hash);
+            assert!((low..=high).contains(&ttl), "ttl {ttl} out of range");
+            assert_eq!(ttl, embed_cache_ttl_secs(hash), "确定性");
+        }
+        assert_ne!(
+            embed_cache_ttl_secs("00000000000000000000000000000000"),
+            embed_cache_ttl_secs("00000001000000000000000000000000")
+        );
+    }
 }

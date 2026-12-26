@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 扩展工程 C1（项 8）审计差异（before/after）：admin / role / dept / dict 四个模块的
 //! 编辑把「改了哪些字段、旧值→新值」落进 audit_log.changes。
 //! 两条硬口径：①密文列（email/phone）只记「改过」，值（明文或密文）都不进摘要；

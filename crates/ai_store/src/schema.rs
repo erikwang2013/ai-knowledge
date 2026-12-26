@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台账号与组织表 DDL（admin 启动与测试共用）。
 //!
 //! 唯一键与索引直接写在表定义里：MySQL 没有 `CREATE [UNIQUE] INDEX IF NOT EXISTS`，

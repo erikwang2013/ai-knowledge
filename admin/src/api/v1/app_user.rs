@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 管理后台平台用户管理：列表 / 状态 / 重置密码。
 //! 权限码 `kb:user:list` / `kb:user:edit`；绝不返回 `password_hash`。
 

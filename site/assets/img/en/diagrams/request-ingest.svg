@@ -34,63 +34,63 @@
   </defs>
 
   <rect class="bg" x="0" y="0" width="980" height="720"/>
-  <text class="t-title" x="24" y="32">ai-knowledge · Request cycle · Knowledge submission &amp; ingestion</text>
-  <text class="t-sub" x="24" y="52">Submit (Flutter / admin) → server enqueues synchronously → Redis Streams → ai_worker parses / chunks / embeds / indexes async → doc ready</text>
+  <text class="t-title" x="24" y="32">ai-knowledge · Request cycle · Knowledge submission &amp; ingestion · 2026-12-26 · https://erik.xyz</text>
+  <text class="t-sub" x="24" y="52">Submit → server validates/enqueues → Redis Streams → ai_worker parses / chunks / embeds / indexes → ready (M2 shipped)</text>
 
   <!-- 步骤行 -->
   <rect class="row-frontend" x="24" y="84" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="108">① Entry — four knowledge sources</text>
-  <text class="t-desc" x="38" y="126">Chunked upload (aetherupload 2.0: init → append chunks → complete; resume · MD5 instant upload · magic bytes)</text>
-  <text class="t-desc" x="38" y="142">Web URL (SSRF-safe fetch → main text → Markdown) · Q&amp;A pair (one chunk) · note (Markdown)</text>
+  <text class="t-desc" x="38" y="126">Chunked upload (aetherupload 2.0: preprocess → 1MB chunks → complete; resume · instant upload · allowlist / 50MB)</text>
+  <text class="t-desc" x="38" y="142">Web URL (SSRF-safe 2MB/10s → Markdown) · Q&amp;A pair (one chunk) · note (Markdown)</text>
 
   <path class="a" d="M366,150 L366,162" marker-end="url(#ar)"/>
 
   <rect class="row-backend" x="24" y="164" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="188">② Server synchronous work (bee_admin)</text>
-  <text class="t-desc" x="38" y="206">JWT auth → org check → throttle / quota → MD5 duplicate check in KB → insert kb_document (status=pending)</text>
-  <text class="t-desc" x="38" y="222">Store original in object storage (MD5 name) → enqueue Redis Streams (idempotency key = doc version) → return doc id</text>
+  <text class="t-desc" x="38" y="206">JWT auth → org/role check → rate limit (rate_* · Redis) → KB MD5 dedupe → insert kb_document(0) + kb_job(0)</text>
+  <text class="t-desc" x="38" y="222">Store original under {storage_dir}/kb (MD5 name) → XADD kb:jobs (idempotency = doc version) → compensate → doc id</text>
 
   <path class="a" d="M366,230 L366,242" marker-end="url(#ar)"/>
 
   <rect class="row-backend" x="24" y="244" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="268">③ Redis Streams job queue</text>
-  <text class="t-desc" x="38" y="286">Consumer group · pending retry · DLQ · idempotent; worker replicas share one group and scale out</text>
-  <text class="t-desc" x="38" y="302">Job types: parse &amp; ingest / rebuild index / re-embed edited chunk</text>
+  <text class="t-desc" x="38" y="286">Consumer group kb-workers · doc/chunk locks (SET NX + heartbeat) · backoff 5/30/120s · DLQ · XAUTOCLAIM</text>
+  <text class="t-desc" x="38" y="302">Job types: ingest / reindex / chunk_reembed; terminal (2/3) redelivery ACKed without rerun</text>
 
   <path class="a" d="M366,310 L366,322" marker-end="url(#ar)"/>
 
   <rect class="row-ai" x="24" y="324" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="348">④ ai_worker: parse (skippable)</text>
   <text class="t-desc" x="38" y="366">Check parse_cache (org_id + content_md5): same org + content already parsed → reuse output, skip parsing</text>
-  <text class="t-desc" x="38" y="382">Miss → pure-Rust parser to normalized Markdown / blocks (heading paths, tables) → write parse_cache</text>
+  <text class="t-desc" x="38" y="382">Miss → pure-Rust parse (PDF/DOCX/XLSX/PPTX/MD/TXT/HTML/CSV; PDF ≤2000 pages) → write parse_cache</text>
 
   <path class="a" d="M366,390 L366,402" marker-end="url(#ar)"/>
 
   <rect class="row-ai" x="24" y="404" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="428">⑤ Chunk and write source of truth</text>
-  <text class="t-desc" x="38" y="446">Structure-aware chunking (heading levels / paragraphs, target tokens + overlap, min / max) · QA chunking (one Q&amp;A per chunk)</text>
-  <text class="t-desc" x="38" y="462">Keep tables whole (or row-wise with header) → write MySQL kb_chunk (preview, toggle, edit / add / delete; edits → re-embed chunk)</text>
+  <text class="t-desc" x="38" y="446">Structure-aware chunking (headings / paragraphs + token budget) · QA chunking; caps 2000 chunks / 2M tokens</text>
+  <text class="t-desc" x="38" y="462">Keep tables whole (repeat header when split) → MySQL kb_chunk (edit guarded by expected_content_hash)</text>
 
   <path class="a" d="M366,470 L366,482" marker-end="url(#ar)"/>
 
   <rect class="row-ai" x="24" y="484" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="508">⑥ Embed + write Qdrant</text>
-  <text class="t-desc" x="38" y="526">Batch embedding (cache by model_id + content_hash, no duplicate upstream calls)</text>
-  <text class="t-desc" x="38" y="542">Write Qdrant: collection = embedding model; dense + sparse (BM25, CJK-aware) + payload (org / kb / doc / chunk / enabled)</text>
+  <text class="t-desc" x="38" y="526">Batch embedding (32/batch; Redis content-hash cache TTL 7d ±10%; singleflight lock)</text>
+  <text class="t-desc" x="38" y="542">Write Qdrant: collection emb_{model_id}; dense + sparse (jieba + xxh3) + 5 indexed payload fields</text>
 
   <path class="a" d="M366,550 L366,562" marker-end="url(#ar)"/>
 
   <rect class="row-ai" x="24" y="564" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="588">⑦ Finalize status &amp; failure handling</text>
-  <text class="t-desc" x="38" y="606">Update kb_document: status=ready · chunk_count · token_count; any failure → status=failed + readable reason</text>
-  <text class="t-desc" x="38" y="622">Retry / rebuild index (re-chunk + re-embed from parse_cache); scanned PDFs → "OCR needed, not supported in v1"</text>
+  <text class="t-desc" x="38" y="606">Update kb_document: status=3(ready) · chunk_count · token_count; Fatal/exhausted → status=4(failed) + reason</text>
+  <text class="t-desc" x="38" y="622">Retry / rebuild index (parse_cache re-chunk + re-embed); scanned PDFs → "OCR needed"; version guards</text>
 
   <!-- 右侧卡片 -->
   <rect class="card" x="724" y="84" width="232" height="124" rx="7"/>
   <text class="t-card" x="738" y="104">Document state machine</text>
-  <text class="t-li" x="738" y="126">pending → parsing → indexing</text>
-  <text class="t-li" x="738" y="146">→ ready (searchable, answerable)</text>
-  <text class="t-li" x="738" y="166">→ failed (readable reason, retryable)</text>
+  <text class="t-li" x="738" y="126">0 pending → 1 parsing → 2 indexing</text>
+  <text class="t-li" x="738" y="146">→ 3 ready (searchable, answerable)</text>
+  <text class="t-li" x="738" y="166">→ 4 failed (readable reason, retryable)</text>
   <text class="t-li" x="738" y="186">Rebuild starts from parse_cache</text>
 
   <rect class="card" x="724" y="222" width="232" height="152" rx="7"/>
@@ -113,8 +113,8 @@
   <rect class="card" x="724" y="534" width="232" height="96" rx="7"/>
   <text class="t-card" x="738" y="554">Reliability</text>
   <text class="t-li" x="738" y="576">Idempotency key = doc version</text>
-  <text class="t-li" x="738" y="596">Pending retry + DLQ</text>
-  <text class="t-li" x="738" y="616">Admin job queue can view / retry</text>
+  <text class="t-li" x="738" y="596">Backoff retry 5/30/120s + DLQ</text>
+  <text class="t-li" x="738" y="616">Lock-busy 5s requeue · 15min reclaim · job queue</text>
 
-  <text class="t-foot" x="24" y="704">ai-knowledge · Request cycle · Knowledge submission &amp; ingestion</text>
+  <text class="t-foot" x="24" y="704">ai-knowledge · Request cycle · Knowledge submission &amp; ingestion · 2026-12-26 · https://erik.xyz</text>
 </svg>

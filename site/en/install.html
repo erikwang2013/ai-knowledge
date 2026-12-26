@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">Installation guide</p>
     <h1>From a bare machine to answers</h1>
-    <p class="lead">Current release v1.2.0 (M1 and M2 complete). One docker compose command starts the single-host stack (MySQL / Redis / Qdrant / server / web nginx); <code>ai_worker</code> ships in the image but is started manually for now (see Worker notes in §1). Distributed replica samples arrive with M4. Commands below refer to the <code>deploy/</code> directory in the repository.</p>
+    <p class="lead">Current release v1.3.0 (M1, M2 and model management / hardening complete). One docker compose command starts the single-host stack (MySQL / Redis / Qdrant / server / web nginx); <code>ai_worker</code> ships in the image but is started manually for now (see Worker notes in §1). Distributed replica samples arrive with M4. Commands below refer to the <code>deploy/</code> directory in the repository.</p>
     <div class="doc-actions">
       <a class="btn" href="index.html#quickstart">Back to quick start</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks-m4-release.md" target="_blank" rel="noopener">Deployment task details ↗</a>
@@ -178,12 +178,12 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 </code></pre>
 <ul>
   <li>First start creates tables and seeds: the initial admin (<code>INITIAL_ADMIN_PASSWORD</code> — change it right after login), menus and permission codes.</li>
-  <li>Model provider / model management APIs and admin pages arrive with M3; for M2, prepare an enabled embedding model directly in the <code>llm_provider</code> / <code>llm_model</code> tables (<code>kind=embedding</code>, <code>dimension</code>, <code>enabled=1</code>; API keys encrypted with the configured <code>encrypt_key</code>).</li>
-  <li>Start <code>ai_worker</code> (see Worker notes in §1). In the Flutter client: sign up → create a KB (pick an embedding model) → upload a document until <code>ready</code> → see hits and scores in retrieval test; Q&amp;A and summaries arrive with M3.</li>
+  <li><strong>Model setup (v1.3.0)</strong>: sign in to the admin console (initial admin + <code>INITIAL_ADMIN_PASSWORD</code>) → “Model management” (<code>/kb/model</code>) → “Providers” to add a provider (mainstream international and domestic presets available; fill in base URL and API key, encrypted at rest with AES-256-GCM) → “Models” to add models (chat / embedding / rerank; embedding needs a dimension) → click “Test connection” to verify; APIs <code>/api/v1/llm-providers</code> and <code>/api/v1/llm-models</code> are also available.</li>
+  <li>Start <code>ai_worker</code> (see Worker notes in §1). In the Flutter client: sign up → create a KB (pick an embedding model) → upload a document until <code>ready</code> → see hits and scores in retrieval test; Q&amp;A and summaries arrive with remaining M3 milestones.</li>
 </ul>
 
 <h2 id="distributed">4. Distributed deployment sample (M4 plan)</h2>
-<p>The sample below is planned for M4 (<code>deploy/docker-compose.distributed.yml</code>, self-developed oss and the S3 storage driver arrive with M4); the v1.2.0 repository does not include those files yet.</p>
+<p>The sample below is planned for M4 (<code>deploy/docker-compose.distributed.yml</code>, self-developed oss and the S3 storage driver arrive with M4); the v1.3.0 repository does not include those files yet.</p>
 <pre><code class="language-bash">docker compose -f deploy/docker-compose.distributed.yml up -d --build
 </code></pre>
 <table>

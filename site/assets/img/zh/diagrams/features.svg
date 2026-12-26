@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 760" width="980" height="760" role="img" aria-label="ai-knowledge 功能地图">
   <title>ai-knowledge — 功能说明</title>
-  <desc>六大功能域：账号与组织、知识提交、解析与分块、检索与问答、模型与运营、客户端与部署；紫色为 v1.1，灰色为 v2</desc>
+  <desc>六大功能域：账号与组织、知识提交、解析与分块、检索与问答、模型与运营、客户端与部署；当前 v1.3.0（M1/M2 + 模型管理已实现）</desc>
   <style>
     .bg { fill: #ffffff; }
     .panel { fill: #ffffff; stroke: #e5e7eb; stroke-width: 1.2; }
@@ -24,22 +24,22 @@
   <rect class="panel" x="24" y="70" width="460" height="204" rx="8"/>
   <rect class="panel-head" x="25" y="71" width="458" height="38" rx="7"/>
   <text class="t-num" x="40" y="95">01</text>
-  <text class="t-panel" x="68" y="95">账号与组织</text>
+  <text class="t-panel" x="68" y="95">账号与组织（M1）</text>
   <line class="divider" x1="25" y1="109" x2="483" y2="109"/>
   <text class="t-li" x="40" y="131">· 注册 / 登录：用户名 + 密码 + 图形验证码（poster-rust）</text>
   <text class="t-li" x="40" y="151">· 密码 argon2id；JWT 7 天 + token_version 失效</text>
   <text class="t-li" x="40" y="171">· 注册即建个人组织，可再创建企业组织</text>
   <text class="t-li" x="40" y="191">· 邀请码加入企业；角色 owner / admin / member</text>
   <text class="t-li" x="40" y="211">· 改密、昵称、组织切换、我的用量</text>
-  <text class="t-li" x="40" y="231">· 验证码 / 登录 / 注册接口限流 + 登录记录</text>
+  <text class="t-li" x="40" y="231">· 验证码 / 登录 / 注册 / 业务接口限流 + 登录记录</text>
 
   <!-- 面板 02 -->
   <rect class="panel" x="496" y="70" width="460" height="204" rx="8"/>
   <rect class="panel-head" x="497" y="71" width="458" height="38" rx="7"/>
   <text class="t-num" x="512" y="95">02</text>
-  <text class="t-panel" x="540" y="95">知识提交</text>
+  <text class="t-panel" x="540" y="95">知识提交（M2）</text>
   <line class="divider" x1="497" y1="109" x2="955" y2="109"/>
-  <text class="t-li" x="512" y="131">· 文件分片上传：断点续传、MD5 秒传、魔数校验</text>
+  <text class="t-li" x="512" y="131">· 分片上传：断点续传、MD5 秒传、扩展名白名单 / 50MB</text>
   <text class="t-li" x="512" y="151">· 格式：PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV</text>
   <text class="t-li" x="512" y="171">· 网页 URL：SSRF 防护抓取 → 正文抽取 → Markdown</text>
   <text class="t-li" x="512" y="191">· 手工提交：问答对（Q/A 一块）、笔记 / Markdown</text>
@@ -51,24 +51,24 @@
   <rect class="panel" x="24" y="286" width="460" height="204" rx="8"/>
   <rect class="panel-head" x="25" y="287" width="458" height="38" rx="7"/>
   <text class="t-num" x="40" y="311">03</text>
-  <text class="t-panel" x="68" y="311">解析与分块</text>
+  <text class="t-panel" x="68" y="311">解析与分块（M2）</text>
   <line class="divider" x1="25" y1="325" x2="483" y2="325"/>
   <text class="t-li" x="40" y="347">· 纯 Rust 解析器；扫描件 PDF 明确提示需 OCR（v2）</text>
   <text class="t-li" x="40" y="367">· 结构感知分块（标题 / 段落）+ token 预算与重叠</text>
   <text class="t-li" x="40" y="387">· QA 分块；表格整表保留（或按行带表头）</text>
   <text class="t-li" x="40" y="407">· 分块预览、启停、编辑 / 新增 / 删除（单块重嵌入）</text>
-  <text class="t-li" x="40" y="427">· 状态：pending → parsing → indexing → ready / failed</text>
-  <text class="t-li" x="40" y="447">· 重试、重建索引（复用 parse_cache）；检索测试</text>
+  <text class="t-li" x="40" y="427">· 状态 0→1→2→3 / 4；文档上限 2000 块 / 2M token</text>
+  <text class="t-li" x="40" y="447">· 重试、重建索引；检索测试已实现（dense+sparse→RRF）</text>
   <text class="t-li11" x="40" y="467">· v1.1 父子分块 · 标签元数据过滤 · PDF 页码定位</text>
 
   <!-- 面板 04 -->
   <rect class="panel" x="496" y="286" width="460" height="204" rx="8"/>
   <rect class="panel-head" x="497" y="287" width="458" height="38" rx="7"/>
   <text class="t-num" x="512" y="311">04</text>
-  <text class="t-panel" x="540" y="311">检索与问答</text>
+  <text class="t-panel" x="540" y="311">检索与问答（测试 M2 · 问答 M3）</text>
   <line class="divider" x1="497" y1="325" x2="955" y2="325"/>
-  <text class="t-li" x="512" y="347">· 混合检索：dense + BM25 sparse → RRF → rerank</text>
-  <text class="t-li" x="512" y="367">· 多 KB 联合：按嵌入模型分组检索，RRF 合并</text>
+  <text class="t-li" x="512" y="347">· 检索测试（M2）：embedding → dense+sparse → RRF → 回表</text>
+  <text class="t-li" x="512" y="367">· 多 KB 分组 / 查询改写 / rerank 随 M3</text>
   <text class="t-li" x="512" y="387">· 检索参数：组织默认 + 单次请求覆盖；查询改写</text>
   <text class="t-li" x="512" y="407">· SSE 流式问答、停止生成、会话历史、引用溯源</text>
   <text class="t-li" x="512" y="427">· 无命中兜底：明确「未找到」或通用回答并标注</text>
@@ -79,9 +79,9 @@
   <rect class="panel" x="24" y="502" width="460" height="204" rx="8"/>
   <rect class="panel-head" x="25" y="503" width="458" height="38" rx="7"/>
   <text class="t-num" x="40" y="527">05</text>
-  <text class="t-panel" x="68" y="527">模型与运营（管理后台）</text>
+  <text class="t-panel" x="68" y="527">模型与运营（v1.3.0 模型管理）</text>
   <line class="divider" x1="25" y1="541" x2="483" y2="541"/>
-  <text class="t-li" x="40" y="563">· 供应商 / 模型分离：chat / embedding / rerank</text>
+  <text class="t-li" x="40" y="563">· 供应商 / 模型分离；embedding / chat / rerank 网关 + 缓存</text>
   <text class="t-li" x="40" y="583">· OpenAI 兼容、Anthropic、Ollama；连通性测试</text>
   <text class="t-li" x="40" y="603">· 组织默认问答模型；模型全局启用 / 停用</text>
   <text class="t-li" x="40" y="623">· 租户 / 用户 / 知识库 / 文档 / 分块管理</text>
@@ -93,15 +93,15 @@
   <rect class="panel" x="496" y="502" width="460" height="204" rx="8"/>
   <rect class="panel-head" x="497" y="503" width="458" height="38" rx="7"/>
   <text class="t-num" x="512" y="527">06</text>
-  <text class="t-panel" x="540" y="527">客户端与部署</text>
+  <text class="t-panel" x="540" y="527">客户端与部署（M1/M2 · 分布式 M4）</text>
   <line class="divider" x1="497" y1="541" x2="955" y2="541"/>
   <text class="t-li" x="512" y="563">· Flutter 3.x（Android / iOS）—— 开源主流多为 Web</text>
   <text class="t-li" x="512" y="583">· 页面：登录、知识库、上传、聊天、总结、我的</text>
   <text class="t-li" x="512" y="603">· React 19 + Ant Design 6 管理后台（bee-rust-admin）</text>
-  <text class="t-li" x="512" y="623">· 单机 docker compose 一键起；分布式多副本</text>
+  <text class="t-li" x="512" y="623">· 单机 compose 起 server/web；worker 手动启动；分布式 M4</text>
   <text class="t-li" x="512" y="643">· server 无状态、无粘性会话；SSE 直连</text>
   <text class="t-li" x="512" y="663">· 对象存储：本地卷默认，oss（S3 兼容）分布式</text>
   <text class="t-li11" x="512" y="683">· v1.1 暗色模式 · k8s manifests；v2 Web 端 · 工作流</text>
 
-  <text class="t-foot" x="24" y="740">ai-knowledge · 功能说明 · 2026-12-21</text>
+  <text class="t-foot" x="24" y="740">ai-knowledge · 功能说明 · 2026-12-26 · https://erik.xyz</text>
 </svg>

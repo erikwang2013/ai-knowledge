@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 连接表（`admin_role` / `role_menu` / `role_dept` / `notice_read`）的读写。
 //!
 //! 上游 `bee_orm` 表达关联的范式是「在模型上用 `#[bee(m2m(...))]` 声明」，由框架

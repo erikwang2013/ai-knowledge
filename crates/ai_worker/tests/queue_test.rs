@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! Redis Streams 队列 + kb_job 重试退避 / 到期重投 / 安全裁剪测试。
 //! 需要 Redis（`AK_TEST_REDIS_URL`）与 MySQL（`BEE_ADMIN_DB_DSN`）同时可用，缺一跳过。
 //! 所有用例共享同一个测试库与 Redis db：进程内互斥串行，stream 名带随机后缀，结束时 DEL。

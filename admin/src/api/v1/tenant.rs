@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 管理后台租户（组织）管理：列表 / 详情 / 状态 / 月 token 配额。
 //! 权限码 `kb:tenant:list` / `kb:tenant:edit`；id 对外为 hashids 短串。
 

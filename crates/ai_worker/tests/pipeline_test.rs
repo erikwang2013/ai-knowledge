@@ -104,9 +104,11 @@ async fn ingest_search_idempotent_reindex_and_embed_cache() {
     assert_eq!(env.mock.requests(), reqs_first, "同内容应命中 emb 缓存，不再请求嵌入服务");
     let hash = r_str(&chunks[0], "content_hash");
     let ttl = env.pttl(&format!("{}emb:{MODEL_ID}:{hash}", env.prefix)).await;
+    let base = 7 * 86_400 * 1000i64;
+    let jitter = base / 10;
     assert!(
-        ttl > 7 * 86_400 * 1000 - 60_000 && ttl <= 7 * 86_400 * 1000,
-        "emb 缓存 TTL 应约 7 天，实际 {ttl}ms"
+        ttl > base - jitter - 60_000 && ttl <= base + jitter,
+        "emb 缓存 TTL 应在 7 天 ±10% 抖动范围内，实际 {ttl}ms"
     );
 
     // ── 用例 4：改写文本后 Reindex，旧分块/旧点消失 ──

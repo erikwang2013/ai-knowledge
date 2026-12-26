@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! M2-11：文件分片上传（aetherupload 内核）与 URL 提交（SSRF 防护、parse_cache、补偿）。
 //! 需要 MySQL（`BEE_ADMIN_DB_DSN`，*_test）+ Redis（`AK_TEST_REDIS_URL`）+ Qdrant，缺一跳过。
 mod common;

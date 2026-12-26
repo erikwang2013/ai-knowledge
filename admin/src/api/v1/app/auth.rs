@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台账号接口：验证码、注册、登录、登出、个人资料、改密。
 //!
 //! 与后台登录（`api::v1::auth`）同口径但独立：账号表是 `user_account`，token 是
@@ -33,9 +32,8 @@ const PASSWORD_MAX: usize = 1024;
 /// 平台用户名长度上下限（与注册一致）。
 const USERNAME_MIN: usize = 3;
 const USERNAME_MAX: usize = 64;
-/// `captcha/new` 生成限流（与 admin guard.rs 同值）：单 IP 60 次/分、全局 150 次/分，
-/// `ban_secs = 0` 只限速不封人。
-const CAPTCHA_IP_MAX: u32 = 60;
+/// `captcha/new` 生成限流：单 IP 次数来自 `[app_auth] rate_captcha_per_min`（默认 60，0 = 不限），
+/// 全局 150 次/分固定上限；`ban_secs = 0` 只限速不封人。
 const CAPTCHA_GLOBAL_MAX: u32 = 150;
 const CAPTCHA_THROTTLE_WINDOW_SECS: u64 = 60;
 const CAPTCHA_GLOBAL_KEY: &str = "captcha:all";
@@ -175,6 +173,7 @@ pub fn captcha_throttles(
     ),
     Box<dyn std::error::Error>,
 > {
+    let ip_max = cfg.app_auth().rate_captcha_per_min;
     let make =
         |threshold: u32| -> Result<Arc<Throttle<RedisThrottleStore>>, Box<dyn std::error::Error>> {
             let store = RedisThrottleStore::new(cfg.redis_url(), cfg.redis_key_prefix())
@@ -188,7 +187,8 @@ pub fn captcha_throttles(
                 },
             )))
         };
-    Ok((make(CAPTCHA_IP_MAX)?, make(CAPTCHA_GLOBAL_MAX)?))
+    let ip_threshold = if ip_max == 0 { u32::MAX } else { ip_max };
+    Ok((make(ip_threshold)?, make(CAPTCHA_GLOBAL_MAX)?))
 }
 
 /// 平台限流闸门（登录账号/IP 与注册 IP 共用一套阈值，键前缀不同）。
@@ -239,8 +239,8 @@ async fn check_gate(
     }
 }
 
-/// 平台登录 / 注册限流检查（`app_throttle` 可在配置里关闭）。
-async fn check_throttle(state: &AppState, keys: &[String]) -> Result<(), ApiError> {
+/// 平台登录 / 注册 / 加入组织失败锁定检查（`app_throttle` 可在配置里关闭）。
+pub(crate) async fn check_throttle(state: &AppState, keys: &[String]) -> Result<(), ApiError> {
     let Some(throttle) = state.app_throttle.clone() else {
         return Ok(());
     };
@@ -437,6 +437,7 @@ pub async fn register(
     if let Some(k) = &reg_key {
         check_throttle(&state, std::slice::from_ref(k)).await?;
     }
+    state.app_rates.check_register(&ip).await?;
     // 验证码失败不计入注册限流
     verify_app_captcha(&state, body.captcha_id.as_deref(), &body.captcha, &ip).await?;
 

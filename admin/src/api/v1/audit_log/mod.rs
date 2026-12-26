@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use crate::api::{PagingExt, csv, dt_ge, dt_le, page_size};
 use crate::auth::Auth;
 use crate::datascope;

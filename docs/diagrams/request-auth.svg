@@ -80,7 +80,7 @@
   <text class="t-msg" x="96" y="276">⑤ POST /auth/register 或 /auth/login（含验证码答案）</text>
 
   <path class="msg-sec" d="M390,320 L540,320" marker-end="url(#m-sec)"/>
-  <text class="t-msg" x="396" y="314">⑥ 验证码校验 + 限流（security-rust Throttle）</text>
+  <text class="t-msg" x="396" y="314">⑥ 验证码校验 + 限流（Redis 共享；登录锁定 / 业务 rate_*）</text>
 
   <path class="msg" d="M390,358 L690,358" marker-end="url(#m)"/>
   <text class="t-msg" x="396" y="352">⑦ 查 user_account（用户名唯一；失败计数 / 锁定）</text>
@@ -101,7 +101,7 @@
   <rect class="notebox" x="24" y="560" width="932" height="88" rx="6"/>
   <text class="t-note" x="38" y="580">失败分支：验证码错误 400 · 限流 429 · 密码错误锁定 · token 无效或过期 401（重新登录）；改密 / 禁用 / 登出 → token_version+1，旧令牌立即失效。</text>
   <text class="t-note" x="38" y="600">企业组织：登录后在 Flutter 创建企业组织（成为 owner）或凭邀请码加入；角色 owner / admin / member；组织隔离贯穿所有知识查询。</text>
-  <text class="t-note" x="38" y="620">实现：poster-rust 验证码（多实例用 Redis 存储）· security-rust Throttle（Redis 共享存储）· jwt-rust + token_version · argon2id。</text>
+  <text class="t-note" x="38" y="620">实现：poster-rust 验证码（Redis）· 限流与登录锁定（Redis 共享）· jwt-rust + token_version · argon2id · AES-256-GCM 落库加密。</text>
   <text class="t-note" x="38" y="640">登录方式：v1 只做用户名 + 密码 + 图形验证码；邮件 / 短信 / SSO 在路线图里。</text>
-  <text class="t-foot" x="24" y="668">ai-knowledge · 业务请求周期 · 注册 / 登录 / 鉴权</text>
+  <text class="t-foot" x="24" y="668">ai-knowledge · 业务请求周期 · 注册 / 登录 / 鉴权 · 2026-12-26 · https://erik.xyz</text>
 </svg>

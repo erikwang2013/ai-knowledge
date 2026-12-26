@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">User guide</p>
     <h1>From sign-up to answers</h1>
-    <p class="lead">Individuals sign up and go; enterprises invite members from an owner account. End users use the Flutter client; platform operators use the React admin console. In the current v1.2.0 (M1 and M2 complete), sections 1–5 are implemented; sections 6–9 (Q&amp;A, summaries, model-management admin pages, usage quotas) and the admin pages in section 10 arrive with M3.</p>
+    <p class="lead">Individuals sign up and go; enterprises invite members from an owner account. End users use the Flutter client; platform operators use the React admin console. In v1.3.0, sections 1–5 and section 8 model configuration (including the admin <code>/kb/model</code> page) are implemented; sections 6–7 (Q&amp;A, summaries), section 9 usage quotas and the remaining admin pages in section 10 arrive with remaining M3 / later milestones.</p>
     <div class="doc-actions">
       <a class="btn" href="install.html">Installation guide first</a>
       <a class="btn btn--ghost" href="features.html">Feature iterations</a>
@@ -77,7 +77,7 @@
 <thead><tr><th>Entry</th><th>For</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><strong>Flutter client</strong> (Android / iOS)</td><td>Individuals, org members</td><td>Available: sign up / in, org switch, knowledge bases, upload / submission, chunk management, retrieval test; chat, summaries and My usage arrive with M3</td></tr>
-<tr><td><strong>React admin console</strong> (bee-rust-admin)</td><td>Platform operators / admins</td><td>Tenants, users, knowledge bases, model providers, job queues, usage, dashboards; reuses RBAC, data scope and audit</td></tr>
+<tr><td><strong>React admin console</strong> (bee-rust-admin)</td><td>Platform operators / admins</td><td>Model management (<code>/kb/model</code>: providers / models / presets / base URL and API key / connectivity tests), tenants, users, knowledge bases, job queues, usage, dashboards; reuses RBAC, data scope and audit</td></tr>
 <tr><td><strong>Open API</strong> (v1.1)</td><td>External systems</td><td>API keys + REST API + OpenAI-compatible endpoint</td></tr>
 </tbody>
 </table>
@@ -166,12 +166,15 @@
   <figcaption class="diagram-caption">Single-doc and small multi-doc summaries stream synchronously; large / many docs go through worker map-reduce into summary_task, polled by the client.</figcaption>
 </figure>
 
-<h2 id="models">8. Model configuration (M3; M2 adds the embedding model tables and available-model list)</h2>
+<h2 id="models">8. Model configuration (shipped in v1.3.0)</h2>
 <ul>
-  <li><strong>Provider / model split</strong>: provider (OpenAI-compatible API / Anthropic / Ollama) → fetch or register models (chat / embedding / rerank) → connectivity test → enable / disable.</li>
-  <li><strong>Key security</strong>: provider API keys are encrypted at rest with encryptable-rust and returned masked only; updates take effect immediately.</li>
+  <li><strong>Entry</strong>: the React admin console’s “Model management” page (<code>/kb/model</code>) has “Providers” and “Models” tabs; APIs <code>/api/v1/llm-providers</code> and <code>/api/v1/llm-models</code>; permission codes <code>kb:model:list/add/edit/remove/test</code>.</li>
+  <li><strong>Add a provider</strong>: apply a preset for mainstream international and domestic providers (OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, xAI, DeepSeek, Qwen, Zhipu GLM, Kimi, Doubao, MiniMax, Baidu Qianfan, Tencent Hunyuan, SiliconFlow, Baichuan, 01.AI, Ollama, vLLM), or fill in name, protocol (OpenAI-compatible / Anthropic Messages / Ollama), base URL, API key, enabled flag and rate-limit RPS / max concurrency manually.</li>
+  <li><strong>Key security</strong>: API keys are encrypted at rest with AES-256-GCM; list and detail responses show only the last four characters; when editing, blank = keep, a value = replace, checking clear = clear; audit records only whether the key changed.</li>
+  <li><strong>Add a model</strong>: pick a provider and fill in model name, type (chat / embedding / rerank), context length, max output and default flag; embedding requires a vector dimension (1-8192). Only one default per type is kept; models referenced by a knowledge base or organization cannot be disabled, deleted or have key fields changed.</li>
+  <li><strong>Connectivity test</strong>: the “Test connection” action on a provider or model uses the saved config (chat consumes the first stream event / embedding probe / rerank probe) and returns ok, latency and any error message.</li>
   <li><strong>Org default models</strong>: org settings pick the default chat model (<code>default_chat_model</code>) and default retrieval params; platform admins can enable / disable models globally.</li>
-  <li><strong>Vector dimensions</strong>: the embedding model's output dimension defines the Qdrant collection layout; switching embedding models triggers a reindex of that KB.</li>
+  <li><strong>Vector dimensions</strong>: the embedding model’s output dimension defines the Qdrant collection layout; switching embedding models triggers a reindex of that KB; changing the dimension of an unreferenced model requires the old vector collection to be empty.</li>
 </ul>
 
 <h2 id="org">9. Orgs, usage and quotas (members / invite codes in M1; usage quotas in M3)</h2>
@@ -181,9 +184,10 @@
   <li><strong>Usage views</strong>: Flutter “My usage” by org and month; the admin usage page aggregates by tenant / user / model.</li>
 </ul>
 
-<h2 id="admin">10. Admin console (platform operations; pages completed with M3)</h2>
+<h2 id="admin">10. Admin console (platform operations; model management shipped, remaining pages follow)</h2>
 <ul>
-  <li>Pages: tenants, users, knowledge bases, documents, chunks, job queue (status / retry), usage, model providers, dashboards.</li>
+  <li>Shipped: model management <code>/kb/model</code> (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection).</li>
+  <li>Remaining pages: tenants, users, knowledge bases, documents, chunks, job queue (status / retry), usage and dashboards follow in later milestones.</li>
   <li>Reuses bee-rust-admin: RBAC menus + button permission codes, department data scope, operation audit (POST / PUT / DELETE auto-logged); scheduled jobs (backup, log retention, notification retry, etc.) are mutually exclusive across replicas via Redis locks.</li>
   <li>IDs in JSON are always hashids strings (invalid strings → 400); responses use the unified envelope <code>{code, msg, data}</code>, with stable business error codes <code>err</code> (+ <code>args</code>) on failure.</li>
 </ul>

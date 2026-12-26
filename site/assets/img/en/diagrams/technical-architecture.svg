@@ -51,7 +51,7 @@
 
   <rect class="bg" x="0" y="0" width="980" height="720"/>
   <text class="t-title" x="24" y="32">ai-knowledge · Technical architecture</text>
-  <text class="t-sub" x="24" y="52">Rust modular monolith (server + worker binaries) + React admin + Flutter client</text>
+  <text class="t-sub" x="24" y="52">Rust modular monolith (server + worker binaries) + React admin + Flutter client · v1.3.0 (M1/M2 + model management shipped)</text>
 
   <!-- 客户端层 -->
   <rect class="band" x="24" y="68" width="932" height="70" rx="8"/>
@@ -61,7 +61,7 @@
   <text class="t-small" x="260" y="128" text-anchor="middle">Riverpod · go_router · dio · SSE · flutter_secure_storage · flutter_markdown</text>
   <rect class="box-frontend" x="496" y="94" width="452" height="42" rx="7"/>
   <text class="t-name" x="722" y="112" text-anchor="middle">React 19 + Ant Design 6 admin console</text>
-  <text class="t-small" x="722" y="128" text-anchor="middle">Vite 8 · bee-rust-admin frontend · new tenant / KB / model / usage pages</text>
+  <text class="t-small" x="722" y="128" text-anchor="middle">Vite 8 · bee-rust-admin frontend · model console ready; tenant / KB / usage later</text>
 
   <!-- 接入层 -->
   <rect class="band" x="24" y="148" width="932" height="56" rx="8"/>
@@ -82,7 +82,7 @@
   <rect class="chip" x="398" y="272" width="164" height="32" rx="6"/>
   <text class="t-chip" x="480" y="292" text-anchor="middle">Admin API (RBAC)</text>
   <rect class="chip" x="54" y="310" width="164" height="32" rx="6"/>
-  <text class="t-chip" x="136" y="330" text-anchor="middle">KB / docs / chat</text>
+  <text class="t-chip" x="136" y="330" text-anchor="middle">KB / docs / chunks / retrieval test</text>
   <rect class="chip" x="226" y="310" width="164" height="32" rx="6"/>
   <text class="t-chip" x="308" y="330" text-anchor="middle">security_scan</text>
   <rect class="chip" x="398" y="310" width="164" height="32" rx="6"/>
@@ -96,13 +96,13 @@
   <rect class="chip" x="776" y="270" width="158" height="28" rx="6"/>
   <text class="t-chip" x="855" y="288" text-anchor="middle">Parse → chunk</text>
   <rect class="chip" x="606" y="302" width="158" height="28" rx="6"/>
-  <text class="t-chip" x="685" y="320" text-anchor="middle">Embed batch</text>
+  <text class="t-chip" x="685" y="320" text-anchor="middle">Embed + cache</text>
   <rect class="chip" x="776" y="302" width="158" height="28" rx="6"/>
   <text class="t-chip" x="855" y="320" text-anchor="middle">Qdrant write</text>
   <rect class="chip" x="606" y="334" width="158" height="28" rx="6"/>
-  <text class="t-chip" x="685" y="352" text-anchor="middle">Map-reduce summary</text>
+  <text class="t-chip" x="685" y="352" text-anchor="middle">Locks · backoff · reclaim</text>
   <rect class="chip" x="776" y="334" width="158" height="28" rx="6"/>
-  <text class="t-chip" x="855" y="352" text-anchor="middle">Idempotent · retry · DLQ</text>
+  <text class="t-chip" x="855" y="352" text-anchor="middle">Idempotent · backoff · DLQ</text>
 
   <!-- 领域库 -->
   <rect class="band" x="24" y="390" width="932" height="96" rx="8"/>
@@ -110,15 +110,15 @@
   <rect class="box-ai" x="40" y="416" width="296" height="60" rx="7"/>
   <text class="t-mono" x="52" y="436">ai_core</text>
   <text class="t-small" x="52" y="452">Parsers · chunking · RRF fusion</text>
-  <text class="t-small" x="52" y="467">Context assembly · prompts · citation types</text>
+  <text class="t-small" x="52" y="467">Sparse encoding · retrieval config (prompts/citations M3)</text>
   <rect class="box-ai" x="342" y="416" width="298" height="60" rx="7"/>
   <text class="t-mono" x="354" y="436">ai_llm</text>
   <text class="t-small" x="354" y="452">OpenAI-compatible · Anthropic · Ollama adapters</text>
-  <text class="t-small" x="354" y="467">chat streaming · embedding · rerank · throttle · usage</text>
+  <text class="t-small" x="354" y="467">embedding / streaming chat / rerank · retry / concurrency / rate limit</text>
   <rect class="box-ai" x="652" y="416" width="296" height="60" rx="7"/>
   <text class="t-mono" x="664" y="436">ai_index</text>
   <text class="t-small" x="664" y="452">Qdrant adapter (dense + sparse)</text>
-  <text class="t-small" x="664" y="467">Object storage: local volume / oss (S3-compatible)</text>
+  <text class="t-small" x="664" y="467">Local object store (M2) · S3/oss (M4)</text>
 
   <!-- 数据与外部 -->
   <rect class="band" x="24" y="496" width="932" height="190" rx="8"/>
@@ -131,7 +131,7 @@
   <rect class="box-queue" x="270" y="522" width="218" height="68" rx="7"/>
   <text class="t-name" x="379" y="545" text-anchor="middle">Redis 7</text>
   <text class="t-small" x="379" y="561" text-anchor="middle">bee_cache / bee_kv clients</text>
-  <text class="t-small" x="379" y="576" text-anchor="middle">Cache · queue · captcha · token bucket</text>
+  <text class="t-small" x="379" y="576" text-anchor="middle">Streams queue · locks · embed cache · throttles/captcha</text>
   <rect class="box-db" x="500" y="522" width="218" height="68" rx="7"/>
   <text class="t-name" x="609" y="545" text-anchor="middle">Qdrant</text>
   <text class="t-small" x="609" y="561" text-anchor="middle">One collection per embedding model</text>
@@ -144,11 +144,11 @@
   <rect class="box-external" x="40" y="600" width="560" height="72" rx="7"/>
   <text class="t-name" x="54" y="622">Model service</text>
   <text class="t-small" x="54" y="639">OpenAI-compatible API (mainstream models / Ollama) · Anthropic</text>
-  <text class="t-small" x="54" y="655">ai_llm gateway: timeout / retry / circuit-break / cancel / usage metering</text>
+  <text class="t-small" x="54" y="655">ai_llm gateway: embedding / chat / rerank · 60s timeout · retry backoff · concurrency/limit</text>
   <rect class="box-security" x="612" y="600" width="336" height="72" rx="7"/>
   <text class="t-name" x="626" y="622">Cross-cutting security &amp; encryption</text>
-  <text class="t-small" x="626" y="639">security-rust scan / Throttle · SSRF guard</text>
-  <text class="t-small" x="626" y="655">encryptable-rust encrypts API keys · hashids for public IDs</text>
+  <text class="t-small" x="626" y="639">security-rust scan / Redis throttles · SSRF guard</text>
+  <text class="t-small" x="626" y="655">AES-256-GCM sensitive fields · login lockout · hashids</text>
 
   <!-- 连线 -->
   <path class="a" d="M260,136 L260,172" marker-end="url(#ar)"/>
@@ -159,5 +159,5 @@
   <path class="a-ai" d="M800,476 L800,520" marker-end="url(#ar-ai)"/>
   <path class="a-ai" d="M494,476 L494,598" marker-end="url(#ar-ai)"/>
 
-  <text class="t-foot" x="24" y="704">ai-knowledge · Technical architecture · 2026-12-21</text>
+  <text class="t-foot" x="24" y="704">ai-knowledge · Technical architecture · 2026-12-26 · https://erik.xyz</text>
 </svg>

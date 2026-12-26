@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! `/api/v2` 公告列表/未读只回摘要（正文按详情取），草稿详情不向无列表权限的人披露，
 //! 发布/取消发布走窄接口 `PUT /notices/{id}/status`；
 //! `/api/v1` 保持完整行契约（列表/未读含正文），验证破坏性变更没有漏进旧版本。

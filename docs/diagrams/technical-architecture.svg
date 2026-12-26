@@ -41,7 +41,7 @@
 
   <rect class="bg" x="0" y="0" width="980" height="720"/>
   <text class="t-title" x="24" y="32">ai-knowledge · 技术架构</text>
-  <text class="t-sub" x="24" y="52">Rust 模块化单体（server + worker 两个二进制）＋ React 管理后台 ＋ Flutter 客户端</text>
+  <text class="t-sub" x="24" y="52">Rust 模块化单体（server + worker 两个二进制）＋ React 管理后台 ＋ Flutter 客户端 · v1.3.0（M1/M2 + 模型管理已实现）</text>
 
   <!-- 客户端层 -->
   <rect class="band" x="24" y="68" width="932" height="70" rx="8"/>
@@ -51,7 +51,7 @@
   <text class="t-small" x="260" y="128" text-anchor="middle">Riverpod · go_router · dio · SSE · flutter_secure_storage · flutter_markdown</text>
   <rect class="box-frontend" x="496" y="94" width="452" height="42" rx="7"/>
   <text class="t-name" x="722" y="112" text-anchor="middle">React 19 + Ant Design 6 管理后台</text>
-  <text class="t-small" x="722" y="128" text-anchor="middle">Vite 8 · bee-rust-admin 前端 · 新增租户 / 知识库 / 模型 / 用量页面</text>
+  <text class="t-small" x="722" y="128" text-anchor="middle">Vite 8 · bee-rust-admin 前端 · 已含模型管理；租户 / 知识库 / 用量随后续</text>
 
   <!-- 接入层 -->
   <rect class="band" x="24" y="148" width="932" height="56" rx="8"/>
@@ -72,7 +72,7 @@
   <rect class="chip" x="398" y="272" width="164" height="32" rx="6"/>
   <text class="t-chip" x="480" y="292" text-anchor="middle">平台管理 API（RBAC）</text>
   <rect class="chip" x="54" y="310" width="164" height="32" rx="6"/>
-  <text class="t-chip" x="136" y="330" text-anchor="middle">知识库 / 文档 / 问答</text>
+  <text class="t-chip" x="136" y="330" text-anchor="middle">知识库 / 文档 / 分块 / 检索测试</text>
   <rect class="chip" x="226" y="310" width="164" height="32" rx="6"/>
   <text class="t-chip" x="308" y="330" text-anchor="middle">security_scan 扫描</text>
   <rect class="chip" x="398" y="310" width="164" height="32" rx="6"/>
@@ -90,9 +90,9 @@
   <rect class="chip" x="776" y="302" width="158" height="28" rx="6"/>
   <text class="t-chip" x="855" y="320" text-anchor="middle">Qdrant 写入</text>
   <rect class="chip" x="606" y="334" width="158" height="28" rx="6"/>
-  <text class="t-chip" x="685" y="352" text-anchor="middle">map-reduce 总结</text>
+  <text class="t-chip" x="685" y="352" text-anchor="middle">锁 · 退避 · 回收</text>
   <rect class="chip" x="776" y="334" width="158" height="28" rx="6"/>
-  <text class="t-chip" x="855" y="352" text-anchor="middle">幂等 · 重试 · 死信</text>
+  <text class="t-chip" x="855" y="352" text-anchor="middle">幂等 · 退避 · 死信</text>
 
   <!-- 领域库 -->
   <rect class="band" x="24" y="390" width="932" height="96" rx="8"/>
@@ -100,15 +100,15 @@
   <rect class="box-ai" x="40" y="416" width="296" height="60" rx="7"/>
   <text class="t-mono" x="52" y="436">ai_core</text>
   <text class="t-small" x="52" y="452">解析器 · 分块 · 检索融合 RRF</text>
-  <text class="t-small" x="52" y="467">上下文组装 · 提示词 · 引用类型</text>
+  <text class="t-small" x="52" y="467">稀疏编码 · 检索配置（提示词/引用 M3）</text>
   <rect class="box-ai" x="342" y="416" width="298" height="60" rx="7"/>
   <text class="t-mono" x="354" y="436">ai_llm</text>
   <text class="t-small" x="354" y="452">OpenAI 兼容 · Anthropic · Ollama 适配</text>
-  <text class="t-small" x="354" y="467">chat 流式 · embedding · rerank · 限流 · 用量</text>
+  <text class="t-small" x="354" y="467">embedding / chat / rerank 流式 · 重试/并发/限流</text>
   <rect class="box-ai" x="652" y="416" width="296" height="60" rx="7"/>
   <text class="t-mono" x="664" y="436">ai_index</text>
   <text class="t-small" x="664" y="452">Qdrant 适配（dense + sparse）</text>
-  <text class="t-small" x="664" y="467">对象存储：本地卷 / oss（S3 兼容）</text>
+  <text class="t-small" x="664" y="467">本地对象存储（M2）· S3/oss（M4）</text>
 
   <!-- 数据与外部 -->
   <rect class="band" x="24" y="496" width="932" height="190" rx="8"/>
@@ -121,7 +121,7 @@
   <rect class="box-queue" x="270" y="522" width="218" height="68" rx="7"/>
   <text class="t-name" x="379" y="545" text-anchor="middle">Redis 7</text>
   <text class="t-small" x="379" y="561" text-anchor="middle">bee_cache / bee_kv 连接</text>
-  <text class="t-small" x="379" y="576" text-anchor="middle">缓存 · Streams 队列 · 验证码 · 令牌桶</text>
+  <text class="t-small" x="379" y="576" text-anchor="middle">Streams 队列 · 锁 · 嵌入缓存 · 限流/验证码</text>
   <rect class="box-db" x="500" y="522" width="218" height="68" rx="7"/>
   <text class="t-name" x="609" y="545" text-anchor="middle">Qdrant</text>
   <text class="t-small" x="609" y="561" text-anchor="middle">每嵌入模型一个 collection</text>
@@ -134,11 +134,11 @@
   <rect class="box-external" x="40" y="600" width="560" height="72" rx="7"/>
   <text class="t-name" x="54" y="622">外部模型服务</text>
   <text class="t-small" x="54" y="639">OpenAI 兼容 API（国内外主流模型 / Ollama）· Anthropic</text>
-  <text class="t-small" x="54" y="655">ai_llm 网关统一调用：超时 / 重试 / 熔断 / 取消 / 用量记账</text>
+  <text class="t-small" x="54" y="655">ai_llm 网关：embedding / chat / rerank · 超时 60s · 重试退避 · 并发/限流</text>
   <rect class="box-security" x="612" y="600" width="336" height="72" rx="7"/>
   <text class="t-name" x="626" y="622">横切安全与加密</text>
-  <text class="t-small" x="626" y="639">security-rust 扫描 / Throttle · SSRF 防护</text>
-  <text class="t-small" x="626" y="655">encryptable-rust 加密 API Key · hashids 对外短 ID</text>
+  <text class="t-small" x="626" y="639">security-rust 扫描 / Redis 限流 · SSRF 防护</text>
+  <text class="t-small" x="626" y="655">AES-256-GCM 敏感字段 · 登录锁定 · hashids 短 ID</text>
 
   <!-- 连线 -->
   <path class="a" d="M260,136 L260,172" marker-end="url(#ar)"/>
@@ -149,5 +149,5 @@
   <path class="a-ai" d="M800,476 L800,520" marker-end="url(#ar-ai)"/>
   <path class="a-ai" d="M494,476 L494,598" marker-end="url(#ar-ai)"/>
 
-  <text class="t-foot" x="24" y="704">ai-knowledge · 技术架构 · 2026-12-21</text>
+  <text class="t-foot" x="24" y="704">ai-knowledge · 技术架构 · 2026-12-26 · https://erik.xyz</text>
 </svg>

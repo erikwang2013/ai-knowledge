@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 修复 1（匿名日志写放大）：审计 / 安全扫描 / 登录失败三条路径按来源 IP 限额，
 //! 已鉴权审计与成功登录不受影响。额度是每窗口 20 条（见 `src/log_gate.rs`）。
 mod common;

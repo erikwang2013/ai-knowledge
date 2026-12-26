@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 知识库文档分片上传（aetherupload-rust 内核接入）：预检 / 分片。
 //!
 //! 只复用插件内核，不挂它自带的公开路由；两条路由都要求平台登录 + KB 所属组织成员，
@@ -90,6 +89,7 @@ pub async fn preprocess(
     auth: AppAuth,
     AppMultipart(mut multipart): AppMultipart,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_upload(auth.user_id).await?;
     let form = read_form(&mut multipart).await?;
     authorize(&state, &auth.0, &form).await?;
 
@@ -113,6 +113,7 @@ pub async fn chunk(
     auth: AppAuth,
     AppMultipart(mut multipart): AppMultipart,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_upload(auth.user_id).await?;
     let form = read_form(&mut multipart).await?;
     authorize(&state, &auth.0, &form).await?;
 

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 修复 2：PUT /admins/{id} 必须提交完整更新体。部分 PUT 在反序列化阶段 400，
 //! 不能靠 serde 默认值把 status 改回 1 / 把 role_ids 清空 / 把 dept_id 清零。
 mod common;

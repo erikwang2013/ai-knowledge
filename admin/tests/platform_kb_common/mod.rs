@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台知识库 / 文档 / QA / 笔记 API 集成测试共用夹具。
 //! 每个测试二进制用固定高位模型 id + 起止都清 Qdrant collection / stream / uploads，
 //! 避免中途失败给下次运行留下脏数据。

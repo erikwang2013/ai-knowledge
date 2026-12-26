@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 进程级全局雪花发号器（worker 与测试辅助用；admin 仍走自己的 `Snowflake`）。
 
 use std::sync::OnceLock;

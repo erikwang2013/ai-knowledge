@@ -14,6 +14,7 @@ export const AUDIT_MODULES: Record<string, I18nKey> = {
   loginlog: 'auditlog.module.loginlog',
   auditlog: 'auditlog.module.auditlog',
   attach: 'auditlog.module.attach',
+  llm: 'auditlog.module.llm',
   auth: 'auditlog.module.auth',
   other: 'auditlog.module.other',
 };

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 pub mod app_login_log;
 pub mod kb_chunk;
 pub mod kb_document;

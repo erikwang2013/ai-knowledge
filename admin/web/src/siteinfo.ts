@@ -22,7 +22,7 @@ export function safeRepoUrl(v: string | boolean | undefined): string {
   return s && /^https?:\/\//i.test(s) ? s : FALLBACK_REPO;
 }
 
-/** 版权文字兜底：`© <当前年> erik`（配置里的值优先，空白走这里）。 */
+/** 页脚文字兜底：`© <当前年> erik`（配置里的值优先，空白走这里）。 */
 export function copyrightText(v: string | boolean | undefined, now: Date = new Date()): string {
   return str(v) ?? `© ${now.getFullYear()} erik`;
 }

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! apidoc 注解契约：menu / dept 的请求体字段必须与 DTO 逐字一致。
 //!
 //! 这两个模块在 v1.5「阶段 5b」漏了 param/returned（其余 9 个模块都补了），

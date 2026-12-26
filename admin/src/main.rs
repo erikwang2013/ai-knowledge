@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 mod api;
 mod app_auth;
 mod audit;
@@ -164,7 +163,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // （读路径兼容明文），越早跑完越少明文滞留。
     seed::encrypt_legacy(&db, &crypto).await?;
     seed::seed(&db, &cfg, &snowflake, &crypto).await?;
-    let throttle = api::auth::login_throttle(&cfg);
+    let throttle = api::auth::login_throttle(&cfg)?;
 
     // 登录验证码（poster-rust）。存储走插件的进程内 MemoryStorage（`with_config` 即如此，
     // 与 `new()` 在没配 `captcha.file_path` 时等价）；`from_manager` 会在接线期做一次
@@ -208,6 +207,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (app_captcha_ip_throttle, app_captcha_global_throttle) =
         api::v1::app::captcha_throttles(&cfg)
             .map_err(|e| format!("初始化平台验证码限流失败: {e}"))?;
+    let app_rates = api::v1::app::AppRateLimits::new(&cfg)
+        .map_err(|e| format!("初始化平台业务限流失败: {e}"))?;
 
     // 对象存储与 Qdrant（M2-10）：存储初始化失败拒绝启动；Qdrant 只构造客户端不探测。
     let storage: std::sync::Arc<dyn ai_index::storage::ObjectStore> = std::sync::Arc::new(
@@ -217,7 +218,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let qdrant_timeout = std::time::Duration::from_millis(cfg.rag().qdrant_timeout_ms.max(1));
     let qdrant = ai_index::qdrant::QdrantIndex::with_timeout(cfg.qdrant_url(), qdrant_timeout);
 
-    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, kb_aether, redis_cell, storage, qdrant };
+    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, app_rates, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, kb_aether, redis_cell, storage, qdrant };
     let addr = state.cfg.http_addr.clone();
 
     // 内存限流的条目只在写路径顺手清窗口内的失败，桶本身（每个用户名/IP 一个）不会
@@ -447,6 +448,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             ns.get("/config", api::notify::get_config)
                 .put("/config", api::notify::save_config)
                 .post("/test-email", api::notify::test_email)
+        })
+        // 模型管理（M3）：供应商/模型 CRUD、主流供应商预设、连通性测试；密钥加密落库只回掩码
+        .ns("/api/v1/llm-providers", |ns| {
+            ns.get("", api::v1::llm::list_providers)
+                .get("/presets", api::v1::llm::preset_list)
+                .post("", api::v1::llm::create_provider)
+                .post("/{id}/test", api::v1::llm::test_provider)
+                .put("/{id}", api::v1::llm::update_provider)
+                .delete("/{id}", api::v1::llm::remove_provider)
+        })
+        .ns("/api/v1/llm-models", |ns| {
+            ns.get("", api::v1::llm::list_models)
+                .post("", api::v1::llm::create_model)
+                .post("/{id}/test", api::v1::llm::test_model)
+                .put("/{id}", api::v1::llm::update_model)
+                .delete("/{id}", api::v1::llm::remove_model)
         })
         .ns("/api/v1/login-logs", |ns| {
             ns.get("", api::login_log::list)

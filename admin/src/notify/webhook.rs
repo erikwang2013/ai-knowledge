@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! Webhook 投递：单次超时、HMAC 签名、发送前 DNS 封禁（F4-2 / F4-4）。
 //!
 //! 失败**不在本层重试**：首发失败落 `notify_delivery`，由 `notify_retry` 任务按

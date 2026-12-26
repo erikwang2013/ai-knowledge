@@ -1,6 +1,6 @@
 # ai-knowledge 使用的技术
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 已实现（当前版本 v1.2.0）；M3、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.0）；M3 剩余、M4 为规划
 > 配套：[技术架构](technical-architecture.md) · [项目架构](architecture.md) · [设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
 
 ![技术栈总览](diagrams/technology.svg)
@@ -43,13 +43,13 @@
 | 可选：NATS JetStream（v1.1） | 可选事件总线（领域事件扇出、回放、DLQ） | `async-nats` 官方纯 Rust 客户端；`[mq] driver = redis / nats`，默认 Redis Streams；compose profile `mq`；Kafka 仅作文档替代选项 |
 | parse_cache 表 | 同组织同内容解析去重 | 按 (org_id, content_md5) 唯一；分块与向量按 KB 独立 |
 
-检索链路：dense + sparse（jieba 中文分词 + xxh3 词哈希 + log TF）→ RRF 融合（`rrf_k` 默认 60，权重来自 `[rag]`）→ 可选 rerank → top-k + 上下文 token 预算裁剪。M2 已实现前两段（检索测试的 dense / sparse 召回 + RRF + 回表）；多 KB 分组、查询改写、rerank 与问答 / 总结随 M3。
+检索链路：dense + sparse（jieba 中文分词 + xxh3 词哈希 + log TF）→ RRF 融合（`rrf_k` 默认 60，权重来自 `[rag]`）→ 可选 rerank → top-k + 上下文 token 预算裁剪。M2 已实现前两段（检索测试的 dense / sparse 召回 + RRF + 回表）；多 KB 分组、查询改写、rerank 接入问答与问答 / 总结随 M3 剩余里程碑（rerank 网关能力已在 v1.3.0 就绪）。
 
 ## 4. AI 与模型网关
 
 | 技术 | 用途 | 说明 |
 |---|---|---|
-| `ai_llm`（自研 crate） | 模型供应商统一网关 | M2 已实现 embedding 批量（OpenAI 兼容 / Ollama，单批 32 条）；chat 流式（SSE 透传 / 转发）、rerank 与限流随 M3 |
+| `ai_llm`（自研 crate） | 模型供应商统一网关 | 已实现 embedding 批量（OpenAI 兼容 / Ollama，单批 32 条）、chat 流式 SSE（OpenAI 兼容 + Anthropic Messages）、rerank、重试退避、并发信号量、Redis RPS 限流与连通性测试 |
 | OpenAI 兼容协议 | 主力协议 | 覆盖国内外主流模型与 Ollama 的 `/v1/chat/completions`、`/v1/embeddings` 及常见 rerank 接口 |
 | Anthropic | 单独适配 | 消息与流式事件格式单独处理 |
 | Ollama | 本地模型接入 | 可通过 OpenAI 兼容接口或原生接口 |

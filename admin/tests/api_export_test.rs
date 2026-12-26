@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 异步导出（扩展工程项 4）：导出中心的后端契约。
 //!
 //! 一个用例钉住施工图验收 + 负控：

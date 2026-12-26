@@ -74,6 +74,9 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    // 生产构建：压缩/混淆（oxc minify）+ 不产出来源映射，减少可读信息
+    minify: 'oxc',
+    cssMinify: true,
     sourcemap: false,
     // Vite 8 底层换成 Rolldown：不再支持对象形式的 manualChunks，改用 codeSplitting.groups。
     // 语义保持不变——命中的模块连同依赖递归进对应块（includeDependenciesRecursively 默认 true）；

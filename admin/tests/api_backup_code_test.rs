@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! F4-1：TOTP 备用码（生成 / 重新生成 / 登录分流 / 一次性消费 / 错码计数）。
 //! 起真实进程 + 真库（bee_admin_test），需要 `BEE_ADMIN_DB_DSN`。
 //!

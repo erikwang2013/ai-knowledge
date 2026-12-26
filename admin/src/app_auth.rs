@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台用户 JWT 与 [`AppAuth`] 提取器。
 //!
 //! 与后台管理员的 `crate::auth` 完全隔离：不同密钥（`[app_auth] jwt_secret`）、

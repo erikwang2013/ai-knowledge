@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 项 11 / 12：`/api/v1/version`（构建期注入版本号）与 `/metrics`（Prometheus 文本）。
 //!
 //! 起真实进程 + 真库（bee_admin_test），需要 `BEE_ADMIN_DB_DSN`。

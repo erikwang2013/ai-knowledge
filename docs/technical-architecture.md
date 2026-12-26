@@ -1,6 +1,6 @@
 # ai-knowledge 技术架构
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 已实现（当前版本 v1.2.0）；M3、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.0）；M3 剩余、M4 为规划
 > 配套：[项目架构](architecture.md) · [使用的技术说明](technology.md) · [业务请求周期](request-flows.md) · [设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
 
 ![技术架构图](diagrams/technical-architecture.svg)
@@ -24,7 +24,7 @@
 
 | 单元 | 形态 | 说明 |
 |---|---|---|
-| `server` | `bee_admin` 二进制，多副本、无状态 | 管理后台 API（`/api/v1/...`）+ 平台用户 API（`/api/v1/app/...`：账号组织、知识库、文档、分块、检索测试；问答 SSE / 总结随 M3）；JWT 本地校验，无粘性会话 |
+| `server` | `bee_admin` 二进制，多副本、无状态 | 管理后台 API（`/api/v1/...`，含 `/api/v1/llm-providers`、`/api/v1/llm-models` 模型管理）+ 平台用户 API（`/api/v1/app/...`：账号组织、知识库、文档、分块、检索测试；问答 SSE / 总结随 M3）；JWT 本地校验，无粘性会话 |
 | `worker` | `ai_worker` 二进制，多副本 | 消费 Redis Streams：解析 → 分块 → 嵌入 → 索引（M2 已实现）；文档总结 map-reduce 随 M3。配置由 `AK_CONF` 指定（默认 `conf/app.conf`） |
 | 管理前端 | 静态资源（由 nginx 提供） | `admin/web`（React 19 + AntD 6，Vite 8） |
 | Flutter 客户端 | Android / iOS 应用 | 直接访问 `/api`（经 nginx / LB） |
@@ -41,7 +41,7 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 | `admin/`（`bee_admin`） | bee-rust-admin 既有能力（RBAC、审计、配置、任务、附件、导出等）+ 新增平台 API；挂载平台用户路由（`api/v1/app`）与问答 SSE；编排 `ai_*` 库 | `ai_core` `ai_llm` `ai_index` `ai_store` `ai_worker`（队列） |
 | `crates/ai_store` | 平台数据模型（bee_orm Model，admin 与 worker 共用）、新表建表 DDL、雪花发号 | 无内部依赖 |
 | `crates/ai_core` | 纯领域库：解析器（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）、分块器、稀疏编码、RRF 融合、检索配置（M2 已实现）；上下文组装、提示词模板、引用类型随 M3；无 IO 逻辑放这里以便单测 | 无内部依赖 |
-| `crates/ai_llm` | 模型供应商网关：embedding 批量（M2 已实现，OpenAI 兼容 / Ollama）；chat 流式、rerank、并发限流与用量随 M3；协议适配（OpenAI 兼容 / Anthropic / Ollama） | — |
+| `crates/ai_llm` | 模型供应商网关：chat 流式 SSE、embedding 批量、rerank（已实现，OpenAI 兼容 / Ollama + Anthropic Messages）；重试退避、并发信号量、Redis RPS 限流、连通性测试；协议适配（OpenAI 兼容 / Anthropic / Ollama） | — |
 | `crates/ai_index` | Qdrant 适配（collection 管理、dense + sparse 写入与查询、payload 过滤）+ 对象存储适配（本地卷已实现；S3 随 M4） | — |
 | `crates/ai_worker` | worker 二进制：Streams 消费者、任务幂等与重试、解析入库流水线（M2 已实现）；总结 map-reduce 随 M3 | `ai_core` `ai_llm` `ai_index` `ai_store` |
 
@@ -87,7 +87,7 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 | 文档 / 分块锁 | `{prefix}lock:{doc|chunk}:{id}`（TTL 600s，60s 心跳续期），同一文档 / 分块同时只执行一个任务 |
 | 验证码 | poster-rust 答案存储（多实例必须用 Redis 存储，TTL 300s） |
 | 限流 | security-rust Throttle 的 Redis 共享存储（注册 / 登录 / 验证码 / 上传 / 问答） |
-| 缓存 | KB / 模型配置短缓存；embedding 内容哈希缓存 `{prefix}emb:{model_id}:{content_hash}`（JSON 向量，TTL 7 天） |
+| 缓存 | KB / 模型配置短缓存；embedding 内容哈希缓存 `{prefix}emb:{model_id}:{content_hash}`（JSON 向量，TTL 7 天 ±10% 抖动）；单飞锁 `{prefix}lock:emb:{model_id}:{content_hash}`（90s，防止缓存击穿与并发重复嵌入）；坏值读取即删自愈 |
 | 嵌入用量 | 每次 embedding 记 `usage_daily` / `usage_log`（M2，Rust worker 使用 `ai_store::usage::record_usage`） |
 
 ### 4.4 对象存储
@@ -105,6 +105,7 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 - 任务类型：`ingest`（解析 → 分块 → 嵌入 → 索引）、`reindex`（复用解析产物重切块 + 重嵌入）、`chunk_reembed`（单块编辑后重嵌入）；`summarize`（map-reduce 长文总结）随 M3。
 - 幂等与守卫：终态任务（2 完成 / 3 失败）重投直接 ACK 不重跑；阶段 1 / 5 / 9 等校验文档 `version` 未变、条件回写 `WHERE id=? AND version=?`；失败只清理本次插入的 chunk / 点；中途失败重试不会产生重复 chunk 或重复点。
 - 补偿：内置任务 `kb_requeue_stuck` 定期把 `kb_job.status=0` 且未在队列中的任务重新入队；队列定期安全裁剪（`stream_trim_secs`，默认 24h，仅裁剪非 pending 条目）。
+- 访问保护：平台业务接口按 `[app_auth] rate_*` 使用 Redis 分钟窗限流（注册 / 上传 / 写入 / 加入 / 建组织 / 检索测试，超限 429 `auth.throttled`）；管理员登录失败锁定默认 Redis 共享（`[auth] throttle_store=redis`，可切 memory）；nginx `/api/` 另有 `limit_req` / `limit_conn` 边缘限流。
 
 ## 6. RAG 内核
 
@@ -136,9 +137,14 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 
 ## 7. 模型网关（`ai_llm`）
 
-- **M2 已实现**：embedding 批量（OpenAI 兼容 / Ollama，单批 32 条；Anthropic 不支持 embedding 返回配置错误），模型配置与加密 API Key 从 `llm_provider` / `llm_model` 表读取；worker 侧带 Redis 内容哈希缓存与 `usage_daily` / `usage_log` 记账；单次请求超时 / 维度校验。
-- **M3 规划**：chat 流式转发与取消、rerank、Anthropic 流式适配、超时 / 重试退避 / 熔断、按供应商并发信号量 + Redis 令牌桶（跨副本）、删除 / 停用的模型引用保护与连通性测试。
-- 配置全部来自数据库（管理后台维护，管理 API / 页面随 M3），不进配置文件；api_key 用 encryptable-rust 加密落库。
+- **已实现（v1.3.0）**：
+  - **embedding 批量**：OpenAI 兼容 / Ollama，单批 32 条；Anthropic 不支持 embedding 返回配置错误；worker 侧带 Redis 内容哈希缓存（TTL 7 天 ±10% 抖动、单飞锁）与 `usage_daily` / `usage_log` 记账。
+  - **chat 流式**：OpenAI 兼容 `/chat/completions`（`stream=true` + `stream_options.include_usage`）与 Anthropic `/messages` 事件流（`message_start` / `content_block_delta` / `message_delta` / `message_stop` / `error`）；字节缓冲 SSE 解码器，安全处理跨 chunk 的 UTF-8 与事件边界；正常 EOF 前提前断流报错。
+  - **rerank**：OpenAI 兼容 `/rerank`（按 `index` 对齐分数；Anthropic 不支持返回配置错误）。
+  - **可靠性**：单次请求超时 60s、瞬时错误重试退避（默认 2 次）、按供应商进程内并发信号量与 Redis 每秒限流（`{prefix}rl:{provider_id}:{秒}`）；测试网关短超时（15s）且不重试。
+  - **连通性测试**：chat 消费首个流事件、embedding 跑探针向量、rerank 跑探针重排；管理后台始终 200 返回 `{ok, latency_ms, message}`。
+  - **管理配置**：配置全部来自数据库 `llm_provider` / `llm_model`（不再需要写表），`config` JSON 配 `rate_limit_rps` / `max_concurrency`；管理后台 `/kb/model` 与 `/api/v1/llm-providers`、`/api/v1/llm-models` 提供供应商 / 模型 CRUD、主流国内外供应商预设、密钥 AES-256-GCM 加密落库（只回末四位掩码）、模型引用保护（知识库 / 组织引用时禁止停用 / 删除 / 改关键字段；改嵌入维度前检查旧 Qdrant 集合点数）、引用计数与默认唯一。
+  - **待办**：问答链路中的查询改写 / rerank 接入、SSE 取消、熔断器（随 M3 剩余 / M4）。
 
 ## 8. 并发与扩展模型
 
@@ -152,7 +158,8 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 
 ## 9. 安全实现
 
-- 认证：argon2id；jwt-rust + `token_version`；poster-rust 验证码；security-rust Throttle；登录记录。
+- 认证：argon2id；jwt-rust + `token_version`；poster-rust 验证码；security-rust Throttle（管理员登录失败锁定默认 Redis 共享存储，可配 memory）；登录记录。
+- 限流：平台业务接口按 `[app_auth] rate_*`（注册 / 上传 / 写入 / 加入 / 建组织 / 检索测试）Redis 固定窗口限流，超限 429 `auth.throttled`；nginx `/api/` 另有 `limit_req` / `limit_conn` 边缘限流。
 - 租户隔离：org_id 全链路过滤 + Qdrant payload 过滤；跨租户负向测试必过。
 - 输入：security-rust 扫描中间件（URL 原文 + 解码、头、JSON ≤64KB；multipart 不扫，避免毁掉分片上传）；文件白名单 + 魔数校验 + 大小限制；URL 抓取 SSRF 防护（封私网 / 链路本地、DNS 复查、不跟随跳转）。
 - 密钥：encryptable-rust 加密 API Key 列，接口只回掩码，日志不输出。
@@ -168,4 +175,4 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 
 ## 11. 执行顺序与依赖
 
-M1 先搭 workspace、compose 与账号组织；M2 实现 `ai_core` 解析分块 / 稀疏与 RRF + `ai_index` + `ai_llm` embedding + `ai_store` 知识模型 + `ai_worker` 入库流水线与知识库 / 文档 / 分块 / 检索测试 API（已完成，v1.2.0）；M3 实现 `ai_llm` chat / rerank 与管理、检索问答、总结、模型管理与 Flutter 聊天 / 总结；M4 补齐安全、文档与分布式部署验证。详细任务拆分保存在开发分支 `dev` 的 `plan/`。
+M1 先搭 workspace、compose 与账号组织；M2 实现 `ai_core` 解析分块 / 稀疏与 RRF + `ai_index` + `ai_llm` embedding + `ai_store` 知识模型 + `ai_worker` 入库流水线与知识库 / 文档 / 分块 / 检索测试 API（已完成，v1.2.0）；v1.3.0 完成 `ai_llm` chat / rerank / Anthropic 流式、模型管理 API 与后台页面、连通性测试、供应商预设与安全可靠性加固；M3 剩余实现检索问答、总结与 Flutter 聊天 / 总结；M4 补齐安全、文档与分布式部署验证。详细任务拆分保存在开发分支 `dev` 的 `plan/`。

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! worker 配置：与 admin 共用同一份 INI（`admin/conf/app.conf`）。
 //!
 //! 只读 worker 用到的节/键；默认值与 admin 侧 `AppConfig` 保持一致（见 development-plan §3.3）。

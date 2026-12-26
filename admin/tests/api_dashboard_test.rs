@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 扩展工程 A4（项 2）真仪表盘：`GET /api/v1/dashboard/stats`。
 //! 登录即可（不挂权限码）；计数与近 7 天登录序列要和真库对得上；无数据的日期补 0 不炸。
 //! 起真实进程 + 真库（bee_admin_test），需要 `BEE_ADMIN_DB_DSN`。

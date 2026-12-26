@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 公告列表的筛选 / 分页。v1 完整行与 v2 摘要共用这一份，只有 SELECT 的列不同。
 use crate::api::page_size;
 use crate::error::ApiError;

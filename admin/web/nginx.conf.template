@@ -1,3 +1,7 @@
+# 边缘限流：按来源 IP 限制 /api/ 请求速率与并发（应用层另有业务限流，双保险）
+limit_req_zone $binary_remote_addr zone=ak_api_rl:10m rate=30r/s;
+limit_conn_zone $binary_remote_addr zone=ak_api_conn:10m;
+
 # BRA 前端容器内的 nginx 站点（由官方镜像 entrypoint 做 envsubst 生成）
 # 只替换 ${BACKEND_UPSTREAM}；nginx 自身的变量（$host/$remote_addr 等）不加大括号，不受影响
 server {
@@ -32,6 +36,10 @@ server {
 
     # 后端接口反代；X-Real-IP 必须透传（登录记录取真实 IP 靠它）
     location /api/ {
+        limit_req zone=ak_api_rl burst=60 nodelay;
+        limit_conn ak_api_conn 50;
+        limit_req_status 429;
+        limit_conn_status 429;
         proxy_pass http://${BACKEND_UPSTREAM};
         # 请求体不落 nginx 缓冲：导入/上传直接流给后端，避免撑满 /var/cache/nginx/client_temp（Compose 下是 32MB tmpfs）
         proxy_request_buffering off;

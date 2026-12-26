@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! v2 列表 / 未读的摘要行：不带正文，正文按详情接口取。
 use crate::models::Notice;
 use bee_orm::{OrmError, Row};

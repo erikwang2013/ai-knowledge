@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 
 use super::config::{DEFAULT_ENCRYPTION, DEFAULT_SMTP_PORT, truthy};
 use super::mail::redact_addr;

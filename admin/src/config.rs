@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use security_rust::RiskLevel;
 use std::collections::HashMap;
 use std::path::Path;
@@ -77,6 +76,10 @@ pub struct AppAuthConf {
     pub rate_join_per_min: u32,
     pub rate_org_create_per_min: u32,
     pub rate_write_per_min: u32,
+    pub rate_register_per_min: u32,
+    pub rate_upload_per_min: u32,
+    pub rate_retrieve_per_min: u32,
+    pub rate_captcha_per_min: u32,
     pub registration_mode: String,
     pub email_domains_allow: Vec<String>,
     pub email_domains_deny: Vec<String>,
@@ -97,6 +100,8 @@ pub struct AppConfig {
     pub max_fail: i64,
     /// 登录失败锁定时长（分钟）；0 = 关闭锁定
     pub lock_minutes: i64,
+    /// 管理员登录失败锁定状态存储：`redis`（默认，多实例共享）或 `memory`（单实例/测试）。
+    pub login_throttle_store: String,
     /// 登录图形验证码开关（`[auth] captcha`，poster-rust：点击/旋转/滑块随机切）。
     ///
     /// **默认 true**：登录是唯一没有鉴权的写入口，验证码是加在限流之前的另一道
@@ -286,6 +291,14 @@ impl AppConfig {
         // 文档站开关 + 口令：**enabled = true 却没配口令 = 拒绝启动**。默认 false：
         // 文档站把整个接口面（含请求/响应结构）摊开，是开发/交付工具，不该跟着
         // 生产实例一起对外；真要开，就必须带口令 —— 不允许「以为有口令其实没有」。
+        let login_throttle_store = opt("auth", "throttle_store", "redis")
+            .trim()
+            .to_ascii_lowercase();
+        if !matches!(login_throttle_store.as_str(), "redis" | "memory") {
+            return Err(ConfigError::Invalid(format!(
+                "[auth] throttle_store 只能是 redis 或 memory，得到 {login_throttle_store}"
+            )));
+        }
         let apidoc_enabled = flag("apidoc", "enabled", false)?;
         let apidoc_password = opt("apidoc", "password", "");
         if apidoc_enabled && apidoc_password.trim().is_empty() {
@@ -374,6 +387,10 @@ impl AppConfig {
             rate_join_per_min: uint("app_auth", "rate_join_per_min", 10)? as u32,
             rate_org_create_per_min: uint("app_auth", "rate_org_create_per_min", 10)? as u32,
             rate_write_per_min: uint("app_auth", "rate_write_per_min", 120)? as u32,
+            rate_register_per_min: uint("app_auth", "rate_register_per_min", 10)? as u32,
+            rate_upload_per_min: uint("app_auth", "rate_upload_per_min", 60)? as u32,
+            rate_retrieve_per_min: uint("app_auth", "rate_retrieve_per_min", 60)? as u32,
+            rate_captcha_per_min: uint("app_auth", "rate_captcha_per_min", 60)? as u32,
             registration_mode: opt("app_auth", "registration_mode", "open"),
             email_domains_allow: list("app_auth", "email_domains_allow"),
             email_domains_deny: list("app_auth", "email_domains_deny"),
@@ -392,6 +409,7 @@ impl AppConfig {
             upload_dir: opt("app", "upload_dir", "uploads"),
             max_fail: num("auth", "max_fail", 5)?,
             lock_minutes: num("auth", "lock_minutes", 10)?,
+            login_throttle_store,
             captcha: flag("auth", "captcha", true)?,
             // 轨迹校验默认关：开了老前端（只提交裸数值）会被判失败，不能默认打开
             captcha_trajectory: flag("auth", "captcha_trajectory", false)?,

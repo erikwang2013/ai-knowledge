@@ -104,7 +104,7 @@
             <li class="badge">Flutter 3.x</li>
             <li class="badge badge--cyan">Docker 单机 / 分布式</li>
           </ul>
-          <p class="hero-note">当前版本 v1.2.0：M1 骨架与账号、M2 知识提交与入库已完成；一条 docker compose 命令起单机全套，同一套镜像可拆成分布式多副本（M4）。</p>
+          <p class="hero-note">当前版本 v1.3.0：M1 骨架与账号、M2 知识提交与入库、国内外主流大模型支持与管理后台模型管理已完成；一条 docker compose 命令起单机全套。</p>
         </div>
         <div class="pet-stage">
           <div class="pet-stage__platform" aria-hidden="true"></div>
@@ -163,7 +163,7 @@
         <article class="feature reveal"><span class="feature__num">03 / PARSE</span><h3>解析与分块</h3><p>纯 Rust 解析器；结构感知 / QA / 表格分块；分块预览、启停、编辑增删并单块重嵌入；失败重试与重建索引。</p><div class="chips"><code>PDF/DOCX/XLSX/PPTX</code><code>chunk_config</code><code>kb_chunk</code></div></article>
         <article class="feature reveal"><span class="feature__num">04 / RETRIEVE</span><h3>混合检索</h3><p>dense 向量 + BM25 sparse → RRF → 可选 rerank；多知识库按嵌入模型分组联合查询；查询改写开关；检索测试可调参。</p><div class="chips"><code>Qdrant</code><code>RRF</code><code>rerank</code></div></article>
         <article class="feature reveal"><span class="feature__num">05 / CHAT</span><h3>问答与总结</h3><p>SSE 流式回答、停止生成、会话历史、[1][2] 引用溯源与原文查看；文档总结（大文档 map-reduce）与主题总结；无命中明确说「未找到」。</p><div class="chips"><code>SSE</code><code>citations</code><code>summary_task</code></div></article>
-        <article class="feature reveal"><span class="feature__num">06 / MODEL</span><h3>模型接入</h3><p>供应商 / 模型分离（chat / embedding / rerank）；OpenAI 兼容、Anthropic、Ollama；密钥加密存储；组织默认模型。</p><div class="chips"><code>ai_llm</code><code>encryptable-rust</code><code>Ollama</code></div></article>
+        <article class="feature reveal"><span class="feature__num">06 / MODEL</span><h3>模型接入</h3><p>供应商 / 模型分离（chat / embedding / rerank）；国内外主流供应商预设；管理后台配置接口地址与 API Key（AES-256-GCM 加密、只回掩码）、连通性测试；流式对话 / embedding / rerank。</p><div class="chips"><code>ai_llm</code><code>Anthropic</code><code>Ollama</code><code>/kb/model</code></div></article>
         <article class="feature reveal"><span class="feature__num">07 / OPS</span><h3>用量与配额</h3><p>逐次 token 用量、组织月度配额；平台管理员管理租户、用户、知识库、任务队列、用量与仪表盘。</p><div class="chips"><code>usage_daily</code><code>quota</code><code>bee-rust-admin</code></div></article>
         <article class="feature reveal"><span class="feature__num">08 / CLIENT</span><h3>Flutter 客户端</h3><p>Android / iOS；已实现登录注册、组织切换、知识库、文件分片上传、分块管理与检索测试；聊天、总结与用量随 M3，令牌存 flutter_secure_storage。</p><div class="chips"><code>Riverpod</code><code>dio</code><code>file_picker</code></div></article>
         <article class="feature reveal"><span class="feature__num">09 / DEPLOY</span><h3>部署与扩展</h3><p>单机 docker compose 一键起；分布式多副本（server 无状态、worker 同组扩容）；对象存储本地卷默认，分布式用自研 oss（S3 兼容）。</p><div class="chips"><code>Docker</code><code>nginx</code><code>oss (S3)</code></div></article>
@@ -209,14 +209,15 @@
       <div class="section-head reveal">
         <p class="eyebrow">功能迭代</p>
         <h2>从规划基线到 v1、v1.1 与 v2</h2>
-        <p class="lead">当前版本 v1.2.0：M1（骨架与账号）与 M2（知识提交与入库）已完成并发布；v1 拆成 4 个里程碑 45 项任务，v1.1 130 项，v2 67 项，合计 242 项开发任务。</p>
+        <p class="lead">当前版本 v1.3.0：M1（骨架与账号）、M2（知识提交与入库）与 M3 模型管理 / 安全加固已完成并发布；v1 拆成 4 个里程碑 45 项任务，v1.1 130 项，v2 67 项，合计 242 项开发任务。</p>
       </div>
       <ol class="timeline">
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.0.0</span><span class="tl-date">2026-12-21</span></div><h3>设计与规划基线</h3><p>定位与取舍、架构与数据模型、6 份项目文档与 11 张 SVG；242 项开发任务、15 轮功能 / 技术 / 安全复核与需求追溯矩阵；中英双语项目站点上线。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M1</span><span class="tl-date">2026-12-25 · 骨架与账号 9 项</span></div><h3>仓库、部署骨架与账号</h3><p>Cargo workspace、单机 compose（MySQL / Redis / Qdrant）、注册登录（图形验证码 / JWT / 限流）、组织 / 成员 / 邀请码、Flutter 登录注册壳、Docker 单机部署。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.1</span><span class="tl-date">2026-12-25</span></div><h3>锁文件不再入库</h3><p>停止跟踪 <code>Cargo.lock</code> / <code>app/pubspec.lock</code>，Dockerfile 去掉 lock 依赖，新克隆可直接构建。</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.2.0 · M2</span><span class="tl-date">2026-12-26 · 知识提交与入库 15 项 · 最新</span></div><h3>把知识送进知识库</h3><p>知识库 / 文档 / 分块 API、文件分片上传（续传 / 秒传 / 魔数校验）、URL / 问答对 / 笔记提交、纯 Rust 解析（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）与结构感知 / QA 分块、Redis Streams + <code>ai_worker</code> 解析→分块→嵌入→Qdrant、分块管理与检索测试、Flutter 知识库 / 提交 / 分块 / 检索测试页面。</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.0 · M3</span><span class="tl-date">计划中 · 问答与总结 12 项</span></div><h3>让 AI 带着引用回答</h3><p>混合检索 + RRF + rerank、SSE 流式问答与引用溯源、会话历史、文档 / 主题总结、模型管理、用量配额与管理后台页面。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.2.0 · M2</span><span class="tl-date">2026-12-26 · 知识提交与入库 15 项</span></div><h3>把知识送进知识库</h3><p>知识库 / 文档 / 分块 API、文件分片上传（续传 / 秒传 / 魔数校验）、URL / 问答对 / 笔记提交、纯 Rust 解析（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）与结构感知 / QA 分块、Redis Streams + <code>ai_worker</code> 解析→分块→嵌入→Qdrant、分块管理与检索测试、Flutter 知识库 / 提交 / 分块 / 检索测试页面。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.0 · M3 模型管理</span><span class="tl-date">2026-12-26 · 最新</span></div><h3>接入国内外主流大模型</h3><p>OpenAI 兼容 / Anthropic Messages / Ollama；chat 流式 SSE、embedding 批量、rerank 与连通性测试；管理后台 <code>/kb/model</code> 与 API 配置供应商接口地址、API Key（加密落库、只回掩码）与模型，内置国内外主流供应商预设与引用保护；限流、缓存单飞锁等安全可靠性加固。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">M3 剩余 · 问答与总结</span><span class="tl-date">计划中 · 后续里程碑</span></div><h3>让 AI 带着引用回答</h3><p>混合检索 + RRF + rerank 接入问答、SSE 流式问答与引用溯源、会话历史、文档 / 主题总结、用量配额与其余管理后台页面。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.4.0 · M4</span><span class="tl-date">计划中 · 上线打磨 9 项</span></div><h3>发布 v1 正式版</h3><p>安全收尾与全接口限流、单机 + 分布式 compose（含常驻 worker 与自研 oss 对象存储）、apidoc 与部署文档、跨租户负向测试与压测基线。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">后续迭代</span><span class="tl-date">第一批 · 130 项 · 规划中</span></div><h3>更好用、更开放</h3><p>标签元数据过滤、父子分块、PDF 页码定位、建议问题、赞踩反馈、分享链接 / 海报、对外 API + API Key + OpenAI 兼容、知识库级授权、组织审计、回收站、暗色模式、k8s manifests、领域词典 / 自动标签、问答分析与反馈闭环、写接口幂等键、重建索引不停服、推理模型、版本检查与升级提示、注册控制、知识库删除保护与回收站、检索降级与熔断、移动端系统分享接入、供应商多密钥池、索引对账修复、ZIP 批量导入、移动端拍照、群机器人通知、编码探测与多表输出、召回排序参数与 HyDE、LibreOffice 格式转换、文档投稿审核队列、API Key 知识库白名单、容器非 root 加固、Webhook 事件 ID、密钥轮换宽限、三端漏洞扫描、文档有效期与复审提醒、公开分享匿名多轮追问、标签整理与提示词模板管理、追问建议、异步批量任务、配额预占结算、Redis 故障降级矩阵、请求 ID 与 panic 隔离、备份校验与删除重放、缓存防击穿、预览沙箱、防呆交互与草稿保护、敏感操作二次验证、配置自检与运维防呆护栏、暴露面安全默认值与一次性密钥，以及 ES/OpenSearch、ClickHouse、NATS 可选规模组件。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v2.0.0</span><span class="tl-date">路线图 · 67 项</span></div><h3>更多知识与更多入口</h3><p>第三方连接器与批量爬取、OCR、多模态知识、GraphRAG / Wiki / RAPTOR、Agentic 检索、联网搜索、MCP、IM 渠道、SSO / OIDC、文档级 ACL、评测集、Web 用户端、工作流 / Agent、公开知识库只读门户、知识库跨组织迁移、反馈驱动重排、移动端安全加固、高危操作审批流（四眼原则）。</p></li>
@@ -270,7 +271,7 @@
       <div class="section-head reveal">
         <p class="eyebrow">快速开始</p>
         <h2>一条命令起单机，或者手工三步</h2>
-        <p class="lead">首次启动自动建表、写入种子数据；需要 MySQL 8.4、Redis 7、Qdrant 与一个可用的模型服务（embedding 需要 OpenAI 兼容 / Ollama）。当前版本 v1.2.0。</p>
+        <p class="lead">首次启动自动建表、写入种子数据；需要 MySQL 8.4、Redis 7、Qdrant 与一个可用的模型服务（支持 OpenAI 兼容 / Anthropic / Ollama）。当前版本 v1.3.0。</p>
       </div>
       <div class="quick-grid">
         <div class="quick-card quick-card--steps reveal">

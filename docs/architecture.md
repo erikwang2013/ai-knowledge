@@ -1,6 +1,6 @@
 # ai-knowledge 项目架构
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 已实现（当前版本 v1.2.0）；M3、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.0）；M3 剩余、M4 为规划
 > 配套：[项目规划](planning.md) · [功能说明](features.md) · [技术架构](technical-architecture.md) · [业务请求周期](request-flows.md)
 
 ![项目架构图](diagrams/architecture.svg)
@@ -14,7 +14,7 @@
 | 客户端层 | Flutter 客户端（Android / iOS）；React 管理后台（bee-rust-admin 前端） | 个人与企业用户使用知识库、问答、总结；平台运营方管理租户、模型、用量（开放 API 为 v1.1 规划） |
 | 接入层 | nginx / 负载均衡 | 管理后台静态站点、`/api` 反向代理、SSE 流式透传（关闭缓冲）、TLS；多副本无粘性会话 |
 | 应用服务层 | `server`（bee_admin 二进制，多副本无状态）；`ai_worker`（worker 二进制，多副本） | server 承担账号组织、知识库/文档/分块 API、检索测试、问答 SSE 网关、总结、用量配额审计、平台管理 API；worker 承担解析、分块、嵌入、索引写入与长文总结（解析/分块/嵌入/索引 M2 已实现，问答 SSE/总结随 M3） |
-| 领域能力层 | `ai_core`、`ai_llm`、`ai_index`（纯 Rust 库） | 解析器/分块/检索融合/提示词/引用；模型供应商网关（M2 已实现 embedding，chat / rerank 随 M3）；Qdrant 与对象存储适配（本地卷已实现，S3 随 M4）。server 与 worker 共用 |
+| 领域能力层 | `ai_core`、`ai_llm`、`ai_index`（纯 Rust 库） | 解析器/分块/检索融合/提示词/引用；模型供应商网关（embedding 批量、chat 流式、rerank 与连通性测试已实现）；Qdrant 与对象存储适配（本地卷已实现，S3 随 M4）。server 与 worker 共用 |
 | 数据层 | MySQL 8.4、Redis 7、Qdrant、对象存储 | MySQL 为业务与分块真源；Redis 做缓存、Streams 队列、验证码、限流与配额计数；Qdrant 存 dense + sparse 向量；对象存储存原件与解析产物 |
 | 外部依赖 | 模型服务（OpenAI 兼容 API / Anthropic / Ollama） | 经 `ai_llm` 统一网关调用：chat 流式、embedding、rerank |
 
@@ -47,12 +47,12 @@
 ```
 ai-knowledge/
 ├── admin/                 # Rust 服务端（起点 = 复制 bee-rust-admin，包名 bee_admin）
-│   ├── src/               #   现有 RBAC 管理后台 + 平台用户 API（api/v1/app：账号/组织/知识库/文档/分块/检索测试）
-│   └── web/               #   React 19 + Ant Design 6 管理前端（新增租户/知识库/模型/任务/用量页面随 M3）
+│   ├── src/               #   RBAC 管理后台（含模型管理 API api/v1/llm-*）+ 平台用户 API（api/v1/app：账号/组织/知识库/文档/分块/检索测试）
+│   └── web/               #   React 19 + Ant Design 6 管理前端（已含 /kb/model 模型管理；租户/知识库/任务/用量页面随后续里程碑）
 ├── crates/
 │   ├── ai_store/          # 平台数据模型（admin 与 worker 共用）、新表 DDL、雪花发号
 │   ├── ai_core/           # 解析器（PDF/DOCX/XLSX/PPTX/MD/TXT/HTML/CSV）、分块、稀疏编码、RRF、检索配置
-│   ├── ai_llm/            # 模型供应商网关：embedding 批量（M2）；chat 流式 / rerank 随 M3
+│   ├── ai_llm/            # 模型供应商网关：chat 流式 / embedding 批量 / rerank / 重试退避 / 并发与 Redis 限流 / 连通性测试
 │   ├── ai_index/          # Qdrant 适配（dense + sparse）、对象存储适配（本地卷；S3 随 M4）
 │   └── ai_worker/         # worker 二进制：Redis Streams 消费、解析 → 分块 → 嵌入 → 索引（M2）；总结 map-reduce 随 M3
 ├── app/                   # Flutter 客户端（Android / iOS）
@@ -101,7 +101,7 @@ React Admin ─┘                └─► ai_worker ────┼─► Redi
 - **租户隔离**：每条查询强制 org_id 过滤；Qdrant payload 过滤；跨租户访问的负向测试覆盖列表 / 详情 / 上传 / 删除 / 检索 / 引用 / 会话 / 用量。
 - **输入与上传**：`security_scan.rs` 扫描（URL 原文 + 解码、头、JSON ≤64KB，multipart 不扫；默认只报告，高危可拦截）；文件白名单 + 魔数校验 + 大小限制（M2：扩展名白名单、单文件 50 MB、1 MB 分片、`kb_id` 每次校验）；URL 抓取 SSRF 防护（封私网 / 链路本地、DNS 复查并固定校验通过的 IP、不跟随跳转、2 MB / 10 s 上限）。
 - **提示词与内容**：检索到的正文是不可信数据，置于分隔符内，不作为指令执行；客户端对模型输出做 Markdown 安全渲染。
-- **密钥**：模型 `api_key` 加密落库，接口只回掩码，日志不输出。
+- **密钥**：模型 `api_key` AES-256-GCM 加密落库，接口只回末四位掩码，日志不输出。
 - **配额**：组织月度 token 上限；验证码、注册、登录、问答、上传分别限流。
 - **许可**：代码 Apache-2.0；bee-rust-admin 的宠物/图片等视觉资产不在开源许可内，沿用需保留 `ASSETS-LICENSE.md` 声明或移除素材。
 

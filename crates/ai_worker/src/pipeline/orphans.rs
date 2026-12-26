@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 孤儿对象清扫：删除超过宽限期且在 DB 中无引用的 raw/、parsed/、kb/ 最终对象。
 
 use std::time::{Duration, SystemTime};

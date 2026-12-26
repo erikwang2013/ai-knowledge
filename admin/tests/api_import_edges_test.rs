@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 导入的两条边界补口（批次 E T1/T2）：
 //!
 //! - **T1 行数上限**：`MAX_ROWS = 5000` 是「解析阶段」的闸，超过就整份 400、零落库。

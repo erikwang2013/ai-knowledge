@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台任务入队（`kb_job` ↔ Redis Streams）与 queued 补偿扫描。
 use crate::error::ApiError;
 use crate::state::AppState;

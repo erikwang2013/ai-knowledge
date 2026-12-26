@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 操作日志的 `action` 筛选：list / clear / export 共用 `filtered()`，trim 后精确匹配，
 //! 空串/纯空白不过滤。起真实进程 + 真库（bee_admin_test），需要 BEE_ADMIN_DB_DSN。
 mod common;

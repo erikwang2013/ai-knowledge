@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 知识库 / 文档接口共用的错误码、行映射、分块配置合并与删除补偿辅助。
 
 use crate::error::ApiError;

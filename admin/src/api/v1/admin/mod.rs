@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use crate::api::{PagingExt, check_len, csv, dedup_ids, page_size};
 use crate::audit::{AuditDetail, Diff, masked_changed};
 use crate::auth::Auth;

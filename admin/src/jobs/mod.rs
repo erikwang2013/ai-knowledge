@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 定时任务（v1.6.0 C2a）：任务体**代码注册**（`JOBS`），数据库只管调度与执行记录。
 //!
 //! 调度语义：

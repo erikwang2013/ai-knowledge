@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use bee_orm::Model;
 
 /// LLM 用量日汇总（唯一键 `(org_id, stat_date, model_id, kind)`）。

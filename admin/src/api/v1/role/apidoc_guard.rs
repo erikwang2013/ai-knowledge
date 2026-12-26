@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 
 /// 钉住 `data_scope` 的取值说明：它描述的是**别的模块的行为**
 /// （`crate::datascope::resolve` + 前端 `SCOPE_KEYS`），而文档站对外可见 ——

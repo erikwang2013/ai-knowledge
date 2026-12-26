@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 异步导出（项 4）：导出**类型**的代码注册表（`KINDS`）+ 执行/清理两个任务体。
 //!
 //! 口径：

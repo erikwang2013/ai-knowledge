@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">安装文档</p>
     <h1>从空机到能问能答</h1>
-    <p class="lead">当前版本 v1.2.0（M1、M2 已完成）。单机 docker compose 一条命令起全套（MySQL / Redis / Qdrant / server / web nginx）；<code>ai_worker</code> 随镜像交付，当前需手动启动（见 §1 Worker 说明）。分布式多副本样例随 M4 提供。本文命令对应仓库 <code>deploy/</code> 目录。</p>
+    <p class="lead">当前版本 v1.3.0（M1、M2 与模型管理 / 安全加固已完成）。单机 docker compose 一条命令起全套（MySQL / Redis / Qdrant / server / web nginx）；<code>ai_worker</code> 随镜像交付，当前需手动启动（见 §1 Worker 说明）。分布式多副本样例随 M4 提供。本文命令对应仓库 <code>deploy/</code> 目录。</p>
     <div class="doc-actions">
       <a class="btn" href="index.html#quickstart">回到快速开始</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks-m4-release.md" target="_blank" rel="noopener">部署任务细节 ↗</a>
@@ -178,12 +178,12 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 </code></pre>
 <ul>
   <li>首次启动自动建表并写入种子：管理后台初始管理员（<code>INITIAL_ADMIN_PASSWORD</code>，登录后请立即改密）、菜单与权限码。</li>
-  <li>模型供应商 / 模型管理 API 与后台页面随 M3 提供；当前 M2 需直接在 <code>llm_provider</code> / <code>llm_model</code> 表准备启用的 embedding 模型（<code>type=embedding</code>、<code>dimension</code>、<code>enabled=1</code>，API Key 用配置中的 <code>encrypt_key</code> 加密存储）。</li>
-  <li>启动 <code>ai_worker</code>（见 §1 Worker 说明）。在 Flutter 客户端注册 → 建知识库（选嵌入模型）→ 上传文档到 <code>ready</code> → 在检索测试里看到命中片段与分数；问答与总结随 M3。</li>
+  <li><strong>模型配置（v1.3.0）</strong>：登录管理后台（初始管理员 + <code>INITIAL_ADMIN_PASSWORD</code>）→「模型管理」（<code>/kb/model</code>）→「供应商配置」新增供应商（可用国内外主流供应商预设，填接口地址与 API Key，AES-256-GCM 加密落库）→「模型列表」添加模型（chat / embedding / rerank，embedding 填向量维度）→ 点「测试连通性」验证；也可用 <code>/api/v1/llm-providers</code>、<code>/api/v1/llm-models</code> 接口配置。</li>
+  <li>启动 <code>ai_worker</code>（见 §1 Worker 说明）。在 Flutter 客户端注册 → 建知识库（选嵌入模型）→ 上传文档到 <code>ready</code> → 在检索测试里看到命中片段与分数；问答与总结随 M3 剩余里程碑。</li>
 </ul>
 
 <h2 id="distributed">4. 分布式部署样例（M4 规划）</h2>
-<p>以下为规划中的分布式样例（<code>deploy/docker-compose.distributed.yml</code>、自研 oss 与 S3 存储驱动随 M4 提供），当前 v1.2.0 仓库尚不包含这些文件。</p>
+<p>以下为规划中的分布式样例（<code>deploy/docker-compose.distributed.yml</code>、自研 oss 与 S3 存储驱动随 M4 提供），当前 v1.3.0 仓库尚不包含这些文件。</p>
 <pre><code class="language-bash">docker compose -f deploy/docker-compose.distributed.yml up -d --build
 </code></pre>
 <table>

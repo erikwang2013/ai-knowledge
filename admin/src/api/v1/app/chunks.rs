@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台分块管理接口：分块列表 / 新增 / 编辑（版本防呆）/ 启停 / 删除与检索测试。
 
 use crate::app_auth::AppAuth;
@@ -163,6 +162,7 @@ pub async fn create_chunk(
     AppPath(doc_id): AppPath<String>,
     AppJson(body): AppJson<CreateChunkBody>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let doc_id = hid::dec(&doc_id)?;
     let doc = shared::load_doc(&state, doc_id).await?;
     let org_id = shared::row_i64(&doc, "org_id");
@@ -246,6 +246,7 @@ pub async fn update_chunk(
     AppPath(chunk_id): AppPath<String>,
     AppJson(body): AppJson<UpdateChunkBody>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let chunk_id = hid::dec(&chunk_id)?;
     let (chunk, doc) = load_chunk_doc(&state, chunk_id).await?;
     let org_id = shared::row_i64(&doc, "org_id");
@@ -322,6 +323,7 @@ pub async fn set_chunk_enabled(
     AppPath(chunk_id): AppPath<String>,
     AppJson(body): AppJson<SetEnabledBody>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let chunk_id = hid::dec(&chunk_id)?;
     let (chunk, doc) = load_chunk_doc(&state, chunk_id).await?;
     let org_id = shared::row_i64(&doc, "org_id");
@@ -358,6 +360,7 @@ pub async fn delete_chunk(
     auth: AppAuth,
     AppPath(chunk_id): AppPath<String>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let chunk_id = hid::dec(&chunk_id)?;
     let (chunk, doc) = load_chunk_doc(&state, chunk_id).await?;
     let org_id = shared::row_i64(&doc, "org_id");
@@ -404,6 +407,7 @@ pub async fn retrieve_test(
     AppPath(kb_id): AppPath<String>,
     AppJson(body): AppJson<RetrieveTestBody>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_retrieve(auth.user_id).await?;
     let kb_id = hid::dec(&kb_id)?;
     let kb_row = shared::load_kb(&state, kb_id).await?;
     let org_id = shared::row_i64(&kb_row, "org_id");

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 扩展工程 C3（项 6）：通知渠道（Webhook + SMTP）。起真实进程 + 真库（bee_admin_test），
 //! 需要 `BEE_ADMIN_DB_DSN`。
 //!

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 操作日志中间件（B5）：写操作自动落一条审计记录。
 //! 审计失败绝不影响业务请求（只打错误日志）。
 use crate::api::auth::client_ip;
@@ -259,6 +258,15 @@ fn module_action(method: &Method, path: &str) -> (String, String) {
         ("PUT", ["notices", _]) => ("notice", "编辑公告"),
         ("POST", ["notices", _, "read"]) => ("notice", "标记公告已读"),
         ("DELETE", ["notices", _]) => ("notice", "删除公告"),
+
+        ("POST", ["llm-providers"]) => ("llm", "新增模型供应商"),
+        ("PUT", ["llm-providers", _]) => ("llm", "编辑模型供应商"),
+        ("POST", ["llm-providers", _, "test"]) => ("llm", "测试模型供应商连通性"),
+        ("DELETE", ["llm-providers", _]) => ("llm", "删除模型供应商"),
+        ("POST", ["llm-models"]) => ("llm", "新增模型"),
+        ("PUT", ["llm-models", _]) => ("llm", "编辑模型"),
+        ("POST", ["llm-models", _, "test"]) => ("llm", "测试模型连通性"),
+        ("DELETE", ["llm-models", _]) => ("llm", "删除模型"),
 
         // 通知渠道（项 6）：存配置、发测试邮件都会改库/外发，要留痕。
         // 摘要里只有非口令字段 —— 口令走 `Diff::masked`，只记「已变更」（见 api::notify）。

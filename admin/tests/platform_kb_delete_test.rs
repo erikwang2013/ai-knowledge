@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台知识库删除（M2-10 用例 9b/9d/9）：文档 / KB 删除顺序（Qdrant 先删）、
 //! Redis emb 缓存、parse_cache 与共享对象引用计数、确认名称、跨 KB 去重。
 mod common;

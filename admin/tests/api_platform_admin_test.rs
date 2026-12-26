@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! M1-6：管理后台租户与平台用户 API + 菜单种子（真实进程 + 真库 bee_admin_test）。
 mod common;
 use common::{dsn, reset_db, start_server};
@@ -114,13 +113,13 @@ async fn tenant_and_app_user_admin_apis() {
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
     let admin = common::login(&base, "admin", "admin123").await.expect("超管登录失败");
 
-    // ── 1. 菜单种子：/auth/menus 有 15 个菜单；菜单树（含按钮）有 4 个新权限码 ──
+    // ── 1. 菜单种子：/auth/menus 有 16 个菜单；菜单树（含按钮）含平台与模型管理权限码 ──
     let (st, v) = call(&c, Method::GET, api("/auth/menus"), Some(&admin), None).await;
     assert_eq!(st, 200, "{v}");
     let root = &v["data"][0];
     assert_eq!(root["path"], "/system");
     let children = root["children"].as_array().unwrap();
-    assert_eq!(children.len(), 15, "原有 13 + 租户管理 + 平台用户: {v}");
+    assert_eq!(children.len(), 16, "原有 13 + 租户管理 + 平台用户 + 模型管理: {v}");
     assert!(
         children.iter().any(|m| m["name"] == "租户管理" && m["path"] == "/kb/tenant"),
         "缺「租户管理」菜单: {v}"
@@ -129,12 +128,26 @@ async fn tenant_and_app_user_admin_apis() {
         children.iter().any(|m| m["name"] == "平台用户" && m["path"] == "/kb/user"),
         "缺「平台用户」菜单: {v}"
     );
+    assert!(
+        children.iter().any(|m| m["name"] == "模型管理" && m["path"] == "/kb/model"),
+        "缺「模型管理」菜单: {v}"
+    );
 
     let (st, v) = call(&c, Method::GET, api("/menus/tree"), Some(&admin), None).await;
     assert_eq!(st, 200, "{v}");
     let mut perms = Vec::new();
     collect_perms(&v["data"], &mut perms);
-    for code in ["kb:tenant:list", "kb:tenant:edit", "kb:user:list", "kb:user:edit"] {
+    for code in [
+        "kb:tenant:list",
+        "kb:tenant:edit",
+        "kb:user:list",
+        "kb:user:edit",
+        "kb:model:list",
+        "kb:model:add",
+        "kb:model:edit",
+        "kb:model:remove",
+        "kb:model:test",
+    ] {
         assert!(perms.iter().any(|p| p == code), "菜单/按钮权限码缺 {code}: {perms:?}");
     }
 
