@@ -1,6 +1,6 @@
 # ai-knowledge 功能说明
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.2）；M3 剩余（问答与总结）、M4 为规划（本文档描述 v1 功能范围与后续规划）
+> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本（当前版本 v1.3.3）；M3 剩余（问答与总结）、M4 为规划（本文档描述 v1 功能范围与后续规划）
 > 配套：[项目规划](planning.md) · [项目架构](architecture.md)
 
 ![功能地图](diagrams/features.svg)
@@ -104,6 +104,7 @@
 
 | 能力 | 说明 |
 |---|---|
+| 一键安装 | `scripts/install.sh`：支持仓库内执行与 `curl -fsSL .../scripts/install.sh \| bash`；Linux 下自动安装缺失依赖（基础包 + Docker 官方脚本），远程模式克隆仓库、调用 `deploy/compose-up.sh` 并轮询 `/api/v1/health`；支持 `--dir` / `--branch` / `--no-deps` |
 | 数据备份 | `db_backup`（`mysqldump --single-transaction` → `.sql` + `.sha256`，0600）、`uploads_backup`（`tar.gz` 打包上传目录，排除 `backups/`、`exports/`、`*.part` → `.tar.gz` + `.sha256`）；均按 `[backup] keep` 清理旧份 |
 | 备份校验与镜像 | `backup_verify` 校验最新备份存在、非空、sha256 一致、年龄未超过 `[backup] verify_max_age_hours`（默认 30）及镜像副本一致；失败写 `job_log` 并触发 Webhook `backup.failed`；`[backup] mirror_dir` 复制独立第二份（默认 compose 拆分 `backups-data` / `backups-mirror-data` 卷） |
 | PITR | compose 的 MySQL 开启 ROW binlog（保留 7 天），配合全量 dump 可做时间点恢复；`.env` / `app.conf`（含 `ENCRYPT_KEY`）单独加密备份 |

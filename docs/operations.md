@@ -1,6 +1,6 @@
 # 运维：备份、恢复与数据增长治理
 
-> 适用版本：v1.3.2+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
+> 适用版本：v1.3.3+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
 
 ## 1. 数据丢失防护与恢复
 

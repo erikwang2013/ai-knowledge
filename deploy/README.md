@@ -2,6 +2,7 @@
 
 `deploy/` 下提供两套用法：
 
+- **一键安装（仓库根目录）**：`./scripts/install.sh` 自动检查依赖（Linux 缺包自动安装，Docker 走官方脚本）、获取仓库并调用 `deploy/compose-up.sh`，最后等待健康检查；也支持 `curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash`。
 - **单机全栈部署**：`./compose-up.sh` 一条命令生成配置、构建镜像并启动 MySQL / Redis / Qdrant / server / web（nginx）；`ai_worker` 随镜像交付，当前需手动启动（见 [Worker 说明](#worker-说明)）。
 - **本地开发基础设施**：只启动 MySQL / Redis / Qdrant 三个容器，配合本机 `cargo run` / `pnpm dev` 开发。
 
@@ -23,6 +24,17 @@ MySQL 默认字符集 `utf8mb4`、排序规则 `utf8mb4_0900_ai_ci`，首次初�
 
 ## 单机全栈部署
 
+### 一键安装（推荐）
+
+在仓库根目录执行：
+
+```bash
+./scripts/install.sh
+# 或: curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash
+```
+
+脚本检查并准备 Docker / Compose v2 / `openssl` / `envsubst` 等依赖，再调用 `deploy/compose-up.sh`，最后轮询 `/api/v1/health`；选项见 `./scripts/install.sh --help`（`--dir`、`--branch`、`--no-deps`）。
+
 ### 前置条件
 
 - Linux（或 macOS）单机，已安装 Docker 24+ 与 Docker Compose v2 插件（`docker compose version` 可用）
@@ -30,7 +42,7 @@ MySQL 默认字符集 `utf8mb4`、排序规则 `utf8mb4_0900_ai_ci`，首次初�
 - 首次构建镜像需要访问 crates.io、npm registry 与 Docker 镜像仓库；Rust release 构建耗时数分钟
 - 建议 ≥ 2 核 CPU、4 GB 内存，预留 ≥ 5 GB 磁盘给镜像与数据卷
 
-### 一键启动
+### 一键启动（compose-up.sh）
 
 ```bash
 cd deploy
