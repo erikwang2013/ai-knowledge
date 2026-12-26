@@ -140,3 +140,8 @@ ORDER BY (data_length + index_length) DESC;
 - 单个账号关停：管理后台 `PUT /api/v1/admins/{id}/status`（禁用管理员，`token_version` 自增且停用登录设备）与 `PUT /api/v1/app-users/{id}/status`（禁用平台用户，下一次请求即 401）；超级管理员不能禁用自己或其他超管；
 - 单个平台用户改密/重置密码：`PUT /api/v1/app-users/{id}/password`（防呆确认用户名，`token_version` 自增使旧 token 失效）；
 - `[apidoc] enabled`：接口文档站开关。
+
+## 4. 日志与数据库连接池
+
+- **容器日志**：单机 compose 为所有服务配置 `logging`（`json-file`，`max-size: 100m` / `max-file: 5`），避免容器日志无限增长；nginx 访问日志使用脱敏格式，不记录 query string，并把 `/share/*`、`/verify`、`/reset`、`/join`、`/api/public/shares/*` 路径中的 token 段替换为 `***`。
+- **数据库连接池**：`[db] max_connections` 设置 MySQL 连接池上限（默认 10，必须 > 0）；连接获取 / 语句超时与死锁（1213 / 1205）重试由 M4-11 继续加固。

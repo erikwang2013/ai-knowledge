@@ -395,6 +395,7 @@ mod tests {
             http_addr: "127.0.0.1:0".into(),
             log_level: "warn".into(),
             db_dsn: "mysql://x".into(),
+            db_max_connections: 10,
             jwt_secret: "0123456789012345678901234567890123".into(),
             jwt_expire_hours: 24,
             initial_admin_password: "admin123".into(),
