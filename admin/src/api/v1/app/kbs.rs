@@ -382,16 +382,13 @@ pub async fn delete_kb(
     }
     let mut raw_keys: Vec<String> = Vec::new();
     for key in &distinct_keys {
+        // 上传资源（kb/...）是无组织共享命名空间，source_key 引用计数必须全局；
+        // raw/... 键本身含 org_id，全局查也不会命中别的组织。
         let others = state
             .db
             .query(
-                "SELECT COUNT(*) AS c FROM kb_document \
-                 WHERE org_id = ? AND source_key = ? AND kb_id <> ?",
-                &[
-                    DbValue::from(org_id),
-                    DbValue::from(key.as_str()),
-                    DbValue::from(kb_id),
-                ],
+                "SELECT COUNT(*) AS c FROM kb_document WHERE source_key = ? AND kb_id <> ?",
+                &[DbValue::from(key.as_str()), DbValue::from(kb_id)],
             )
             .await
             .map_err(ApiError::from)?;

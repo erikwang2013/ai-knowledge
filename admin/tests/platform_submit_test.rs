@@ -183,6 +183,16 @@ async fn chunked_upload_url_submit_and_compensation() {
         assert_eq!(s, 400, "{v}");
         assert!(v["msg"].as_str().is_some_and(|m| !m.is_empty()), "应带可读文案: {v}");
     }
+    let (s, v) = post_doc(
+        &base,
+        json!({"source_type": "file", "upload": {
+            "resource_key": format!("kb_202001_{fmd5}.exe"), "filename": "a.exe",
+            "mime": "text/markdown"
+        }}),
+    )
+    .await;
+    assert_eq!(s, 400, "{v}");
+    assert_eq!(v["err"], "doc.unsupported_type", "{v}");
     assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document", &[]).await, docs_after_file);
 
     // 5. 上传闸门：非白名单扩展名 400 doc.unsupported_type；大写扩展名放行；非成员/非法 kb_id
@@ -356,6 +366,72 @@ async fn chunked_upload_url_submit_and_compensation() {
         assert_eq!(jkey, format!("doc:{doc_id}:v1"));
         assert!(xmember(&mut rconn, &jentry.expect("retry entry")).await);
     }
+
+    // 7. 跨组织共享上传资源：kb/... 命名空间无组织，source_key 引用计数必须全局
+    let (org_b, _org_b_num) = personal_org(&c, &base, &tok_b).await;
+    let (kb_b, kb_b_num) = create_kb(&c, &base, &tok_b, &org_b, "B上传库", &emb1_id).await;
+    // org B 提交 org A 上传的同一资源（不同 KB 不算重复）→ 两个组织的文档引用同一文件 skey
+    let (s, v) = submit_upload_doc(&c, &base, &tok_b, &kb_b, &saved, "b.md").await;
+    assert_eq!(s, 200, "{v}");
+    assert_eq!(v["data"]["source_key"], skey.as_str());
+    // 7a. 删除 org A 文档：全局仍有 org B 文档引用 → 文件保留
+    let (s, v) = call(
+        &c,
+        Method::DELETE,
+        &api(&base, &format!("/documents/{file_doc_id}")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
+    assert_eq!(s, 200, "{v}");
+    assert!(object_path(&skey).exists(), "别的组织仍引用，删文档不得删文件");
+
+    // 7b. org B 提交 org A 仍引用的 skey2 时 INSERT 失败：全局引用计数 > 0 → 文件保留
+    sqlx::raw_sql(
+        "CREATE TRIGGER kb_document_force_insert_fail BEFORE INSERT ON kb_document \
+         FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'forced insert failure'",
+    )
+    .execute(&pool)
+    .await
+    .expect("创建故障注入触发器");
+    let (s, v) = submit_upload_doc(&c, &base, &tok_b, &kb_b, &saved2, "fail-insert.md").await;
+    let _ = sqlx::raw_sql("DROP TRIGGER IF EXISTS kb_document_force_insert_fail")
+        .execute(&pool)
+        .await;
+    assert_eq!(s, 500, "{v}");
+    assert!(object_path(&skey2).exists(), "插入失败补偿不得删除别的组织仍引用的文件");
+    let b_docs: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM kb_document WHERE kb_id = ? AND content_md5 = ?",
+    )
+    .bind(kb_b_num)
+    .bind(&fail_md5)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(b_docs, 0, "INSERT 失败不应留下文档行");
+
+    // 7c. 正常提交 skey2 → 两个组织都引用；删 org B 的 KB：skey 已无全局引用被清，
+    //     skey2 仍被 org A 的 f_doc 引用必须保留
+    let (s, v) = submit_upload_doc(&c, &base, &tok_b, &kb_b, &saved2, "b2.md").await;
+    assert_eq!(s, 200, "{v}");
+    let (s, v) = call(
+        &c,
+        Method::DELETE,
+        &api(&base, &format!("/kbs/{kb_b}")),
+        Some(&tok_b),
+        Some(json!({"confirm_name": "B上传库"})),
+    )
+    .await;
+    assert_eq!(s, 200, "{v}");
+    assert!(object_path(&skey2).exists(), "别的组织文档仍引用 skey2，删 KB 不得删文件");
+    assert!(!object_path(&skey).exists(), "最后一个引用随 KB 删除后应清理文件");
+    let b_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM kb_document WHERE kb_id = ?")
+        .bind(kb_b_num)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(b_left, 0);
+    assert_eq!(doc_state(&pool, f_doc).await.0, 0, "org A 文档应不受影响");
 
     drop(server);
     finish(&c, &qurl, &mut rconn).await;

@@ -95,6 +95,29 @@ pub fn kb_chunk_form(
         )
 }
 
+/// 以指定用户 / 知识库提交已上传资源（`saved_path` 作 `resource_key`），返回 (status, body)。
+pub async fn submit_upload_doc(
+    c: &reqwest::Client,
+    base: &str,
+    token: &str,
+    kb_id: &str,
+    saved: &str,
+    filename: &str,
+) -> (u16, Value) {
+    let body = serde_json::json!({"source_type": "file", "upload": {
+        "resource_key": saved, "filename": filename, "mime": "text/markdown"
+    }});
+    let r = c
+        .post(format!("{base}/api/v1/app/kbs/{kb_id}/documents"))
+        .bearer_auth(token)
+        .json(&body)
+        .send()
+        .await
+        .expect("提交失败");
+    let status = r.status().as_u16();
+    (status, r.json().await.unwrap_or(Value::Null))
+}
+
 /// 插件 `saved_path`（`kb_<subdir>_<name>`）→ 对象存储键（`kb/<subdir>/<name>`）。
 pub fn upload_key(saved_path: &str) -> String {
     let mut p = saved_path.splitn(3, '_');

@@ -322,16 +322,12 @@ pub async fn delete_document(
     } else {
         None
     };
+    // 上传资源（kb/...）是无组织共享命名空间：别的组织可能引用同一文件，计数必须全局
     let other_key = state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM kb_document \
-             WHERE org_id = ? AND source_key = ? AND id <> ?",
-            &[
-                DbValue::from(org_id),
-                DbValue::from(source_key.as_str()),
-                DbValue::from(doc_id),
-            ],
+            "SELECT COUNT(*) AS c FROM kb_document WHERE source_key = ? AND id <> ?",
+            &[DbValue::from(source_key.as_str()), DbValue::from(doc_id)],
         )
         .await
         .map_err(ApiError::from)?;

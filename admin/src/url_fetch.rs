@@ -108,6 +108,8 @@ pub async fn fetch_page(url: &str, allow_loopback: bool) -> Result<FetchedPage, 
     // shortcut: 校验与 reqwest 建连各自解析一次 DNS，存在 DNS rebinding TOCTOU 窗口；连接钉到已校验 IP 的完整方案在 M4-1 处理
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
+        // 不走环境变量代理：代理会把连接转给别的地址，绕过上面的 IP 校验
+        .no_proxy()
         .timeout(TIMEOUT)
         .build()
         .map_err(|e| UrlFetchError::FetchFailed(format!("创建 HTTP 客户端失败: {e}")))?;

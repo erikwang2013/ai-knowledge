@@ -16,7 +16,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::kb_shared as shared;
-use super::upload::KB_GROUP;
+use super::upload::{KB_EXTS, KB_GROUP};
 
 /// 文件提交里的 `upload` 对象：`size` / `content_hash` 等客户端自报值一律忽略，服务端重算。
 #[derive(Deserialize)]
@@ -47,6 +47,10 @@ pub async fn submit_file(
     if sp.group != KB_GROUP {
         return Err(ApiError::BadRequest("上传资源不属于知识库分组".into()));
     }
+    // 纵深防御：上传口已按扩展名拦过，这里对回传的 resource_name 再核一次白名单
+    if !KB_EXTS.contains(&aetherupload::util::extension_of(&sp.resource_name).as_str()) {
+        return Err(shared::unsupported_type());
+    }
     // 插件落盘路径 `{storage_dir}/{group}/{subdir}/{name}`；对象存储键是相对 storage_dir 的 `kb/{subdir}/{name}`
     let storage_key = format!("kb/{}/{}", sp.group_sub_dir, sp.resource_name);
     let bytes = state.storage.get(&storage_key).await.map_err(|_| {
@@ -58,7 +62,7 @@ pub async fn submit_file(
     let md5 = md5_bytes(&bytes);
     let saved = aetherupload::SavedPath::encode(&sp.group, &sp.group_sub_dir, &sp.resource_name);
     if has_duplicate(state, kb_id, &md5).await? {
-        cleanup_upload(state, org_id, &storage_key, &md5, &saved).await;
+        cleanup_upload(state, &storage_key, &md5, &saved).await;
         return Err(shared::duplicate_document());
     }
     let mime_raw = upload.mime.trim();
@@ -90,7 +94,7 @@ pub async fn submit_file(
         )
         .await;
     if let Err(e) = insert {
-        cleanup_upload(state, org_id, &storage_key, &md5, &saved).await;
+        cleanup_upload(state, &storage_key, &md5, &saved).await;
         return Err(ApiError::from(e));
     }
     if let Err(e) = job_queue::enqueue_job(
@@ -104,7 +108,7 @@ pub async fn submit_file(
     .await
     {
         shared::mark_doc_failed(state, doc_id).await;
-        cleanup_upload(state, org_id, &storage_key, &md5, &saved).await;
+        cleanup_upload(state, &storage_key, &md5, &saved).await;
         return Err(e);
     }
     let row = shared::load_doc(state, doc_id).await?;
@@ -242,25 +246,16 @@ fn url_fetch_error(e: UrlFetchError) -> ApiError {
     }
 }
 
-/// 上传资源补偿：同组织内没有任何 kb_document 引用相同 source_key 或 content_md5 才删
+/// 上传资源补偿：上传命名空间 `{storage_dir}/kb/...` 无组织（不同组织同内容同月共用同一文件），
+/// 引用计数必须全局、不带 org 过滤，否则会误删别的组织仍在引用的文件。
+/// 没有任何 kb_document 引用相同 source_key 或 content_md5 才删
 /// （重复内容可能被别的文档引用；入队失败时文档行已存在，保留资源供 retry）。
-async fn cleanup_upload(
-    state: &AppState,
-    org_id: i64,
-    storage_key: &str,
-    md5: &str,
-    saved_path: &str,
-) {
+async fn cleanup_upload(state: &AppState, storage_key: &str, md5: &str, saved_path: &str) {
     let refs = state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM kb_document \
-             WHERE org_id = ? AND (source_key = ? OR content_md5 = ?)",
-            &[
-                DbValue::from(org_id),
-                DbValue::from(storage_key),
-                DbValue::from(md5),
-            ],
+            "SELECT COUNT(*) AS c FROM kb_document WHERE source_key = ? OR content_md5 = ?",
+            &[DbValue::from(storage_key), DbValue::from(md5)],
         )
         .await;
     match refs {
