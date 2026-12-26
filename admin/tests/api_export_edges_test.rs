@@ -13,7 +13,7 @@
 mod common;
 
 use reqwest::Method;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sqlx::Row;
 
 /// 手写雪花样 id：和真发号器（时间戳高位）几乎不可能撞，测试里一眼认得出。
@@ -79,8 +79,11 @@ async fn export_run_fails_closed_and_indexes_exist() {
     let Some(dsn) = common::dsn() else { return };
     common::reset_db(&dsn).await;
     // 关调度：不然 10 秒内的 tick 会替我们把任务跑掉，触发与断言的时序就说不清了
-    let (_srv, base) = common::start_server_conf(|c| format!("{c}\n[job]\nenabled = false\n")).await;
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let (_srv, base) =
+        common::start_server_conf(|c| format!("{c}\n[job]\nenabled = false\n")).await;
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
     let c = reqwest::Client::new();
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
 
@@ -108,10 +111,24 @@ async fn export_run_fails_closed_and_indexes_exist() {
     assert_eq!(st, 200, "删掉发起人: {v}");
 
     // ── T3b：库里残留一个已经下线的 kind（发起人正常，先卡在 kind 上）──
-    insert_task(&pool, ID_GHOST_KIND, common::dec_id(&common::my_id(&base, &admin).await), "admin", "ghost-kind").await;
+    insert_task(
+        &pool,
+        ID_GHOST_KIND,
+        common::dec_id(&common::my_id(&base, &admin).await),
+        "admin",
+        "ghost-kind",
+    )
+    .await;
 
     // ── 跑一趟 export_run：两单都必须失败，且原因各说各的 ──
-    let (st, v) = call(&c, Method::GET, format!("{base}/api/v1/jobs"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        format!("{base}/api/v1/jobs"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "任务列表: {v}");
     let job = v["data"]["list"]
         .as_array()
@@ -126,7 +143,10 @@ async fn export_run_fails_closed_and_indexes_exist() {
     assert_eq!(status, 1, "任务本身跑完（单笔失败不是任务失败）: {msg}");
     // 派发式（E2-1）：任务消息只说派了几单；每单的成败落在**各自的行**上，
     // 所以下面要等行到终态再断言（任务消息回来时它们可能还在跑）
-    assert_eq!(msg, "导出任务 2 个（已派发，并发上限 2）", "派发完就返回: {msg}");
+    assert_eq!(
+        msg, "导出任务 2 个（已派发，并发上限 2）",
+        "派发完就返回: {msg}"
+    );
     for id in [ID_OWNER_GONE, ID_GHOST_KIND] {
         let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(60);
         loop {
@@ -134,14 +154,20 @@ async fn export_run_fails_closed_and_indexes_exist() {
             if s == 3 {
                 break;
             }
-            assert!(tokio::time::Instant::now() < deadline, "任务 {id} 60 秒内没到失败态（现在 {s}）");
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "任务 {id} 60 秒内没到失败态（现在 {s}）"
+            );
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         }
     }
 
     let (status, msg) = task_state(&pool, ID_OWNER_GONE).await;
     assert_eq!(status, 3, "发起人没了 → 3 失败（绝不拿旧快照导出）: {msg}");
-    assert!(msg.contains("发起人已不存在"), "失败原因要说清是人没了: {msg}");
+    assert!(
+        msg.contains("发起人已不存在"),
+        "失败原因要说清是人没了: {msg}"
+    );
 
     let (status, msg) = task_state(&pool, ID_GHOST_KIND).await;
     assert_eq!(status, 3, "未知 kind → 3 失败: {msg}");
@@ -173,7 +199,11 @@ async fn export_run_fails_closed_and_indexes_exist() {
     let pick = |name: &str| -> Vec<(String, u64)> {
         let mut cols: Vec<(String, u64)> = rows
             .iter()
-            .filter(|r| r.try_get::<String, _>("Key_name").map(|k| k == name).unwrap_or(false))
+            .filter(|r| {
+                r.try_get::<String, _>("Key_name")
+                    .map(|k| k == name)
+                    .unwrap_or(false)
+            })
             .map(|r| {
                 (
                     r.try_get::<String, _>("Column_name").expect("Column_name"),
@@ -206,10 +236,10 @@ async fn export_run_fails_closed_and_indexes_exist() {
     let exp_dir = std::path::Path::new("target/test-uploads/exports");
     std::fs::create_dir_all(exp_dir).unwrap();
     let keep = [
-        exp_dir.join(format!("{ID_DELETE}.manual.csv")),               // 行里 file_path 指这份（不合命名约定）
+        exp_dir.join(format!("{ID_DELETE}.manual.csv")), // 行里 file_path 指这份（不合命名约定）
         exp_dir.join(format!("{ID_DELETE}.20261017120000000000.csv")), // 赢家代次（按名字扫）
         exp_dir.join(format!("{ID_DELETE}.20261017120000000001.csv")), // 输家代次
-        exp_dir.join(format!("{ID_DELETE}.csv")),                      // 升级前旧名
+        exp_dir.join(format!("{ID_DELETE}.csv")),        // 升级前旧名
     ];
     for p in &keep {
         std::fs::write(p, b"x").unwrap();
@@ -231,7 +261,11 @@ async fn export_run_fails_closed_and_indexes_exist() {
     .await;
     assert_eq!(st, 200, "删任务: {v}");
     for p in &keep {
-        assert!(!p.exists(), "删任务要把成品全收走（file_path + 各代次 + 旧名）: {}", p.display());
+        assert!(
+            !p.exists(),
+            "删任务要把成品全收走（file_path + 各代次 + 旧名）: {}",
+            p.display()
+        );
     }
     let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(ID_DELETE)
@@ -257,14 +291,21 @@ async fn export_run_fails_closed_and_indexes_exist() {
     let (st, v) = call(
         &c,
         Method::DELETE,
-        format!("{base}/api/v1/exports/{}", common::enc_id(ID_DELETE_EMPTY as u64)),
+        format!(
+            "{base}/api/v1/exports/{}",
+            common::enc_id(ID_DELETE_EMPTY as u64)
+        ),
         Some(&admin),
         None,
     )
     .await;
     assert_eq!(st, 200, "删空路径任务: {v}");
     for p in &keep_empty {
-        assert!(!p.exists(), "file_path 为空也要按名字约定收走: {}", p.display());
+        assert!(
+            !p.exists(),
+            "file_path 为空也要按名字约定收走: {}",
+            p.display()
+        );
     }
     let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(ID_DELETE_EMPTY)
@@ -279,14 +320,23 @@ async fn export_run_fails_closed_and_indexes_exist() {
     let blocker = exp_dir.join(format!("{ID_BLOCKED}.manual"));
     std::fs::create_dir_all(&blocker).unwrap();
     insert_task(&pool, ID_BLOCKED, me, "admin", "login-log").await;
-    sqlx::query("UPDATE erik_export_task SET status = 2, file_path = ?, expire_at = ? WHERE id = ?")
-        .bind(blocker.to_string_lossy().to_string())
-        .bind(dt(-60))
-        .bind(ID_BLOCKED)
-        .execute(&pool)
-        .await
-        .unwrap();
-    let (st, v) = call(&c, Method::GET, format!("{base}/api/v1/jobs"), Some(&admin), None).await;
+    sqlx::query(
+        "UPDATE erik_export_task SET status = 2, file_path = ?, expire_at = ? WHERE id = ?",
+    )
+    .bind(blocker.to_string_lossy().to_string())
+    .bind(dt(-60))
+    .bind(ID_BLOCKED)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        format!("{base}/api/v1/jobs"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "任务列表: {v}");
     let clean = v["data"]["list"]
         .as_array()

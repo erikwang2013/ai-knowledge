@@ -70,14 +70,15 @@
 | M4-3 | Dockerfile 与单机全栈 compose（server + worker + nginx，Redis 密码 / 安全头 / 端口收敛） | M1-8, M2-12, M3-9, M3-10, M3-8 | `compose-up.sh` 起全套；health / ready / 注册 / 后台可访问；安全头与 Redis 认证生效；compose 资源 limits（内存 / CPU）与 restart 策略；全部服务 logging 上限（已先行落地 compose）与 nginx `log_format` 脱敏分享 / 验证 / 重置 / 邀请 token 与 query（已先行更新模板）/ Authorization；镜像非 root 用户 uid 10001；server / worker 只读 rootfs（tmpfs /tmp）、`cap_drop: ALL`、`no-new-privileges`；nginx 边缘加固（`server_tokens off`、limit_req / limit_conn、客户端超时、TRACE 405、按 location 包体 50m / 2m） | [ ] |
 | M4-4 | 分布式 compose 样例、S3 对象存储（自研 oss）与 env 覆盖 | M4-3, M2-6 | 配置覆盖单测 + `compose config` 通过；oss 镜像构建 / AK 与桶初始化 / S3Store 测试通过（含 `list_prefix` ListObjectsV2）；分布式 compose 副本与组件同样配置资源 limits / restart 策略；Qdrant 启用 API Key 鉴权（`api-key` 头，无 key 401） | [ ] |
 | M4-5 | apidoc 注解补全与部署 / 使用文档（含备份恢复 / 迁移 / encrypt_key / 安全部署 / NTP 与组件间 TLS） | M4-3 | `api_apidoc_test` 通过；`docs/deploy.md`、`docs/usage.md`、README 更新；`docs/deploy.md` 含容器加固（非 root / 只读 rootfs / k8s securityContext）与账号注销数据清理口径；`/apidoc` 访问控制（管理员登录或生产关闭） | [ ] |
-| M4-6 | 压测脚本与基线 | M4-3 | 脚本可执行，`docs/loadtest.md` 写入实测基线 | [ ] |
-| M4-8 | CI 流水线（rust fmt/clippy/test/audit + web + flutter + docker） | M4-1…M4-6 | `.github/workflows/ci.yml` YAML 校验通过；本地跑通 CI 同款命令 | [ ] |
+| M4-6 | 压测脚本与基线 | M4-3 | 脚本可执行，`docs/loadtest.md` 写入实测基线；health p95 ≤ 100ms、retrieve-test p95 ≤ 800ms @20 并发且错误率 < 1%、SSE 10 并发无 5xx | [ ] |
+| M4-8 | CI 流水线（rust fmt/clippy/test/audit + web + flutter + docker） | M4-1…M4-6 | `.github/workflows/ci.yml` YAML 校验通过；fmt/clippy 基线已清零；本地跑通 CI 同款命令并完成首次远端运行 | [ ] |
 | M4-9 | 定时任务分布式互斥（多副本只执行一次） | M4-3, M1-2 | `platform_job_lock_test` 通过；多副本同一 job 每周期只跑一次 | [ ] |
-| M4-7 | v1.4.0（v1 GA）发布检查 | M4-1…M4-6, M4-8…M4-13 | 发布清单全勾；tag `v1.4.0`；并发删除 / 取消回归（删除中文档不留块与点）；E2E 关键路径通过 | [ ] |
-| M4-10 | RAG 质量评测与回归基线（检索召回 / 引用准确率 / 拒答率 / 延迟与成本） | M3-5, M3-7, M3-8, M4-3, M4-8 | 评测脚本 + 示例集 + `docs/rag-eval.md` 可跑通；mock 模式进 CI；阈值未达标非零退出 | [ ] |
+| M4-7 | v1.4.0（v1 GA）发布检查 | M4-1…M4-6, M4-8…M4-14 | 发布清单全勾；tag `v1.4.0`；并发删除 / 取消回归（删除中文档不留块与点）；E2E 关键路径通过；Beta 试点报告与 GA 建议完成 | [ ] |
+| M4-10 | RAG 质量评测与回归基线（检索召回 / 引用准确率 / 拒答率 / 延迟与成本） | M3-5, M3-7, M3-8, M4-3, M4-8 | 评测脚本 + 示例集 + `docs/rag-eval.md` 可跑通；默认阈值 Recall@5 ≥ 0.85、MRR ≥ 0.70、引用合法率 ≥ 0.98、拒答率 ≥ 0.90、p95 检索 ≤ 800ms；mock 模式进 CI；未达标非零退出 | [ ] |
 | M4-11 | 数据库连接池、查询超时与死锁重试（`max_connections` 已先行落地） | M1-2, M4-2 | 配置单测、死锁重试 / 池耗尽 503 `common.dependency_unavailable` 测试通过；并发无连接泄漏；文档与示例配置更新 | [ ] |
 | M4-12 | 端到端（E2E）关键路径回归（管理后台 Playwright + Flutter integration_test） | M3-10, M3-11, M4-3, M4-8 | Playwright 管理后台主链与 Flutter 主链可跑通；mock provider 不访问外网；失败留存截图 / trace 且非零退出；接入 CI | [ ] |
 | M4-13 | 发布自动化流水线（dry-run、CHANGELOG、tag、镜像校验和、GitHub Release） | M4-7, M4-8 | `release.sh --dry-run` 无副作用；版本 / 脏工作区 / 重复 tag 校验生效；workflow 权限最小化且 YAML 合法；发布文档更新 | [ ] |
+| M4-14 | 小范围 Beta 试点与反馈闭环（设计伙伴 onboarding、反馈分级、试点报告与 GA 决策） | M3-10, M3-11, M4-3, M4-10, M4-12 | 5～10 个试点 onboarding；反馈按 P0/P1/P2 分级并每周 triage；P0 清零；输出试点报告与 GA 建议；无客户隐私泄露 | [ ] |
 
 ## v1.1 任务总清单（按模块，共 142 个；明细见 [modules.md](modules.md)）
 

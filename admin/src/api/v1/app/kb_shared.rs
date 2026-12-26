@@ -97,7 +97,8 @@ pub(crate) fn fmt_dt(raw: &str) -> String {
 }
 
 pub(crate) fn kb_json(row: &Row) -> Value {
-    let cfg: Value = serde_json::from_str(row_str(row, "chunk_config")).unwrap_or_else(|_| json!({}));
+    let cfg: Value =
+        serde_json::from_str(row_str(row, "chunk_config")).unwrap_or_else(|_| json!({}));
     json!({
         "id": hid::enc(row_i64(row, "id")),
         "org_id": hid::enc(row_i64(row, "org_id")),
@@ -213,7 +214,10 @@ pub(crate) fn serialize_chunk_config(cfg: &ChunkConfig) -> Result<String, ApiErr
     serde_json::to_string(cfg).map_err(|e| ApiError::internal(format!("序列化分块配置失败: {e}")))
 }
 
-pub(crate) async fn validate_embedding_model(state: &AppState, model_id: i64) -> Result<(), ApiError> {
+pub(crate) async fn validate_embedding_model(
+    state: &AppState,
+    model_id: i64,
+) -> Result<(), ApiError> {
     if model_id <= 0 {
         return Err(embedding_model_invalid());
     }
@@ -388,19 +392,28 @@ mod tests {
     #[test]
     fn merge_chunk_config_overlays_patch_and_validates() {
         let base = ChunkConfig::default();
-        let patch = serde_json::from_value::<Map<String, Value>>(json!({"target_tokens": 300}))
-            .unwrap();
+        let patch =
+            serde_json::from_value::<Map<String, Value>>(json!({"target_tokens": 300})).unwrap();
         let merged = merge_chunk_config(&base, Some(&patch)).unwrap();
         assert_eq!(merged.target_tokens, 300);
         assert_eq!(merged.min_tokens, base.min_tokens);
         assert_eq!(merged.strategy, base.strategy);
 
-        let bad = serde_json::from_value::<Map<String, Value>>(json!({"overlap_tokens": 300}))
-            .unwrap();
-        let err = merge_chunk_config(&ChunkConfig { target_tokens: 300, ..base.clone() }, Some(&bad));
+        let bad =
+            serde_json::from_value::<Map<String, Value>>(json!({"overlap_tokens": 300})).unwrap();
+        let err = merge_chunk_config(
+            &ChunkConfig {
+                target_tokens: 300,
+                ..base.clone()
+            },
+            Some(&bad),
+        );
         assert!(matches!(
             err,
-            Err(ApiError::Coded { err: "kb.invalid_chunk_config", .. })
+            Err(ApiError::Coded {
+                err: "kb.invalid_chunk_config",
+                ..
+            })
         ));
     }
 

@@ -29,8 +29,8 @@ pub const KINDS: &[Kind] = &[
         check: |p| parse::<audit_log::AuditListQuery>(p),
         batch: |s, p, sc, last| {
             Box::pin(async move {
-                let q: audit_log::AuditListQuery =
-                    serde_json::from_value(p).map_err(|e| ApiError::BadRequest(format!("筛选参数不合法: {e}")))?;
+                let q: audit_log::AuditListQuery = serde_json::from_value(p)
+                    .map_err(|e| ApiError::BadRequest(format!("筛选参数不合法: {e}")))?;
                 audit_log::export_batch(&s, &q, &sc, last).await
             })
         },
@@ -43,8 +43,8 @@ pub const KINDS: &[Kind] = &[
         check: |p| parse::<login_log::LogListQuery>(p),
         batch: |s, p, sc, last| {
             Box::pin(async move {
-                let q: login_log::LogListQuery =
-                    serde_json::from_value(p).map_err(|e| ApiError::BadRequest(format!("筛选参数不合法: {e}")))?;
+                let q: login_log::LogListQuery = serde_json::from_value(p)
+                    .map_err(|e| ApiError::BadRequest(format!("筛选参数不合法: {e}")))?;
                 login_log::export_batch(&s, &q, &sc, last).await
             })
         },
@@ -57,7 +57,9 @@ pub fn spec(code: &str) -> Option<&'static Kind> {
 }
 
 fn parse<T: serde::de::DeserializeOwned>(p: &JsonVal) -> Result<(), String> {
-    serde_json::from_value::<T>(p.clone()).map(|_| ()).map_err(|e| e.to_string())
+    serde_json::from_value::<T>(p.clone())
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 /// 导出文件目录：`{upload_dir}/exports`（不单开配置项——它跟着上传目录走就够）。

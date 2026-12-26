@@ -38,7 +38,11 @@ async fn call(
 
 async fn fork_server() -> Option<(common::Server, String)> {
     let dsn = common::dsn()?;
-    if std::env::var("AK_TEST_REDIS_URL").ok().filter(|v| !v.is_empty()).is_none() {
+    if std::env::var("AK_TEST_REDIS_URL")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .is_none()
+    {
         eprintln!("跳过：未设置 AK_TEST_REDIS_URL");
         return None;
     }
@@ -58,7 +62,9 @@ async fn fork_server() -> Option<(common::Server, String)> {
 #[tokio::test]
 async fn business_rate_limits_return_429() {
     let _guard = TEST_LOCK.lock().await;
-    let Some((_server, base)) = fork_server().await else { return };
+    let Some((_server, base)) = fork_server().await else {
+        return;
+    };
     let c = reqwest::Client::new();
 
     // 注册（无 X-Real-IP → unknown，不触发按 IP 注册限流）
@@ -180,7 +186,11 @@ async fn admin_login_throttle_shared_via_redis() {
         Some(v) => v,
         None => return,
     };
-    if std::env::var("AK_TEST_REDIS_URL").ok().filter(|v| !v.is_empty()).is_none() {
+    if std::env::var("AK_TEST_REDIS_URL")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .is_none()
+    {
         return;
     }
     common::reset_db(&dsn).await;

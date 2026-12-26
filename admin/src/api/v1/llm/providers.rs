@@ -93,7 +93,9 @@ fn normalize_provider(
         ));
     }
     if base_url.chars().count() > 512
-        || base_url.chars().any(|c| c.is_whitespace() || c.is_control())
+        || base_url
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
     {
         return Err(coded(
             StatusCode::BAD_REQUEST,
@@ -126,7 +128,9 @@ fn normalize_provider(
             "限流 RPS / 最大并发不能超过 1000000",
         ));
     }
-    let enabled = body.enabled.unwrap_or_else(|| old.map(|p| p.enabled).unwrap_or(1));
+    let enabled = body
+        .enabled
+        .unwrap_or_else(|| old.map(|p| p.enabled).unwrap_or(1));
     if !matches!(enabled, 0 | 1) {
         return Err(coded(
             StatusCode::BAD_REQUEST,
@@ -197,10 +201,19 @@ pub async fn list_providers(
 ) -> Result<Json<Value>, ApiError> {
     auth.require("kb:model:list")?;
     let mut qs = LlmProvider::query();
-    if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(kw) = q
+        .keyword
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         qs = qs.filter_contains("name", kw).map_err(ApiError::from)?;
     }
-    let rows = qs.order_by("id ASC").all(&state.db).await.map_err(ApiError::from)?;
+    let rows = qs
+        .order_by("id ASC")
+        .all(&state.db)
+        .await
+        .map_err(ApiError::from)?;
     let counts = model_counts(&state).await?;
     let list: Vec<Value> = rows
         .iter()
@@ -354,8 +367,16 @@ pub async fn update_provider(
         .field("kind", old.kind, input.kind)
         .field("base_url", old.base_url, input.base_url)
         .field("enabled", old.enabled as i64, input.enabled as i64)
-        .field("rate_limit_rps", old_rps as i64, input.rate_limit_rps as i64)
-        .field("max_concurrency", old_conc as i64, input.max_concurrency as i64)
+        .field(
+            "rate_limit_rps",
+            old_rps as i64,
+            input.rate_limit_rps as i64,
+        )
+        .field(
+            "max_concurrency",
+            old_conc as i64,
+            input.max_concurrency as i64,
+        )
         .masked("api_key", key_changed)
         .done();
     let p = load_provider(&state, id).await?;
@@ -392,7 +413,10 @@ pub async fn remove_provider(
     }
     state
         .db
-        .execute("DELETE FROM erik_llm_provider WHERE id = ?", &[DbValue::from(id)])
+        .execute(
+            "DELETE FROM erik_llm_provider WHERE id = ?",
+            &[DbValue::from(id)],
+        )
         .await
         .map_err(ApiError::from)?;
     let changes = Diff::default().field("name", old.name, Value::Null).done();
@@ -400,7 +424,9 @@ pub async fn remove_provider(
 }
 
 #[apidoc::title("测试供应商连通性")]
-#[apidoc::desc("可选传 model_id；不传则取该供应商第一个启用模型。始终 200 返回 {ok, latency_ms, message}")]
+#[apidoc::desc(
+    "可选传 model_id；不传则取该供应商第一个启用模型。始终 200 返回 {ok, latency_ms, message}"
+)]
 #[apidoc::url("/api/v1/llm-providers/{id}/test")]
 #[apidoc::method("POST")]
 #[apidoc::tag("模型管理")]

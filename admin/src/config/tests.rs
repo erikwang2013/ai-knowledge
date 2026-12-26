@@ -1,4 +1,3 @@
-
 use super::*;
 
 const SAMPLE: &str = r#"
@@ -74,14 +73,21 @@ fn optional_keys_default_for_old_confs() {
     let mut map = parse();
     map.insert(
         "auth".into(),
-        [("max_fail".to_string(), "3".to_string()), ("lock_minutes".to_string(), "1".to_string())]
-            .into_iter()
-            .collect(),
+        [
+            ("max_fail".to_string(), "3".to_string()),
+            ("lock_minutes".to_string(), "1".to_string()),
+        ]
+        .into_iter()
+        .collect(),
     );
-    map.get_mut("app").unwrap().insert("upload_dir".into(), "/data/up".into());
+    map.get_mut("app")
+        .unwrap()
+        .insert("upload_dir".into(), "/data/up".into());
     map.insert(
         "log".into(),
-        [("retain_days".to_string(), "0".to_string())].into_iter().collect(),
+        [("retain_days".to_string(), "0".to_string())]
+            .into_iter()
+            .collect(),
     );
     let cfg = AppConfig::from_ini(&map).unwrap();
     assert_eq!(cfg.upload_dir, "/data/up");
@@ -96,17 +102,40 @@ fn job_switch_defaults_on_and_rejects_garbage() {
     assert!(AppConfig::from_ini(&parse()).unwrap().job_enabled);
 
     let mut map = parse();
-    map.insert("job".into(), [("enabled".to_string(), "false".to_string())].into_iter().collect());
-    assert!(!AppConfig::from_ini(&map).unwrap().job_enabled, "显式 false 要认");
-    map.get_mut("job").unwrap().insert("enabled".into(), "0".into());
-    assert!(!AppConfig::from_ini(&map).unwrap().job_enabled, "0 也算 false");
-    map.get_mut("job").unwrap().insert("enabled".into(), " TRUE ".into());
-    assert!(AppConfig::from_ini(&map).unwrap().job_enabled, "大小写/空白要容错");
+    map.insert(
+        "job".into(),
+        [("enabled".to_string(), "false".to_string())]
+            .into_iter()
+            .collect(),
+    );
+    assert!(
+        !AppConfig::from_ini(&map).unwrap().job_enabled,
+        "显式 false 要认"
+    );
+    map.get_mut("job")
+        .unwrap()
+        .insert("enabled".into(), "0".into());
+    assert!(
+        !AppConfig::from_ini(&map).unwrap().job_enabled,
+        "0 也算 false"
+    );
+    map.get_mut("job")
+        .unwrap()
+        .insert("enabled".into(), " TRUE ".into());
+    assert!(
+        AppConfig::from_ini(&map).unwrap().job_enabled,
+        "大小写/空白要容错"
+    );
 
     // 拼错的开关不能默默当成 true（任务照跑或照不跑都难查）——直接报错
-    map.get_mut("job").unwrap().insert("enabled".into(), "yes".into());
+    map.get_mut("job")
+        .unwrap()
+        .insert("enabled".into(), "yes".into());
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("[job] enabled"), "应报出具体键: {err}");
+    assert!(
+        format!("{err}").contains("[job] enabled"),
+        "应报出具体键: {err}"
+    );
 }
 
 /// 备份保留份数：缺键默认 7；0/负数拒绝启动（跑一次就把备份全删是误配）；
@@ -149,10 +178,15 @@ fn backup_keep_defaults_and_rejects_nonpositive() {
         let mut map = parse();
         map.insert(
             "backup".into(),
-            [("keep".to_string(), bad.to_string())].into_iter().collect(),
+            [("keep".to_string(), bad.to_string())]
+                .into_iter()
+                .collect(),
         );
         let err = AppConfig::from_ini(&map).unwrap_err();
-        assert!(format!("{err}").contains("[backup] keep"), "应点名 [backup] keep: {err}");
+        assert!(
+            format!("{err}").contains("[backup] keep"),
+            "应点名 [backup] keep: {err}"
+        );
     }
 }
 
@@ -160,18 +194,36 @@ fn backup_keep_defaults_and_rejects_nonpositive() {
 #[test]
 fn retention_and_backup_verify_config_validates() {
     let mut map = parse();
-    map.insert("usage".into(), [("retain_days".to_string(), "0".to_string())].into_iter().collect());
-    map.insert("queue".into(), [("job_retain_days".to_string(), "0".to_string())].into_iter().collect());
+    map.insert(
+        "usage".into(),
+        [("retain_days".to_string(), "0".to_string())]
+            .into_iter()
+            .collect(),
+    );
+    map.insert(
+        "queue".into(),
+        [("job_retain_days".to_string(), "0".to_string())]
+            .into_iter()
+            .collect(),
+    );
     let cfg = AppConfig::from_ini(&map).unwrap();
     assert_eq!(cfg.usage_log_retain_days, 0);
     assert_eq!(cfg.kb_job_retain_days, 0);
     for (section, key, bad, needle) in [
         ("usage", "retain_days", "-1", "[usage] retain_days"),
         ("queue", "job_retain_days", "-5", "[queue] job_retain_days"),
-        ("backup", "verify_max_age_hours", "0", "[backup] verify_max_age_hours"),
+        (
+            "backup",
+            "verify_max_age_hours",
+            "0",
+            "[backup] verify_max_age_hours",
+        ),
     ] {
         let mut map = parse();
-        map.insert(section.into(), [(key.to_string(), bad.to_string())].into_iter().collect());
+        map.insert(
+            section.into(),
+            [(key.to_string(), bad.to_string())].into_iter().collect(),
+        );
         let err = AppConfig::from_ini(&map).unwrap_err();
         assert!(format!("{err}").contains(needle), "应点名 {needle}: {err}");
     }
@@ -206,12 +258,23 @@ fn feature_switches_default_on_and_parse() {
     assert!(!cfg.features.platform_api_enabled);
     assert!(!cfg.features.platform_file_upload_enabled);
     assert!(!cfg.features.model_test_enabled);
-    assert!(cfg.features.platform_url_submit_enabled, "未列出的保持默认 true");
+    assert!(
+        cfg.features.platform_url_submit_enabled,
+        "未列出的保持默认 true"
+    );
 
     let mut map = parse();
-    map.insert("features".into(), [("platform_api_enabled".to_string(), "yes".to_string())].into_iter().collect());
+    map.insert(
+        "features".into(),
+        [("platform_api_enabled".to_string(), "yes".to_string())]
+            .into_iter()
+            .collect(),
+    );
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("[features] platform_api_enabled"), "{err}");
+    assert!(
+        format!("{err}").contains("[features] platform_api_enabled"),
+        "{err}"
+    );
 }
 
 /// 注册控制：允许 open / invite_only / closed（大小写/空白容错），其它值拒绝启动。
@@ -219,14 +282,24 @@ fn feature_switches_default_on_and_parse() {
 fn registration_mode_is_validated() {
     for mode in ["open", "invite_only", "closed", " OPEN ", "Closed"] {
         let mut map = parse();
-        map.get_mut("app_auth").unwrap().insert("registration_mode".into(), mode.to_string());
+        map.get_mut("app_auth")
+            .unwrap()
+            .insert("registration_mode".into(), mode.to_string());
         let cfg = AppConfig::from_ini(&map).unwrap();
-        assert_eq!(cfg.app_auth().registration_mode, mode.trim().to_ascii_lowercase());
+        assert_eq!(
+            cfg.app_auth().registration_mode,
+            mode.trim().to_ascii_lowercase()
+        );
     }
     let mut map = parse();
-    map.get_mut("app_auth").unwrap().insert("registration_mode".into(), "weird".into());
+    map.get_mut("app_auth")
+        .unwrap()
+        .insert("registration_mode".into(), "weird".into());
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("[app_auth] registration_mode"), "{err}");
+    assert!(
+        format!("{err}").contains("[app_auth] registration_mode"),
+        "{err}"
+    );
 }
 
 /// 验证码开关：老配置没这个键 = 默认开（登录是唯一无鉴权写入口）；
@@ -236,41 +309,89 @@ fn captcha_switch_defaults_on_and_rejects_garbage() {
     assert!(AppConfig::from_ini(&parse()).unwrap().captcha, "缺键默认开");
 
     let mut map = parse();
-    map.insert("auth".into(), [("captcha".to_string(), "false".to_string())].into_iter().collect());
-    assert!(!AppConfig::from_ini(&map).unwrap().captcha, "显式 false 要认");
-    map.get_mut("auth").unwrap().insert("captcha".into(), "0".into());
+    map.insert(
+        "auth".into(),
+        [("captcha".to_string(), "false".to_string())]
+            .into_iter()
+            .collect(),
+    );
+    assert!(
+        !AppConfig::from_ini(&map).unwrap().captcha,
+        "显式 false 要认"
+    );
+    map.get_mut("auth")
+        .unwrap()
+        .insert("captcha".into(), "0".into());
     assert!(!AppConfig::from_ini(&map).unwrap().captcha, "0 也算 false");
-    map.get_mut("auth").unwrap().insert("captcha".into(), " TRUE ".into());
-    assert!(AppConfig::from_ini(&map).unwrap().captcha, "大小写/空白要容错");
+    map.get_mut("auth")
+        .unwrap()
+        .insert("captcha".into(), " TRUE ".into());
+    assert!(
+        AppConfig::from_ini(&map).unwrap().captcha,
+        "大小写/空白要容错"
+    );
 
-    map.get_mut("auth").unwrap().insert("captcha".into(), "off".into());
+    map.get_mut("auth")
+        .unwrap()
+        .insert("captcha".into(), "off".into());
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("[auth] captcha"), "应报出具体键: {err}");
+    assert!(
+        format!("{err}").contains("[auth] captcha"),
+        "应报出具体键: {err}"
+    );
 }
 
 /// 轨迹校验开关：与 `[auth] captcha` 共用 `flag()`，但**默认关**
 /// （插件侧默认也是 false；开了老前端/脚本的裸数值答案会被判 400，不能默认打开）。
 #[test]
 fn captcha_trajectory_defaults_off_and_accepts_flags() {
-    assert!(!AppConfig::from_ini(&parse()).unwrap().captcha_trajectory, "缺键默认关");
+    assert!(
+        !AppConfig::from_ini(&parse()).unwrap().captcha_trajectory,
+        "缺键默认关"
+    );
 
     let mut map = parse();
     map.insert(
         "auth".into(),
-        [("captcha_trajectory".to_string(), "true".to_string())].into_iter().collect(),
+        [("captcha_trajectory".to_string(), "true".to_string())]
+            .into_iter()
+            .collect(),
     );
-    assert!(AppConfig::from_ini(&map).unwrap().captcha_trajectory, "显式 true 要认");
-    map.get_mut("auth").unwrap().insert("captcha_trajectory".into(), "1".into());
-    assert!(AppConfig::from_ini(&map).unwrap().captcha_trajectory, "1 也算 true");
-    map.get_mut("auth").unwrap().insert("captcha_trajectory".into(), " FALSE ".into());
-    assert!(!AppConfig::from_ini(&map).unwrap().captcha_trajectory, "大小写/空白要容错");
-    map.get_mut("auth").unwrap().insert("captcha_trajectory".into(), "0".into());
-    assert!(!AppConfig::from_ini(&map).unwrap().captcha_trajectory, "0 也算 false");
+    assert!(
+        AppConfig::from_ini(&map).unwrap().captcha_trajectory,
+        "显式 true 要认"
+    );
+    map.get_mut("auth")
+        .unwrap()
+        .insert("captcha_trajectory".into(), "1".into());
+    assert!(
+        AppConfig::from_ini(&map).unwrap().captcha_trajectory,
+        "1 也算 true"
+    );
+    map.get_mut("auth")
+        .unwrap()
+        .insert("captcha_trajectory".into(), " FALSE ".into());
+    assert!(
+        !AppConfig::from_ini(&map).unwrap().captcha_trajectory,
+        "大小写/空白要容错"
+    );
+    map.get_mut("auth")
+        .unwrap()
+        .insert("captcha_trajectory".into(), "0".into());
+    assert!(
+        !AppConfig::from_ini(&map).unwrap().captcha_trajectory,
+        "0 也算 false"
+    );
 
     // 拼错的开关拒绝启动：默默当 true 会把老前端全挡在门外，当 false 又「以为在防机器」
-    map.get_mut("auth").unwrap().insert("captcha_trajectory".into(), "on".into());
+    map.get_mut("auth")
+        .unwrap()
+        .insert("captcha_trajectory".into(), "on".into());
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("[auth] captcha_trajectory"), "应报出具体键: {err}");
+    assert!(
+        format!("{err}").contains("[auth] captcha_trajectory"),
+        "应报出具体键: {err}"
+    );
 }
 
 /// 安全扫描阈值：老配置没有 [security] = 默认 off（只报告不拦截）；
@@ -278,19 +399,43 @@ fn captcha_trajectory_defaults_off_and_accepts_flags() {
 /// 或「以为只报告其实在拦」都是事故，不如起不来。
 #[test]
 fn security_scan_defaults_off_and_rejects_garbage() {
-    assert_eq!(AppConfig::from_ini(&parse()).unwrap().security_scan, None, "缺键 = off");
+    assert_eq!(
+        AppConfig::from_ini(&parse()).unwrap().security_scan,
+        None,
+        "缺键 = off"
+    );
 
     let mut map = parse();
-    map.insert("security".into(), [("scan".to_string(), "high".to_string())].into_iter().collect());
-    assert_eq!(AppConfig::from_ini(&map).unwrap().security_scan, Some(RiskLevel::High));
-    map.get_mut("security").unwrap().insert("scan".into(), " CRITICAL ".into());
-    assert_eq!(AppConfig::from_ini(&map).unwrap().security_scan, Some(RiskLevel::Critical));
-    map.get_mut("security").unwrap().insert("scan".into(), "off".into());
+    map.insert(
+        "security".into(),
+        [("scan".to_string(), "high".to_string())]
+            .into_iter()
+            .collect(),
+    );
+    assert_eq!(
+        AppConfig::from_ini(&map).unwrap().security_scan,
+        Some(RiskLevel::High)
+    );
+    map.get_mut("security")
+        .unwrap()
+        .insert("scan".into(), " CRITICAL ".into());
+    assert_eq!(
+        AppConfig::from_ini(&map).unwrap().security_scan,
+        Some(RiskLevel::Critical)
+    );
+    map.get_mut("security")
+        .unwrap()
+        .insert("scan".into(), "off".into());
     assert_eq!(AppConfig::from_ini(&map).unwrap().security_scan, None);
 
-    map.get_mut("security").unwrap().insert("scan".into(), "on".into());
+    map.get_mut("security")
+        .unwrap()
+        .insert("scan".into(), "on".into());
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("[security] scan"), "应报出具体键: {err}");
+    assert!(
+        format!("{err}").contains("[security] scan"),
+        "应报出具体键: {err}"
+    );
 }
 
 /// 文档站开关：老配置没有 [apidoc] = 默认关（不能凭空开出一个暴露接口面的站点）；
@@ -305,9 +450,12 @@ fn apidoc_defaults_off_and_requires_password_when_on() {
     let mut map = parse();
     map.insert(
         "apidoc".into(),
-        [("enabled".to_string(), "true".to_string()), ("password".to_string(), "s3cret".to_string())]
-            .into_iter()
-            .collect(),
+        [
+            ("enabled".to_string(), "true".to_string()),
+            ("password".to_string(), "s3cret".to_string()),
+        ]
+        .into_iter()
+        .collect(),
     );
     let cfg = AppConfig::from_ini(&map).unwrap();
     assert!(cfg.apidoc_enabled);
@@ -316,8 +464,9 @@ fn apidoc_defaults_off_and_requires_password_when_on() {
     // enabled = true 但口令缺键 / 空 / 全空白：一律拒绝启动（点名 apidoc password）
     for password in [None, Some(""), Some("   ")] {
         let mut map = parse();
-        let mut sec: HashMap<String, String> =
-            [("enabled".to_string(), "true".to_string())].into_iter().collect();
+        let mut sec: HashMap<String, String> = [("enabled".to_string(), "true".to_string())]
+            .into_iter()
+            .collect();
         if let Some(p) = password {
             sec.insert("password".into(), p.into());
         }
@@ -332,13 +481,23 @@ fn apidoc_defaults_off_and_requires_password_when_on() {
 
     // 关着的时候口令空着无所谓（默认部署就是这样）
     let mut map = parse();
-    map.insert("apidoc".into(), [("enabled".to_string(), "false".to_string())].into_iter().collect());
+    map.insert(
+        "apidoc".into(),
+        [("enabled".to_string(), "false".to_string())]
+            .into_iter()
+            .collect(),
+    );
     assert!(!AppConfig::from_ini(&map).unwrap().apidoc_enabled);
 
     // 拼错的开关不能默默当 false（文档站照旧关着没人查）——直接报错
-    map.get_mut("apidoc").unwrap().insert("enabled".into(), "yes".into());
+    map.get_mut("apidoc")
+        .unwrap()
+        .insert("enabled".into(), "yes".into());
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("[apidoc] enabled"), "应报出具体键: {err}");
+    assert!(
+        format!("{err}").contains("[apidoc] enabled"),
+        "应报出具体键: {err}"
+    );
 }
 
 #[test]
@@ -361,9 +520,14 @@ fn id_keys_default_and_validate() {
     assert_eq!((cfg.snowflake_worker, cfg.snowflake_dc), (3, 2));
 
     // 0 / 负数长度会让 hashids 补位炸掉；节点号越界由雪花 build() 拒（main 里报启动错）
-    map.get_mut("app").unwrap().insert("hashids_min_len".into(), "0".into());
+    map.get_mut("app")
+        .unwrap()
+        .insert("hashids_min_len".into(), "0".into());
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("hashids_min_len"), "应报出具体键: {err}");
+    assert!(
+        format!("{err}").contains("hashids_min_len"),
+        "应报出具体键: {err}"
+    );
 }
 
 #[test]
@@ -371,16 +535,23 @@ fn rejects_non_numeric_lock_keys() {
     let mut map = parse();
     map.insert(
         "auth".into(),
-        [("max_fail".to_string(), "five".to_string())].into_iter().collect(),
+        [("max_fail".to_string(), "five".to_string())]
+            .into_iter()
+            .collect(),
     );
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("[auth] max_fail"), "应报出具体键: {err}");
+    assert!(
+        format!("{err}").contains("[auth] max_fail"),
+        "应报出具体键: {err}"
+    );
 }
 
 #[test]
 fn rejects_short_secret() {
     let mut map = parse();
-    map.get_mut("jwt").unwrap().insert("secret".into(), "short".into());
+    map.get_mut("jwt")
+        .unwrap()
+        .insert("secret".into(), "short".into());
     assert!(AppConfig::from_ini(&map).is_err());
 }
 
@@ -404,13 +575,26 @@ fn encrypt_key_is_required_and_not_a_placeholder() {
     let mut map = parse();
     map.get_mut("app").unwrap().remove("encrypt_key");
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("[app] encrypt_key"), "应报出具体键: {err}");
+    assert!(
+        format!("{err}").contains("[app] encrypt_key"),
+        "应报出具体键: {err}"
+    );
 
-    for bad in ["", "  ", "base64:change-me-32-random-bytes-here", "change-me"] {
+    for bad in [
+        "",
+        "  ",
+        "base64:change-me-32-random-bytes-here",
+        "change-me",
+    ] {
         let mut map = parse();
-        map.get_mut("app").unwrap().insert("encrypt_key".into(), bad.into());
+        map.get_mut("app")
+            .unwrap()
+            .insert("encrypt_key".into(), bad.into());
         let err = AppConfig::from_ini(&map).unwrap_err();
-        assert!(format!("{err}").contains("encrypt_key"), "应拒绝 {bad:?}: {err}");
+        assert!(
+            format!("{err}").contains("encrypt_key"),
+            "应拒绝 {bad:?}: {err}"
+        );
     }
 }
 
@@ -428,7 +612,10 @@ fn parses_platform_sections_with_defaults() {
     assert_eq!(cfg.rag().top_k, 6);
     assert_eq!(cfg.rag().chunk_target_tokens, 500);
     assert_eq!(cfg.app_auth().jwt_expire_hours, 168);
-    assert_eq!(cfg.app_auth().jwt_secret, "test-app-secret-0123456789abcdefghij"); // 测试配置提供
+    assert_eq!(
+        cfg.app_auth().jwt_secret,
+        "test-app-secret-0123456789abcdefghij"
+    ); // 测试配置提供
     assert_eq!(cfg.queue_worker_concurrency(), 2);
     assert!(!cfg.rag().allow_loopback_fetch);
 }
@@ -439,7 +626,10 @@ fn app_auth_jwt_secret_is_required_and_validated() {
     let mut map = parse();
     map.get_mut("app_auth").unwrap().remove("jwt_secret");
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("[app_auth] jwt_secret"), "缺键应点名: {err}");
+    assert!(
+        format!("{err}").contains("[app_auth] jwt_secret"),
+        "缺键应点名: {err}"
+    );
 
     for bad in [
         "short",
@@ -447,7 +637,9 @@ fn app_auth_jwt_secret_is_required_and_validated() {
         "0123456789012345678901234567890123", // 与 SAMPLE 的 [jwt] secret 相同
     ] {
         let mut map = parse();
-        map.get_mut("app_auth").unwrap().insert("jwt_secret".into(), bad.into());
+        map.get_mut("app_auth")
+            .unwrap()
+            .insert("jwt_secret".into(), bad.into());
         let err = AppConfig::from_ini(&map).unwrap_err();
         assert!(
             format!("{err}").contains("[app_auth] jwt_secret"),
@@ -459,27 +651,95 @@ fn app_auth_jwt_secret_is_required_and_validated() {
 /// 第十五轮复核防呆：`[rag]` / `[queue]` 交叉约束不满足即拒绝启动，错误消息点名配置键。
 #[test]
 fn platform_cross_validation_rejects_and_names_keys() {
-    let cases: &[(&str, &[(&str, &str)], &str)] = &[
-        ("rag", &[("chunk_overlap_tokens", "600")], "[rag] chunk_overlap_tokens"),
-        ("rag", &[("chunk_overlap_tokens", "500")], "[rag] chunk_overlap_tokens"),
-        ("rag", &[("chunk_min_tokens", "600")], "[rag] chunk_min_tokens"),
-        ("rag", &[("chunk_target_tokens", "2000"), ("chunk_max_tokens", "1000")], "[rag] chunk_target_tokens"),
+    type CrossCase = (
+        &'static str,
+        &'static [(&'static str, &'static str)],
+        &'static str,
+    );
+    let cases: &[CrossCase] = &[
+        (
+            "rag",
+            &[("chunk_overlap_tokens", "600")],
+            "[rag] chunk_overlap_tokens",
+        ),
+        (
+            "rag",
+            &[("chunk_overlap_tokens", "500")],
+            "[rag] chunk_overlap_tokens",
+        ),
+        (
+            "rag",
+            &[("chunk_min_tokens", "600")],
+            "[rag] chunk_min_tokens",
+        ),
+        (
+            "rag",
+            &[
+                ("chunk_target_tokens", "2000"),
+                ("chunk_max_tokens", "1000"),
+            ],
+            "[rag] chunk_target_tokens",
+        ),
         ("rag", &[("top_k", "0")], "[rag] top_k"),
         ("rag", &[("rrf_k", "0")], "[rag] rrf_k"),
         ("rag", &[("vector_weight", "-1")], "[rag] vector_weight"),
         ("rag", &[("sparse_weight", "-0.5")], "[rag] sparse_weight"),
-        ("rag", &[("vector_weight", "0"), ("sparse_weight", "0")], "[rag] vector_weight"),
-        ("rag", &[("max_context_tokens", "0")], "[rag] max_context_tokens"),
-        ("rag", &[("max_chunks_per_doc", "0")], "[rag] max_chunks_per_doc"),
+        (
+            "rag",
+            &[("vector_weight", "0"), ("sparse_weight", "0")],
+            "[rag] vector_weight",
+        ),
+        (
+            "rag",
+            &[("max_context_tokens", "0")],
+            "[rag] max_context_tokens",
+        ),
+        (
+            "rag",
+            &[("max_chunks_per_doc", "0")],
+            "[rag] max_chunks_per_doc",
+        ),
         ("rag", &[("max_doc_tokens", "0")], "[rag] max_doc_tokens"),
-        ("rag", &[("qdrant_timeout_ms", "0")], "[rag] qdrant_timeout_ms"),
-        ("rag", &[("parse_timeout_secs", "0")], "[rag] parse_timeout_secs"),
-        ("queue", &[("worker_concurrency", "0")], "[queue] worker_concurrency"),
-        ("queue", &[("stream_trim_secs", "0")], "[queue] stream_trim_secs"),
-        ("queue", &[("reclaim_idle_ms", "1000")], "[queue] reclaim_idle_ms"),
-        ("queue", &[("reclaim_idle_ms", "60000")], "[queue] reclaim_idle_ms"),
-        ("queue", &[("retry_backoff_secs", "5,-1")], "[queue] retry_backoff_secs"),
-        ("queue", &[("retry_backoff_secs", "5,abc")], "[queue] retry_backoff_secs"),
+        (
+            "rag",
+            &[("qdrant_timeout_ms", "0")],
+            "[rag] qdrant_timeout_ms",
+        ),
+        (
+            "rag",
+            &[("parse_timeout_secs", "0")],
+            "[rag] parse_timeout_secs",
+        ),
+        (
+            "queue",
+            &[("worker_concurrency", "0")],
+            "[queue] worker_concurrency",
+        ),
+        (
+            "queue",
+            &[("stream_trim_secs", "0")],
+            "[queue] stream_trim_secs",
+        ),
+        (
+            "queue",
+            &[("reclaim_idle_ms", "1000")],
+            "[queue] reclaim_idle_ms",
+        ),
+        (
+            "queue",
+            &[("reclaim_idle_ms", "60000")],
+            "[queue] reclaim_idle_ms",
+        ),
+        (
+            "queue",
+            &[("retry_backoff_secs", "5,-1")],
+            "[queue] retry_backoff_secs",
+        ),
+        (
+            "queue",
+            &[("retry_backoff_secs", "5,abc")],
+            "[queue] retry_backoff_secs",
+        ),
     ];
     for (section, kvs, expect) in cases {
         let mut map = parse();
@@ -524,10 +784,17 @@ fn platform_cross_validation_rejects_and_names_keys() {
 #[test]
 fn db_max_connections_parses_and_rejects_zero() {
     let mut map = parse();
-    map.get_mut("db").unwrap().insert("max_connections".into(), "25".into());
+    map.get_mut("db")
+        .unwrap()
+        .insert("max_connections".into(), "25".into());
     assert_eq!(AppConfig::from_ini(&map).unwrap().db_max_connections, 25);
 
-    map.get_mut("db").unwrap().insert("max_connections".into(), "0".into());
+    map.get_mut("db")
+        .unwrap()
+        .insert("max_connections".into(), "0".into());
     let err = AppConfig::from_ini(&map).unwrap_err();
-    assert!(format!("{err}").contains("[db] max_connections"), "应报出具体键: {err}");
+    assert!(
+        format!("{err}").contains("[db] max_connections"),
+        "应报出具体键: {err}"
+    );
 }

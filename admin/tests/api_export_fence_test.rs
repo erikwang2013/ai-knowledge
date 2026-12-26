@@ -35,8 +35,11 @@ async fn stale_executor_is_fenced_and_new_claim_produces_full_file() {
     let Some(dsn) = common::dsn() else { return };
     common::reset_db(&dsn).await;
     // 关调度：只让手动触发的这一趟 export_run 去认领，避免后台 tick 抢在前面
-    let (_srv, base) = common::start_server_conf(|c| format!("{c}\n[job]\nenabled = false\n")).await;
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let (_srv, base) =
+        common::start_server_conf(|c| format!("{c}\n[job]\nenabled = false\n")).await;
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
     let c = reqwest::Client::new();
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
 
@@ -66,7 +69,12 @@ async fn stale_executor_is_fenced_and_new_claim_produces_full_file() {
     std::fs::write(dir.join(OLD_PART), b"old-generation-half").unwrap();
 
     // ── 手动触发 export_run（调度关着，等它把任务派发出去）──
-    let resp = c.get(format!("{base}/api/v1/jobs")).bearer_auth(&admin).send().await.unwrap();
+    let resp = c
+        .get(format!("{base}/api/v1/jobs"))
+        .bearer_auth(&admin)
+        .send()
+        .await
+        .unwrap();
     let st = resp.status().as_u16();
     let v = resp.json::<Value>().await.unwrap();
     assert_eq!(st, 200, "任务列表: {v}");
@@ -103,11 +111,23 @@ async fn stale_executor_is_fenced_and_new_claim_produces_full_file() {
 
     // ── 新执行者：换了 token、产出完整文件 ──
     assert_eq!(status, 2, "重新认领后应完成");
-    assert_eq!(rotated, 1, "认领必须刷新 started_at —— 旧执行者的 token 从此写不进");
-    assert!(rows >= 1, "登录成功至少有一条登录日志可导: row_count={rows}");
+    assert_eq!(
+        rotated, 1,
+        "认领必须刷新 started_at —— 旧执行者的 token 从此写不进"
+    );
+    assert!(
+        rows >= 1,
+        "登录成功至少有一条登录日志可导: row_count={rows}"
+    );
     // N1：成品名按代次命名；DB 的 DATETIME 不带小数秒，重建不出代次串，按名字约定验
-    let name = std::path::Path::new(&file_path).file_name().unwrap().to_str().unwrap();
-    let serial = name.strip_prefix(&format!("{ID}.")).and_then(|s| s.strip_suffix(".csv"));
+    let name = std::path::Path::new(&file_path)
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap();
+    let serial = name
+        .strip_prefix(&format!("{ID}."))
+        .and_then(|s| s.strip_suffix(".csv"));
     assert!(
         serial.is_some_and(|g| g.len() == 20 && g.bytes().all(|b| b.is_ascii_digit())),
         "终态行里的路径要指向按代次命名的成品: {file_path}"
@@ -126,12 +146,19 @@ async fn stale_executor_is_fenced_and_new_claim_produces_full_file() {
         Some("ID,用户名,IP,User-Agent,结果,详情,时间"),
         "表头要与同步导出同一份"
     );
-    assert_eq!(text.lines().count() as i64, rows + 1, "行数 = row_count + 表头");
+    assert_eq!(
+        text.lines().count() as i64,
+        rows + 1,
+        "行数 = row_count + 表头"
+    );
     assert!(text.contains("admin"), "导出内容里应看得到登录账号: {text}");
 
     // ── 代次隔离：新执行者不碰旧执行者的半份；它自己的半份已改名/清掉 ──
     let old_part = dir.join(OLD_PART);
-    assert!(old_part.exists(), "旧代次的 .part 不该被新执行者删掉（代次隔离）");
+    assert!(
+        old_part.exists(),
+        "旧代次的 .part 不该被新执行者删掉（代次隔离）"
+    );
     let parts: Vec<_> = std::fs::read_dir(&dir)
         .unwrap()
         .flatten()
@@ -142,10 +169,19 @@ async fn stale_executor_is_fenced_and_new_claim_produces_full_file() {
         })
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
-    assert_eq!(parts, vec![OLD_PART.to_string()], "新执行者自己的 .part 不该留下: {parts:?}");
+    assert_eq!(
+        parts,
+        vec![OLD_PART.to_string()],
+        "新执行者自己的 .part 不该留下: {parts:?}"
+    );
 
     // ── 行已是终态：export_clean 按名字约定把旧代次半份收走 ──
-    let resp = c.get(format!("{base}/api/v1/jobs")).bearer_auth(&admin).send().await.unwrap();
+    let resp = c
+        .get(format!("{base}/api/v1/jobs"))
+        .bearer_auth(&admin)
+        .send()
+        .await
+        .unwrap();
     let v = resp.json::<Value>().await.unwrap();
     let clean = v["data"]["list"]
         .as_array()

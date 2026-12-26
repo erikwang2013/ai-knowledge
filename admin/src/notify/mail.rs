@@ -115,9 +115,16 @@ async fn send_mail(
     subject: &str,
     text: &str,
 ) -> Result<(), String> {
-    let from = if cfg.smtp_from.is_empty() { &cfg.smtp_user } else { &cfg.smtp_from };
+    let from = if cfg.smtp_from.is_empty() {
+        &cfg.smtp_user
+    } else {
+        &cfg.smtp_from
+    };
     let email = Message::builder()
-        .from(from.parse::<Mailbox>().map_err(|e| format!("发件人地址不合法（{from}）: {e}"))?)
+        .from(
+            from.parse::<Mailbox>()
+                .map_err(|e| format!("发件人地址不合法（{from}）: {e}"))?,
+        )
         .to(to
             .parse::<Mailbox>()
             .map_err(|e| redact_addr(format!("收件人地址不合法: {e}"), to))?)
@@ -140,9 +147,17 @@ async fn send_mail(
         .port(cfg.smtp_port) // 覆盖 relay/starttls_relay 挑的默认口：以配置为准
         .timeout(Some(Duration::from_secs(SMTP_TIMEOUT_SECS)));
     if !cfg.smtp_user.is_empty() {
-        builder = builder.credentials(Credentials::new(cfg.smtp_user.clone(), password.to_string()));
+        builder = builder.credentials(Credentials::new(
+            cfg.smtp_user.clone(),
+            password.to_string(),
+        ));
     }
     // 忽略成功响应的 SMTP 回话文本：面板只需要「发出去了 / 为什么没发出去」。
     // 失败原因里若回显了收件人（SMTP 拒绝响应常见），替换掉再往外传。
-    builder.build().send(email).await.map(|_| ()).map_err(|e| redact_addr(format!("{e}"), to))
+    builder
+        .build()
+        .send(email)
+        .await
+        .map(|_| ())
+        .map_err(|e| redact_addr(format!("{e}"), to))
 }

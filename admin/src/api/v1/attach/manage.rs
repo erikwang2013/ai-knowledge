@@ -28,7 +28,11 @@ pub struct AttachQuery {
 #[apidoc::query(name = "page", ty = "int", desc = "页码，从 1 开始，默认 1")]
 #[apidoc::query(name = "size", ty = "int", desc = "每页条数，默认 10，上限 100")]
 #[apidoc::query(name = "name", ty = "string", desc = "原始文件名模糊匹配")]
-#[apidoc::query(name = "entity_type", ty = "string", desc = "关联类型：notice / none（未绑定）")]
+#[apidoc::query(
+    name = "entity_type",
+    ty = "string",
+    desc = "关联类型：notice / none（未绑定）"
+)]
 #[apidoc::query(
     name = "entity_id",
     ty = "string",
@@ -50,21 +54,33 @@ pub async fn list(
 
     let mut qs = Attachment::query();
     if let Some(n) = q.name.as_deref().filter(|s| !s.trim().is_empty()) {
-        qs = qs.filter_contains("name", n.trim()).map_err(ApiError::from)?;
+        qs = qs
+            .filter_contains("name", n.trim())
+            .map_err(ApiError::from)?;
     }
     match q.entity_type.as_deref().unwrap_or("").trim() {
         "none" => qs = qs.filter_eq("entity_type", "").map_err(ApiError::from)?,
         "" => {}
         other => qs = qs.filter_eq("entity_type", other).map_err(ApiError::from)?,
     }
-    if let Some(raw) = q.entity_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        qs = qs.filter_eq("entity_id", crate::hid::dec(raw)?).map_err(ApiError::from)?;
+    if let Some(raw) = q
+        .entity_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        qs = qs
+            .filter_eq("entity_id", crate::hid::dec(raw)?)
+            .map_err(ApiError::from)?;
     }
     // 数据权限：按上传人收窄（与日志类同一套：`admin_id` 子查询形态）
     qs = datascope::apply_admin_scope(qs, &scope);
 
-    let (rows, total) =
-        qs.order_by("id DESC").fetch_page(&state.db, page, size).await.map_err(ApiError::from)?;
+    let (rows, total) = qs
+        .order_by("id DESC")
+        .fetch_page(&state.db, page, size)
+        .await
+        .map_err(ApiError::from)?;
 
     let (names, labels) = row_labels(&state, &auth, &rows).await?;
     let list: Vec<Value> = rows.iter().map(|a| row_json(a, &names, &labels)).collect();
@@ -113,7 +129,12 @@ pub(crate) async fn row_labels(
         let placeholders = vec!["?"; notice_ids.len()].join(", ");
         let sql = format!("SELECT id, title, status FROM erik_notice WHERE id IN ({placeholders})");
         let params = crate::api::ids_to_values(&notice_ids);
-        for row in state.db.query(&sql, &params).await.map_err(ApiError::from)? {
+        for row in state
+            .db
+            .query(&sql, &params)
+            .await
+            .map_err(ApiError::from)?
+        {
             if let (Some(id), Some(title), Some(status)) = (
                 row.get("id").and_then(|v| v.as_i64()),
                 row.get("title").and_then(|v| v.as_str()),
@@ -161,7 +182,12 @@ pub(crate) fn row_json(a: &Attachment, names: &Names, labels: &Labels) -> Value 
 #[apidoc::method("GET")]
 #[apidoc::tag("附件")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "附件对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "附件对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("401")]
 #[apidoc::response_status("403")]
@@ -195,7 +221,11 @@ pub async fn download(
                 Ok(0) => return,
                 // 发送失败 = 客户端断开：收手
                 Ok(n) => {
-                    if tx.send(Ok(Bytes::copy_from_slice(&buf[..n]))).await.is_err() {
+                    if tx
+                        .send(Ok(Bytes::copy_from_slice(&buf[..n])))
+                        .await
+                        .is_err()
+                    {
                         return;
                     }
                 }
@@ -298,8 +328,17 @@ pub struct BindBody {
 #[apidoc::method("PUT")]
 #[apidoc::tag("附件")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "附件对外 id（hashids 短串）")]
-#[apidoc::param(name = "entity_type", ty = "string", desc = "关联类型：notice / 空串（解绑）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "附件对外 id（hashids 短串）"
+)]
+#[apidoc::param(
+    name = "entity_type",
+    ty = "string",
+    desc = "关联类型：notice / 空串（解绑）"
+)]
 #[apidoc::param(name = "entity_id", ty = "string", desc = "关联对象对外 id（短串）")]
 #[apidoc::param(name = "sort", ty = "int", desc = "同组排序，0~999，默认 0")]
 #[apidoc::response_status("200")]
@@ -329,7 +368,11 @@ pub async fn bind(
     }
 
     // 空串 = 0（解绑），其余必须是可解的短串（解不出由 `hid::dec` 给 400）
-    let entity_id = if body.entity_id.trim().is_empty() { 0 } else { hid::dec(&body.entity_id)? };
+    let entity_id = if body.entity_id.trim().is_empty() {
+        0
+    } else {
+        hid::dec(&body.entity_id)?
+    };
     if entity_type == "notice" {
         if entity_id == 0 {
             return Err(ApiError::BadRequest("关联公告不能为空".into()));
@@ -396,7 +439,12 @@ pub(crate) async fn ensure_writable(
 #[apidoc::method("DELETE")]
 #[apidoc::tag("附件")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "附件对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "附件对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("403")]
 #[apidoc::response_status("404")]

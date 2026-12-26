@@ -14,10 +14,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 mod files;
-mod uploads;
-mod verify;
 #[cfg(test)]
 mod tests;
+mod uploads;
+mod verify;
 
 /// mysqldump 的硬超时：一小时。全库 dump 通常分钟级，超过这条线基本是库被锁死 /
 /// 客户端挂住 —— 必须收掉，否则备份任务会一直占着 `Busy` 闸，后续调度全被跳过。
@@ -52,7 +52,8 @@ pub fn parse_dsn(dsn: &str) -> Result<Dsn, String> {
     let (host, port) = match host_port.rsplit_once(':') {
         Some((h, p)) => (
             h,
-            p.parse::<u16>().map_err(|_| format!("DSN 端口非法: {p:?}"))?,
+            p.parse::<u16>()
+                .map_err(|_| format!("DSN 端口非法: {p:?}"))?,
         ),
         None => (host_port, 3306),
     };
@@ -114,7 +115,10 @@ pub async fn run(state: AppState) -> Result<String, String> {
         .map_err(|e| format!("建备份目录 {} 失败: {e}", dir.display()))?;
     let stale_parts = files::clean_stale_parts(&dir);
 
-    let name = format!("backup_{}.sql", chrono::Local::now().format("%Y%m%d_%H%M%S"));
+    let name = format!(
+        "backup_{}.sql",
+        chrono::Local::now().format("%Y%m%d_%H%M%S")
+    );
     let final_path = dir.join(&name);
     let tmp = dir.join(format!("{name}.part"));
     {
@@ -141,11 +145,14 @@ pub async fn run(state: AppState) -> Result<String, String> {
     if !out.status.success() {
         let _ = tokio::fs::remove_file(&tmp).await;
         let stderr = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("mysqldump 退出码 {:?}: {}", out.status.code(), tail(&stderr)));
+        return Err(format!(
+            "mysqldump 退出码 {:?}: {}",
+            out.status.code(),
+            tail(&stderr)
+        ));
     }
-    let size = files::file_size(&tmp).map_err(|e| {
+    let size = files::file_size(&tmp).inspect_err(|_e| {
         let _ = std::fs::remove_file(&tmp);
-        e
     })?;
     if size == 0 {
         let _ = tokio::fs::remove_file(&tmp).await;
@@ -197,7 +204,10 @@ pub(super) async fn run_cmd(
     match tokio::time::timeout(limit, cmd.output()).await {
         Ok(Ok(out)) => Ok(out),
         Ok(Err(e)) => Err(format!("执行 {label} 失败: {e}")),
-        Err(_) => Err(format!("{label} 超时：超过 {} 秒未完成，已终止", limit.as_secs())),
+        Err(_) => Err(format!(
+            "{label} 超时：超过 {} 秒未完成，已终止",
+            limit.as_secs()
+        )),
     }
 }
 

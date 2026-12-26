@@ -1,4 +1,3 @@
-
 /// 钉住 `data_scope` 的取值说明：它描述的是**别的模块的行为**
 /// （`crate::datascope::resolve` + 前端 `SCOPE_KEYS`），而文档站对外可见 ——
 /// 曾经写反过（2/4/5 三档张冠李戴），没人会去核对，于是一直错着。
@@ -32,5 +31,8 @@ fn api_doc_data_scope_matches_the_mapping() {
             );
         }
     }
-    assert!(seen >= 4, "只在 {seen} 个端点里找到 data_scope，注解是不是被删了？");
+    assert!(
+        seen >= 4,
+        "只在 {seen} 个端点里找到 data_scope，注解是不是被删了？"
+    );
 }

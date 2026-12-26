@@ -26,9 +26,12 @@ pub struct LocalStore {
 fn validate_key(key: &str) -> Result<(), IndexError> {
     if key.is_empty()
         || Path::new(key).is_absolute()
-        || Path::new(key)
-            .components()
-            .any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
+        || Path::new(key).components().any(|c| {
+            matches!(
+                c,
+                Component::ParentDir | Component::RootDir | Component::Prefix(_)
+            )
+        })
     {
         return Err(IndexError::Io(format!("invalid key: {key}")));
     }
@@ -104,7 +107,9 @@ impl ObjectStore for LocalStore {
                 if !key.starts_with(prefix) {
                     continue;
                 }
-                let meta = entry.metadata().map_err(|e| IndexError::Io(e.to_string()))?;
+                let meta = entry
+                    .metadata()
+                    .map_err(|e| IndexError::Io(e.to_string()))?;
                 metas.push(ObjectMeta {
                     key,
                     size: meta.len(),

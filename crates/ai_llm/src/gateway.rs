@@ -42,8 +42,10 @@ pub struct Gateway {
 
 /// 进程内按 (provider_id, 并发上限) 共享的信号量：即使每次请求新建 Gateway，
 /// 同一供应商的并发上限也生效。
+type ProviderSemaphores = Mutex<HashMap<(i64, usize), Arc<Semaphore>>>;
+
 fn provider_semaphore(provider_id: i64, capacity: usize) -> Arc<Semaphore> {
-    static SEMAPHORES: OnceLock<Mutex<HashMap<(i64, usize), Arc<Semaphore>>>> = OnceLock::new();
+    static SEMAPHORES: OnceLock<ProviderSemaphores> = OnceLock::new();
     let map = SEMAPHORES.get_or_init(|| Mutex::new(HashMap::new()));
     let mut guard = map.lock().unwrap_or_else(|e| e.into_inner());
     guard
@@ -200,9 +202,9 @@ impl Gateway {
                 ProviderKind::OpenAiCompatible | ProviderKind::Ollama => {
                     openai::rerank(&self.client, provider, model, query, documents, timeout).await
                 }
-                ProviderKind::Anthropic => Err(LlmError::Config(
-                    "anthropic 不提供 rerank 接口".to_string(),
-                )),
+                ProviderKind::Anthropic => {
+                    Err(LlmError::Config("anthropic 不提供 rerank 接口".to_string()))
+                }
             };
             match res {
                 Ok(v) => return Ok(v),
@@ -255,7 +257,12 @@ impl Gateway {
                 }
                 ProviderKind::Anthropic => {
                     crate::anthropic::chat_stream(
-                        &self.client, provider, model, messages, params, timeout,
+                        &self.client,
+                        provider,
+                        model,
+                        messages,
+                        params,
+                        timeout,
                     )
                     .await
                 }
@@ -281,9 +288,7 @@ impl Gateway {
         provider: &ProviderConfig,
         model: &str,
     ) -> Result<usize, LlmError> {
-        let out = self
-            .embed(provider, model, &["ping".to_string()])
-            .await?;
+        let out = self.embed(provider, model, &["ping".to_string()]).await?;
         out.into_iter()
             .next()
             .map(|v| v.len())
@@ -315,11 +320,10 @@ impl Gateway {
                 }
             }
             ModelKind::Embedding => self.embedding_probe(provider, model).await.map(|_| ()),
-            ModelKind::Rerank => {
-                self.rerank(provider, model, "ping", &["ping".to_string()])
-                    .await
-                    .map(|_| ())
-            }
+            ModelKind::Rerank => self
+                .rerank(provider, model, "ping", &["ping".to_string()])
+                .await
+                .map(|_| ()),
         }
     }
 }

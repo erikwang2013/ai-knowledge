@@ -30,7 +30,11 @@ pub fn emit(state: &AppState, event: &'static str, data: Value, actor: Option<i6
                             "Webhook 投递失败（{event} → {}）: {}（{}）",
                             cfg.webhook_url,
                             e.msg,
-                            if e.terminal { "终态，不重投" } else { "已落库待重投" }
+                            if e.terminal {
+                                "终态，不重投"
+                            } else {
+                                "已落库待重投"
+                            }
                         );
                         super::delivery::record_failure(&state, event, &body, e).await;
                     }

@@ -7,7 +7,10 @@ use serde::{Deserialize, Serialize};
 #[bee(table = "erik_dict_type")]
 pub struct DictType {
     #[bee(pk)]
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub id: i64,
     #[bee(sql_type = "VARCHAR(64)")]
     pub name: String,
@@ -29,7 +32,10 @@ pub struct DictType {
 #[bee(table = "erik_dict_item")]
 pub struct DictItem {
     #[bee(pk)]
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub id: i64,
     #[bee(sql_type = "VARCHAR(64)")]
     pub type_code: String,

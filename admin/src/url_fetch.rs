@@ -75,7 +75,9 @@ pub async fn fetch_page(url: &str, allow_loopback: bool) -> Result<FetchedPage, 
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(UrlFetchError::Blocked("仅支持 http/https 地址".into()));
     }
-    let host = parsed.host().ok_or_else(|| UrlFetchError::Blocked("URL 缺少主机名".into()))?;
+    let host = parsed
+        .host()
+        .ok_or_else(|| UrlFetchError::Blocked("URL 缺少主机名".into()))?;
     let port = parsed.port_or_known_default().unwrap_or(80);
     match host {
         Host::Ipv4(v4) => {
@@ -210,14 +212,29 @@ mod tests {
 
     #[test]
     fn allow_loopback_only_exempts_loopback() {
-        for ip in ["127.0.0.1", "::1", "::ffff:127.0.0.1", "8.8.8.8", "::ffff:8.8.8.8"] {
-            assert!(allowed(ip.parse().unwrap(), true), "allow_loopback=true 应放行 {ip}");
+        for ip in [
+            "127.0.0.1",
+            "::1",
+            "::ffff:127.0.0.1",
+            "8.8.8.8",
+            "::ffff:8.8.8.8",
+        ] {
+            assert!(
+                allowed(ip.parse().unwrap(), true),
+                "allow_loopback=true 应放行 {ip}"
+            );
         }
         for ip in ["10.0.0.1", "169.254.1.1", "fe80::1", "fc00::1"] {
-            assert!(!allowed(ip.parse().unwrap(), true), "allow_loopback=true 仍拦截 {ip}");
+            assert!(
+                !allowed(ip.parse().unwrap(), true),
+                "allow_loopback=true 仍拦截 {ip}"
+            );
         }
         for ip in ["127.0.0.1", "::1", "::ffff:127.0.0.1", "10.0.0.1"] {
-            assert!(!allowed(ip.parse().unwrap(), false), "allow_loopback=false 拦截 {ip}");
+            assert!(
+                !allowed(ip.parse().unwrap(), false),
+                "allow_loopback=false 拦截 {ip}"
+            );
         }
     }
 }

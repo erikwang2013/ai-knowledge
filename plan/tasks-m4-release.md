@@ -306,7 +306,7 @@ git commit -m "docs: annotate APIs for apidoc and add deploy and usage guides"
   2. `POST /api/v1/app/auth/login`（含/不含验证码说明）。
   3. `POST /api/v1/app/kbs/{kb}/retrieve-test`（向量 + BM25 + RRF，不含 rerank）：目标单机环境 p95 ≤ 800ms @ 20 并发（embedding 走外部 provider 时以 provider 延迟为准，文档写明）。
   4. SSE 问答：并发 10 的连接保持，观察内存/队列/错误率（LLM 由上游限流，记录实际吞吐与 429 行为）。
-  记录压测机配置、服务端资源、结果表与已知瓶颈（模型推理/嵌入吞吐）。
+  **量化门槛（单机参考环境，须写入 `docs/loadtest.md`）**：`GET /api/v1/health` p95 ≤ 100ms；`retrieve-test` p95 ≤ 800ms @ 20 并发且错误率 < 1%；SSE 并发 10 连接保持期间无 5xx、内存无持续增长并记录峰值 RSS；任一门槛未达标视为基线未通过。记录压测机配置、服务端资源、结果表与已知瓶颈（模型推理 / 嵌入吞吐）。
 
 - [ ] **Step 1: 写脚本与文档骨架**
 
@@ -379,11 +379,12 @@ git commit -m "chore(release): v1.4.0"
 
 **Files:**
 - Create: `.github/workflows/ci.yml`
-- Create: `rustfmt.toml`（从 bee-rust-admin 复制）
+- `rustfmt.toml`：无需自定义，仓库已按 rustfmt 默认配置格式化（`cargo fmt --all -- --check` 通过）
 - Create: `.dockerignore` 检查（M4-3 已加）
 
 **Interfaces:**
 - Consumes: 仓库全部代码与测试；测试环境变量约定（`BEE_ADMIN_DB_DSN`、`AK_TEST_REDIS_URL`、`AK_TEST_QDRANT_URL`）。
+> 基线状态（2026-12-27）：工程基线清理已完成——`cargo fmt --all -- --check` 与 `cargo clippy --workspace --all-targets -- -D warnings` 均已通过；`.github/workflows/ci.yml` 已先行创建（覆盖 rust / web / flutter / docker / audit），待首次远端 Actions 运行通过后勾选本任务。
 - Produces: GitHub Actions 工作流，4 个 job：
   - `rust`：services `mysql:8.4`（`MYSQL_DATABASE=bee_admin_test`、test 账号）与 `redis:7`；步骤里 `docker run -d -p 6333:6333 qdrant/qdrant:<固定 tag>`（或 service container）；env `BEE_ADMIN_DB_DSN=mysql://root:root@127.0.0.1:3306/bee_admin_test`、`AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15`、`AK_TEST_QDRANT_URL=http://127.0.0.1:6333`；执行 `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`cargo audit`（安装 `cargo-audit` 或 `EmbarkStudios/cargo-deny-action`）。
   - `web`：`actions/setup-node` + `corepack enable` → `cd admin/web && pnpm install --frozen-lockfile && pnpm test && pnpm build`（仓库使用 pnpm 10，`pnpm-lock.yaml` 已入库）。
@@ -394,7 +395,7 @@ git commit -m "chore(release): v1.4.0"
 - [ ] **Step 1: 写工作流与 rustfmt 配置**
 
 ```bash
-cp /home/wwwroot/project/bee-rust-admin/rustfmt.toml ./rustfmt.toml
+# rustfmt 使用仓库默认配置；基线已通过 cargo fmt --all -- --check
 ```
 
 `.github/workflows/ci.yml` 按上面的 job 编写（MySQL service 加 healthcheck 选项：`--health-cmd="mysqladmin ping" --health-interval=5s --health-retries=20`；Qdrant 用 `docker run` 后 `curl -sf localhost:6333/collections` 等就绪）。在仓库根 `Cargo.toml` 不改动。
@@ -418,7 +419,7 @@ Run: `python3 -c "import yaml,sys; yaml.safe_load(open('.github/workflows/ci.yml
 Expected: `yaml ok`。
 
 ```bash
-git add .github/workflows/ci.yml rustfmt.toml
+git add .github/workflows/ci.yml
 git commit -m "ci: add github actions pipeline for rust, web, flutter and docker"
 ```
 
@@ -487,7 +488,7 @@ git commit -m "feat: add distributed lock for scheduled jobs across replicas"
 - Produces:
   - 评测集 JSONL 每行至少包含 `question`、`kb_ids`、`expected_doc_ids` / `expected_chunk_ids`（可空）、`reference_answer`（可空）、`must_refuse`（bool）、`tags`；支持按标签筛选子集。
   - 指标与报告：检索 Recall@k / MRR、引用命中率（回答 citations 是否落在期望文档 / 片段）、引用准确率（`[n]` 是否存在于本次 citations，复用 V11-F-15 规则）、无依据 / 应拒答时的拒答率、平均延迟（检索 / 首 token / 总耗时）、token 与估算成本；输出 JSON 报告 + 可读 Markdown 摘要到 `--out` 指定目录（默认临时目录）。
-  - 阈值检查：`--fail-under` 配置召回率 / 引用准确率 / 拒答率阈值，未达标非零退出；CI job 使用 mock provider + 固定示例集做确定性回归（不访问外网、不需要真实 key）。
+  - 阈值检查（初始默认值，可在 `docs/rag-eval.md` 按基线调整并记录）：`--fail-under-recall 0.85`（Recall@5）、`--fail-under-mrr 0.70`、`--fail-under-citation 0.98`（引用合法率）、`--fail-under-refusal 0.90`（`must_refuse` 集拒答率）；p95 检索耗时 ≤ 800ms（与 M4-6 对齐），问答延迟与 token 成本必须写入报告并与基线对比；阈值未达标非零退出；CI job 使用 mock provider + 固定示例集做确定性回归（不访问外网、不需要真实 key）。
   - 文档说明如何构建业务评测集、如何跑基线、结果如何归档与对比、禁止把真实密钥 / 敏感文档提交入库。
 
 - [ ] **Step 1: 写评测脚本与示例集**
@@ -530,7 +531,7 @@ git commit -m "test: add RAG quality evaluation and regression baseline"
 **Interfaces:**
 - Consumes: `bee_orm::pool::mysql::Pool`（M1-1；`Pool::connect(dsn, max_size)` / `GET_CONN_TIMEOUT` 30s）、`AppState`、现有错误信封。
 - Produces:
-  - `[db] max_connections`（已实现，默认 10，必须 > 0）、`acquire_timeout_ms`（默认 30000，通过封装 `Pool::get()` 的超时实现）、`query_timeout_ms`（默认 0 不限，作为会话 `max_execution_time` 或在受支持层设置）、`deadlock_retry`（默认 true）。
+  - `[db] max_connections`（已实现，默认 10，必须 > 0）、`acquire_timeout_ms`（默认 30000，通过封装 `Pool::get()` 的超时实现）、`query_timeout_ms`（默认 30000，作为会话 `max_execution_time` 或在受支持层设置；0 = 不限）、`deadlock_retry`（默认 true）；默认值写入配置示例与 `docs/operations.md`。
   - `with_deadlock_retry` 与 `map_pool_error`：死锁 / 锁等待超时重试不超过 2 次并带随机退避；事务必须可重入；池耗尽 / 获取超时返回 503 `common.dependency_unavailable`（不泄露连接串、SQL 或内部栈），并记录结构化日志但脱敏。
   - 关键写入路径（任务入队 / 重试、清理任务、分块 / 文档写入、用量记账）的错误映射与重试覆盖；连接池占用 / 超时指标或结构化日志可观测。
 
@@ -630,6 +631,7 @@ git commit -m "test: add admin and Flutter E2E regression suites"
     - 正式执行时生成 / 更新 `CHANGELOG.md`、创建附注 tag、构建或触发镜像构建、生成 `sha256sum` 校验清单、调用 `gh release create`（支持 `--draft` / `--prerelease`），并打印可回滚步骤；
     - 不把任何 token / 密钥写入日志或产物。
   - GitHub Actions `release.yml`：支持 `workflow_dispatch`（version / draft）与 tag push；执行测试门禁、多架构或单架构镜像构建、校验和、GitHub Release 附件；使用最小权限 `contents: write` / packages 权限并固定 action 版本。
+  - **发布内容物**：面向用户的发布说明（新增 / 升级 / 已知问题 / 破坏性变更）、快速开始与演示链接、站点 releases / 文档版本一致性检查、社区公告草稿；随发布流程产出并与 M4-5 文档同步。
 
 - [ ] **Step 1: 实现 release.sh 与干跑验证**
 
@@ -656,4 +658,40 @@ Expected: 干跑输出完整发布计划且工作区无变化；YAML 合法；�
 ```bash
 git add scripts/release.sh .github/workflows/release.yml CHANGELOG.md docs/release-checklist.md deploy/README.md
 git commit -m "chore: add automated release pipeline and verification"
+```
+
+---
+
+### Task M4-14: 小范围 Beta 试点与反馈闭环
+
+**Files:**
+- Create: `docs/beta-program.md`（试点目标、招募标准、反馈渠道、隐私与数据处理约定、退出标准）
+- Create: `docs/beta-feedback-template.md`（反馈记录与分级模板）
+- Modify: `docs/README.md`、站点 `releases.html` / 文档索引（试点公告与已知问题链接）
+
+**Interfaces:**
+- Consumes: 可用的单机环境（M4-3）、RAG 评测基线（M4-10）、E2E 主链（M4-12）、管理后台与 Flutter 主要页面（M3-10 / M3-11）、产品漏斗埋点（V11-K-09，若已交付则用于统计，否则用人工汇总）与发布流程（M4-13）。
+- Produces:
+  - **试点范围**：招募 5～10 个设计伙伴 / 内部团队，覆盖个人知识库与企业知识库两类场景；明确 onboarding 流程、负责人、环境隔离（独立测试库 / 独立部署）、数据保密与退出数据删除方式。
+  - **反馈闭环**：统一反馈入口（issue 模板 / 表单 / 邮件），按 P0（阻断）/ P1 / P2 分级，记录复现步骤与影响范围；每周 triage，P0 24 小时内响应、P1 3 个工作日内给出计划；反馈进入 `gap-review` 或任务跟踪，不直接口头承诺。
+  - **成功与退出标准（建议，可按团队调整并写入 beta-program）**：≥5 个试点组织完成 onboarding；≥20 次真实文档入库并进入 ready；≥50 次问答且引用可核对；M4-10 基线达标；无未解决 P0；核心路径 E2E 通过；形成一份试点报告（问题分类、Top 反馈、修复计划、是否建议 GA）。
+  - **隐私与安全**：试点数据不进入生产库，不收集用户原文用于训练；反馈附件脱敏；退出时按 V11-A-04 / V11-N-08 口径清理；发布报告不包含客户可识别信息。
+
+- [ ] **Step 1: 编写 Beta 计划、反馈模板与招募名单**
+
+- 明确试点时间窗、参与角色、环境准备、反馈渠道、退出标准与数据清理步骤；选择 5～10 个试点对象并记录同意范围。
+
+- [ ] **Step 2: 执行试点与每周 Triage**
+
+- 记录 onboarding 阻塞、入库失败、检索 / 回答质量、引用准确性、性能与费用问题；每个问题有分级、负责人、状态与去向（任务 ID 或明确不处理原因）。
+
+- [ ] **Step 3: 输出试点报告与 GA 决策**
+
+- 输出 `docs/beta-program.md` 要求的报告摘要：关键指标（结合 M4-10 / 漏斗）、Top 5 问题与修复状态、P0/P1 清零情况、是否进入 v1.4.0 GA 的建议；更新已知问题与发布说明。
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add docs/beta-program.md docs/beta-feedback-template.md docs/README.md
+git commit -m "docs: add beta pilot program, feedback loop and GA decision record"
 ```

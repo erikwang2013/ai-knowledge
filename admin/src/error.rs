@@ -19,7 +19,12 @@ pub enum ApiError {
     /// 静态消息走 `code_of` 表按 `msg` 自动挂码；②头像上传透传 aetherupload 的稳定码与
     /// 真实状态码（409 乱序等，见 `api::avatar::problem_to_api_error`，`args` 可能为 null）。
     /// 后一类不进 `ERR_TABLE`：前端查不到词表就回落后端 `msg`。
-    Coded { status: StatusCode, err: &'static str, msg: String, args: Value },
+    Coded {
+        status: StatusCode,
+        err: &'static str,
+        msg: String,
+        args: Value,
+    },
 }
 
 impl ApiError {
@@ -110,7 +115,10 @@ const ERR_TABLE: &[(&str, &str)] = &[
     ("用户名或密码错误", "auth.bad_credentials"),
     ("账号已被禁用", "auth.disabled"),
     ("原密码错误", "auth.bad_old_password"),
-    ("新密码至少 8 位，且需包含字母、数字、符号中的至少两类", "auth.weak_new_password"),
+    (
+        "新密码至少 8 位，且需包含字母、数字、符号中的至少两类",
+        "auth.weak_new_password",
+    ),
     (CAPTCHA_FAILED, "auth.captcha_failed"),
     (TOTP_REQUIRED, "auth.totp_required"),
     (BAD_TOTP, "auth.bad_totp"),
@@ -122,7 +130,10 @@ const ERR_TABLE: &[(&str, &str)] = &[
     // attach（项 5）：超限文案与构造点共用一份常量，改文案只改一处
     (crate::api::attach::TOO_LARGE_MSG, "attach.too_large"),
     // admin
-    ("密码至少 8 位，且需包含字母、数字、符号中的至少两类", "admin.weak_password"),
+    (
+        "密码至少 8 位，且需包含字母、数字、符号中的至少两类",
+        "admin.weak_password",
+    ),
     ("用户名长度需 3-64 个字符", "admin.username_length"),
     ("用户名只能包含字母、数字、下划线", "admin.username_charset"),
     ("用户名已存在", "admin.username_taken"),
@@ -130,11 +141,17 @@ const ERR_TABLE: &[(&str, &str)] = &[
     ("不能删除自己", "admin.cannot_delete_self"),
     ("不能修改超级管理员的状态", "admin.cannot_toggle_super"),
     ("不能修改自己的状态", "admin.cannot_toggle_self"),
-    ("不能重置其他超级管理员的密码", "admin.cannot_reset_super_pwd"),
+    (
+        "不能重置其他超级管理员的密码",
+        "admin.cannot_reset_super_pwd",
+    ),
     // role
     ("角色名称不能为空", "role.name_required"),
     ("角色标识长度需 3-64", "role.code_length"),
-    ("角色标识只能包含字母、数字、下划线、冒号", "role.code_charset"),
+    (
+        "角色标识只能包含字母、数字、下划线、冒号",
+        "role.code_charset",
+    ),
     ("角色标识已存在", "role.code_taken"),
     ("数据范围取值需在 1-5 之间", "role.bad_data_scope"),
     ("该角色已被管理员使用，不能删除", "role.in_use"),
@@ -156,7 +173,10 @@ const ERR_TABLE: &[(&str, &str)] = &[
     ("字典标签不能为空", "dict.label_required"),
     ("字典值不能为空", "dict.value_required"),
     ("字典编码已存在", "dict.code_taken"),
-    ("字典编码只能是小写字母、数字、下划线，长度 2~64", "dict.code_format"),
+    (
+        "字典编码只能是小写字母、数字、下划线，长度 2~64",
+        "dict.code_format",
+    ),
     ("该类型下字典值已存在", "dict.value_taken"),
     ("字典类型不存在", "dict.type_missing"),
     // job
@@ -236,9 +256,12 @@ impl IntoResponse for ApiError {
                     None,
                 )
             }
-            ApiError::Coded { status, err, msg, args } => {
-                (*status, msg.clone(), Some(*err), Some(args))
-            }
+            ApiError::Coded {
+                status,
+                err,
+                msg,
+                args,
+            } => (*status, msg.clone(), Some(*err), Some(args)),
         };
         envelope_opt(status, &msg, err, args)
     }
@@ -251,7 +274,12 @@ pub fn envelope(status: StatusCode, msg: &str, err: Option<&str>) -> Response {
     envelope_opt(status, msg, err, None)
 }
 
-fn envelope_opt(status: StatusCode, msg: &str, err: Option<&str>, args: Option<&Value>) -> Response {
+fn envelope_opt(
+    status: StatusCode,
+    msg: &str,
+    err: Option<&str>,
+    args: Option<&Value>,
+) -> Response {
     let mut body = json!({ "code": status.as_u16(), "msg": msg, "data": Value::Null });
     if let Some(err) = err {
         body["err"] = json!(err);
@@ -301,7 +329,10 @@ where
     async fn from_request(req: axum::extract::Request, state: &S) -> Result<Self, Self::Rejection> {
         match axum::Json::<T>::from_request(req, state).await {
             Ok(axum::Json(v)) => Ok(AppJson(v)),
-            Err(rej) => Err(ApiError::BadRequest(format!("请求体格式错误: {}", rej.body_text()))),
+            Err(rej) => Err(ApiError::BadRequest(format!(
+                "请求体格式错误: {}",
+                rej.body_text()
+            ))),
         }
     }
 }
@@ -322,7 +353,10 @@ where
     ) -> Result<Self, Self::Rejection> {
         match axum::extract::Query::<T>::from_request_parts(parts, state).await {
             Ok(axum::extract::Query(v)) => Ok(AppQuery(v)),
-            Err(rej) => Err(ApiError::BadRequest(format!("查询参数格式错误: {}", rej.body_text()))),
+            Err(rej) => Err(ApiError::BadRequest(format!(
+                "查询参数格式错误: {}",
+                rej.body_text()
+            ))),
         }
     }
 }
@@ -343,7 +377,10 @@ where
     ) -> Result<Self, Self::Rejection> {
         match axum::extract::Path::<T>::from_request_parts(parts, state).await {
             Ok(axum::extract::Path(v)) => Ok(AppPath(v)),
-            Err(rej) => Err(ApiError::BadRequest(format!("路径参数格式错误: {}", rej.body_text()))),
+            Err(rej) => Err(ApiError::BadRequest(format!(
+                "路径参数格式错误: {}",
+                rej.body_text()
+            ))),
         }
     }
 }
@@ -359,10 +396,7 @@ where
 {
     type Rejection = ApiError;
 
-    async fn from_request(
-        req: axum::extract::Request,
-        state: &S,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request(req: axum::extract::Request, state: &S) -> Result<Self, Self::Rejection> {
         match axum::extract::Multipart::from_request(req, state).await {
             Ok(m) => Ok(AppMultipart(m)),
             Err(rej) => Err(ApiError::BadRequest(format!(
@@ -381,31 +415,47 @@ mod tests {
     fn err_table_shape_is_sane() {
         for (msg, err) in ERR_TABLE {
             assert!(!msg.is_empty(), "空 msg 行");
-            let (module, reason) = err.split_once('.').unwrap_or_else(|| panic!("err 少了模块段: {err}"));
+            let (module, reason) = err
+                .split_once('.')
+                .unwrap_or_else(|| panic!("err 少了模块段: {err}"));
             for seg in [module, reason] {
                 assert!(!seg.is_empty(), "err 段为空: {err}");
                 assert!(
-                    seg.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
+                    seg.chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
                     "err 只能是小写 + 下划线（契约：模块.原因）: {err}"
                 );
             }
         }
         // 重复行会让「按 msg 查码」有歧义；err 重复则说明两条文案挤了同一个码（契约里一一对应）
         for (i, (msg, err)) in ERR_TABLE.iter().enumerate() {
-            assert!(!ERR_TABLE[..i].iter().any(|(m, _)| m == msg), "重复 msg: {msg}");
-            assert!(!ERR_TABLE[..i].iter().any(|(_, e)| e == err), "重复 err: {err}");
+            assert!(
+                !ERR_TABLE[..i].iter().any(|(m, _)| m == msg),
+                "重复 msg: {msg}"
+            );
+            assert!(
+                !ERR_TABLE[..i].iter().any(|(_, e)| e == err),
+                "重复 err: {err}"
+            );
         }
     }
 
     #[test]
     fn missing_permission_carries_the_perm_code() {
-        let ApiError::Coded { err, msg, args, .. } = ApiError::missing_permission("system:dict:add")
+        let ApiError::Coded { err, msg, args, .. } =
+            ApiError::missing_permission("system:dict:add")
         else {
             panic!("应是 Coded")
         };
-        assert_eq!(err, "auth.forbidden", "契约里 403 默认就这一条，用户最常撞见");
+        assert_eq!(
+            err, "auth.forbidden",
+            "契约里 403 默认就这一条，用户最常撞见"
+        );
         assert_eq!(msg, "缺少权限：system:dict:add", "msg 仍是中文原文");
-        assert_eq!(args["code"], "system:dict:add", "args.code 是缺的权限码原始值");
+        assert_eq!(
+            args["code"], "system:dict:add",
+            "args.code 是缺的权限码原始值"
+        );
     }
 
     #[test]
@@ -418,19 +468,30 @@ mod tests {
             "跨行写的构造点也必须有码（漏网过一次）"
         );
         assert_eq!(code_of("资源不存在"), Some("common.not_found"));
-        assert_eq!(code_of("缺少权限：system:dict:add"), None, "动态文案没有稳定码");
+        assert_eq!(
+            code_of("缺少权限：system:dict:add"),
+            None,
+            "动态文案没有稳定码"
+        );
     }
 
     #[test]
     fn too_long_carries_field_key_and_label() {
         let e = ApiError::too_long("remark", 255);
-        let ApiError::Coded { err, msg, args, .. } = &e else { panic!("应是 Coded: {e:?}") };
+        let ApiError::Coded { err, msg, args, .. } = &e else {
+            panic!("应是 Coded: {e:?}")
+        };
         assert_eq!(*err, "common.too_long");
-        assert_eq!(msg, "备注 长度不能超过 255 个字符", "msg 仍是中文原文（日志/curl 用）");
+        assert_eq!(
+            msg, "备注 长度不能超过 255 个字符",
+            "msg 仍是中文原文（日志/curl 用）"
+        );
         assert_eq!(args["field"], "remark", "args.field 传字段键，不是中文标签");
         assert_eq!(args["max"], 255);
         // 表里没有的键：原样显示键名，宁可露出 remark 也别空着
-        let ApiError::Coded { msg, .. } = ApiError::too_long("whatever", 1) else { unreachable!() };
+        let ApiError::Coded { msg, .. } = ApiError::too_long("whatever", 1) else {
+            unreachable!()
+        };
         assert_eq!(msg, "whatever 长度不能超过 1 个字符");
     }
 
@@ -438,15 +499,21 @@ mod tests {
     #[tokio::test]
     async fn envelope_omits_err_key_when_absent() {
         let body = |r: Response| async move {
-            let bytes = axum::body::to_bytes(r.into_body(), usize::MAX).await.unwrap();
+            let bytes = axum::body::to_bytes(r.into_body(), usize::MAX)
+                .await
+                .unwrap();
             serde_json::from_slice::<Value>(&bytes).unwrap()
         };
         let with = body(ApiError::BadRequest("用户名或密码错误".into()).into_response()).await;
         assert_eq!(with["err"], "auth.bad_credentials");
         assert!(with.get("args").is_none(), "静态码不带 args: {with}");
 
-        let without = body(ApiError::BadRequest("请求体格式错误: xxx".into()).into_response()).await;
-        assert!(without.get("err").is_none(), "没有稳定码就整个不带 err 键: {without}");
+        let without =
+            body(ApiError::BadRequest("请求体格式错误: xxx".into()).into_response()).await;
+        assert!(
+            without.get("err").is_none(),
+            "没有稳定码就整个不带 err 键: {without}"
+        );
         assert_eq!(without["code"], 400);
     }
 }

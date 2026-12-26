@@ -91,13 +91,20 @@ pub fn build_runtime(cfg: &AppConfig) -> Result<Arc<Runtime>, String> {
             ),
             // 附件（项 5）：与头像同进程、同上传根，只是另一套闸门与白名单；秒传索引
             // 的键带分组名（`{group}_{hash}`），两个分组之间不会互相命中
-            (crate::api::attach::ATTACH_GROUP.to_string(), crate::api::attach::group()),
+            (
+                crate::api::attach::ATTACH_GROUP.to_string(),
+                crate::api::attach::group(),
+            ),
         ]),
         ..UploadConfig::default()
     };
 
-    let runtime = Runtime::new(config, "")
-        .map_err(|e| format!("初始化上传运行时失败（[app] upload_dir = {}）: {e}", cfg.upload_dir))?;
+    let runtime = Runtime::new(config, "").map_err(|e| {
+        format!(
+            "初始化上传运行时失败（[app] upload_dir = {}）: {e}",
+            cfg.upload_dir
+        )
+    })?;
 
     // 插件不会自己建这些目录，缺了上传就会失败（错误还只是「创建子文件夹失败」）：
     // - `avatar/` `attach/`：各分组的落盘根（插件只建它下面的按月子目录，要求父目录已存在）
@@ -109,11 +116,17 @@ pub fn build_runtime(cfg: &AppConfig) -> Result<Arc<Runtime>, String> {
         runtime.upload_root().join("_header"),
     ] {
         std::fs::create_dir_all(&dir).map_err(|e| {
-            format!("创建上传目录 {} 失败（[app] upload_dir = {}）: {e}", dir.display(), cfg.upload_dir)
+            format!(
+                "创建上传目录 {} 失败（[app] upload_dir = {}）: {e}",
+                dir.display(),
+                cfg.upload_dir
+            )
         })?;
     }
 
-    Ok(Arc::new(runtime.with_instant(Arc::new(MemoryInstantStore::new()))))
+    Ok(Arc::new(
+        runtime.with_instant(Arc::new(MemoryInstantStore::new())),
+    ))
 }
 
 /// 对外的头像地址（短串与其它 id 一致）。**形状不变**是契约的一部分：前端缓存/回显里
@@ -125,12 +138,18 @@ pub fn avatar_url(id: i64) -> String {
 /// 列表 / 详情 / 个人资料里的 `avatar` 字段：列里存的是 saved_path（内部地址），
 /// 对外一律换成可用的 URL；没有头像仍是空串（前端据此显示占位，别给一个必然 404 的地址）。
 pub fn public_avatar(stored: &str, id: i64) -> String {
-    if stored.trim().is_empty() { String::new() } else { avatar_url(id) }
+    if stored.trim().is_empty() {
+        String::new()
+    } else {
+        avatar_url(id)
+    }
 }
 
 /// 4b 之前的落盘路径：`{upload_dir}/avatar/{id}.{ext}`（列里那时存的是老 URL）。
 fn legacy_avatar_path(cfg: &AppConfig, id: i64, ext: &str) -> PathBuf {
-    Path::new(&cfg.upload_dir).join("avatar").join(format!("{id}.{ext}"))
+    Path::new(&cfg.upload_dir)
+        .join("avatar")
+        .join(format!("{id}.{ext}"))
 }
 
 /// `POST /api/v1/avatar/upload/preprocess` —— 校验参数、判秒传、建临时文件。
@@ -138,19 +157,43 @@ fn legacy_avatar_path(cfg: &AppConfig, id: i64, ext: &str) -> PathBuf {
 /// **秒传命中时（`saved_path` 非空）这里就把头像落库**：拿到非空 `saved_path` 的前端会
 /// 直接结束流程、不再发 chunk（协议如此），不在这里处理的话换头像会静默失效。
 #[apidoc::title("头像上传 · 预检")]
-#[apidoc::desc("校验参数、判秒传、建临时文件；**秒传命中时本次就落库**并回可用的 avatar 地址（前端拿到非空 saved_path 即可结束流程）。需要登录")]
+#[apidoc::desc(
+    "校验参数、判秒传、建临时文件；**秒传命中时本次就落库**并回可用的 avatar 地址（前端拿到非空 saved_path 即可结束流程）。需要登录"
+)]
 #[apidoc::url("/api/v1/avatar/upload/preprocess")]
 #[apidoc::method("POST")]
 #[apidoc::tag("头像")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "resource_name", ty = "string", required, desc = "原始文件名（按扩展名校验，png/jpg/jpeg/gif/webp）", mock = "avatar.png")]
-#[apidoc::param(name = "resource_size", ty = "int", required, desc = "文件字节数，上限 512 KB", mock = "102400")]
-#[apidoc::param(name = "resource_hash", ty = "string", required, desc = "整文件 MD5（秒传索引键）", mock = "d41d8cd98f00b204e9800998ecf8427e")]
+#[apidoc::param(
+    name = "resource_name",
+    ty = "string",
+    required,
+    desc = "原始文件名（按扩展名校验，png/jpg/jpeg/gif/webp）",
+    mock = "avatar.png"
+)]
+#[apidoc::param(
+    name = "resource_size",
+    ty = "int",
+    required,
+    desc = "文件字节数，上限 512 KB",
+    mock = "102400"
+)]
+#[apidoc::param(
+    name = "resource_hash",
+    ty = "string",
+    required,
+    desc = "整文件 MD5（秒传索引键）",
+    mock = "d41d8cd98f00b204e9800998ecf8427e"
+)]
 #[apidoc::not_debug]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::response_status("415")]
-#[apidoc::returned(name = "data", ty = "object", desc = "插件响应：saved_path 非空 = 秒传命中（同时带 avatar 地址）；否则带分片信息（chunk_size 等）")]
+#[apidoc::returned(
+    name = "data",
+    ty = "object",
+    desc = "插件响应：saved_path 非空 = 秒传命中（同时带 avatar 地址）；否则带分片信息（chunk_size 等）"
+)]
 pub async fn preprocess(
     State(state): State<AppState>,
     auth: Auth,
@@ -183,15 +226,39 @@ pub async fn preprocess(
 
 /// `POST /api/v1/avatar/upload/chunk` —— 逐片追加；末片组装完成后头像落库。
 #[apidoc::title("头像上传 · 上传分片")]
-#[apidoc::desc("multipart 逐片追加（128 KB/片）；末片组装完成后头像落库并回 avatar 地址。失败按插件的真实状态码与稳定码返回（409 分块乱序时可带 `args.expected_index`，据它续传）。需要登录")]
+#[apidoc::desc(
+    "multipart 逐片追加（128 KB/片）；末片组装完成后头像落库并回 avatar 地址。失败按插件的真实状态码与稳定码返回（409 分块乱序时可带 `args.expected_index`，据它续传）。需要登录"
+)]
 #[apidoc::url("/api/v1/avatar/upload/chunk")]
 #[apidoc::method("POST")]
 #[apidoc::tag("头像")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "resource_chunk", ty = "file", required, desc = "分片内容（单片不超过 preprocess 返回的 chunk_size，128 KB，超了回 413）")]
-#[apidoc::param(name = "chunk_index", ty = "int", required, desc = "分片序号，从 1 开始", mock = "1")]
-#[apidoc::param(name = "chunk_total", ty = "int", required, desc = "分片总数", mock = "3")]
-#[apidoc::param(name = "resource_hash", ty = "string", required, desc = "整文件 MD5（与预检同一个值）")]
+#[apidoc::param(
+    name = "resource_chunk",
+    ty = "file",
+    required,
+    desc = "分片内容（单片不超过 preprocess 返回的 chunk_size，128 KB，超了回 413）"
+)]
+#[apidoc::param(
+    name = "chunk_index",
+    ty = "int",
+    required,
+    desc = "分片序号，从 1 开始",
+    mock = "1"
+)]
+#[apidoc::param(
+    name = "chunk_total",
+    ty = "int",
+    required,
+    desc = "分片总数",
+    mock = "3"
+)]
+#[apidoc::param(
+    name = "resource_hash",
+    ty = "string",
+    required,
+    desc = "整文件 MD5（与预检同一个值）"
+)]
 #[apidoc::not_debug]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
@@ -199,7 +266,11 @@ pub async fn preprocess(
 #[apidoc::response_status("413")]
 #[apidoc::response_status("415")]
 #[apidoc::response_status("422")]
-#[apidoc::returned(name = "data", ty = "object", desc = "插件响应；末片（saved_path 非空）额外带 avatar 地址")]
+#[apidoc::returned(
+    name = "data",
+    ty = "object",
+    desc = "插件响应；末片（saved_path 非空）额外带 avatar 地址"
+)]
 pub async fn chunk(
     State(state): State<AppState>,
     auth: Auth,
@@ -207,8 +278,10 @@ pub async fn chunk(
 ) -> Result<Json<Value>, ApiError> {
     let form = read_form(&mut multipart).await?;
     let request = form.to_save_chunk_request();
-    let result =
-        run_kernel(&state, move |runtime| UploadController::new(runtime).save_chunk(&request)).await?;
+    let result = run_kernel(&state, move |runtime| {
+        UploadController::new(runtime).save_chunk(&request)
+    })
+    .await?;
 
     match result {
         Ok(parsed) => {
@@ -321,13 +394,20 @@ pub(crate) fn problem_to_api_error(problem: aetherupload::Problem) -> ApiError {
                 .into_iter()
                 // 与插件的线上形态一致：纯数字出数值（`expected_index` 客户端按数值比），其余出字符串
                 .map(|(k, v)| {
-                    let value = v.parse::<u64>().map_or_else(|_| Value::String(v), Value::from);
+                    let value = v
+                        .parse::<u64>()
+                        .map_or_else(|_| Value::String(v), Value::from);
                     (k.to_string(), value)
                 })
                 .collect(),
         )
     };
-    ApiError::Coded { status, err: problem.code, msg: problem.title, args }
+    ApiError::Coded {
+        status,
+        err: problem.code,
+        msg: problem.title,
+        args,
+    }
 }
 
 /// 插件成功体原文（`upload_ok_to_json` / `save_chunk_ok_to_json` 的 String）→ `Value`。
@@ -363,12 +443,11 @@ async fn read_form(multipart: &mut Multipart) -> Result<FormData, ApiError> {
             // `invalid_resource_params`——2.x 的文案是「缺少必要的文件参数」（完全不沾边），
             // 3.x 改成「无效的文件参数」（不点明是「太大」）；我们用自己的文案 + 稳定码
             // （`avatar.too_large`，前端有译），插件那道当兜底。非数字交给插件报参数非法。
-            if name == "resource_size" {
-                if let Ok(n) = text.trim().parse::<u64>() {
-                    if n > AVATAR_MAX_BYTES {
-                        return Err(ApiError::BadRequest("头像不能超过 512 KB".into()));
-                    }
-                }
+            if name == "resource_size"
+                && let Ok(n) = text.trim().parse::<u64>()
+                && n > AVATAR_MAX_BYTES
+            {
+                return Err(ApiError::BadRequest("头像不能超过 512 KB".into()));
             }
             form.push_text(name, text);
         }
@@ -394,11 +473,18 @@ fn form_error(e: axum::extract::multipart::MultipartError) -> ApiError {
 /// 路径参数是 hashids 短串，解出数字 id 才查库；`saved_path` 的三段合法性与分组
 /// 由插件校验（`Runtime::resource`），不存在路径穿越。读不到一律 404。
 #[apidoc::title("读取头像")]
-#[apidoc::desc("**公开接口**（<img> 标签带不了 Authorization 头）。id 是 hashids 短串；读不到一律 404")]
+#[apidoc::desc(
+    "**公开接口**（<img> 标签带不了 Authorization 头）。id 是 hashids 短串；读不到一律 404"
+)]
 #[apidoc::url("/api/v1/avatar/{id}")]
 #[apidoc::method("GET")]
 #[apidoc::tag("头像")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "管理员对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "管理员对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 pub async fn get_avatar(
@@ -424,9 +510,17 @@ pub async fn get_avatar(
     // 候选路径：老 URL 两种扩展名都试；saved_path 交给插件校验后解析。
     // 落盘判定走 tokio::fs，别在 async handler 里做阻塞 stat。
     let candidates: Vec<PathBuf> = if stored.starts_with('/') {
-        AVATAR_EXTS.iter().map(|ext| legacy_avatar_path(&state.cfg, id, ext)).collect()
+        AVATAR_EXTS
+            .iter()
+            .map(|ext| legacy_avatar_path(&state.cfg, id, ext))
+            .collect()
     } else {
-        state.aether.resource(stored).map(|r| r.path).into_iter().collect()
+        state
+            .aether
+            .resource(stored)
+            .map(|r| r.path)
+            .into_iter()
+            .collect()
     };
     let mut found = None;
     for path in candidates {
@@ -451,7 +545,10 @@ pub async fn get_avatar(
     let mut headers = HeaderMap::new();
     headers.insert(header::ETAG, etag.parse().expect("ETag 只含 ASCII"));
     // no-cache：仍可缓存但每次回源校验；带 ETag 后校验通过就 304
-    headers.insert(header::CACHE_CONTROL, axum::http::HeaderValue::from_static("no-cache"));
+    headers.insert(
+        header::CACHE_CONTROL,
+        axum::http::HeaderValue::from_static("no-cache"),
+    );
 
     let not_modified = req_headers
         .get(header::IF_NONE_MATCH)
@@ -469,7 +566,10 @@ pub async fn get_avatar(
     let bytes = tokio::fs::read(&path)
         .await
         .map_err(|e| ApiError::internal(format!("读头像文件 {} 失败: {e}", path.display())))?;
-    headers.insert(header::CONTENT_TYPE, content_type.parse().expect("静态 MIME"));
+    headers.insert(
+        header::CONTENT_TYPE,
+        content_type.parse().expect("静态 MIME"),
+    );
     Ok((headers, bytes).into_response())
 }
 
@@ -505,7 +605,10 @@ mod etag_tests {
         let path = dir.join("etag-test.png");
         std::fs::write(&path, b"abc").expect("写测试文件");
         let first = file_etag(&std::fs::metadata(&path).expect("读元数据"));
-        assert!(first.starts_with('"') && first.ends_with('"'), "ETag 必须带引号: {first}");
+        assert!(
+            first.starts_with('"') && first.ends_with('"'),
+            "ETag 必须带引号: {first}"
+        );
         let again = file_etag(&std::fs::metadata(&path).expect("读元数据"));
         assert_eq!(first, again, "同一文件应稳定");
         std::fs::write(&path, b"abcd").expect("改写测试文件");

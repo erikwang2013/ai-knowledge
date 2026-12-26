@@ -20,8 +20,13 @@ pub async fn record_usage(
     let now = chrono::Local::now().naive_local();
     let stat_date = now.date().format("%Y-%m-%d").to_string();
 
-    let mut conn = pool.get().await.map_err(|e| format!("获取数据库连接失败: {e}"))?;
-    conn.begin().await.map_err(|e| format!("开启事务失败: {e}"))?;
+    let mut conn = pool
+        .get()
+        .await
+        .map_err(|e| format!("获取数据库连接失败: {e}"))?;
+    conn.begin()
+        .await
+        .map_err(|e| format!("开启事务失败: {e}"))?;
     let result: Result<(), bee_orm::OrmError> = async {
         conn.execute(
             "INSERT INTO erik_usage_log (id, org_id, user_id, model_id, kind, prompt_tokens, \
@@ -60,7 +65,10 @@ pub async fn record_usage(
     }
     .await;
     match result {
-        Ok(()) => conn.commit().await.map_err(|e| format!("提交事务失败: {e}")),
+        Ok(()) => conn
+            .commit()
+            .await
+            .map_err(|e| format!("提交事务失败: {e}")),
         Err(e) => {
             let _ = conn.rollback().await;
             Err(format!("记录用量失败: {e}"))

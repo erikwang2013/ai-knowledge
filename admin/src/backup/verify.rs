@@ -1,7 +1,7 @@
 //! 备份校验（`backup_verify`）：确认最新备份存在、非空、sha256 正确、未超龄，镜像同步。
 
-use super::files;
 use super::backup_dir;
+use super::files;
 use crate::state::AppState;
 use std::path::Path;
 
@@ -45,8 +45,12 @@ pub(super) fn verify_one(
     max_age_secs: u64,
     label: &str,
 ) -> Result<String, String> {
-    let path = files::latest_matching(dir, prefix, suffix)
-        .ok_or_else(|| format!("未找到{label}（目录 {}，匹配 {prefix}*{suffix}）", dir.display()))?;
+    let path = files::latest_matching(dir, prefix, suffix).ok_or_else(|| {
+        format!(
+            "未找到{label}（目录 {}，匹配 {prefix}*{suffix}）",
+            dir.display()
+        )
+    })?;
     let size = files::file_size(&path)?;
     if size == 0 {
         return Err(format!("{label}为空文件: {}", path.display()));
@@ -69,7 +73,10 @@ pub(super) fn verify_one(
             .ok_or_else(|| format!("非法备份文件名: {}", path.display()))?;
         let mirror_path = Path::new(mirror).join(name);
         if !mirror_path.is_file() {
-            return Err(format!("镜像目录缺少最新{label}: {}", mirror_path.display()));
+            return Err(format!(
+                "镜像目录缺少最新{label}: {}",
+                mirror_path.display()
+            ));
         }
         files::verify_checksum(&mirror_path)
             .map_err(|e| format!("镜像副本校验失败 {}: {e}", mirror_path.display()))?;
@@ -80,5 +87,9 @@ pub(super) fn verify_one(
         age / 3600,
         &digest[..12.min(digest.len())]
     );
-    Ok(if mirror.is_empty() { msg } else { format!("{msg}，镜像一致") })
+    Ok(if mirror.is_empty() {
+        msg
+    } else {
+        format!("{msg}，镜像一致")
+    })
 }

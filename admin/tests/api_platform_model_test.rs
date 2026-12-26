@@ -88,16 +88,33 @@ async fn llm_provider_and_model_admin_apis() {
     let c = reqwest::Client::new();
     let api = |p: &str| format!("{base}/api/v1{p}");
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
 
     // ── 未登录 401 + 预设覆盖国内外主流供应商 ──
     let (st, _) = call(&c, Method::GET, api("/llm-providers"), None, None).await;
     assert_eq!(st, 401);
-    let (st, v) = call(&c, Method::GET, api("/llm-providers/presets"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/llm-providers/presets"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let presets = v["data"].as_array().unwrap();
     assert!(presets.len() >= 15, "预设数量: {}", presets.len());
-    for key in ["openai", "anthropic", "gemini", "deepseek", "qwen", "zhipu", "ollama"] {
+    for key in [
+        "openai",
+        "anthropic",
+        "gemini",
+        "deepseek",
+        "qwen",
+        "zhipu",
+        "ollama",
+    ] {
         assert!(presets.iter().any(|p| p["key"] == key), "缺预设 {key}: {v}");
     }
     assert!(presets.iter().any(|p| p["region"] == "domestic"));
@@ -110,7 +127,12 @@ async fn llm_provider_and_model_admin_apis() {
         Method::POST,
         api("/llm-providers"),
         Some(&admin),
-        Some(provider_body("Mock OpenAI", "openai_compatible", &mock_base, Some(secret))),
+        Some(provider_body(
+            "Mock OpenAI",
+            "openai_compatible",
+            &mock_base,
+            Some(secret),
+        )),
     )
     .await;
     assert_eq!(st, 200, "{v}");
@@ -134,7 +156,12 @@ async fn llm_provider_and_model_admin_apis() {
         Method::POST,
         api("/llm-providers"),
         Some(&admin),
-        Some(provider_body("Mock Anthropic", "anthropic", &mock_base, Some("sk-ant-secret")),),
+        Some(provider_body(
+            "Mock Anthropic",
+            "anthropic",
+            &mock_base,
+            Some("sk-ant-secret"),
+        )),
     )
     .await;
     assert_eq!(st, 200, "{v}");
@@ -142,11 +169,27 @@ async fn llm_provider_and_model_admin_apis() {
 
     // 校验错误
     for (body, err) in [
-        (provider_body("bad", "openai_compatible", "ftp://x/v1", None), "llm.invalid_url"),
-        (provider_body("bad", "nope", &mock_base, None), "llm.invalid_kind"),
-        (provider_body("", "openai_compatible", &mock_base, None), "llm.name_required"),
+        (
+            provider_body("bad", "openai_compatible", "ftp://x/v1", None),
+            "llm.invalid_url",
+        ),
+        (
+            provider_body("bad", "nope", &mock_base, None),
+            "llm.invalid_kind",
+        ),
+        (
+            provider_body("", "openai_compatible", &mock_base, None),
+            "llm.name_required",
+        ),
     ] {
-        let (st, v) = call(&c, Method::POST, api("/llm-providers"), Some(&admin), Some(body)).await;
+        let (st, v) = call(
+            &c,
+            Method::POST,
+            api("/llm-providers"),
+            Some(&admin),
+            Some(body),
+        )
+        .await;
         assert_eq!(st, 400, "{v}");
         assert_eq!(v["err"], err, "{v}");
     }
@@ -157,7 +200,12 @@ async fn llm_provider_and_model_admin_apis() {
         Method::PUT,
         api(&format!("/llm-providers/{openai_provider}")),
         Some(&admin),
-        Some(provider_body("Mock OpenAI Renamed", "openai_compatible", &mock_base, None)),
+        Some(provider_body(
+            "Mock OpenAI Renamed",
+            "openai_compatible",
+            &mock_base,
+            None,
+        )),
     )
     .await;
     assert_eq!(st, 200, "{v}");
@@ -168,7 +216,12 @@ async fn llm_provider_and_model_admin_apis() {
         Method::PUT,
         api(&format!("/llm-providers/{openai_provider}")),
         Some(&admin),
-        Some(provider_body("Mock OpenAI Renamed", "openai_compatible", &mock_base, Some(""))),
+        Some(provider_body(
+            "Mock OpenAI Renamed",
+            "openai_compatible",
+            &mock_base,
+            Some(""),
+        )),
     )
     .await;
     assert_eq!(st, 200, "{v}");
@@ -178,7 +231,12 @@ async fn llm_provider_and_model_admin_apis() {
         Method::PUT,
         api(&format!("/llm-providers/{openai_provider}")),
         Some(&admin),
-        Some(provider_body("Mock OpenAI Renamed", "openai_compatible", &mock_base, Some("sk-new-key-9876"))),
+        Some(provider_body(
+            "Mock OpenAI Renamed",
+            "openai_compatible",
+            &mock_base,
+            Some("sk-new-key-9876"),
+        )),
     )
     .await;
     assert_eq!(st, 200, "{v}");
@@ -207,7 +265,14 @@ async fn llm_provider_and_model_admin_apis() {
     .await;
     assert_eq!(st, 200, "{v}");
     let chat_model2 = common::as_id(&v["data"]["id"]);
-    let (st, v) = call(&c, Method::GET, api(&format!("/llm-models?provider_id={openai_provider}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/llm-models?provider_id={openai_provider}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let list = v["data"]["list"].as_array().unwrap();
     assert_eq!(list.len(), 2, "{v}");
@@ -220,7 +285,9 @@ async fn llm_provider_and_model_admin_apis() {
         Method::POST,
         api("/llm-models"),
         Some(&admin),
-        Some(json!({"provider_id": openai_provider, "model_name": "bad-embed", "kind": "embedding"})),
+        Some(
+            json!({"provider_id": openai_provider, "model_name": "bad-embed", "kind": "embedding"}),
+        ),
     )
     .await;
     assert_eq!(st, 400, "{v}");
@@ -240,7 +307,9 @@ async fn llm_provider_and_model_admin_apis() {
         Method::POST,
         api("/llm-models"),
         Some(&admin),
-        Some(json!({"provider_id": openai_provider, "model_name": "mock-rerank", "kind": "rerank"})),
+        Some(
+            json!({"provider_id": openai_provider, "model_name": "mock-rerank", "kind": "rerank"}),
+        ),
     )
     .await;
     assert_eq!(st, 200, "{v}");
@@ -252,7 +321,9 @@ async fn llm_provider_and_model_admin_apis() {
         Method::POST,
         api("/llm-models"),
         Some(&admin),
-        Some(json!({"provider_id": anth_provider, "model_name": "claude-sonnet-5", "kind": "chat"})),
+        Some(
+            json!({"provider_id": anth_provider, "model_name": "claude-sonnet-5", "kind": "chat"}),
+        ),
     )
     .await;
     assert_eq!(st, 200, "{v}");
@@ -270,7 +341,14 @@ async fn llm_provider_and_model_admin_apis() {
 
     // ── 连通性测试：OpenAI 兼容 chat / embed / rerank + Anthropic ──
     for model in [&chat_model, &embed_model, &rerank_model, &anthropic_chat] {
-        let (st, v) = call(&c, Method::POST, api(&format!("/llm-models/{model}/test")), Some(&admin), None).await;
+        let (st, v) = call(
+            &c,
+            Method::POST,
+            api(&format!("/llm-models/{model}/test")),
+            Some(&admin),
+            None,
+        )
+        .await;
         assert_eq!(st, 200, "{model}: {v}");
         assert_eq!(v["data"]["ok"], true, "连通性测试应成功 {model}: {v}");
         assert!(v["data"]["latency_ms"].as_i64().is_some(), "{v}");
@@ -307,7 +385,14 @@ async fn llm_provider_and_model_admin_apis() {
     .await;
     assert_eq!(st, 200, "{v}");
     let app_token = v["data"]["token"].as_str().unwrap().to_string();
-    let (st, v) = call(&c, Method::GET, format!("{base}/api/v1/app/orgs"), Some(&app_token), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        format!("{base}/api/v1/app/orgs"),
+        Some(&app_token),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let org_id = common::as_id(&v["data"][0]["id"]);
     let (st, v) = call(
@@ -322,16 +407,39 @@ async fn llm_provider_and_model_admin_apis() {
     let kb_id = common::as_id(&v["data"]["id"]);
 
     for (body, field) in [
-        (json!({"provider_id": openai_provider, "model_name": "mock-embed", "kind": "embedding", "dimension": 1024, "enabled": 0}), "enabled"),
-        (json!({"provider_id": openai_provider, "model_name": "mock-embed", "kind": "embedding", "dimension": 768}), "dimension"),
-        (json!({"provider_id": openai_provider, "model_name": "mock-embed-new", "kind": "embedding", "dimension": 1024}), "model_name"),
+        (
+            json!({"provider_id": openai_provider, "model_name": "mock-embed", "kind": "embedding", "dimension": 1024, "enabled": 0}),
+            "enabled",
+        ),
+        (
+            json!({"provider_id": openai_provider, "model_name": "mock-embed", "kind": "embedding", "dimension": 768}),
+            "dimension",
+        ),
+        (
+            json!({"provider_id": openai_provider, "model_name": "mock-embed-new", "kind": "embedding", "dimension": 1024}),
+            "model_name",
+        ),
     ] {
-        let (st, v) = call(&c, Method::PUT, api(&format!("/llm-models/{embed_model}")), Some(&admin), Some(body)).await;
+        let (st, v) = call(
+            &c,
+            Method::PUT,
+            api(&format!("/llm-models/{embed_model}")),
+            Some(&admin),
+            Some(body),
+        )
+        .await;
         assert_eq!(st, 409, "{field}: {v}");
         assert_eq!(v["err"], "llm.model_in_use", "{field}: {v}");
         assert_eq!(v["args"]["kb_count"], 1, "{v}");
     }
-    let (st, v) = call(&c, Method::DELETE, api(&format!("/llm-models/{embed_model}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::DELETE,
+        api(&format!("/llm-models/{embed_model}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 409, "{v}");
     assert_eq!(v["err"], "llm.model_in_use");
     // 非关键字段允许更新
@@ -366,7 +474,14 @@ async fn llm_provider_and_model_admin_apis() {
     )
     .await;
     assert_eq!(st, 200, "{v}");
-    let (st, v) = call(&c, Method::DELETE, api(&format!("/llm-models/{chat_model}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::DELETE,
+        api(&format!("/llm-models/{chat_model}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 409, "{v}");
     assert_eq!(v["err"], "llm.model_in_use");
     assert_eq!(v["args"]["org_count"], 1, "{v}");
@@ -380,7 +495,14 @@ async fn llm_provider_and_model_admin_apis() {
     )
     .await;
     assert_eq!(st, 200, "{v}");
-    let (st, v) = call(&c, Method::DELETE, api(&format!("/llm-models/{chat_model}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::DELETE,
+        api(&format!("/llm-models/{chat_model}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
 
     // 未引用嵌入模型可改维度（旧 Qdrant 集合不存在视作 0 点）
@@ -406,16 +528,44 @@ async fn llm_provider_and_model_admin_apis() {
     assert_eq!(v["data"]["dimension"], 768);
 
     // 供应商仍有模型不可删；清空后可删
-    let (st, v) = call(&c, Method::DELETE, api(&format!("/llm-providers/{openai_provider}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::DELETE,
+        api(&format!("/llm-providers/{openai_provider}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 409, "{v}");
     assert_eq!(v["err"], "llm.provider_in_use");
-    let (_, v) = call(&c, Method::GET, api(&format!("/llm-models?provider_id={openai_provider}")), Some(&admin), None).await;
+    let (_, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/llm-models?provider_id={openai_provider}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     for m in v["data"]["list"].as_array().unwrap() {
         let id = common::as_id(&m["id"]);
-        let (st, v) = call(&c, Method::DELETE, api(&format!("/llm-models/{id}")), Some(&admin), None).await;
+        let (st, v) = call(
+            &c,
+            Method::DELETE,
+            api(&format!("/llm-models/{id}")),
+            Some(&admin),
+            None,
+        )
+        .await;
         assert_eq!(st, 200, "删除模型 {id}: {v}");
     }
-    let (st, v) = call(&c, Method::DELETE, api(&format!("/llm-providers/{openai_provider}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::DELETE,
+        api(&format!("/llm-providers/{openai_provider}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
 
     // 审计动作落库
@@ -426,6 +576,9 @@ async fn llm_provider_and_model_admin_apis() {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!((module.as_str(), action.as_str()), ("llm", "测试模型供应商连通性"));
+    assert_eq!(
+        (module.as_str(), action.as_str()),
+        ("llm", "测试模型供应商连通性")
+    );
     let _ = chat_model2;
 }

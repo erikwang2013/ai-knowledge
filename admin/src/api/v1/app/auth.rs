@@ -3,9 +3,7 @@
 //! 与后台登录（`api::v1::auth`）同口径但独立：账号表是 `user_account`，token 是
 //! `state.app_jwt`，限流是 Redis（多实例共享），验证码存储是 poster 的 RedisStorage。
 
-use crate::api::auth::{
-    DUMMY_PASSWORD_HASH, client_ip, ip_key, lock_secs, user_agent, user_key,
-};
+use crate::api::auth::{DUMMY_PASSWORD_HASH, client_ip, ip_key, lock_secs, user_agent, user_key};
 use crate::api::check_len;
 use crate::app_auth::{AppAuth, sign_app_token};
 use crate::config::AppConfig;
@@ -86,11 +84,19 @@ fn invalid_password(msg: &str) -> ApiError {
 }
 
 fn invalid_credentials() -> ApiError {
-    coded(StatusCode::BAD_REQUEST, "auth.invalid_credentials", "用户名或密码错误")
+    coded(
+        StatusCode::BAD_REQUEST,
+        "auth.invalid_credentials",
+        "用户名或密码错误",
+    )
 }
 
 fn captcha_invalid() -> ApiError {
-    coded(StatusCode::BAD_REQUEST, "auth.captcha_invalid", "验证码错误")
+    coded(
+        StatusCode::BAD_REQUEST,
+        "auth.captcha_invalid",
+        "验证码错误",
+    )
 }
 
 fn account_disabled() -> ApiError {
@@ -162,31 +168,26 @@ async fn app_captcha_guard(state: &AppState) -> Result<Option<poster::Guard>, Ap
     Ok(Some(guard.clone()))
 }
 
+type CaptchaThrottle = Arc<Throttle<RedisThrottleStore>>;
+
 /// `GET /api/v1/app/captcha/new` 的 Redis 限流闸门（单 IP + 全局，固定阈值不随配置关闭）。
 /// 只用 `RedisThrottleStore::new`（只 open URL，不建连），启动不因 Redis 不可达失败。
 pub fn captcha_throttles(
     cfg: &AppConfig,
-) -> Result<
-    (
-        Arc<Throttle<RedisThrottleStore>>,
-        Arc<Throttle<RedisThrottleStore>>,
-    ),
-    Box<dyn std::error::Error>,
-> {
+) -> Result<(CaptchaThrottle, CaptchaThrottle), Box<dyn std::error::Error>> {
     let ip_max = cfg.app_auth().rate_captcha_per_min;
-    let make =
-        |threshold: u32| -> Result<Arc<Throttle<RedisThrottleStore>>, Box<dyn std::error::Error>> {
-            let store = RedisThrottleStore::new(cfg.redis_url(), cfg.redis_key_prefix())
-                .map_err(|e| format!("初始化平台验证码限流 Redis 客户端失败: {e}"))?;
-            Ok(Arc::new(Throttle::new(
-                store,
-                ThrottleConfig {
-                    threshold,
-                    window_secs: CAPTCHA_THROTTLE_WINDOW_SECS,
-                    ban_secs: 0,
-                },
-            )))
-        };
+    let make = |threshold: u32| -> Result<CaptchaThrottle, Box<dyn std::error::Error>> {
+        let store = RedisThrottleStore::new(cfg.redis_url(), cfg.redis_key_prefix())
+            .map_err(|e| format!("初始化平台验证码限流 Redis 客户端失败: {e}"))?;
+        Ok(Arc::new(Throttle::new(
+            store,
+            ThrottleConfig {
+                threshold,
+                window_secs: CAPTCHA_THROTTLE_WINDOW_SECS,
+                ban_secs: 0,
+            },
+        )))
+    };
     let ip_threshold = if ip_max == 0 { u32::MAX } else { ip_max };
     Ok((make(ip_threshold)?, make(CAPTCHA_GLOBAL_MAX)?))
 }
@@ -335,8 +336,10 @@ async fn write_app_login_log(
     reason: &str,
 ) {
     let ip = client_ip(headers);
-    if matches!(reason, "locked" | "captcha_invalid" | "wrong_password" | "disabled")
-        && !crate::log_gate::allow(format!("app_login:{ip}:{reason}"))
+    if matches!(
+        reason,
+        "locked" | "captcha_invalid" | "wrong_password" | "disabled"
+    ) && !crate::log_gate::allow(format!("app_login:{ip}:{reason}"))
     {
         return;
     }
@@ -369,7 +372,9 @@ fn pick_default_org(orgs: &[(i64, i8)]) -> Option<i64> {
 
 /// 平台验证码（公开）。
 #[apidoc::title("平台验证码")]
-#[apidoc::desc("**公开接口**。`[app_auth] captcha = false` 时返回 `{enabled:false}`（不碰 Redis）；开启时返回 captcha_id + 图形数据，按单 IP 60 次/分 + 全局 150 次/分限流")]
+#[apidoc::desc(
+    "**公开接口**。`[app_auth] captcha = false` 时返回 `{enabled:false}`（不碰 Redis）；开启时返回 captcha_id + 图形数据，按单 IP 60 次/分 + 全局 150 次/分限流"
+)]
 #[apidoc::url("/api/v1/app/captcha/new")]
 #[apidoc::method("GET")]
 #[apidoc::tag("平台认证")]
@@ -418,7 +423,9 @@ pub async fn captcha_new(
 
 /// 平台注册：注册成功即建个人组织并返回 token。
 #[apidoc::title("平台注册")]
-#[apidoc::desc("用户名 3-64 字符、密码 8-1024 字符；同事务创建 `user_account` + 个人组织 `org` + `org_member(owner)`；按 IP 限流")]
+#[apidoc::desc(
+    "用户名 3-64 字符、密码 8-1024 字符；同事务创建 `user_account` + 个人组织 `org` + `org_member(owner)`；按 IP 限流"
+)]
 #[apidoc::url("/api/v1/app/auth/register")]
 #[apidoc::method("POST")]
 #[apidoc::tag("平台认证")]
@@ -431,8 +438,14 @@ pub async fn register(
     headers: HeaderMap,
     AppJson(body): AppJson<AuthBody>,
 ) -> Result<Json<Value>, ApiError> {
-    crate::feature::ensure(state.cfg.features.platform_users_enabled, "platform_users_enabled")?;
-    crate::feature::ensure(state.cfg.features.platform_register_enabled, "platform_register_enabled")?;
+    crate::feature::ensure(
+        state.cfg.features.platform_users_enabled,
+        "platform_users_enabled",
+    )?;
+    crate::feature::ensure(
+        state.cfg.features.platform_register_enabled,
+        "platform_register_enabled",
+    )?;
     match state.cfg.app_auth().registration_mode.as_str() {
         "closed" => {
             return Err(ApiError::Coded {
@@ -440,7 +453,7 @@ pub async fn register(
                 err: "auth.registration_closed",
                 msg: "平台暂未开放注册".into(),
                 args: Value::Null,
-            })
+            });
         }
         "invite_only" => {
             return Err(ApiError::Coded {
@@ -448,7 +461,7 @@ pub async fn register(
                 err: "auth.registration_invite_only",
                 msg: "当前仅限邀请注册，暂不支持自助注册".into(),
                 args: Value::Null,
-            })
+            });
         }
         _ => {}
     }
@@ -546,7 +559,9 @@ pub async fn register(
 
 /// 平台登录。
 #[apidoc::title("平台登录")]
-#[apidoc::desc("用户名 + 密码登录；受失败锁定（[app_auth] max_fail / lock_minutes，Redis）与图形验证码保护")]
+#[apidoc::desc(
+    "用户名 + 密码登录；受失败锁定（[app_auth] max_fail / lock_minutes，Redis）与图形验证码保护"
+)]
 #[apidoc::url("/api/v1/app/auth/login")]
 #[apidoc::method("POST")]
 #[apidoc::tag("平台认证")]
@@ -559,8 +574,14 @@ pub async fn login(
     headers: HeaderMap,
     AppJson(body): AppJson<AuthBody>,
 ) -> Result<Json<Value>, ApiError> {
-    crate::feature::ensure(state.cfg.features.platform_users_enabled, "platform_users_enabled")?;
-    crate::feature::ensure(state.cfg.features.platform_login_enabled, "platform_login_enabled")?;
+    crate::feature::ensure(
+        state.cfg.features.platform_users_enabled,
+        "platform_users_enabled",
+    )?;
+    crate::feature::ensure(
+        state.cfg.features.platform_login_enabled,
+        "platform_login_enabled",
+    )?;
     let username = body.username.trim().to_string();
     if username.is_empty() || body.password.is_empty() {
         return Err(ApiError::BadRequest("用户名和密码不能为空".into()));
@@ -579,7 +600,8 @@ pub async fn login(
         write_app_login_log(&state, 0, &username, &headers, 0, "locked").await;
         return Err(e);
     }
-    if let Err(e) = verify_app_captcha(&state, body.captcha_id.as_deref(), &body.captcha, &ip).await {
+    if let Err(e) = verify_app_captcha(&state, body.captcha_id.as_deref(), &body.captcha, &ip).await
+    {
         // 验证码没过等于密码还没提交：不计入密码失败限流
         write_app_login_log(&state, 0, &username, &headers, 0, "captcha_invalid").await;
         return Err(e);
@@ -607,7 +629,15 @@ pub async fn login(
         return Err(invalid_credentials());
     };
     if !verify_password_async(body.password.clone(), user.password_hash.clone()).await {
-        write_app_login_log(&state, user.id, &user.username, &headers, 0, "wrong_password").await;
+        write_app_login_log(
+            &state,
+            user.id,
+            &user.username,
+            &headers,
+            0,
+            "wrong_password",
+        )
+        .await;
         record_login_failure(&state, &username, &ip).await;
         return Err(invalid_credentials());
     }
@@ -622,11 +652,7 @@ pub async fn login(
         .db
         .execute(
             "UPDATE erik_user_account SET last_login_at = ?, updated_at = ? WHERE id = ?",
-            &[
-                DbValue::from(ts),
-                DbValue::from(ts),
-                DbValue::from(user.id),
-            ],
+            &[DbValue::from(ts), DbValue::from(ts), DbValue::from(user.id)],
         )
         .await
         .map_err(ApiError::from)?;
@@ -704,12 +730,8 @@ pub async fn me(State(state): State<AppState>, auth: AppAuth) -> Result<Json<Val
             orgs.push((org, m.role));
         }
     }
-    let default_org = pick_default_org(
-        &orgs
-            .iter()
-            .map(|(o, _)| (o.id, o.kind))
-            .collect::<Vec<_>>(),
-    );
+    let default_org =
+        pick_default_org(&orgs.iter().map(|(o, _)| (o.id, o.kind)).collect::<Vec<_>>());
     let orgs_json: Vec<Value> = orgs
         .iter()
         .map(|(o, role)| {
@@ -825,8 +847,16 @@ mod tests {
     #[test]
     fn default_org_prefers_personal_then_first() {
         assert_eq!(pick_default_org(&[]), None);
-        assert_eq!(pick_default_org(&[(10, 1), (11, 0), (12, 1)]), Some(11), "个人组织优先");
-        assert_eq!(pick_default_org(&[(10, 1), (12, 1)]), Some(10), "没有个人组织取第一个");
+        assert_eq!(
+            pick_default_org(&[(10, 1), (11, 0), (12, 1)]),
+            Some(11),
+            "个人组织优先"
+        );
+        assert_eq!(
+            pick_default_org(&[(10, 1), (12, 1)]),
+            Some(10),
+            "没有个人组织取第一个"
+        );
     }
 
     #[test]
@@ -863,7 +893,8 @@ mod tests {
     fn build_captcha_is_lazy_and_config_driven() {
         let off = AppConfig::from_str_for_test("").expect("测试配置可解析");
         assert!(build_captcha(&off).is_none(), "captcha=false 不建 cell");
-        let on = AppConfig::from_str_for_test("[app_auth]\ncaptcha = true\n").expect("覆盖配置可解析");
+        let on =
+            AppConfig::from_str_for_test("[app_auth]\ncaptcha = true\n").expect("覆盖配置可解析");
         let cell = build_captcha(&on).expect("captcha=true 应返回懒加载 cell");
         assert!(cell.get().is_none(), "启动阶段不应构造 Guard / 连接 Redis");
     }

@@ -85,15 +85,26 @@ impl QdrantIndex {
         }
     }
 
-    async fn send(&self, method: reqwest::Method, path: &str, body: Option<Value>) -> Result<Value, IndexError> {
+    async fn send(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<Value, IndexError> {
         let url = format!("{}{path}", self.base_url);
         let mut req = self.client.request(method, url);
         if let Some(body) = body {
             req = req.json(&body);
         }
-        let resp = req.send().await.map_err(|e| IndexError::Http(e.to_string()))?;
+        let resp = req
+            .send()
+            .await
+            .map_err(|e| IndexError::Http(e.to_string()))?;
         let status = resp.status();
-        let text = resp.text().await.map_err(|e| IndexError::Http(e.to_string()))?;
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| IndexError::Http(e.to_string()))?;
         if !status.is_success() {
             let snippet: String = text.chars().take(300).collect();
             return Err(IndexError::Status(status.as_u16(), snippet));
@@ -119,9 +130,10 @@ impl QdrantIndex {
         let name = collection(model_id);
         match self.get_collection(&name).await? {
             Some(existing) => {
-                let existing_dim = existing["result"]["config"]["params"]["vectors"]["dense"]["size"]
-                    .as_u64()
-                    .ok_or_else(|| IndexError::Http("unexpected collection config".into()))?;
+                let existing_dim =
+                    existing["result"]["config"]["params"]["vectors"]["dense"]["size"]
+                        .as_u64()
+                        .ok_or_else(|| IndexError::Http("unexpected collection config".into()))?;
                 if existing_dim != dim as u64 {
                     return Err(IndexError::DimensionMismatch(format!(
                         "collection {name} has dim {existing_dim}, expected {dim}"
@@ -180,7 +192,11 @@ impl QdrantIndex {
     pub async fn delete_collection(&self, model_id: i64) -> Result<(), IndexError> {
         let name = collection(model_id);
         match self
-            .send(reqwest::Method::DELETE, &format!("/collections/{name}"), None)
+            .send(
+                reqwest::Method::DELETE,
+                &format!("/collections/{name}"),
+                None,
+            )
             .await
         {
             Ok(_) => Ok(()),
@@ -216,7 +232,11 @@ impl QdrantIndex {
         Ok(())
     }
 
-    pub async fn delete_points(&self, model_id: i64, filter: &SearchFilter) -> Result<(), IndexError> {
+    pub async fn delete_points(
+        &self,
+        model_id: i64,
+        filter: &SearchFilter,
+    ) -> Result<(), IndexError> {
         if filter.kb_ids.is_empty() && filter.doc_id.is_none() && filter.chunk_id.is_none() {
             return Err(IndexError::Http(
                 "refusing delete_points without kb_ids, doc_id, or chunk_id".into(),
@@ -354,7 +374,10 @@ mod tests {
             .search_dense(1, &[0.1; 4], &filter, 1)
             .await
             .expect_err("超时应失败");
-        assert!(matches!(err, IndexError::Http(_)), "超时应为 Http 错误: {err:?}");
+        assert!(
+            matches!(err, IndexError::Http(_)),
+            "超时应为 Http 错误: {err:?}"
+        );
         assert!(
             started.elapsed() < Duration::from_secs(2),
             "应在超时附近返回: {:?}",

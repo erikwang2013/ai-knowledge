@@ -127,10 +127,15 @@ pub struct EmbedModel {
 pub async fn load_doc(ctx: &WorkerCtx, doc_id: i64) -> Result<Option<DocRow>, JobError> {
     let rows = ctx
         .db
-        .query("SELECT * FROM erik_kb_document WHERE id = ?", &[Value::from(doc_id)])
+        .query(
+            "SELECT * FROM erik_kb_document WHERE id = ?",
+            &[Value::from(doc_id)],
+        )
         .await
         .map_err(|e| JobError::Retry(format!("查询文档失败: {e}")))?;
-    let Some(row) = rows.first() else { return Ok(None) };
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
     Ok(Some(DocRow {
         id: row_i64(row, "id"),
         org_id: row_i64(row, "org_id"),
@@ -148,10 +153,15 @@ pub async fn load_doc(ctx: &WorkerCtx, doc_id: i64) -> Result<Option<DocRow>, Jo
 pub async fn load_kb(ctx: &WorkerCtx, kb_id: i64) -> Result<Option<KbRow>, JobError> {
     let rows = ctx
         .db
-        .query("SELECT * FROM erik_knowledge_base WHERE id = ?", &[Value::from(kb_id)])
+        .query(
+            "SELECT * FROM erik_knowledge_base WHERE id = ?",
+            &[Value::from(kb_id)],
+        )
         .await
         .map_err(|e| JobError::Retry(format!("查询知识库失败: {e}")))?;
-    let Some(row) = rows.first() else { return Ok(None) };
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
     Ok(Some(KbRow {
         embedding_model_id: row_i64(row, "embedding_model_id"),
         chunk_config: row_str(row, "chunk_config").to_string(),
@@ -161,10 +171,15 @@ pub async fn load_kb(ctx: &WorkerCtx, kb_id: i64) -> Result<Option<KbRow>, JobEr
 pub async fn load_chunk(ctx: &WorkerCtx, chunk_id: i64) -> Result<Option<ChunkRow>, JobError> {
     let rows = ctx
         .db
-        .query("SELECT * FROM erik_kb_chunk WHERE id = ?", &[Value::from(chunk_id)])
+        .query(
+            "SELECT * FROM erik_kb_chunk WHERE id = ?",
+            &[Value::from(chunk_id)],
+        )
         .await
         .map_err(|e| JobError::Retry(format!("查询分块失败: {e}")))?;
-    let Some(row) = rows.first() else { return Ok(None) };
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
     Ok(Some(ChunkRow {
         org_id: row_i64(row, "org_id"),
         kb_id: row_i64(row, "kb_id"),
@@ -188,7 +203,9 @@ pub async fn load_parse_cache(
         )
         .await
         .map_err(|e| JobError::Retry(format!("查询解析缓存失败: {e}")))?;
-    let Some(row) = rows.first() else { return Ok(None) };
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
     Ok(Some(ParseCacheRow {
         parsed_object_key: row_str(row, "parsed_object_key").to_string(),
         status: row_i64(row, "status"),
@@ -199,7 +216,10 @@ pub async fn load_parse_cache(
 pub async fn load_embed_config(ctx: &WorkerCtx, model_id: i64) -> Result<EmbedModel, JobError> {
     let rows = ctx
         .db
-        .query("SELECT * FROM erik_llm_model WHERE id = ?", &[Value::from(model_id)])
+        .query(
+            "SELECT * FROM erik_llm_model WHERE id = ?",
+            &[Value::from(model_id)],
+        )
         .await
         .map_err(|e| JobError::Retry(format!("查询嵌入模型失败: {e}")))?;
     let Some(model) = rows.first() else {
@@ -218,7 +238,10 @@ pub async fn load_embed_config(ctx: &WorkerCtx, model_id: i64) -> Result<EmbedMo
 
     let prows = ctx
         .db
-        .query("SELECT * FROM erik_llm_provider WHERE id = ?", &[Value::from(provider_id)])
+        .query(
+            "SELECT * FROM erik_llm_provider WHERE id = ?",
+            &[Value::from(provider_id)],
+        )
         .await
         .map_err(|e| JobError::Retry(format!("查询模型供应商失败: {e}")))?;
     let Some(provider) = prows.first() else {
@@ -252,7 +275,8 @@ pub async fn load_embed_config(ctx: &WorkerCtx, model_id: i64) -> Result<EmbedMo
         }
     };
 
-    let extra: serde_json::Value = serde_json::from_str(row_str(provider, "config")).unwrap_or_default();
+    let extra: serde_json::Value =
+        serde_json::from_str(row_str(provider, "config")).unwrap_or_default();
     let rate_limit_rps = extra
         .get("rate_limit_rps")
         .and_then(|v| v.as_u64())
@@ -296,13 +320,15 @@ pub fn parse_chunk_config(raw: &str) -> ChunkConfig {
     }
 }
 
-
 pub async fn cache_get(
     ctx: &WorkerCtx,
     model_id: i64,
     content_hash: &str,
 ) -> Result<Option<Vec<f32>>, JobError> {
-    let key = format!("{}emb:{}:{}", ctx.conf.redis_key_prefix, model_id, content_hash);
+    let key = format!(
+        "{}emb:{}:{}",
+        ctx.conf.redis_key_prefix, model_id, content_hash
+    );
     let mut conn = ctx.redis.clone();
     let raw: Result<Option<String>, redis::RedisError> =
         redis::cmd("GET").arg(&key).query_async(&mut conn).await;
@@ -325,7 +351,10 @@ pub async fn cache_set(
     content_hash: &str,
     vector: &[f32],
 ) -> Result<(), JobError> {
-    let key = format!("{}emb:{}:{}", ctx.conf.redis_key_prefix, model_id, content_hash);
+    let key = format!(
+        "{}emb:{}:{}",
+        ctx.conf.redis_key_prefix, model_id, content_hash
+    );
     let body = serde_json::to_string(vector)
         .map_err(|e| JobError::Retry(format!("序列化嵌入向量失败: {e}")))?;
     let mut conn = ctx.redis.clone();
@@ -348,17 +377,17 @@ pub async fn embed_single(
     text: &str,
     content_hash: &str,
 ) -> Result<Vec<f32>, JobError> {
-    if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await? {
-        if v.len() == embed.dimension {
-            return Ok(v);
-        }
+    if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await?
+        && v.len() == embed.dimension
+    {
+        return Ok(v);
     }
     if let Some(token) = embed_lock_acquire(ctx, embed.model_id, content_hash).await? {
         let result: Result<Vec<f32>, JobError> = async {
-            if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await? {
-                if v.len() == embed.dimension {
-                    return Ok(v);
-                }
+            if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await?
+                && v.len() == embed.dimension
+            {
+                return Ok(v);
             }
             let out = embed_batch(
                 ctx,
@@ -382,10 +411,10 @@ pub async fn embed_single(
     // 其他 worker 正在处理：轮询缓存等待结果
     let deadline = Instant::now() + Duration::from_millis(EMBED_WAIT_MAX_MS);
     loop {
-        if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await? {
-            if v.len() == embed.dimension {
-                return Ok(v);
-            }
+        if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await?
+            && v.len() == embed.dimension
+        {
+            return Ok(v);
         }
         if Instant::now() >= deadline {
             break;
@@ -473,9 +502,14 @@ pub fn join_error(e: tokio::task::JoinError, what: &str) -> JobError {
     }
 }
 
-pub async fn sparse_encode_all(texts: Vec<String>) -> Result<Vec<ai_core::sparse::SparseVector>, JobError> {
+pub async fn sparse_encode_all(
+    texts: Vec<String>,
+) -> Result<Vec<ai_core::sparse::SparseVector>, JobError> {
     tokio::task::spawn_blocking(move || {
-        texts.iter().map(|t| ai_core::sparse::sparse_encode(t)).collect::<Vec<_>>()
+        texts
+            .iter()
+            .map(|t| ai_core::sparse::sparse_encode(t))
+            .collect::<Vec<_>>()
     })
     .await
     .map_err(|e| join_error(e, "稀疏编码"))
@@ -521,7 +555,11 @@ mod tests {
     fn embed_cache_ttl_has_bounded_deterministic_jitter() {
         let low = EMBED_CACHE_TTL_SECS - EMBED_CACHE_TTL_JITTER_SECS;
         let high = EMBED_CACHE_TTL_SECS + EMBED_CACHE_TTL_JITTER_SECS;
-        for hash in ["00000000000000000000000000000000", "ffffffffffffffffffffffffffffffff", "abcdef0123456789abcdef0123456789"] {
+        for hash in [
+            "00000000000000000000000000000000",
+            "ffffffffffffffffffffffffffffffff",
+            "abcdef0123456789abcdef0123456789",
+        ] {
             let ttl = embed_cache_ttl_secs(hash);
             assert!((low..=high).contains(&ttl), "ttl {ttl} out of range");
             assert_eq!(ttl, embed_cache_ttl_secs(hash), "确定性");

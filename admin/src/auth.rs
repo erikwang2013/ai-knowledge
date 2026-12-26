@@ -1,6 +1,8 @@
+use crate::api::ids_to_values;
 use crate::config::AppConfig;
 use crate::error::ApiError;
 use crate::models::{Admin, AdminLoginDevice, Menu, Role};
+use crate::relations::RelationsExt;
 use crate::state::AppState;
 use axum::extract::FromRequestParts;
 use axum::http::header;
@@ -13,8 +15,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use crate::relations::RelationsExt;
-use crate::api::ids_to_values;
 
 /// payload 里本项目自己带的东西：iss/aud/iat/nbf/exp/jti 由 jwt-rust 插入并校验。
 #[derive(Debug, Serialize, Deserialize)]
@@ -76,7 +76,11 @@ pub fn sign_token(
     device_id: i64,
     expire_secs: i64,
 ) -> Result<(String, i64), ApiError> {
-    let claims = Claims { sub: admin_id, ver, dv: device_id };
+    let claims = Claims {
+        sub: admin_id,
+        ver,
+        dv: device_id,
+    };
     // 负数直接用 `as u64` 会绕成天文数字（token 永不过期），先夹到 0 = 立即过期
     let token = jwt
         .encode(&claims, Some(expire_secs.max(0) as u64))
@@ -85,7 +89,8 @@ pub fn sign_token(
 }
 
 pub fn verify_token(jwt: &Jwt, token: &str) -> Result<Claims, ApiError> {
-    jwt.decode_as::<Claims>(token).map_err(|_| ApiError::Unauthorized)
+    jwt.decode_as::<Claims>(token)
+        .map_err(|_| ApiError::Unauthorized)
 }
 
 /// 已认证用户：管理员本体 + 角色 + 权限码。
@@ -113,7 +118,10 @@ impl Auth {
 impl FromRequestParts<AppState> for Auth {
     type Rejection = ApiError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
         let token = parts
             .headers
             .get(header::AUTHORIZATION)
@@ -197,7 +205,13 @@ impl FromRequestParts<AppState> for Auth {
             }
         };
 
-        Ok(Auth { admin, roles, perms, is_super, device_id })
+        Ok(Auth {
+            admin,
+            roles,
+            perms,
+            is_super,
+            device_id,
+        })
     }
 }
 
@@ -329,10 +343,11 @@ pub(crate) async fn revoke_sessions(
 async fn device_ok(state: &AppState, admin_id: i64, device_id: i64) -> Result<bool, ApiError> {
     let key = (admin_id, device_id);
     let seen = Instant::now();
-    let hit = device_cache()
-        .lock()
-        .ok()
-        .and_then(|m| m.get(&key).filter(|c| c.until > seen).map(|c| c.last_active_at));
+    let hit = device_cache().lock().ok().and_then(|m| {
+        m.get(&key)
+            .filter(|c| c.until > seen)
+            .map(|c| c.last_active_at)
+    });
     let last_active_at = match hit {
         Some(t) => t,
         None => {
@@ -374,7 +389,11 @@ async fn touch_device(state: &AppState, key: (i64, i64), last: chrono::NaiveDate
         return;
     }
     let sql = "UPDATE erik_admin_login_device SET last_active_at = ? WHERE id = ?";
-    if let Err(e) = state.db.execute(sql, &[DbValue::from(now), DbValue::from(key.1)]).await {
+    if let Err(e) = state
+        .db
+        .execute(sql, &[DbValue::from(now), DbValue::from(key.1)])
+        .await
+    {
         tracing::warn!("刷新设备活跃时间失败 (id={}): {e}", key.1);
         return;
     }
@@ -532,7 +551,10 @@ mod tests {
         forget_device(1, 10);
         let m = device_cache().lock().unwrap();
         assert!(!m.contains_key(&(1, 10)), "踢出的设备要立即失效");
-        assert!(m.contains_key(&(1, 11)) && m.contains_key(&(2, 20)), "别的设备不受影响");
+        assert!(
+            m.contains_key(&(1, 11)) && m.contains_key(&(2, 20)),
+            "别的设备不受影响"
+        );
         drop(m);
 
         forget_admin_devices(1);

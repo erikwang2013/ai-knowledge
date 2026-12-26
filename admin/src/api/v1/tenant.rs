@@ -45,7 +45,11 @@ fn coded(status: StatusCode, err: &'static str, msg: &str) -> ApiError {
 
 fn check_status(status: i8) -> Result<(), ApiError> {
     if !matches!(status, 0 | 1) {
-        return Err(coded(StatusCode::BAD_REQUEST, "tenant.invalid_status", "租户状态只能是 0 或 1"));
+        return Err(coded(
+            StatusCode::BAD_REQUEST,
+            "tenant.invalid_status",
+            "租户状态只能是 0 或 1",
+        ));
     }
     Ok(())
 }
@@ -79,7 +83,11 @@ fn tenant_json(o: &Org, owner: Option<&UserAccount>) -> Value {
 
 /// 一批 organization 的 owner 一次查回（避免列表逐行查库）。
 async fn owners(state: &AppState, orgs: &[Org]) -> Result<HashMap<i64, UserAccount>, ApiError> {
-    let mut ids: Vec<i64> = orgs.iter().map(|o| o.owner_user_id).filter(|id| *id > 0).collect();
+    let mut ids: Vec<i64> = orgs
+        .iter()
+        .map(|o| o.owner_user_id)
+        .filter(|id| *id > 0)
+        .collect();
     ids.sort_unstable();
     ids.dedup();
     if ids.is_empty() {
@@ -117,7 +125,12 @@ pub async fn list(
     auth.require("kb:tenant:list")?;
     let (page, size) = page_size(q.page, q.size);
     let mut qs = Org::query();
-    if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(kw) = q
+        .keyword
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         qs = qs.filter_contains("name", kw).map_err(ApiError::from)?;
     }
     let (rows, total) = qs
@@ -126,7 +139,10 @@ pub async fn list(
         .await
         .map_err(ApiError::from)?;
     let owners = owners(&state, &rows).await?;
-    let list: Vec<Value> = rows.iter().map(|o| tenant_json(o, owners.get(&o.owner_user_id))).collect();
+    let list: Vec<Value> = rows
+        .iter()
+        .map(|o| tenant_json(o, owners.get(&o.owner_user_id)))
+        .collect();
     Ok(ok(json!({ "list": list, "total": total })))
 }
 
@@ -136,7 +152,12 @@ pub async fn list(
 #[apidoc::method("GET")]
 #[apidoc::tag("租户")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "租户对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "租户对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 #[apidoc::returned(name = "data", ty = "object", desc = "租户对象", children = [
@@ -171,12 +192,19 @@ pub async fn detail(
 }
 
 #[apidoc::title("启用 / 禁用租户")]
-#[apidoc::desc("status 只接受 0/1，否则 400 tenant.invalid_status；只改租户状态，不影响 owner 的平台登录")]
+#[apidoc::desc(
+    "status 只接受 0/1，否则 400 tenant.invalid_status；只改租户状态，不影响 owner 的平台登录"
+)]
 #[apidoc::url("/api/v1/tenants/{id}/status")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("租户")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "租户对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "租户对外 id（hashids 短串）"
+)]
 #[apidoc::param(name = "status", ty = "int", required, desc = "状态：1 启用 / 0 禁用")]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
@@ -202,22 +230,40 @@ pub async fn set_status(
         .db
         .execute(
             "UPDATE erik_org SET status = ?, updated_at = ? WHERE id = ?",
-            &[DbValue::from(body.status), DbValue::from(now()), DbValue::from(id)],
+            &[
+                DbValue::from(body.status),
+                DbValue::from(now()),
+                DbValue::from(id),
+            ],
         )
         .await
         .map_err(ApiError::from)?;
-    let changes = Diff::default().field("status", o.status, body.status).done();
+    let changes = Diff::default()
+        .field("status", o.status, body.status)
+        .done();
     Ok((changes, ok(Value::Null)))
 }
 
 #[apidoc::title("设置租户月 token 配额")]
-#[apidoc::desc("monthly_token_quota 必须 >= 0（0 = 不限）；负数 400 tenant.invalid_quota，超过 i64 上限由 JSON 提取拒绝")]
+#[apidoc::desc(
+    "monthly_token_quota 必须 >= 0（0 = 不限）；负数 400 tenant.invalid_quota，超过 i64 上限由 JSON 提取拒绝"
+)]
 #[apidoc::url("/api/v1/tenants/{id}/quota")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("租户")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "租户对外 id（hashids 短串）")]
-#[apidoc::param(name = "monthly_token_quota", ty = "int", required, desc = "月 token 配额（>= 0，0 = 不限）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "租户对外 id（hashids 短串）"
+)]
+#[apidoc::param(
+    name = "monthly_token_quota",
+    ty = "int",
+    required,
+    desc = "月 token 配额（>= 0，0 = 不限）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::response_status("404")]
@@ -251,7 +297,11 @@ pub async fn set_quota(
         .await
         .map_err(ApiError::from)?;
     let changes = Diff::default()
-        .field("monthly_token_quota", o.monthly_token_quota, body.monthly_token_quota)
+        .field(
+            "monthly_token_quota",
+            o.monthly_token_quota,
+            body.monthly_token_quota,
+        )
         .done();
     Ok((changes, ok(Value::Null)))
 }
@@ -265,13 +315,17 @@ mod tests {
         for ok in [0, 1] {
             assert!(check_status(ok).is_ok());
         }
-        let ApiError::Coded { status, err, .. } = check_status(9).unwrap_err() else { panic!("应是 Coded") };
+        let ApiError::Coded { status, err, .. } = check_status(9).unwrap_err() else {
+            panic!("应是 Coded")
+        };
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(err, "tenant.invalid_status");
 
         assert!(check_quota(0).is_ok());
         assert!(check_quota(1000).is_ok());
-        let ApiError::Coded { status, err, .. } = check_quota(-1).unwrap_err() else { panic!("应是 Coded") };
+        let ApiError::Coded { status, err, .. } = check_quota(-1).unwrap_err() else {
+            panic!("应是 Coded")
+        };
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(err, "tenant.invalid_quota");
     }

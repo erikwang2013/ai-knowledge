@@ -1,4 +1,3 @@
-
 use super::config::{DEFAULT_ENCRYPTION, DEFAULT_SMTP_PORT, truthy};
 use super::mail::redact_addr;
 use super::*;
@@ -59,7 +58,10 @@ fn validate_rejects_only_unsendable_config() {
     c.smtp_host = "h".repeat(255);
     c.smtp_user = "u".repeat(255);
     c.smtp_from = "f".repeat(255);
-    assert!(validate(&c).is_ok(), "255 以内的三个字段关着可以存（关闭时也不要求可发）");
+    assert!(
+        validate(&c).is_ok(),
+        "255 以内的三个字段关着可以存（关闭时也不要求可发）"
+    );
 
     let mut c = cfg();
     c.webhook_enabled = true;
@@ -145,6 +147,14 @@ fn mail_errors_never_echo_the_recipient_address() {
     assert!(got.contains("<收件人>"), "替换成占位符，保留可读性: {got}");
     let parse = redact_addr(format!("mailbox parse error: {addr}"), addr);
     assert!(!parse.contains(addr), "解析错误同样不许带地址: {parse}");
-    assert_eq!(redact_addr("502 bad gateway".into(), addr), "502 bad gateway", "别的错误原样保留");
-    assert_eq!(redact_addr("no address".into(), ""), "no address", "空地址不替换");
+    assert_eq!(
+        redact_addr("502 bad gateway".into(), addr),
+        "502 bad gateway",
+        "别的错误原样保留"
+    );
+    assert_eq!(
+        redact_addr("no address".into(), ""),
+        "no address",
+        "空地址不替换"
+    );
 }

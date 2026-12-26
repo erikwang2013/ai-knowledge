@@ -25,10 +25,16 @@ pub(super) struct DeliveryError {
 
 impl DeliveryError {
     fn retryable(msg: impl Into<String>) -> Self {
-        Self { msg: msg.into(), terminal: false }
+        Self {
+            msg: msg.into(),
+            terminal: false,
+        }
     }
     fn terminal(msg: impl Into<String>) -> Self {
-        Self { msg: msg.into(), terminal: true }
+        Self {
+            msg: msg.into(),
+            terminal: true,
+        }
     }
 }
 
@@ -81,7 +87,9 @@ async fn check_target(url: &str) -> Target {
         Err(_) => Target::Unresolved(format!("解析 {host} 超时")),
         Ok(Err(e)) => Target::Unresolved(format!("解析 {host} 失败: {e}")),
         Ok(Ok(addrs)) => match blocked_addr(addrs.map(|a| a.ip())) {
-            Some(ip) => Target::Blocked(format!("Webhook 域名 {host} 解析到链路本地/未指定地址 {ip}")),
+            Some(ip) => Target::Blocked(format!(
+                "Webhook 域名 {host} 解析到链路本地/未指定地址 {ip}"
+            )),
             None => Target::Safe,
         },
     }
@@ -90,16 +98,22 @@ async fn check_target(url: &str) -> Target {
 /// `sha256=hex(HMAC-SHA256(secret, ts + "." + body))`。签名对**实际发出的字节**算，
 /// 所以 `body` 是序列化后的原文，不是再序列化一次。
 fn sign(secret: &str, ts: u64, body: &[u8]) -> String {
-    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes())
-        .expect("HMAC 支持任意长度密钥");
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC 支持任意长度密钥");
     mac.update(ts.to_string().as_bytes());
     mac.update(b".");
     mac.update(body);
-    format!("sha256={}", crate::util::hex_lower(&mac.finalize().into_bytes()))
+    format!(
+        "sha256={}",
+        crate::util::hex_lower(&mac.finalize().into_bytes())
+    )
 }
 
 /// 投一个 JSON 体（**单次尝试**）。失败返回原因与是否终态。
-pub(super) async fn post_webhook(url: &str, body: &Value, secret: &str) -> Result<(), DeliveryError> {
+pub(super) async fn post_webhook(
+    url: &str,
+    body: &Value,
+    secret: &str,
+) -> Result<(), DeliveryError> {
     match check_target(url).await {
         Target::Safe => {}
         Target::Blocked(msg) => return Err(DeliveryError::terminal(msg)),
@@ -129,7 +143,10 @@ pub(super) async fn post_webhook(url: &str, body: &Value, secret: &str) -> Resul
 
     match req.send().await {
         Ok(r) if r.status().is_success() => Ok(()),
-        Ok(r) => Err(DeliveryError::retryable(format!("HTTP {}", r.status().as_u16()))),
+        Ok(r) => Err(DeliveryError::retryable(format!(
+            "HTTP {}",
+            r.status().as_u16()
+        ))),
         Err(e) => Err(DeliveryError::retryable(format!("{e}"))),
     }
 }
@@ -143,12 +160,24 @@ mod tests {
     #[test]
     fn signature_is_hmac_sha256_of_ts_dot_body() {
         assert_eq!(
-            sign("secret-key", 1_700_000_000, br#"{"event":"notice.published"}"#),
+            sign(
+                "secret-key",
+                1_700_000_000,
+                br#"{"event":"notice.published"}"#
+            ),
             "sha256=1e5c6eb66be401446bb836769daae2d22a1d2e73cfbfdff272fc7b7e2a159082"
         );
         assert_ne!(
-            sign("other-key", 1_700_000_000, br#"{"event":"notice.published"}"#),
-            sign("secret-key", 1_700_000_000, br#"{"event":"notice.published"}"#)
+            sign(
+                "other-key",
+                1_700_000_000,
+                br#"{"event":"notice.published"}"#
+            ),
+            sign(
+                "secret-key",
+                1_700_000_000,
+                br#"{"event":"notice.published"}"#
+            )
         );
     }
 
@@ -178,7 +207,13 @@ mod tests {
             Target::Blocked(msg) => assert!(msg.contains("链路本地"), "{msg}"),
             _ => panic!("链路本地字面量必须是终态拦截"),
         }
-        assert!(matches!(check_target("http://127.0.0.1:9/hook").await, Target::Safe));
-        assert!(matches!(check_target("http://[::]/hook").await, Target::Blocked(_)));
+        assert!(matches!(
+            check_target("http://127.0.0.1:9/hook").await,
+            Target::Safe
+        ));
+        assert!(matches!(
+            check_target("http://[::]/hook").await,
+            Target::Blocked(_)
+        ));
     }
 }

@@ -3,7 +3,15 @@
 use super::*;
 
 /// 内置菜单定义：(名称, 路径, 组件, 图标, 权限码前缀, 按钮后缀列表)。
-const BUILTIN_MENUS: [(&str, &str, &str, &str, &str, &[&str]); 16] = [
+type MenuDef = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+);
+const BUILTIN_MENUS: [MenuDef; 16] = [
     (
         "管理员管理",
         "/system/admin",
@@ -161,11 +169,11 @@ fn builtin(label: &str) -> String {
 /// 反过来说，删掉内置菜单后重启会重新长出来——它们本来就是「内置」。
 pub async fn ensure_menus(db: &Pool, sk: &Shared) -> Result<(), bee_orm::OrmError> {
     let all = Menu::query().all(db).await?;
-    let mut seen: std::collections::HashSet<String> =
-        all.iter().map(|m| m.perm.clone()).collect();
+    let mut seen: std::collections::HashSet<String> = all.iter().map(|m| m.perm.clone()).collect();
 
     // 目录认「类型 M + 路径 /system 或名字系统管理」，管理员改过其中一项也不会重复建
-    let is_system_dir = |m: &Menu| m.menu_type == "M" && (m.path == "/system" || m.name == "系统管理");
+    let is_system_dir =
+        |m: &Menu| m.menu_type == "M" && (m.path == "/system" || m.name == "系统管理");
     let system_id = match all.iter().find(|m| is_system_dir(m)) {
         Some(m) => m.id,
         None => {

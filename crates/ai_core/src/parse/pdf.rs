@@ -24,7 +24,10 @@ pub fn parse_pdf_with_max_pages(bytes: &[u8], max_pages: usize) -> Result<Parsed
     if markdown.chars().filter(|c| !c.is_whitespace()).count() < 8 {
         return Err(ParseError::NeedsOcr);
     }
-    Ok(ParsedDoc { markdown, ..ParsedDoc::default() })
+    Ok(ParsedDoc {
+        markdown,
+        ..ParsedDoc::default()
+    })
 }
 
 fn classify_err(e: impl std::fmt::Display) -> ParseError {

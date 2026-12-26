@@ -10,7 +10,10 @@ use serde::{Deserialize, Serialize};
 #[bee(table = "erik_attachment")]
 pub struct Attachment {
     #[bee(pk)]
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub id: i64,
     /// 原始文件名（列表展示 + 下载时的文件名）
     #[bee(sql_type = "VARCHAR(255)")]
@@ -31,13 +34,19 @@ pub struct Attachment {
     pub stored_path: String,
     /// 上传人。列名与日志类同款（`admin_id`），这样数据权限直接复用
     /// `datascope::apply_admin_scope` / `ensure_admin_in_scope`，不用新写一套口径。
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub admin_id: i64,
     /// 多态关联的类型：空串 = 未绑定；目前只认 `notice`（公告配图）
     #[bee(sql_type = "VARCHAR(32)")]
     pub entity_type: String,
     /// 关联对象 id（0 = 未绑定）
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub entity_id: i64,
     /// 同一关联对象下的排序（配图顺序）
     pub sort: i32,

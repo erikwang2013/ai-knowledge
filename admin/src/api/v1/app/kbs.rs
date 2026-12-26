@@ -1,5 +1,6 @@
 //! 平台知识库接口：列表 / 创建 / 详情 / 更新 / 配置变更（含重建确认）/ 删除 / 重建。
 
+use super::kb_shared as shared;
 use crate::app_auth::AppAuth;
 use crate::error::{ApiError, AppJson, AppPath, AppQuery, ok};
 use crate::hid;
@@ -13,7 +14,6 @@ use axum::response::{IntoResponse, Response};
 use bee_orm::Value as DbValue;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use super::kb_shared as shared;
 
 #[derive(Deserialize)]
 pub struct CreateKbBody {

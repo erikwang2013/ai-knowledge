@@ -21,9 +21,9 @@ fn backup_files(dir: &std::path::Path) -> Vec<PathBuf> {
         .flatten()
         .map(|e| e.path())
         .filter(|p| {
-            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-                n.starts_with("backup_") && n.ends_with(".sql")
-            })
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("backup_") && n.ends_with(".sql"))
         })
         .collect();
     out.sort();
@@ -46,10 +46,9 @@ async fn wait_job_done(c: &reqwest::Client, base: &str, token: &str, code: &str)
         if let Some(j) = v["data"]["list"]
             .as_array()
             .and_then(|l| l.iter().find(|j| j["code"] == code))
+            && let Some(msg) = j["last_msg"].as_str().filter(|m| !m.is_empty())
         {
-            if let Some(msg) = j["last_msg"].as_str().filter(|m| !m.is_empty()) {
-                return msg.to_string();
-            }
+            return msg.to_string();
         }
         assert!(std::time::Instant::now() < deadline, "等 {code} 跑完超时");
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
@@ -69,7 +68,9 @@ async fn db_backup_dumps_and_prunes() {
     let dir = std::path::Path::new(BACKUP_DIR);
     let _ = std::fs::remove_dir_all(dir);
     std::fs::create_dir_all(dir).unwrap();
-    let old: Vec<String> = (1..=8).map(|i| format!("backup_2020010{i}_000000.sql")).collect();
+    let old: Vec<String> = (1..=8)
+        .map(|i| format!("backup_2020010{i}_000000.sql"))
+        .collect();
     for n in &old {
         std::fs::write(dir.join(n), "老备份占位").unwrap();
     }
@@ -116,7 +117,13 @@ async fn db_backup_dumps_and_prunes() {
     let content = std::fs::read(&newest).expect("读 dump 失败");
     assert!(!content.is_empty(), "dump 不能是空文件");
     let head = String::from_utf8_lossy(&content[..content.len().min(300)]).to_string();
-    assert!(head.contains("MySQL dump"), "头部应是 mysqldump 输出: {head}");
+    assert!(
+        head.contains("MySQL dump"),
+        "头部应是 mysqldump 输出: {head}"
+    );
     let body = String::from_utf8_lossy(&content);
-    assert!(body.contains("CREATE TABLE `erik_admin`"), "应含真实表结构（管理员表）");
+    assert!(
+        body.contains("CREATE TABLE `erik_admin`"),
+        "应含真实表结构（管理员表）"
+    );
 }

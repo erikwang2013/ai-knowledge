@@ -40,7 +40,10 @@ pub async fn seed(
     // return），放在配置加载期拒绝会让存量部署换个口令前整个起不来。口径复用建人
     // 那条（`api::admin::validate_password`，≥8 位 + 至少两类字符）—— 照抄示例配置
     // 装机就是公网后台 admin/admin123，这一步让那种部署死得响亮而不是悄悄上线。
-    match crate::api::admin::validate_password(&cfg.initial_admin_password, "initial_admin_password") {
+    match crate::api::admin::validate_password(
+        &cfg.initial_admin_password,
+        "initial_admin_password",
+    ) {
         Ok(()) => {}
         Err(e) => {
             let msg = match e {
@@ -80,6 +83,8 @@ pub async fn seed(
     };
     admin.insert(db).await?;
     // 不打印密码：日志会进 journald/文件，口令可能被长期留存
-    tracing::info!("种子完成：已创建超管 admin，初始密码见配置项 initial_admin_password，请登录后立即修改");
+    tracing::info!(
+        "种子完成：已创建超管 admin，初始密码见配置项 initial_admin_password，请登录后立即修改"
+    );
     Ok(())
 }

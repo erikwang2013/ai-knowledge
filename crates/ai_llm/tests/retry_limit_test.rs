@@ -1,5 +1,5 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ai_llm::error::LlmError;
 use ai_llm::gateway::{Gateway, GatewayOptions};
@@ -85,8 +85,7 @@ fn fast_options() -> GatewayOptions {
 #[tokio::test]
 async fn retries_transient_500_until_success() {
     let (base, state) = spawn_mock(2, 0).await;
-    let gateway =
-        Gateway::with_options(reqwest::Client::new(), fast_options());
+    let gateway = Gateway::with_options(reqwest::Client::new(), fast_options());
     let out = gateway
         .embed(&provider(&base), "m", &["a".to_string()])
         .await
@@ -98,8 +97,7 @@ async fn retries_transient_500_until_success() {
 #[tokio::test]
 async fn gives_up_after_max_retries() {
     let (base, state) = spawn_mock(usize::MAX, 0).await;
-    let gateway =
-        Gateway::with_options(reqwest::Client::new(), fast_options());
+    let gateway = Gateway::with_options(reqwest::Client::new(), fast_options());
     let err = gateway
         .embed(&provider(&base), "m", &["a".to_string()])
         .await
@@ -113,7 +111,10 @@ async fn config_errors_are_not_retried() {
     let gateway = Gateway::with_options(reqwest::Client::new(), fast_options());
     let mut p = provider("http://127.0.0.1:1");
     p.kind = ProviderKind::Anthropic;
-    let err = gateway.embed(&p, "m", &["a".to_string()]).await.unwrap_err();
+    let err = gateway
+        .embed(&p, "m", &["a".to_string()])
+        .await
+        .unwrap_err();
     assert!(matches!(err, LlmError::Config(_)), "got {err:?}");
 }
 
@@ -125,10 +126,7 @@ async fn concurrency_is_capped_per_provider() {
     p.max_concurrency = 1;
     let in_a = vec!["a".to_string()];
     let in_b = vec!["b".to_string()];
-    let (a, b) = tokio::join!(
-        gateway.embed(&p, "m", &in_a),
-        gateway.embed(&p, "m", &in_b)
-    );
+    let (a, b) = tokio::join!(gateway.embed(&p, "m", &in_a), gateway.embed(&p, "m", &in_b));
     a.unwrap();
     b.unwrap();
     assert_eq!(state.max_seen.load(Ordering::SeqCst), 1, "并发上限必须生效");
@@ -144,7 +142,9 @@ async fn redis_rate_limiter_caps_per_second() {
         return;
     }
     let client = redis::Client::open(url.as_str()).unwrap();
-    let conn = redis::aio::ConnectionManager::new(client.clone()).await.unwrap();
+    let conn = redis::aio::ConnectionManager::new(client.clone())
+        .await
+        .unwrap();
     let prefix = format!("aktest{}:", std::process::id());
     let limiter = Limiter::new(conn.clone(), prefix.clone());
     let now = 1_700_000_000u64;

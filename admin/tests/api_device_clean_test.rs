@@ -7,10 +7,14 @@
 //! - **新软删**（昨天刚踢、`created_at` 是 100 天前）→ 留着（窗口是 30 天，且同样证明不看 created_at）。
 //! - **在用行**（`status=1`、也是 40 天没露面）→ 一律不碰：在用的设备行是登录凭据的一部分
 //!   （token 里带着它的 id），删了等于把在线的人踢下线。
+//!
 //! 最后再跑一次钉幂等：没有可清的，计数归 0，任务仍然成功。
 mod common;
 
-use common::{dec_id, dsn, last_log_id, login, my_id, new_row_id, reset_db, start_server_conf, trigger, wait_job_log};
+use common::{
+    dec_id, dsn, last_log_id, login, my_id, new_row_id, reset_db, start_server_conf, trigger,
+    wait_job_log,
+};
 use reqwest::{Client, Method};
 use serde_json::Value;
 use sqlx::MySqlPool;
@@ -20,12 +24,23 @@ use sqlx::MySqlPool;
 const KEEP_DAYS: i64 = 30;
 
 async fn call(c: &Client, method: Method, url: String, token: &str) -> (u16, Value) {
-    let r = c.request(method, url).bearer_auth(token).send().await.expect("请求发送失败");
+    let r = c
+        .request(method, url)
+        .bearer_auth(token)
+        .send()
+        .await
+        .expect("请求发送失败");
     (r.status().as_u16(), r.json().await.unwrap_or(Value::Null))
 }
 
 async fn job_id(c: &Client, base: &str, token: &str, code: &str) -> String {
-    let (st, v) = call(c, Method::GET, format!("{base}/api/v1/jobs?size=100"), token).await;
+    let (st, v) = call(
+        c,
+        Method::GET,
+        format!("{base}/api/v1/jobs?size=100"),
+        token,
+    )
+    .await;
     assert_eq!(st, 200, "任务列表: {v}");
     v["data"]["list"]
         .as_array()
@@ -86,10 +101,11 @@ async fn device_clean_purges_only_old_kicked_rows() {
     let uid = dec_id(&my_id(&base, &admin).await);
     // 登录本身留下的那一行（status=1、刚活跃过）：趁假行还没造，先把它认出来 ——
     // 它也是「在用」，顺带当第 4 个样本（造完假行就分不清哪行是它了）
-    let login_dev: i64 = sqlx::query_scalar("SELECT id FROM erik_admin_login_device ORDER BY id DESC LIMIT 1")
-        .fetch_one(&pool)
-        .await
-        .expect("登录应留下一条设备行");
+    let login_dev: i64 =
+        sqlx::query_scalar("SELECT id FROM erik_admin_login_device ORDER BY id DESC LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .expect("登录应留下一条设备行");
 
     let now = chrono::Local::now().naive_local();
     let days_ago = |n: i64| now - chrono::Duration::days(n);
@@ -108,22 +124,39 @@ async fn device_clean_purges_only_old_kicked_rows() {
         format!("清理过期登录设备 1 条（已踢且 {KEEP_DAYS} 天没露面）"),
         "四个样本里只该清掉「已踢且久未露面」那一个"
     );
-    assert!(!exists(&pool, old_kicked).await, "已踢 + 40 天没露面 → 该清（口径看 last_active_at）");
-    assert!(exists(&pool, new_kicked).await, "昨天刚踢 → 窗口内，留着（虽然 created_at 很老）");
-    assert!(exists(&pool, live_old).await, "在用行（status=1）一律不碰，哪怕久未露面");
-    assert!(exists(&pool, login_dev).await, "当前登录设备的行不碰（token 还挂着它）");
+    assert!(
+        !exists(&pool, old_kicked).await,
+        "已踢 + 40 天没露面 → 该清（口径看 last_active_at）"
+    );
+    assert!(
+        exists(&pool, new_kicked).await,
+        "昨天刚踢 → 窗口内，留着（虽然 created_at 很老）"
+    );
+    assert!(
+        exists(&pool, live_old).await,
+        "在用行（status=1）一律不碰，哪怕久未露面"
+    );
+    assert!(
+        exists(&pool, login_dev).await,
+        "当前登录设备的行不碰（token 还挂着它）"
+    );
 
     // 幂等：再跑一次没有可清的了，计数归 0 且仍然成功
     let before2 = last_log_id(&pool, "device_clean").await;
     trigger(&c, &base, &jid, &admin).await;
     let (status2, msg2, _) = wait_job_log(&pool, "device_clean", before2).await;
     assert_eq!(status2, 1, "第二次也要成功: {msg2}");
-    assert_eq!(msg2, format!("清理过期登录设备 0 条（已踢且 {KEEP_DAYS} 天没露面）"), "第二轮无事可做");
+    assert_eq!(
+        msg2,
+        format!("清理过期登录设备 0 条（已踢且 {KEEP_DAYS} 天没露面）"),
+        "第二轮无事可做"
+    );
 
     // 手动触发这一路也走 job_log 留痕（与调度触发同一个执行体）
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_job_log WHERE job_code = 'device_clean'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let n: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM erik_job_log WHERE job_code = 'device_clean'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(n, 2, "两趟各留一条执行记录");
 }

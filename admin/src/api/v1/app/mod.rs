@@ -27,8 +27,8 @@ pub mod documents;
 pub use self::documents::*;
 pub mod chunks;
 pub use self::chunks::*;
-pub mod upload;
 mod kb_submit;
+pub mod upload;
 
 /// 组织成员校验（后续组织/知识库接口共用）：必须是组织成员，返回其角色。
 pub async fn require_member(
@@ -176,7 +176,9 @@ impl AppRateLimits {
     }
 
     pub async fn check_upload(&self, user_id: i64) -> Result<(), ApiError> {
-        self.upload.check(format!("rate:upload:user:{user_id}")).await
+        self.upload
+            .check(format!("rate:upload:user:{user_id}"))
+            .await
     }
 
     pub async fn check_write(&self, user_id: i64) -> Result<(), ApiError> {

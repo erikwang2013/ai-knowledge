@@ -33,12 +33,19 @@ pub fn parse_html(bytes: &[u8]) -> Result<ParsedDoc, ParseError> {
         .iter()
         .find_map(|s| doc.select(&sel(s)).next());
     let Some(content) = content else {
-        return Ok(ParsedDoc { title, ..ParsedDoc::default() });
+        return Ok(ParsedDoc {
+            title,
+            ..ParsedDoc::default()
+        });
     };
     let inner = content.inner_html();
     let markdown = html2text::from_read(inner.as_bytes(), 80)
         .map_err(|e| ParseError::Corrupt(format!("HTML 转换失败: {e}")))?
         .trim()
         .to_string();
-    Ok(ParsedDoc { markdown, title, warnings: Vec::new() })
+    Ok(ParsedDoc {
+        markdown,
+        title,
+        warnings: Vec::new(),
+    })
 }

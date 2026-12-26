@@ -31,7 +31,11 @@ async fn call(
 }
 
 async fn count(pool: &MySqlPool, sql: &str, bind: &str) -> i64 {
-    sqlx::query_scalar(sql).bind(bind).fetch_one(pool).await.unwrap()
+    sqlx::query_scalar(sql)
+        .bind(bind)
+        .fetch_one(pool)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -42,7 +46,9 @@ async fn anonymous_logs_are_budgeted_per_ip() {
     let api = |p: &str| format!("{base}/api/v1{p}");
     let c = reqwest::Client::new();
     let pool = MySqlPool::connect(&dsn).await.unwrap();
-    let token = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let token = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
 
     // ── 1. 匿名写审计：同一 IP 刷 25 次，只留上限内的 20 条 ──────────────
     for _ in 0..25 {
@@ -66,7 +72,15 @@ async fn anonymous_logs_are_budgeted_per_ip() {
     assert_eq!(n, 20, "匿名写审计每窗口上限 20 条（刷 25 次不能全落库）");
 
     // 另一个来源有自己的额度（采样按 IP 分桶，不是全局只留一条）
-    call(&c, Method::POST, api("/gate-probe"), None, Some("203.0.113.21"), None).await;
+    call(
+        &c,
+        Method::POST,
+        api("/gate-probe"),
+        None,
+        Some("203.0.113.21"),
+        None,
+    )
+    .await;
     let other = count(
         &pool,
         "SELECT COUNT(*) FROM erik_audit_log WHERE path = '/api/v1/gate-probe' AND ip = ?",

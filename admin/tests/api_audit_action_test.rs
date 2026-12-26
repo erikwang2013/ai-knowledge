@@ -49,12 +49,7 @@ async fn csv_lines(
 }
 
 /// 按筛选条件清空，返回被删条数。
-async fn clear(
-    c: &reqwest::Client,
-    base: &str,
-    token: &str,
-    params: &[(&str, &str)],
-) -> i64 {
+async fn clear(c: &reqwest::Client, base: &str, token: &str, params: &[(&str, &str)]) -> i64 {
     let r = c
         .delete(format!("{base}/api/v1/audit-logs"))
         .query(params)
@@ -74,7 +69,9 @@ async fn audit_action_filter_is_exact_and_shared_by_list_clear_export() {
     common::reset_db(&dsn).await;
     let (_server, base) = common::start_server().await;
     let c = reqwest::Client::new();
-    let token = common::login(&base, "admin", "admin123").await.expect("admin 登录");
+    let token = common::login(&base, "admin", "admin123")
+        .await
+        .expect("admin 登录");
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
 
     // 造数：模块单独用 probe，和中间件写的 auditlog 行隔离。
@@ -94,14 +91,32 @@ async fn audit_action_filter_is_exact_and_shared_by_list_clear_export() {
     }
 
     // ── list：精确匹配、trim、空串不过滤 ─────────────────────
-    let (total, rows) = list(&c, &base, &token, &[("module", "probe"), ("action", "动作甲")]).await;
+    let (total, rows) = list(
+        &c,
+        &base,
+        &token,
+        &[("module", "probe"), ("action", "动作甲")],
+    )
+    .await;
     assert_eq!(total, 2, "只回动作甲两行: {rows:?}");
     assert!(rows.iter().all(|r| r["action"] == "动作甲"), "{rows:?}");
 
-    let (total, _) = list(&c, &base, &token, &[("module", "probe"), ("action", "动作")]).await;
+    let (total, _) = list(
+        &c,
+        &base,
+        &token,
+        &[("module", "probe"), ("action", "动作")],
+    )
+    .await;
     assert_eq!(total, 0, "前缀不算匹配（精确等号，不是模糊）");
 
-    let (total, _) = list(&c, &base, &token, &[("module", "probe"), ("action", " 动作甲 ")]).await;
+    let (total, _) = list(
+        &c,
+        &base,
+        &token,
+        &[("module", "probe"), ("action", " 动作甲 ")],
+    )
+    .await;
     assert_eq!(total, 2, "两侧空白被 trim");
 
     for empty in ["", "   "] {
@@ -112,17 +127,33 @@ async fn audit_action_filter_is_exact_and_shared_by_list_clear_export() {
     assert_eq!(total, 3, "负控：不传 action 与传空串行数一致");
 
     // ── export：同一套筛选 ──────────────────────────────────
-    let lines = csv_lines(&c, &base, &token, &[("module", "probe"), ("action", "动作甲")]).await;
+    let lines = csv_lines(
+        &c,
+        &base,
+        &token,
+        &[("module", "probe"), ("action", "动作甲")],
+    )
+    .await;
     assert_eq!(lines.len(), 3, "表头 + 甲两行: {lines:?}");
     assert!(lines[1..].iter().all(|l| l.contains("动作甲")), "{lines:?}");
 
     let lines = csv_lines(&c, &base, &token, &[("module", "probe"), ("action", "")]).await;
-    assert_eq!(lines.len(), 4, "负控：空串导出全量（表头 + 3 行）: {lines:?}");
+    assert_eq!(
+        lines.len(),
+        4,
+        "负控：空串导出全量（表头 + 3 行）: {lines:?}"
+    );
     let lines = csv_lines(&c, &base, &token, &[("module", "probe")]).await;
     assert_eq!(lines.len(), 4, "负控：不传 action 与空串一致: {lines:?}");
 
     // ── clear：同一套筛选；不匹配的行一条不能少 ─────────────
-    let deleted = clear(&c, &base, &token, &[("module", "probe"), ("action", "动作乙")]).await;
+    let deleted = clear(
+        &c,
+        &base,
+        &token,
+        &[("module", "probe"), ("action", "动作乙")],
+    )
+    .await;
     assert_eq!(deleted, 1, "只删动作乙");
     let (total, rows) = list(&c, &base, &token, &[("module", "probe")]).await;
     assert_eq!(total, 2, "负控：动作甲两行还在: {rows:?}");

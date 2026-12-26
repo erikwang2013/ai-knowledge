@@ -2,10 +2,10 @@ use crate::api::{dedup_ids, ids_to_values};
 use crate::auth::Auth;
 use crate::error::ApiError;
 use crate::models::{Admin, Dept, Menu, Role};
+use crate::relations::RelationsExt;
 use bee_orm::pool::mysql::Pool;
 use bee_orm::{Model, QuerySet};
 use std::collections::HashSet;
-use crate::relations::RelationsExt;
 
 /// 解析后的数据权限：全部 / 部门集合（并集）/ 仅本人。
 #[derive(Debug, Default, Clone)]
@@ -70,7 +70,12 @@ impl DataScope {
 }
 
 /// 把数据权限条件注入查询（无条件时原样返回）。
-pub fn apply<T: Model>(qs: QuerySet<T>, scope: &DataScope, dept_col: &str, self_col: &str) -> QuerySet<T> {
+pub fn apply<T: Model>(
+    qs: QuerySet<T>,
+    scope: &DataScope,
+    dept_col: &str,
+    self_col: &str,
+) -> QuerySet<T> {
     match scope.condition(dept_col, self_col) {
         Some(sql) => qs.filter(sql),
         None => qs,
@@ -87,7 +92,10 @@ pub fn apply_admin_scope<T: Model>(qs: QuerySet<T>, scope: &DataScope) -> QueryS
 
 /// `[1, 2, 3]` → `"1, 2, 3"`。只接受整数（见 `condition` 的内联说明）。
 fn int_list(ids: &[i64]) -> String {
-    ids.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(", ")
+    ids.iter()
+        .map(|i| i.to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// 部门维度是否落在 scope 内（全部 / 部门命中）。
@@ -157,7 +165,11 @@ fn block_err(b: Block) -> ApiError {
 /// 授予的角色不得超出操作者自身（B5）。超管放行；空集合放行（清空角色不是提权）；
 /// 角色必须存在且启用；非超管只能授予 `data_scope ∈ {3 本部门, 4 仅本人}`，
 /// 且角色的生效权限码必须是操作者权限码的子集 —— 授不出「自己都没有的能力」。
-pub async fn ensure_roles_grantable(auth: &Auth, db: &Pool, role_ids: &[i64]) -> Result<(), ApiError> {
+pub async fn ensure_roles_grantable(
+    auth: &Auth,
+    db: &Pool,
+    role_ids: &[i64],
+) -> Result<(), ApiError> {
     if auth.is_super {
         return Ok(());
     }
@@ -323,7 +335,11 @@ pub async fn ensure_roles_added_grantable(
 /// 给角色列表/详情标 `grantable`（B5 显示口径）：只做提示，写路径仍走硬校验。
 /// 前端拿不到角色的权限码集合，判不了这件事，所以由后端给权威结论。
 /// ponytail: 每行一次 `role_perms`（2 条查询）；角色是配置量级（几十个），不分批。
-pub async fn roles_grantable(auth: &Auth, db: &Pool, roles: &[Role]) -> Result<Vec<bool>, ApiError> {
+pub async fn roles_grantable(
+    auth: &Auth,
+    db: &Pool,
+    roles: &[Role],
+) -> Result<Vec<bool>, ApiError> {
     if auth.is_super {
         return Ok(vec![true; roles.len()]);
     }
@@ -361,7 +377,11 @@ async fn role_perms(db: &Pool, role_id: i64) -> Result<HashSet<String>, ApiError
 /// 否则部门集合取并集（scope 2=本部门及以下、3=本部门、5=自定义），任一角色 scope=4 → 含仅本人。
 pub async fn resolve(auth: &Auth, db: &Pool) -> Result<DataScope, ApiError> {
     if auth.is_super {
-        return Ok(DataScope { all: true, me: auth.admin.id, ..Default::default() });
+        return Ok(DataScope {
+            all: true,
+            me: auth.admin.id,
+            ..Default::default()
+        });
     }
     from_roles(db, auth.admin.id, auth.admin.dept_id, &auth.roles).await
 }
@@ -375,7 +395,12 @@ pub async fn from_roles(
     dept_id: i64,
     roles: &[crate::models::Role],
 ) -> Result<DataScope, ApiError> {
-    let mut scope = DataScope { all: false, dept_ids: Vec::new(), self_only: false, me };
+    let mut scope = DataScope {
+        all: false,
+        dept_ids: Vec::new(),
+        self_only: false,
+        me,
+    };
     let active: Vec<&crate::models::Role> = roles.iter().filter(|r| r.status == 1).collect();
     if active.is_empty() {
         return Ok(scope); // 无启用角色 → 条件为 1=0（什么都看不到）
@@ -432,16 +457,29 @@ mod tests {
 
     fn dept(id: i64, parent_id: i64) -> Dept {
         Dept {
-            id, parent_id, name: format!("d{id}"), sort: 0,
-            leader: String::new(), phone: String::new(), status: 1,
-            created_at: now(), updated_at: now(),
+            id,
+            parent_id,
+            name: format!("d{id}"),
+            sort: 0,
+            leader: String::new(),
+            phone: String::new(),
+            status: 1,
+            created_at: now(),
+            updated_at: now(),
         }
     }
 
     #[test]
     fn subtree_is_recursive_and_cycle_safe() {
         // 1 → 2 → 3；4 无关；5 ⇄ 6 成环
-        let all = vec![dept(1, 0), dept(2, 1), dept(3, 2), dept(4, 0), dept(5, 6), dept(6, 5)];
+        let all = vec![
+            dept(1, 0),
+            dept(2, 1),
+            dept(3, 2),
+            dept(4, 0),
+            dept(5, 6),
+            dept(6, 5),
+        ];
         let mut got = subtree(&all, 1);
         got.sort();
         assert_eq!(got, vec![1, 2, 3]);
@@ -460,20 +498,32 @@ mod tests {
 
     #[test]
     fn all_scope_adds_no_condition() {
-        let s = DataScope { all: true, me: 1, ..Default::default() };
+        let s = DataScope {
+            all: true,
+            me: 1,
+            ..Default::default()
+        };
         assert!(s.condition("dept_id", "id").is_none());
     }
 
     #[test]
     fn empty_scope_is_always_false() {
-        let s = DataScope { me: 9, ..Default::default() };
+        let s = DataScope {
+            me: 9,
+            ..Default::default()
+        };
         // 值是**内联的整数字面量**（不是 ? 占位符）——见 condition() 的说明
         assert_eq!(s.condition("dept_id", "id").unwrap(), "1 = 0");
     }
 
     #[test]
     fn dept_and_self_are_or_combined() {
-        let s = DataScope { dept_ids: vec![3, 4], self_only: true, me: 9, all: false };
+        let s = DataScope {
+            dept_ids: vec![3, 4],
+            self_only: true,
+            me: 9,
+            all: false,
+        };
         assert_eq!(
             s.condition("dept_id", "id").unwrap(),
             "(dept_id IN (3, 4) OR id = 9)"
@@ -484,11 +534,26 @@ mod tests {
         let t = now();
         Auth {
             admin: Admin {
-                id: 1, username: "u".into(), password: String::new(), nickname: String::new(),
-                email: String::new(), phone: String::new(), sex: 0, avatar: String::new(),
-                dept_id: 0, status: 1, is_super: is_super as i8, totp_secret: String::new(),
-                totp_enabled: 0, totp_last_step: None, token_version: 0, last_login_at: None,
-                last_login_ip: String::new(), remark: String::new(), created_at: t, updated_at: t,
+                id: 1,
+                username: "u".into(),
+                password: String::new(),
+                nickname: String::new(),
+                email: String::new(),
+                phone: String::new(),
+                sex: 0,
+                avatar: String::new(),
+                dept_id: 0,
+                status: 1,
+                is_super: is_super as i8,
+                totp_secret: String::new(),
+                totp_enabled: 0,
+                totp_last_step: None,
+                token_version: 0,
+                last_login_at: None,
+                last_login_ip: String::new(),
+                remark: String::new(),
+                created_at: t,
+                updated_at: t,
             },
             roles: Vec::new(),
             perms: HashSet::new(),
@@ -504,8 +569,14 @@ mod tests {
         }
         for scope in [1, 2, 5] {
             let err = ensure_role_scope_creatable(&auth(false), scope).unwrap_err();
-            assert!(matches!(err, ApiError::Forbidden(_)), "非超管建更宽范围要 403: {err:?}");
+            assert!(
+                matches!(err, ApiError::Forbidden(_)),
+                "非超管建更宽范围要 403: {err:?}"
+            );
         }
-        assert!(ensure_role_scope_creatable(&auth(true), 1).is_ok(), "超管不受限");
+        assert!(
+            ensure_role_scope_creatable(&auth(true), 1).is_ok(),
+            "超管不受限"
+        );
     }
 }

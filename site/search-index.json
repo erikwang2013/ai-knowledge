@@ -32,7 +32,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "功能迭代",
-    "text": "当前版本 v1.3.2：v1.1.0（M1 骨架与账号）、v1.1.1（锁文件不再入库）、v1.2.0（M2 知识提交与入库）、v1.3.0（M3 模型管理与安全加固）、v1.3.1（运维与数据治理加固 / 业务关停开关 / erik_ 表前缀）、v1.3.2（账号 / 登录 / 注册关停开关补齐）已发布；v1 四个里程碑 49 项；第一批迭代 142 项；v2 路线图 67 项；合计 258 项开发任务，14 个功能模块 A–N。"
+    "text": "当前版本 v1.3.2：v1.1.0（M1 骨架与账号）、v1.1.1（锁文件不再入库）、v1.2.0（M2 知识提交与入库）、v1.3.0（M3 模型管理与安全加固）、v1.3.1（运维与数据治理加固 / 业务关停开关 / erik_ 表前缀）、v1.3.2（账号 / 登录 / 注册关停开关补齐）已发布；v1 四个里程碑 50 项；第一批迭代 142 项；v2 路线图 67 项；合计 259 项开发任务，14 个功能模块 A–N。"
   },
   {
     "lang": "zh",
@@ -108,8 +108,8 @@
     "lang": "zh",
     "page": "功能迭代",
     "url": "features.html",
-    "title": "v1 四个里程碑 49 项",
-    "text": "M1 骨架与账号 9 项（已完成 · v1.1.0）；M2 知识提交与入库 15 项（已完成 · v1.2.0：知识库 / 文档 / 分块 API、四种提交、纯 Rust 解析分块、Redis Streams + ai_worker 入库、分块管理、检索测试、Flutter 知识库页面）；M3 问答与总结 12 项（v1.3.0 已交付模型管理：国内外主流大模型支持、管理后台 /kb/model 与接口、连通性测试与安全可靠性加固；v1.3.1 交付运维与数据治理加固（备份校验镜像、保留清理、/metrics、erik_ 表前缀自动迁移）与业务关停开关（[features] / registration_mode / worker_enabled）；v1.3.2 补齐管理后台登录 / 非超管 / 平台用户 / 平台登录 / 平台注册关停开关；问答 / 总结 / 用量配额待续）；M4 上线打磨 13 项（计划中 · v1.4.0）：安全收尾、可观测、单机与分布式部署、CI、定时任务锁、RAG 质量评测与回归基线、数据库连接池 / 超时 / 死锁重试、E2E 关键路径回归、发布自动化；M4 已有部分运维与限流能力随 v1.3.x 提前交付。"
+    "title": "v1 四个里程碑 50 项",
+    "text": "M1 骨架与账号 9 项（已完成 · v1.1.0）；M2 知识提交与入库 15 项（已完成 · v1.2.0：知识库 / 文档 / 分块 API、四种提交、纯 Rust 解析分块、Redis Streams + ai_worker 入库、分块管理、检索测试、Flutter 知识库页面）；M3 问答与总结 12 项（v1.3.0 已交付模型管理：国内外主流大模型支持、管理后台 /kb/model 与接口、连通性测试与安全可靠性加固；v1.3.1 交付运维与数据治理加固（备份校验镜像、保留清理、/metrics、erik_ 表前缀自动迁移）与业务关停开关（[features] / registration_mode / worker_enabled）；v1.3.2 补齐管理后台登录 / 非超管 / 平台用户 / 平台登录 / 平台注册关停开关；问答 / 总结 / 用量配额待续）；M4 上线打磨 14 项（计划中 · v1.4.0）：安全收尾、可观测、单机与分布式部署、CI、定时任务锁、RAG 质量评测与回归基线、数据库连接池 / 超时 / 死锁重试、E2E 关键路径回归、发布自动化、Beta 试点与反馈闭环；M4 已有部分运维与限流能力随 v1.3.x 提前交付。"
   },
   {
     "lang": "zh",
@@ -144,7 +144,7 @@
     "page": "功能迭代",
     "url": "features.html",
     "title": "复核与追溯",
-    "text": "十五轮功能 / 技术 / 安全缺口复核，全部建议拆成具体任务并登记到 plan/traceability.md 的建议 → 任务对照总表；2026-12-26 三批复盘补充 16 项并分配 §17 遗留 9 条后共 258 项任务全量索引。"
+    "text": "十五轮功能 / 技术 / 安全缺口复核，全部建议拆成具体任务并登记到 plan/traceability.md 的建议 → 任务对照总表；2026-12-26/27 复盘共 17 项补充并分配 §17 遗留 9 条后共 259 项任务全量索引。"
   },
   {
     "lang": "zh",
@@ -193,7 +193,7 @@
     "page": "版本日志",
     "url": "releases.html",
     "title": "v1.0.0 设计与规划基线",
-    "text": "2026-12-21：完成平台完整设计与 6 份项目文档、11 张 SVG；v1 拆成 4 个里程碑（初始 45 项，2026-12-26 复盘补充至 49 项），v1.1 初始 130 项（补充至 142 项），v2 67 项，初始合计 242 项（补充后 258 项）；十五轮复核与追溯矩阵；中英双语静态站点上线。"
+    "text": "2026-12-21：完成平台完整设计与 6 份项目文档、11 张 SVG；v1 拆成 4 个里程碑（初始 45 项，2026-12-26 复盘补充至 50 项），v1.1 初始 130 项（补充至 142 项），v2 67 项，初始合计 242 项（补充后 259 项）；十五轮复核与追溯矩阵；中英双语静态站点上线。"
   },
   {
     "lang": "zh",
@@ -389,7 +389,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "Feature iterations",
-    "text": "Current release v1.3.2: v1.1.0 (M1 skeleton & accounts), v1.1.1 (lock files untracked), v1.2.0 (M2 submission & ingestion), v1.3.0 (M3 model management & hardening), v1.3.1 (operations & data governance hardening / business kill switches / erik_ table prefix) and v1.3.2 (account / login / registration kill switches) are released; v1 four milestones with 49 tasks; first iteration with 142 tasks; v2 roadmap with 67 tasks; 258 development tasks across 14 modules A–N."
+    "text": "Current release v1.3.2: v1.1.0 (M1 skeleton & accounts), v1.1.1 (lock files untracked), v1.2.0 (M2 submission & ingestion), v1.3.0 (M3 model management & hardening), v1.3.1 (operations & data governance hardening / business kill switches / erik_ table prefix) and v1.3.2 (account / login / registration kill switches) are released; v1 four milestones with 50 tasks; first iteration with 142 tasks; v2 roadmap with 67 tasks; 259 development tasks across 14 modules A–N."
   },
   {
     "lang": "en",
@@ -465,8 +465,8 @@
     "lang": "en",
     "page": "Features",
     "url": "en/features.html",
-    "title": "v1 four milestones (49 tasks)",
-    "text": "M1 skeleton & accounts 9 tasks (Done · v1.1.0); M2 submission & ingestion 15 tasks (Done · v1.2.0: KB / document / chunk APIs, four submission sources, pure-Rust parsing & chunking, Redis Streams + ai_worker ingestion, chunk management, retrieval test, Flutter KB screens); M3 Q&A and summaries 12 tasks (v1.3.0 shipped model management: mainstream LLM support, admin /kb/model & APIs, connectivity tests and hardening; v1.3.1 shipped operations & data governance hardening (verified mirror backups, retention cleanup, /metrics, erik_ table prefix auto-migration) and business kill switches ([features] / registration_mode / worker_enabled); v1.3.2 completes admin login / non-super-admin / platform user / platform login / platform registration switches; Q&A / summaries / usage quotas pending); M4 launch polish 13 tasks (Planned · v1.4.0): security wrap-up, observability, single-host and distributed deployment, CI, job lock, RAG quality evaluation and regression baseline, database pool / timeout / deadlock retry, E2E key-path regression, release automation; some M4 operations and rate-limit capabilities shipped early in v1.3.x."
+    "title": "v1 four milestones (50 tasks)",
+    "text": "M1 skeleton & accounts 9 tasks (Done · v1.1.0); M2 submission & ingestion 15 tasks (Done · v1.2.0: KB / document / chunk APIs, four submission sources, pure-Rust parsing & chunking, Redis Streams + ai_worker ingestion, chunk management, retrieval test, Flutter KB screens); M3 Q&A and summaries 12 tasks (v1.3.0 shipped model management: mainstream LLM support, admin /kb/model & APIs, connectivity tests and hardening; v1.3.1 shipped operations & data governance hardening (verified mirror backups, retention cleanup, /metrics, erik_ table prefix auto-migration) and business kill switches ([features] / registration_mode / worker_enabled); v1.3.2 completes admin login / non-super-admin / platform user / platform login / platform registration switches; Q&A / summaries / usage quotas pending); M4 launch polish 14 tasks (Planned · v1.4.0): security wrap-up, observability, single-host and distributed deployment, CI, job lock, RAG quality evaluation and regression baseline, database pool / timeout / deadlock retry, E2E key-path regression, release automation, Beta pilot and feedback loop; some M4 operations and rate-limit capabilities shipped early in v1.3.x."
   },
   {
     "lang": "en",
@@ -501,7 +501,7 @@
     "page": "Features",
     "url": "en/features.html",
     "title": "Review and traceability",
-    "text": "Fifteen rounds of feature / tech / security gap review; every suggestion split into concrete tasks in the suggestion → task matrix in plan/traceability.md; all 258 tasks are indexed after the three 2026-12-26 review batches and §17 assignment."
+    "text": "Fifteen rounds of feature / tech / security gap review; every suggestion split into concrete tasks in the suggestion → task matrix in plan/traceability.md; all 259 tasks are indexed after the 2026-12-26/27 review batches and §17 assignment."
   },
   {
     "lang": "en",
@@ -550,7 +550,7 @@
     "page": "Releases",
     "url": "en/releases.html",
     "title": "v1.0.0 design & planning baseline",
-    "text": "2026-12-21: complete platform design, 6 project docs and 11 SVG diagrams; split v1 into 4 milestones (45 initial tasks, 49 after the 2026-12-26 review additions), v1.1 with 130 initial tasks (142 after the additions) and v2 with 67 tasks (242 initially, 258 after the additions); fifteen review rounds and the traceability matrix; bilingual static site launched."
+    "text": "2026-12-21: complete platform design, 6 project docs and 11 SVG diagrams; split v1 into 4 milestones (45 initial tasks, 50 after the 2026-12-26 review additions), v1.1 with 130 initial tasks (142 after the additions) and v2 with 67 tasks (242 initially, 259 after the additions); fifteen review rounds and the traceability matrix; bilingual static site launched."
   },
   {
     "lang": "en",

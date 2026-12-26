@@ -32,17 +32,23 @@ fn filtered(
 ) -> Result<bee_orm::QuerySet<LoginLog>, ApiError> {
     let mut qs = LoginLog::query();
     if let Some(u) = q.username.as_deref().filter(|s| !s.trim().is_empty()) {
-        qs = qs.filter_contains("username", u.trim()).map_err(ApiError::from)?;
+        qs = qs
+            .filter_contains("username", u.trim())
+            .map_err(ApiError::from)?;
     }
     if let Some(s) = q.status {
         qs = qs.filter_eq("status", s).map_err(ApiError::from)?;
     }
     // 区间端点是闭区间：上游只有 `>` / `<`，`dt_ge`/`dt_le` 把端点挪 1 秒换等价
     if let Some(s) = q.start.as_deref().filter(|s| !s.is_empty()) {
-        qs = qs.filter_gt("created_at", dt_ge(s)).map_err(ApiError::from)?;
+        qs = qs
+            .filter_gt("created_at", dt_ge(s))
+            .map_err(ApiError::from)?;
     }
     if let Some(e) = q.end.as_deref().filter(|s| !s.is_empty()) {
-        qs = qs.filter_lt("created_at", dt_le(e)).map_err(ApiError::from)?;
+        qs = qs
+            .filter_lt("created_at", dt_le(e))
+            .map_err(ApiError::from)?;
     }
     // 数据权限：日志类按 `admin_id` 收窄（条件是内联整数，无注入面）
     qs = datascope::apply_admin_scope(qs, scope);
@@ -150,7 +156,11 @@ pub(crate) async fn export_batch(
                     r.username,
                     r.ip,
                     r.user_agent,
-                    if r.status == 1 { "成功".into() } else { "失败".into() },
+                    if r.status == 1 {
+                        "成功".into()
+                    } else {
+                        "失败".into()
+                    },
                     r.msg,
                     r.created_at.format("%Y-%m-%d %H:%M:%S").to_string(),
                 ]),
@@ -181,17 +191,23 @@ pub async fn export(
 ) -> Result<Response, ApiError> {
     auth.require("system:loginlog:list")?;
     let scope = datascope::resolve(&auth, &state.db).await?;
-    csv::streamed(format!("login-logs-{}.csv", csv::today()), headers(), move |last| {
-        let state = state.clone();
-        let q = q.clone();
-        let scope = scope.clone();
-        async move { export_batch(&state, &q, &scope, last).await }
-    })
+    csv::streamed(
+        format!("login-logs-{}.csv", csv::today()),
+        headers(),
+        move |last| {
+            let state = state.clone();
+            let q = q.clone();
+            let scope = scope.clone();
+            async move { export_batch(&state, &q, &scope, last).await }
+        },
+    )
     .await
 }
 
 pub(crate) fn headers() -> Vec<String> {
-    ["ID", "用户名", "IP", "User-Agent", "结果", "详情", "时间"].map(String::from).to_vec()
+    ["ID", "用户名", "IP", "User-Agent", "结果", "详情", "时间"]
+        .map(String::from)
+        .to_vec()
 }
 
 #[cfg(test)]
@@ -217,7 +233,14 @@ mod tests {
             start: Some("2026-01-02 03:04:05".into()),
             end: Some("2026-01-03 00:00:00".into()),
         };
-        let qs = filtered(&q, &DataScope { all: true, ..Default::default() }).unwrap();
+        let qs = filtered(
+            &q,
+            &DataScope {
+                all: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
         let sql = qs.to_sql();
         assert!(sql.contains("created_at > ?"), "{sql}");
         assert!(sql.contains("created_at < ?"), "{sql}");

@@ -25,7 +25,11 @@ pub(crate) async fn delete_by_ids(
         let placeholders = vec!["?"; chunk.len()].join(", ");
         let sql = format!("DELETE FROM {table} WHERE id IN ({placeholders})");
         let params: Vec<Value> = chunk.iter().map(|id| Value::from(*id)).collect();
-        deleted += state.db.execute(&sql, &params).await.map_err(ApiError::from)? as i64;
+        deleted += state
+            .db
+            .execute(&sql, &params)
+            .await
+            .map_err(ApiError::from)? as i64;
     }
     Ok(deleted)
 }
@@ -165,7 +169,9 @@ mod tests {
     #[test]
     fn with_ancestors_adds_chain_and_is_cycle_safe() {
         // 1 → 2 → 3；5 ⇄ 6 成环
-        let map: HashMap<i64, i64> = [(1, 0), (2, 1), (3, 2), (5, 6), (6, 5)].into_iter().collect();
+        let map: HashMap<i64, i64> = [(1, 0), (2, 1), (3, 2), (5, 6), (6, 5)]
+            .into_iter()
+            .collect();
         let mut got = with_ancestors(&map, &[3]);
         got.sort();
         assert_eq!(got, vec![1, 2, 3]);

@@ -134,7 +134,9 @@ pub async fn unreferenced_store_files(pool: &sqlx::MySqlPool, org_id: i64) -> Ve
     let mut stack = vec![root.join("kb"), root.join("raw")];
     let mut out = Vec::new();
     while let Some(dir) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         for e in rd.flatten() {
             let p = e.path();
             if p.is_dir() {

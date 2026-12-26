@@ -1,5 +1,6 @@
 //! 平台知识库文档接口：QA / 笔记提交、列表、详情、删除、重试与重建。
 
+use super::kb_shared as shared;
 use crate::app_auth::AppAuth;
 use crate::error::{ApiError, AppJson, AppPath, AppQuery, ok};
 use crate::hid;
@@ -13,7 +14,6 @@ use axum::extract::State;
 use bee_orm::Value as DbValue;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use super::kb_shared as shared;
 
 #[derive(Deserialize)]
 pub struct SubmitDocumentBody {
@@ -51,11 +51,19 @@ pub async fn submit_document(
     AppJson(body): AppJson<SubmitDocumentBody>,
 ) -> Result<Json<Value>, ApiError> {
     let f = &state.cfg.features;
-    crate::feature::ensure(f.platform_document_submit_enabled, "platform_document_submit_enabled")?;
+    crate::feature::ensure(
+        f.platform_document_submit_enabled,
+        "platform_document_submit_enabled",
+    )?;
     crate::feature::ensure(f.platform_kb_write_enabled, "platform_kb_write_enabled")?;
     match body.source_type.as_str() {
-        "file" => crate::feature::ensure(f.platform_file_upload_enabled, "platform_file_upload_enabled")?,
-        "url" => crate::feature::ensure(f.platform_url_submit_enabled, "platform_url_submit_enabled")?,
+        "file" => crate::feature::ensure(
+            f.platform_file_upload_enabled,
+            "platform_file_upload_enabled",
+        )?,
+        "url" => {
+            crate::feature::ensure(f.platform_url_submit_enabled, "platform_url_submit_enabled")?
+        }
         "qa" | "note" => crate::feature::ensure(
             f.platform_qa_note_submit_enabled,
             "platform_qa_note_submit_enabled",
@@ -99,7 +107,12 @@ pub async fn submit_document(
                 if content.trim().is_empty() {
                     return Err(ApiError::BadRequest("笔记内容不能为空".into()));
                 }
-                let title = match body.title.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                let title = match body
+                    .title
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
                     Some(t) => shared::truncate_chars(t, 128),
                     None => content
                         .lines()
@@ -248,7 +261,10 @@ pub async fn list_documents(
         .query(list_sql, &list_binds)
         .await
         .map_err(ApiError::from)?;
-    let total = total_rows.first().map(|r| shared::row_i64(r, "c")).unwrap_or(0);
+    let total = total_rows
+        .first()
+        .map(|r| shared::row_i64(r, "c"))
+        .unwrap_or(0);
     let list: Vec<Value> = rows.iter().map(shared::doc_json).collect();
     Ok(ok(json!({ "list": list, "total": total })))
 }
@@ -318,8 +334,11 @@ pub async fn delete_document(
         )
         .await
         .map_err(ApiError::from)?;
-    let remove_parse_cache =
-        other_md5.first().map(|r| shared::row_i64(r, "c")).unwrap_or(0) == 0;
+    let remove_parse_cache = other_md5
+        .first()
+        .map(|r| shared::row_i64(r, "c"))
+        .unwrap_or(0)
+        == 0;
     let parsed_key = if remove_parse_cache {
         let pc = state
             .db
@@ -345,7 +364,11 @@ pub async fn delete_document(
         .await
         .map_err(ApiError::from)?;
     let remove_raw = !source_key.is_empty()
-        && other_key.first().map(|r| shared::row_i64(r, "c")).unwrap_or(0) == 0;
+        && other_key
+            .first()
+            .map(|r| shared::row_i64(r, "c"))
+            .unwrap_or(0)
+            == 0;
 
     let mut conn = state.db.get().await.map_err(ApiError::from)?;
     conn.begin().await.map_err(ApiError::from)?;

@@ -18,7 +18,10 @@ type HmacSha1 = Hmac<Sha1>;
 fn client(ua: &str) -> reqwest::Client {
     let mut h = reqwest::header::HeaderMap::new();
     h.insert(reqwest::header::USER_AGENT, ua.parse().unwrap());
-    reqwest::Client::builder().default_headers(h).build().unwrap()
+    reqwest::Client::builder()
+        .default_headers(h)
+        .build()
+        .unwrap()
 }
 
 fn b32_decode(s: &str) -> Vec<u8> {
@@ -84,12 +87,25 @@ async fn call(
     (status, v)
 }
 
-async fn login(c: &reqwest::Client, base: &str, user: &str, pass: &str, code: Option<&str>) -> (u16, Value) {
+async fn login(
+    c: &reqwest::Client,
+    base: &str,
+    user: &str,
+    pass: &str,
+    code: Option<&str>,
+) -> (u16, Value) {
     let mut body = json!({ "username": user, "password": pass });
     if let Some(code) = code {
         body["code"] = json!(code);
     }
-    call(c, Method::POST, format!("{base}/api/v1/auth/login"), None, Some(body)).await
+    call(
+        c,
+        Method::POST,
+        format!("{base}/api/v1/auth/login"),
+        None,
+        Some(body),
+    )
+    .await
 }
 
 /// 库里的账本值（NULL = 没记过 = 下一枚码随便用）。
@@ -114,7 +130,14 @@ async fn totp_code_is_single_use_per_step() {
     let (st, v) = login(&a, &base, "admin", "admin123", None).await;
     assert_eq!(st, 200, "未绑定时不该要验证码: {v}");
     let token = v["data"]["token"].as_str().unwrap().to_string();
-    let (st, v) = call(&a, Method::POST, api("/auth/totp/setup"), Some(&token), None).await;
+    let (st, v) = call(
+        &a,
+        Method::POST,
+        api("/auth/totp/setup"),
+        Some(&token),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "生成密钥: {v}");
     let secret = v["data"]["secret"].as_str().unwrap().to_string();
 
@@ -176,7 +199,10 @@ async fn totp_code_is_single_use_per_step() {
     let (c2, n2) = code_step(&secret, 30);
     assert!(n2 > n1, "测试前提：下一步得真的更大（{n2} > {n1}）");
     let (st, v) = login(&a, &base, "admin", "admin123", Some(&c2)).await;
-    assert_eq!(st, 200, "新一步的码必须能过（时钟走一步不该被账本挡住）: {v}");
+    assert_eq!(
+        st, 200,
+        "新一步的码必须能过（时钟走一步不该被账本挡住）: {v}"
+    );
     assert_eq!(ledger(&pool).await, Some(n2), "账本推进到新步");
 
     // 6b. 高水位之后，回头用**更早**的码也拒（不是只认「同一枚码」）
@@ -195,5 +221,9 @@ async fn totp_code_is_single_use_per_step() {
     )
     .await;
     assert_eq!(st, 200, "解绑: {v}");
-    assert_eq!(ledger(&pool).await, None, "解绑要把账本清成 NULL（重新绑定从零开始）");
+    assert_eq!(
+        ledger(&pool).await,
+        None,
+        "解绑要把账本清成 NULL（重新绑定从零开始）"
+    );
 }

@@ -17,14 +17,17 @@ mod tests;
 
 pub use gate::{Busy, run, run_holding};
 
-use retention::{attach_orphan_clean, avatar_orphan_clean, kb_job_clean, log_retention, usage_log_clean};
 use crate::models::{Admin, Attachment, Job, JobLog};
 use crate::state::AppState;
-use bee_orm::Model;
 use crate::util::now;
+use bee_orm::Model;
+use retention::{
+    attach_orphan_clean, avatar_orphan_clean, kb_job_clean, log_retention, usage_log_clean,
+};
 use std::time::Duration;
 
-type JobFuture = std::pin::Pin<Box<dyn std::future::Future<Output = Result<String, String>> + Send>>;
+type JobFuture =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<String, String>> + Send>>;
 
 /// 一条代码注册的任务。`run` 收 `AppState`（内部都是 Arc，克隆廉价）。
 pub struct JobSpec {
@@ -183,6 +186,6 @@ pub(super) fn due(job: &Job, now: chrono::NaiveDateTime) -> bool {
     };
     match job.last_run_at {
         None => true,
-        Some(last) => now >= last + chrono::Duration::seconds(interval as i64),
+        Some(last) => now >= last + chrono::Duration::seconds(interval),
     }
 }

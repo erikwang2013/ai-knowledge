@@ -118,7 +118,7 @@
         </div>
       </div>
       <div class="stats">
-        <div class="stat"><b>258</b><span>规划任务</span></div>
+        <div class="stat"><b>259</b><span>规划任务</span></div>
         <div class="stat"><b>14</b><span>功能模块</span></div>
         <div class="stat"><b>8</b><span>文档格式</span></div>
         <div class="stat"><b>12</b><span>明眸表情</span></div>
@@ -209,10 +209,10 @@
       <div class="section-head reveal">
         <p class="eyebrow">功能迭代</p>
         <h2>从规划基线到 v1、v1.1 与 v2</h2>
-        <p class="lead">当前版本 v1.3.2：M1（骨架与账号）、M2（知识提交与入库）、M3 模型管理与 v1.3.1 / v1.3.2 运维加固与关停开关已完成并发布；v1 拆成 4 个里程碑 49 项任务，v1.1 142 项，v2 67 项，合计 258 项开发任务。</p>
+        <p class="lead">当前版本 v1.3.2：M1（骨架与账号）、M2（知识提交与入库）、M3 模型管理与 v1.3.1 / v1.3.2 运维加固与关停开关已完成并发布；v1 拆成 4 个里程碑 50 项任务，v1.1 142 项，v2 67 项，合计 259 项开发任务。</p>
       </div>
       <ol class="timeline">
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.0.0</span><span class="tl-date">2026-12-21</span></div><h3>设计与规划基线</h3><p>定位与取舍、架构与数据模型、6 份项目文档与 11 张 SVG；242 项开发任务（2026-12-26 复盘补充至 258 项）、15 轮功能 / 技术 / 安全复核与需求追溯矩阵；中英双语项目站点上线。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.0.0</span><span class="tl-date">2026-12-21</span></div><h3>设计与规划基线</h3><p>定位与取舍、架构与数据模型、6 份项目文档与 11 张 SVG；242 项开发任务（2026-12-26/27 复盘补充至 259 项）、15 轮功能 / 技术 / 安全复核与需求追溯矩阵；中英双语项目站点上线。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M1</span><span class="tl-date">2026-12-25 · 骨架与账号 9 项</span></div><h3>仓库、部署骨架与账号</h3><p>Cargo workspace、单机 compose（MySQL / Redis / Qdrant）、注册登录（图形验证码 / JWT / 限流）、组织 / 成员 / 邀请码、Flutter 登录注册壳、Docker 单机部署。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.1</span><span class="tl-date">2026-12-25</span></div><h3>锁文件不再入库</h3><p>停止跟踪 <code>Cargo.lock</code> / <code>app/pubspec.lock</code>，Dockerfile 去掉 lock 依赖，新克隆可直接构建。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.2.0 · M2</span><span class="tl-date">2026-12-26 · 知识提交与入库 15 项</span></div><h3>把知识送进知识库</h3><p>知识库 / 文档 / 分块 API、文件分片上传（续传 / 秒传 / 魔数校验）、URL / 问答对 / 笔记提交、纯 Rust 解析（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）与结构感知 / QA 分块、Redis Streams + <code>ai_worker</code> 解析→分块→嵌入→Qdrant、分块管理与检索测试、Flutter 知识库 / 提交 / 分块 / 检索测试页面。</p></li>

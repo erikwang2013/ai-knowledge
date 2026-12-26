@@ -54,7 +54,10 @@ pub async fn call(
     if let Some(b) = body {
         req = req.json(&b);
     }
-    let resp = req.send().await.unwrap_or_else(|e| panic!("请求失败 {url}: {e}"));
+    let resp = req
+        .send()
+        .await
+        .unwrap_or_else(|e| panic!("请求失败 {url}: {e}"));
     let status = resp.status().as_u16();
     let v: Value = resp.json().await.unwrap_or(Value::Null);
     (status, v)
@@ -90,7 +93,13 @@ pub async fn personal_org(c: &reqwest::Client, base: &str, token: &str) -> (Stri
     (id, num)
 }
 
-pub async fn invite_member(c: &reqwest::Client, base: &str, owner: &str, org_id: &str, member: &str) {
+pub async fn invite_member(
+    c: &reqwest::Client,
+    base: &str,
+    owner: &str,
+    org_id: &str,
+    member: &str,
+) {
     let (s, v) = call(
         c,
         Method::POST,
@@ -148,15 +157,25 @@ pub fn patch_qdrant(conf: String, url: &str) -> String {
 
 pub async fn redis_conn(url: &str) -> redis::aio::ConnectionManager {
     let client = redis::Client::open(url).expect("redis url");
-    redis::aio::ConnectionManager::new(client).await.expect("redis 连接")
+    redis::aio::ConnectionManager::new(client)
+        .await
+        .expect("redis 连接")
 }
 
 pub async fn xlen(conn: &mut redis::aio::ConnectionManager) -> i64 {
-    redis::cmd("XLEN").arg(STREAM).query_async(conn).await.unwrap()
+    redis::cmd("XLEN")
+        .arg(STREAM)
+        .query_async(conn)
+        .await
+        .unwrap()
 }
 
 pub async fn r_exists(conn: &mut redis::aio::ConnectionManager, key: &str) -> i64 {
-    redis::cmd("EXISTS").arg(key).query_async(conn).await.unwrap()
+    redis::cmd("EXISTS")
+        .arg(key)
+        .query_async(conn)
+        .await
+        .unwrap()
 }
 
 pub async fn xmember(conn: &mut redis::aio::ConnectionManager, entry_id: &str) -> bool {
@@ -170,7 +189,13 @@ pub async fn xmember(conn: &mut redis::aio::ConnectionManager, entry_id: &str) -
     matches!(reply, redis::Value::Array(ref a) if !a.is_empty())
 }
 
-pub async fn qdrant_count(c: &reqwest::Client, url: &str, model_id: i64, org_id: i64, kb_id: i64) -> i64 {
+pub async fn qdrant_count(
+    c: &reqwest::Client,
+    url: &str,
+    model_id: i64,
+    org_id: i64,
+    kb_id: i64,
+) -> i64 {
     let v: Value = c
         .post(format!("{url}/collections/emb_{model_id}/points/scroll"))
         .json(&json!({
@@ -187,10 +212,20 @@ pub async fn qdrant_count(c: &reqwest::Client, url: &str, model_id: i64, org_id:
         .json()
         .await
         .expect("qdrant scroll 非 JSON");
-    v["result"]["points"].as_array().map(|a| a.len() as i64).unwrap_or(-1)
+    v["result"]["points"]
+        .as_array()
+        .map(|a| a.len() as i64)
+        .unwrap_or(-1)
 }
 
-pub async fn put_point(q: &QdrantIndex, model_id: i64, org_id: i64, kb_id: i64, doc_id: i64, chunk_id: i64) {
+pub async fn put_point(
+    q: &QdrantIndex,
+    model_id: i64,
+    org_id: i64,
+    kb_id: i64,
+    doc_id: i64,
+    chunk_id: i64,
+) {
     let payload = json!({
         "org_id": org_id, "kb_id": kb_id, "doc_id": doc_id, "chunk_id": chunk_id, "enabled": true
     });
@@ -199,7 +234,10 @@ pub async fn put_point(q: &QdrantIndex, model_id: i64, org_id: i64, kb_id: i64, 
         &[Point {
             id: new_row_id(),
             dense: vec![0.1f32; 4],
-            sparse: SparseVector { indices: vec![0], values: vec![1.0] },
+            sparse: SparseVector {
+                indices: vec![0],
+                values: vec![1.0],
+            },
             payload,
         }],
     )
@@ -217,7 +255,14 @@ pub fn write_object(key: &str, bytes: &[u8]) {
     std::fs::write(p, bytes).unwrap();
 }
 
-pub async fn insert_chunk(pool: &sqlx::MySqlPool, org: i64, kb: i64, doc: i64, ordinal: i32, hash: &str) {
+pub async fn insert_chunk(
+    pool: &sqlx::MySqlPool,
+    org: i64,
+    kb: i64,
+    doc: i64,
+    ordinal: i32,
+    hash: &str,
+) {
     sqlx::query(
         "INSERT INTO erik_kb_chunk (id, org_id, kb_id, doc_id, ordinal, content, token_count, \
          heading_path, enabled, content_hash, created_at, updated_at) \
@@ -256,7 +301,11 @@ pub async fn doc_state(pool: &sqlx::MySqlPool, id: i64) -> (i8, i64, String) {
         .unwrap()
 }
 
-pub async fn latest_job(pool: &sqlx::MySqlPool, ref_id: i64, kind: &str) -> (i8, String, String, Option<String>) {
+pub async fn latest_job(
+    pool: &sqlx::MySqlPool,
+    ref_id: i64,
+    kind: &str,
+) -> (i8, String, String, Option<String>) {
     sqlx::query_as(
         "SELECT status, idempotency_key, payload, stream_entry_id FROM erik_kb_job \
          WHERE ref_id = ? AND kind = ? ORDER BY id DESC LIMIT 1",
@@ -269,7 +318,10 @@ pub async fn latest_job(pool: &sqlx::MySqlPool, ref_id: i64, kind: &str) -> (i8,
 }
 
 pub async fn total_jobs(pool: &sqlx::MySqlPool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM erik_kb_job").fetch_one(pool).await.unwrap()
+    sqlx::query_scalar("SELECT COUNT(*) FROM erik_kb_job")
+        .fetch_one(pool)
+        .await
+        .unwrap()
 }
 
 pub async fn db_count(pool: &sqlx::MySqlPool, sql: &str, binds: &[i64]) -> i64 {

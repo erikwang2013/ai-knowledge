@@ -28,7 +28,11 @@ async fn version_and_metrics() {
     let c = reqwest::Client::new();
 
     // ── 项 11：版本接口。免登录（与 /health 同级口径），回 {"version": …} ──
-    let r = c.get(format!("{base}/api/v1/version")).send().await.unwrap();
+    let r = c
+        .get(format!("{base}/api/v1/version"))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(r.status(), 200, "版本接口不带 token 也要通");
     let body: serde_json::Value = r.json().await.unwrap();
     assert_eq!(
@@ -41,9 +45,15 @@ async fn version_and_metrics() {
     let r = c.get(format!("{base}/metrics")).send().await.unwrap();
     assert_eq!(r.status(), 200, "运维端点不鉴权（服务只监听 127.0.0.1）");
     let ct = r.headers()["content-type"].to_str().unwrap().to_string();
-    assert!(ct.starts_with("text/plain"), "Prometheus 抓取端按文本格式解析: {ct}");
+    assert!(
+        ct.starts_with("text/plain"),
+        "Prometheus 抓取端按文本格式解析: {ct}"
+    );
     let text = r.text().await.unwrap();
-    assert!(text.contains("# TYPE process_start_time_seconds gauge\n"), "{text}");
+    assert!(
+        text.contains("# TYPE process_start_time_seconds gauge\n"),
+        "{text}"
+    );
     assert!(
         sample(&text, "process_start_time_seconds ") > 1_600_000_000.0,
         "启动时间该是 Unix 秒:\n{text}"
@@ -59,7 +69,14 @@ async fn version_and_metrics() {
     let r = c.get(format!("{base}/api/v1/nope")).send().await.unwrap();
     assert_eq!(r.status(), 404);
 
-    let text = c.get(format!("{base}/metrics")).send().await.unwrap().text().await.unwrap();
+    let text = c
+        .get(format!("{base}/metrics"))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
 
     // 状态码大类：启动探活 + 上面 3 次都在 2xx；405/404 都归 4xx
     assert!(
@@ -72,15 +89,24 @@ async fn version_and_metrics() {
     );
 
     // 路由模板口径：per-path 计数 = 直方图 count = +Inf 桶
-    let count = sample(&text, &format!("http_requests_by_path_total{{path=\"{HEALTH}\"}} "));
+    let count = sample(
+        &text,
+        &format!("http_requests_by_path_total{{path=\"{HEALTH}\"}} "),
+    );
     assert!(count >= 4.0, "health 至少 4 次（含启动探活）:\n{text}");
     assert_eq!(
-        sample(&text, &format!("http_request_duration_seconds_count{{path=\"{HEALTH}\"}} ")),
+        sample(
+            &text,
+            &format!("http_request_duration_seconds_count{{path=\"{HEALTH}\"}} ")
+        ),
         count,
         "同一次观测两边都要记"
     );
     assert_eq!(
-        sample(&text, &format!("http_request_duration_seconds_bucket{{le=\"+Inf\",path=\"{HEALTH}\"}} ")),
+        sample(
+            &text,
+            &format!("http_request_duration_seconds_bucket{{le=\"+Inf\",path=\"{HEALTH}\"}} ")
+        ),
         count,
         "+Inf 桶 = 观测总数"
     );

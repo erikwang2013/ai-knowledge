@@ -82,12 +82,20 @@ pub fn job_from_row(row: &bee_orm::Row) -> Option<Job> {
     let id = row.get("id")?.as_i64()?;
     let org_id = row.get("org_id")?.as_i64()?;
     let kind_s = row.get("kind")?.as_str()?;
-    let kind: JobKind = serde_json::from_value(serde_json::Value::String(kind_s.to_string())).ok()?;
+    let kind: JobKind =
+        serde_json::from_value(serde_json::Value::String(kind_s.to_string())).ok()?;
     let payload_s = row.get("payload")?.as_str()?;
     let payload = serde_json::from_str(payload_s).ok()?;
     let idempotency_key = row.get("idempotency_key")?.as_str()?.to_string();
     let attempts = row.get("attempts")?.as_i64()? as u32;
-    Some(Job { id, org_id, kind, payload, idempotency_key, attempts })
+    Some(Job {
+        id,
+        org_id,
+        kind,
+        payload,
+        idempotency_key,
+        attempts,
+    })
 }
 
 /// XADD 一条 Job，返回 entry id。
@@ -221,15 +229,21 @@ impl QueueConsumer {
             redis::Value::Array(streams) => {
                 // 兼容 `[[stream, [[id, fields]]]]` 与空/多消息形态
                 for stream in streams {
-                    let redis::Value::Array(parts) = stream else { continue };
-                    let Some(redis::Value::Array(entries)) = parts.get(1) else { continue };
+                    let redis::Value::Array(parts) = stream else {
+                        continue;
+                    };
+                    let Some(redis::Value::Array(entries)) = parts.get(1) else {
+                        continue;
+                    };
                     if let Some(first) = entries.first() {
                         return parse_entry(first).map(Some);
                     }
                 }
                 Ok(None)
             }
-            other => Err(QueueError::Redis(format!("XREADGROUP 响应形态异常: {other:?}"))),
+            other => Err(QueueError::Redis(format!(
+                "XREADGROUP 响应形态异常: {other:?}"
+            ))),
         }
     }
 
@@ -278,7 +292,10 @@ impl QueueConsumer {
             self.ack(entry_id).await?;
             Ok(RetryOutcome::Delayed { next_attempt_at })
         } else {
-            let dead_job = Job { attempts: attempts_new, ..job.clone() };
+            let dead_job = Job {
+                attempts: attempts_new,
+                ..job.clone()
+            };
             pool.execute(
                 "UPDATE erik_kb_job SET attempts = ?, status = 3, error = ?, updated_at = NOW() WHERE id = ?",
                 &[
@@ -295,7 +312,10 @@ impl QueueConsumer {
     }
 
     /// 把 idle 超过 `min_idle_ms` 的 pending 消息收归本消费者（租约回收），返回其 id 与 Job。
-    pub async fn reclaim_stale(&mut self, min_idle_ms: u64) -> Result<Vec<(String, Job)>, QueueError> {
+    pub async fn reclaim_stale(
+        &mut self,
+        min_idle_ms: u64,
+    ) -> Result<Vec<(String, Job)>, QueueError> {
         let mut out = Vec::new();
         let mut cursor = "0-0".to_string();
         loop {
@@ -310,9 +330,13 @@ impl QueueConsumer {
                 .query_async(&mut self.conn)
                 .await?;
             let redis::Value::Array(parts) = reply else {
-                return Err(QueueError::Redis(format!("XAUTOCLAIM 响应形态异常: {reply:?}")));
+                return Err(QueueError::Redis(format!(
+                    "XAUTOCLAIM 响应形态异常: {reply:?}"
+                )));
             };
-            let Some(next) = parts.first().and_then(bulk_string) else { break };
+            let Some(next) = parts.first().and_then(bulk_string) else {
+                break;
+            };
             if let Some(redis::Value::Array(entries)) = parts.get(1) {
                 for entry in entries {
                     out.push(parse_entry(entry)?);
@@ -330,15 +354,21 @@ impl QueueConsumer {
 /// 解析 `XPENDING` 摘要（RESP2 `Array[Int, BulkString, ...]`）→ 有 pending 时最老 id 的毫秒。
 /// `Ok(None)` 无 pending；`Err(())` 回复形态异常（调用方 fail closed，不裁剪）。
 fn pending_min_ms(reply: &redis::Value) -> Result<Option<u64>, ()> {
-    let redis::Value::Array(parts) = reply else { return Err(()) };
-    let redis::Value::Int(count) = parts.first().ok_or(())? else { return Err(()) };
+    let redis::Value::Array(parts) = reply else {
+        return Err(());
+    };
+    let redis::Value::Int(count) = parts.first().ok_or(())? else {
+        return Err(());
+    };
     if *count < 0 {
         return Err(());
     }
     if *count == 0 {
         return Ok(None);
     }
-    let redis::Value::BulkString(id) = parts.get(1).ok_or(())? else { return Err(()) };
+    let redis::Value::BulkString(id) = parts.get(1).ok_or(())? else {
+        return Err(());
+    };
     let (ms, _) = parse_stream_id(std::str::from_utf8(id).map_err(|_| ())?).ok_or(())?;
     Ok(Some(ms))
 }
@@ -406,13 +436,13 @@ fn parse_entry(v: &redis::Value) -> Result<(String, Job), QueueError> {
     match fields {
         redis::Value::Array(kv) => {
             for pair in kv.chunks(2) {
-                if let (Some(k), Some(val)) =
-                    (pair.first().and_then(bulk_string), pair.get(1).and_then(bulk_string))
+                if let (Some(k), Some(val)) = (
+                    pair.first().and_then(bulk_string),
+                    pair.get(1).and_then(bulk_string),
+                ) && k == JOB_FIELD
                 {
-                    if k == JOB_FIELD {
-                        body = Some(val);
-                        break;
-                    }
+                    body = Some(val);
+                    break;
                 }
             }
         }
@@ -426,7 +456,8 @@ fn parse_entry(v: &redis::Value) -> Result<(String, Job), QueueError> {
         }
         _ => {}
     }
-    let body = body.ok_or_else(|| QueueError::Json(format!("stream entry 缺 {JOB_FIELD} 字段: {v:?}")))?;
+    let body =
+        body.ok_or_else(|| QueueError::Json(format!("stream entry 缺 {JOB_FIELD} 字段: {v:?}")))?;
     Ok((id, job_from_json(&body)?))
 }
 

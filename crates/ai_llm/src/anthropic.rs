@@ -50,7 +50,7 @@ impl SseHandler for AnthropicSse {
             Err(e) => {
                 return vec![Err(LlmError::Upstream(format!(
                     "invalid anthropic stream chunk: {e}"
-                )))]
+                )))];
             }
         };
         let typ = v["type"].as_str().or(ev.event.as_deref()).unwrap_or("");

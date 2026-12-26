@@ -60,7 +60,9 @@ async fn import_row_cap_and_encoding_gate() {
     let Some(dsn) = common::dsn() else { return };
     common::reset_db(&dsn).await;
     let (_srv, base) = common::start_server().await;
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
     let c = reqwest::Client::new();
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
 
@@ -72,7 +74,10 @@ async fn import_row_cap_and_encoding_gate() {
         dept_csv(5001).into_bytes(),
     )
     .await;
-    assert_eq!(st, 400, "5001 行必须整份拒绝（行内容只是坏行的话本该是 200+报告）: {v}");
+    assert_eq!(
+        st, 400,
+        "5001 行必须整份拒绝（行内容只是坏行的话本该是 200+报告）: {v}"
+    );
     let msg = v["msg"].as_str().unwrap_or_default();
     assert!(msg.contains("5000"), "报错要点名上限: {v}");
     assert_eq!(dept_count(&pool).await, 0, "被行数闸拦下 = 零落库");
@@ -85,7 +90,10 @@ async fn import_row_cap_and_encoding_gate() {
         dept_csv(5000).into_bytes(),
     )
     .await;
-    assert_eq!(st, 200, "5000 行在上限内，必须进到逐行校验（而不是被行数闸拒）: {v}");
+    assert_eq!(
+        st, 200,
+        "5000 行在上限内，必须进到逐行校验（而不是被行数闸拒）: {v}"
+    );
     assert_eq!(v["data"]["created"], 0, "全坏行 → 整批回滚: {v}");
     assert_eq!(
         v["data"]["rows"].as_array().map(Vec::len),
@@ -102,7 +110,10 @@ async fn import_row_cap_and_encoding_gate() {
     let (st, v) = post_csv_bytes(&c, format!("{base}{IMP}?kind=dept"), &admin, gbk).await;
     assert_eq!(st, 400, "GBK 存的中文必须被编码闸拦下: {v}");
     let msg = v["msg"].as_str().unwrap_or_default();
-    assert!(msg.contains("UTF-8"), "提示里要说清是编码问题（并给自救办法）: {v}");
+    assert!(
+        msg.contains("UTF-8"),
+        "提示里要说清是编码问题（并给自救办法）: {v}"
+    );
 
     // 同样两行、正经 UTF-8：必须 200 —— 不然刚才那个 400 可能是内容而非编码导致的
     let utf8 = "部门名称,上级部门,负责人,联系电话,排序,状态\n中组,,,,10,1\n";
@@ -115,7 +126,11 @@ async fn import_row_cap_and_encoding_gate() {
     .await;
     assert_eq!(st, 200, "UTF-8 的同一份内容必须导入成功: {v}");
     assert_eq!(v["data"]["created"], 1, "对照行真的落库: {v}");
-    assert_eq!(dept_count(&pool).await, 0, "「压测行」全被回滚、只有对照行落库");
+    assert_eq!(
+        dept_count(&pool).await,
+        0,
+        "「压测行」全被回滚、只有对照行落库"
+    );
 
     let tree = c
         .get(format!("{base}/api/v1/depts/tree"))

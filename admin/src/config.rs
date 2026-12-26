@@ -5,7 +5,10 @@ use std::path::Path;
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
     #[error("读取配置失败 {path}: {source}")]
-    Io { path: String, source: std::io::Error },
+    Io {
+        path: String,
+        source: std::io::Error,
+    },
     #[error("配置缺少 [{section}] {key}")]
     Missing { section: String, key: String },
     #[error("配置非法: {0}")]
@@ -14,6 +17,7 @@ pub enum ConfigError {
 
 /// 队列配置（`[queue]`，默认值见 development-plan §3.3）。
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub struct QueueConf {
     pub stream: String,
     pub group: String,
@@ -72,6 +76,7 @@ pub struct AppAuthConf {
     pub jwt_expire_hours: i64,
     /// 平台用户 JWT 独立密钥：必填，与 admin 的 `[jwt] secret` 互不复用
     pub jwt_secret: String,
+    #[allow(dead_code)]
     pub jwt_secret_previous: String,
     pub rate_join_per_min: u32,
     pub rate_org_create_per_min: u32,
@@ -81,7 +86,9 @@ pub struct AppAuthConf {
     pub rate_retrieve_per_min: u32,
     pub rate_captcha_per_min: u32,
     pub registration_mode: String,
+    #[allow(dead_code)]
     pub email_domains_allow: Vec<String>,
+    #[allow(dead_code)]
     pub email_domains_deny: Vec<String>,
 }
 
@@ -248,6 +255,7 @@ pub struct AppConfig {
     pub redis_url: String,
     pub redis_key_prefix: String,
     pub qdrant_url: String,
+    #[allow(dead_code)]
     pub storage_driver: String,
     pub storage_dir: String,
     pub queue: QueueConf,
@@ -262,8 +270,10 @@ impl AppConfig {
     ///   否则同网络的其他容器连不上：127.0.0.1 是自己的网络命名空间）
     pub fn load(path: impl AsRef<Path>) -> Result<Self, ConfigError> {
         let path = path.as_ref();
-        let content = std::fs::read_to_string(path)
-            .map_err(|e| ConfigError::Io { path: path.display().to_string(), source: e })?;
+        let content = std::fs::read_to_string(path).map_err(|e| ConfigError::Io {
+            path: path.display().to_string(),
+            source: e,
+        })?;
         let map = bee_rust::bee_config::ini::IniParser::parse(&content);
         Self::from_ini(&map)
     }
@@ -328,9 +338,9 @@ impl AppConfig {
         };
         let float = |section: &str, key: &str, default: f64| -> Result<f64, ConfigError> {
             let raw = opt(section, key, &default.to_string());
-            raw.trim()
-                .parse()
-                .map_err(|_| ConfigError::Invalid(format!("[{section}] {key} 必须是数字，得到 {raw:?}")))
+            raw.trim().parse().map_err(|_| {
+                ConfigError::Invalid(format!("[{section}] {key} 必须是数字，得到 {raw:?}"))
+            })
         };
         let list = |section: &str, key: &str| -> Vec<String> {
             opt(section, key, "")
@@ -343,14 +353,18 @@ impl AppConfig {
 
         let db_max_connections = uint("db", "max_connections", 10)?;
         if db_max_connections == 0 {
-            return Err(ConfigError::Invalid("[db] max_connections 必须大于 0".into()));
+            return Err(ConfigError::Invalid(
+                "[db] max_connections 必须大于 0".into(),
+            ));
         }
         let db_max_connections = db_max_connections as u32;
 
         // 负数 `as usize` 会绕成天文数字（hashids 拿去补位会当场炸在内存上），先拦掉
         let hashids_min_len = num("app", "hashids_min_len", 8)?;
         if hashids_min_len < 1 {
-            return Err(ConfigError::Invalid("[app] hashids_min_len 必须 >= 1".into()));
+            return Err(ConfigError::Invalid(
+                "[app] hashids_min_len 必须 >= 1".into(),
+            ));
         }
 
         // 备份保留份数：0/负数 = 每轮把（含刚生成的）备份全删光，是误配不是意图
@@ -418,7 +432,11 @@ impl AppConfig {
         // 安全扫描的拦截阈值。取值拼错的后果很实际：「以为在拦其实只报告」（或反过来把
         // 正常用户拦掉）都比启动时报错难查，所以非 off/high/critical 一律拒绝启动
         // —— 与 `[job] enabled` / `[auth] captcha` 一个态度。
-        let security_scan = match opt("security", "scan", "off").trim().to_ascii_lowercase().as_str() {
+        let security_scan = match opt("security", "scan", "off")
+            .trim()
+            .to_ascii_lowercase()
+            .as_str()
+        {
             "off" => None,
             "high" => Some(RiskLevel::High),
             "critical" => Some(RiskLevel::Critical),
@@ -430,7 +448,10 @@ impl AppConfig {
         };
 
         let mut retry_backoff_secs = Vec::new();
-        for part in opt("queue", "retry_backoff_secs", "5,30,120").split(',').map(str::trim) {
+        for part in opt("queue", "retry_backoff_secs", "5,30,120")
+            .split(',')
+            .map(str::trim)
+        {
             let secs: u64 = part.parse().map_err(|_| {
                 ConfigError::Invalid(format!(
                     "invalid config: [queue] retry_backoff_secs 每项必须是非负整数，得到 {part:?}"
@@ -496,11 +517,23 @@ impl AppConfig {
             platform_org_join_enabled: flag("features", "platform_org_join_enabled", true)?,
             platform_org_manage_enabled: flag("features", "platform_org_manage_enabled", true)?,
             platform_kb_write_enabled: flag("features", "platform_kb_write_enabled", true)?,
-            platform_document_submit_enabled: flag("features", "platform_document_submit_enabled", true)?,
+            platform_document_submit_enabled: flag(
+                "features",
+                "platform_document_submit_enabled",
+                true,
+            )?,
             platform_file_upload_enabled: flag("features", "platform_file_upload_enabled", true)?,
             platform_url_submit_enabled: flag("features", "platform_url_submit_enabled", true)?,
-            platform_qa_note_submit_enabled: flag("features", "platform_qa_note_submit_enabled", true)?,
-            platform_retrieval_test_enabled: flag("features", "platform_retrieval_test_enabled", true)?,
+            platform_qa_note_submit_enabled: flag(
+                "features",
+                "platform_qa_note_submit_enabled",
+                true,
+            )?,
+            platform_retrieval_test_enabled: flag(
+                "features",
+                "platform_retrieval_test_enabled",
+                true,
+            )?,
             model_manage_enabled: flag("features", "model_manage_enabled", true)?,
             model_test_enabled: flag("features", "model_test_enabled", true)?,
         };
@@ -508,7 +541,10 @@ impl AppConfig {
         let registration_mode = opt("app_auth", "registration_mode", "open")
             .trim()
             .to_ascii_lowercase();
-        if !matches!(registration_mode.as_str(), "open" | "invite_only" | "closed") {
+        if !matches!(
+            registration_mode.as_str(),
+            "open" | "invite_only" | "closed"
+        ) {
             return Err(ConfigError::Invalid(format!(
                 "[app_auth] registration_mode 只能是 open / invite_only / closed，得到 {registration_mode}"
             )));
@@ -591,8 +627,7 @@ impl AppConfig {
     /// 启动交叉校验（第十五轮复核）：`[app_auth]` / `[queue]` / `[rag]` 的约束不满足
     /// 即拒绝启动，错误消息点名配置键；`config check` 复用同一规则。
     pub fn validate(&self) -> Result<(), ConfigError> {
-        let invalid =
-            |msg: &str| ConfigError::Invalid(format!("invalid config: {msg}"));
+        let invalid = |msg: &str| ConfigError::Invalid(format!("invalid config: {msg}"));
         let s = &self.app_auth.jwt_secret;
         if s.len() < 32 || s.contains("change-me") || s == &self.jwt_secret {
             return Err(invalid(
@@ -632,13 +667,13 @@ impl AppConfig {
         if r.top_k < 1 {
             return Err(invalid("[rag] top_k must be >= 1"));
         }
-        if !(r.rrf_k > 0.0) {
+        if r.rrf_k.is_nan() || r.rrf_k <= 0.0 {
             return Err(invalid("[rag] rrf_k must be > 0"));
         }
-        if !(r.vector_weight >= 0.0) {
+        if r.vector_weight.is_nan() || r.vector_weight < 0.0 {
             return Err(invalid("[rag] vector_weight must be >= 0"));
         }
-        if !(r.sparse_weight >= 0.0) {
+        if r.sparse_weight.is_nan() || r.sparse_weight < 0.0 {
             return Err(invalid("[rag] sparse_weight must be >= 0"));
         }
         if r.vector_weight == 0.0 && r.sparse_weight == 0.0 {
@@ -673,6 +708,7 @@ impl AppConfig {
     pub fn qdrant_url(&self) -> &str {
         &self.qdrant_url
     }
+    #[allow(dead_code)]
     pub fn storage_driver(&self) -> &str {
         &self.storage_driver
     }
@@ -682,12 +718,15 @@ impl AppConfig {
     pub fn queue_stream(&self) -> &str {
         &self.queue.stream
     }
+    #[allow(dead_code)]
     pub fn queue_group(&self) -> &str {
         &self.queue.group
     }
+    #[allow(dead_code)]
     pub fn queue_max_retries(&self) -> u32 {
         self.queue.max_retries
     }
+    #[allow(dead_code)]
     pub fn queue_worker_concurrency(&self) -> usize {
         self.queue.worker_concurrency
     }

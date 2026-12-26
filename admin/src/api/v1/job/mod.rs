@@ -64,7 +64,9 @@ pub async fn list(
     let (page, size) = page_size(q.page, q.size);
     let mut qs = Job::query();
     if let Some(n) = q.name.as_deref().filter(|s| !s.trim().is_empty()) {
-        qs = qs.filter_contains("name", n.trim()).map_err(ApiError::from)?;
+        qs = qs
+            .filter_contains("name", n.trim())
+            .map_err(ApiError::from)?;
     }
     if let Some(s) = q.status {
         qs = qs.filter_eq("status", s).map_err(ApiError::from)?;
@@ -79,13 +81,25 @@ pub async fn list(
 }
 
 #[apidoc::title("编辑定时任务")]
-#[apidoc::desc("间隔秒数非数字 / 0 / 负数一律 400（0 会让任务每个 tick 都跑；要停就置 status = 0）")]
+#[apidoc::desc(
+    "间隔秒数非数字 / 0 / 负数一律 400（0 会让任务每个 tick 都跑；要停就置 status = 0）"
+)]
 #[apidoc::url("/api/v1/jobs/{id}")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("任务")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "任务对外 id（hashids 短串）")]
-#[apidoc::param(name = "cron", ty = "string", required, desc = "间隔秒数（字符串形式的正整数，必须 > 0）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "任务对外 id（hashids 短串）"
+)]
+#[apidoc::param(
+    name = "cron",
+    ty = "string",
+    required,
+    desc = "间隔秒数（字符串形式的正整数，必须 > 0）"
+)]
 #[apidoc::param(name = "status", ty = "int", required, desc = "状态：1 启用 / 0 停用")]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
@@ -132,12 +146,19 @@ pub async fn update(
 /// mysqldump、大导出这些任务跑得比它久 —— 同步执行会被掐断成 408，
 /// 而且掐断的是 handler 的 future：任务半途而废，`job_log` 无行、`.part` 孤儿。
 #[apidoc::title("手动触发一次任务")]
-#[apidoc::desc("**后台执行、立即返回**（不阻塞等跑完）：结果写 job_log 并回写任务行；已在执行中回 409")]
+#[apidoc::desc(
+    "**后台执行、立即返回**（不阻塞等跑完）：结果写 job_log 并回写任务行；已在执行中回 409"
+)]
 #[apidoc::url("/api/v1/jobs/{id}/run")]
 #[apidoc::method("POST")]
 #[apidoc::tag("任务")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "任务对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "任务对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("409")]
 #[apidoc::not_debug]
@@ -192,9 +213,17 @@ pub struct JobLogQuery {
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
 #[apidoc::query(name = "page", ty = "int", desc = "页码，从 1 开始，默认 1")]
 #[apidoc::query(name = "size", ty = "int", desc = "每页条数，默认 10，上限 100")]
-#[apidoc::query(name = "job_code", ty = "string", desc = "任务注册键 code（只看某个任务的记录）")]
+#[apidoc::query(
+    name = "job_code",
+    ty = "string",
+    desc = "任务注册键 code（只看某个任务的记录）"
+)]
 #[apidoc::query(name = "status", ty = "int", desc = "执行结果：1 成功 / 0 失败")]
-#[apidoc::query(name = "start", ty = "string", desc = "开始时间（闭区间，格式 YYYY-MM-DD HH:MM:SS）")]
+#[apidoc::query(
+    name = "start",
+    ty = "string",
+    desc = "开始时间（闭区间，格式 YYYY-MM-DD HH:MM:SS）"
+)]
 #[apidoc::query(name = "end", ty = "string", desc = "结束时间（闭区间）")]
 #[apidoc::response_status("200")]
 pub async fn log_list(
@@ -213,10 +242,14 @@ pub async fn log_list(
     }
     // 区间端点是闭区间：上游只有 `>` / `<`，`dt_ge`/`dt_le` 把端点挪 1 秒换等价（值仍走绑定）
     if let Some(s) = q.start.as_deref().filter(|s| !s.is_empty()) {
-        qs = qs.filter_gt("started_at", dt_ge(s)).map_err(ApiError::from)?;
+        qs = qs
+            .filter_gt("started_at", dt_ge(s))
+            .map_err(ApiError::from)?;
     }
     if let Some(e) = q.end.as_deref().filter(|s| !s.is_empty()) {
-        qs = qs.filter_lt("started_at", dt_le(e)).map_err(ApiError::from)?;
+        qs = qs
+            .filter_lt("started_at", dt_le(e))
+            .map_err(ApiError::from)?;
     }
     let (rows, total) = qs
         .order_by("id DESC")
@@ -242,9 +275,15 @@ mod tests {
     /// 编辑只写 cron / status / updated_at：整行 update 会撤销并发执行的结果。
     #[test]
     fn job_edit_writes_only_editable_columns() {
-        assert_eq!(UPDATE_SQL, "UPDATE erik_job SET cron = ?, status = ?, updated_at = ? WHERE id = ?");
+        assert_eq!(
+            UPDATE_SQL,
+            "UPDATE erik_job SET cron = ?, status = ?, updated_at = ? WHERE id = ?"
+        );
         for col in ["last_run_at", "last_status", "last_msg"] {
-            assert!(!UPDATE_SQL.contains(col), "编辑不能回写 {col}: {UPDATE_SQL}");
+            assert!(
+                !UPDATE_SQL.contains(col),
+                "编辑不能回写 {col}: {UPDATE_SQL}"
+            );
         }
     }
 }

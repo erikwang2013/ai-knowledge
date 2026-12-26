@@ -39,7 +39,11 @@ pub fn hotp(secret: &[u8], counter: u64, digits: u32) -> String {
     // §5.4 动态截断：末字节低 4 位当偏移，从那儿取 4 字节并抹掉最高位（避免符号）
     let off = (d[19] & 0x0f) as usize;
     let bin = u32::from_be_bytes([d[off] & 0x7f, d[off + 1], d[off + 2], d[off + 3]]);
-    format!("{:0width$}", bin % 10u32.pow(digits), width = digits as usize)
+    format!(
+        "{:0width$}",
+        bin % 10u32.pow(digits),
+        width = digits as usize
+    )
 }
 
 /// 校验：与当前步、前后各 [`WINDOW`] 步比，命中就回传**步号**（批次 E S1：调用方拿它
@@ -73,7 +77,9 @@ pub fn random_secret() -> Vec<u8> {
 pub fn backup_code() -> String {
     let mut buf = [0u8; BACKUP_LEN];
     rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut buf);
-    buf.iter().map(|b| BACKUP_ALPHABET[(b & 31) as usize] as char).collect()
+    buf.iter()
+        .map(|b| BACKUP_ALPHABET[(b & 31) as usize] as char)
+        .collect()
 }
 
 /// 一批备用码（10 枚，批内去重）。50 位随机空间下撞车概率可忽略，去重只是防御。
@@ -169,7 +175,11 @@ pub fn otpauth_url(issuer: &str, account: &str, secret_b32: &str) -> String {
 
 /// URI 里要编码的字节集：非字母数字，再放行 RFC 3986 的 unreserved `-._~`
 /// （不编码它们只是为了 URL 好看，不影响正确性）。
-const URI: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
+const URI: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
 
 fn enc(s: &str) -> String {
     utf8_percent_encode(s, URI).to_string()
@@ -199,7 +209,11 @@ mod tests {
             "399871", "520489",
         ];
         for (counter, want) in want.iter().enumerate() {
-            assert_eq!(&hotp(secret, counter as u64, 6), want, "counter = {counter}");
+            assert_eq!(
+                &hotp(secret, counter as u64, 6),
+                want,
+                "counter = {counter}"
+            );
         }
     }
 
@@ -237,7 +251,10 @@ mod tests {
         assert_eq!(base32_decode(&b32), key, "编解码往返");
         // 宽容：小写 / 空格 / 填充
         assert_eq!(base32_decode("mzxw6 ytboi"), base32_decode("MZXW6YTBOI"));
-        assert_eq!(base32_decode("gezdgnbvgy3tqojqgezdgnbvgy3tqojq"), key.to_vec());
+        assert_eq!(
+            base32_decode("gezdgnbvgy3tqojqgezdgnbvgy3tqojq"),
+            key.to_vec()
+        );
     }
 
     #[test]
@@ -267,9 +284,16 @@ mod tests {
         for off in [-1i64, 0, 1] {
             let c = (cur as i64 + off) as u64;
             let code = hotp(secret, c, DIGITS);
-            assert_eq!(verify_step(secret, &code, t, 1), Some(c as i64), "偏移 {off} 的码");
+            assert_eq!(
+                verify_step(secret, &code, t, 1),
+                Some(c as i64),
+                "偏移 {off} 的码"
+            );
         }
-        assert_eq!(verify_step(secret, "000000", t, 1).filter(|&c| c == cur as i64), None);
+        assert_eq!(
+            verify_step(secret, "000000", t, 1).filter(|&c| c == cur as i64),
+            None
+        );
         assert_eq!(verify_step(secret, "", t, 1), None, "空码");
         assert_eq!(verify_step(b"", "123456", t, 1), None, "空密钥");
     }
@@ -281,7 +305,10 @@ mod tests {
         assert_ne!(random_secret(), s, "随机源要真的随机");
         let b32 = base32_encode(&s);
         let url = otpauth_url("Bee Admin", "admin@x.com", &b32);
-        assert!(url.starts_with("otpauth://totp/Bee%20Admin:admin%40x.com?"), "{url}");
+        assert!(
+            url.starts_with("otpauth://totp/Bee%20Admin:admin%40x.com?"),
+            "{url}"
+        );
         assert!(url.contains(&format!("secret={b32}")), "{url}");
         assert!(url.contains("issuer=Bee%20Admin"), "{url}");
         assert!(url.contains("digits=6&period=30"), "{url}");
@@ -338,7 +365,14 @@ mod tests {
     fn only_six_ascii_digits_are_totp_codes() {
         assert!(is_totp_code("123456"));
         assert!(is_totp_code(" 123456 "));
-        for bad in ["", "12345", "1234567", "12345a", "ABCDE23456", "１２３４５６"] {
+        for bad in [
+            "",
+            "12345",
+            "1234567",
+            "12345a",
+            "ABCDE23456",
+            "１２３４５６",
+        ] {
             assert!(!is_totp_code(bad), "{bad:?}");
         }
     }

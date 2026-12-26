@@ -1,11 +1,20 @@
-use ai_core::parse::{kind_from_filename, parse_bytes, ParseError, SourceKind};
+use ai_core::parse::{ParseError, SourceKind, kind_from_filename, parse_bytes};
 
 #[test]
 fn kind_detection_prefers_extension_then_mime() {
-    assert_eq!(kind_from_filename("a.PDF", "application/octet-stream"), Some(SourceKind::Pdf));
+    assert_eq!(
+        kind_from_filename("a.PDF", "application/octet-stream"),
+        Some(SourceKind::Pdf)
+    );
     assert_eq!(kind_from_filename("a.md", ""), Some(SourceKind::Markdown));
-    assert_eq!(kind_from_filename("noext", "text/html; charset=utf-8"), Some(SourceKind::Html));
-    assert_eq!(kind_from_filename("a.bin", "application/octet-stream"), None);
+    assert_eq!(
+        kind_from_filename("noext", "text/html; charset=utf-8"),
+        Some(SourceKind::Html)
+    );
+    assert_eq!(
+        kind_from_filename("a.bin", "application/octet-stream"),
+        None
+    );
 }
 
 #[test]
@@ -25,7 +34,11 @@ fn html_extracts_title_and_drops_scripts_nav() {
     let d = parse_bytes(SourceKind::Html, html.as_bytes()).unwrap();
     assert_eq!(d.title.as_deref(), Some("示例页"));
     assert!(d.markdown.contains("正文标题") && d.markdown.contains("第一段内容"));
-    assert!(!d.markdown.contains("alert(1)") && !d.markdown.contains("导航菜单") && !d.markdown.contains("页脚"));
+    assert!(
+        !d.markdown.contains("alert(1)")
+            && !d.markdown.contains("导航菜单")
+            && !d.markdown.contains("页脚")
+    );
 }
 
 #[test]

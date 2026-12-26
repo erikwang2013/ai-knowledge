@@ -153,7 +153,10 @@ pub async fn requeue_stuck_queued(
                     count += 1;
                 }
             }
-            Err(e) => tracing::warn!("补偿入队 XADD 失败，跳过（下轮重试）: job={} err={e}", job.id),
+            Err(e) => tracing::warn!(
+                "补偿入队 XADD 失败，跳过（下轮重试）: job={} err={e}",
+                job.id
+            ),
         }
     }
     Ok(count)

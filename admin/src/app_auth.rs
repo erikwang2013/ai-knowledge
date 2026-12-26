@@ -84,6 +84,7 @@ pub fn verify_app_token(jwt: &Jwt, token: &str) -> Result<AppJwtClaims, ApiError
 pub struct AppUser {
     pub user_id: i64,
     pub username: String,
+    #[allow(dead_code)]
     pub token_version: i64,
 }
 
@@ -158,7 +159,9 @@ mod tests {
             typ: APP_JWT_TYP.into(),
             exp: 0,
         };
-        let token = jwt.encode(&claims, Some(app_expire_secs(&c) as u64)).unwrap();
+        let token = jwt
+            .encode(&claims, Some(app_expire_secs(&c) as u64))
+            .unwrap();
         let got = verify_app_token(&jwt, &token).unwrap();
         assert_eq!(got.sub, "42");
         assert_eq!(got.ver, 7);
@@ -174,7 +177,10 @@ mod tests {
         let app_jwt = build_app_jwt(&c).unwrap();
         let admin_jwt = crate::auth::build_jwt(&c).unwrap();
         let (admin_token, _) = crate::auth::sign_token(&admin_jwt, 1, 1, 0, 3600).unwrap();
-        assert!(verify_app_token(&app_jwt, &admin_token).is_err(), "admin token 不得通过 AppAuth");
+        assert!(
+            verify_app_token(&app_jwt, &admin_token).is_err(),
+            "admin token 不得通过 AppAuth"
+        );
 
         let claims = AppJwtClaims {
             sub: "42".into(),
@@ -183,16 +189,28 @@ mod tests {
             exp: 0,
         };
         let app_token = app_jwt.encode(&claims, Some(3600)).unwrap();
-        assert!(crate::auth::verify_token(&admin_jwt, &app_token).is_err(), "平台 token 不得通过后台鉴权");
+        assert!(
+            crate::auth::verify_token(&admin_jwt, &app_token).is_err(),
+            "平台 token 不得通过后台鉴权"
+        );
 
-        let wrong_typ = AppJwtClaims { typ: "admin".into(), ..claims };
+        let wrong_typ = AppJwtClaims {
+            typ: "admin".into(),
+            ..claims
+        };
         let bad = app_jwt.encode(&wrong_typ, Some(3600)).unwrap();
-        assert!(verify_app_token(&app_jwt, &bad).is_err(), "typ 不符必须拒绝");
+        assert!(
+            verify_app_token(&app_jwt, &bad).is_err(),
+            "typ 不符必须拒绝"
+        );
 
         let mut other = cfg();
         other.app_auth.jwt_secret = "another-app-secret-0123456789abcdef".into();
         let other_jwt = build_app_jwt(&other).unwrap();
-        assert!(verify_app_token(&other_jwt, &app_token).is_err(), "换密钥不认");
+        assert!(
+            verify_app_token(&other_jwt, &app_token).is_err(),
+            "换密钥不认"
+        );
         assert!(verify_app_token(&app_jwt, "garbage").is_err());
     }
 }

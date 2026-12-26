@@ -9,7 +9,9 @@ use serde_json::json;
 
 #[tokio::test]
 async fn kb_enqueue_failure_compensation_and_retry_recovery() {
-    let Some((env, server, base)) = setup().await else { return };
+    let Some((env, server, base)) = setup().await else {
+        return;
+    };
     let Env {
         c,
         pool,
@@ -39,7 +41,10 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     )
     .await;
     assert_eq!(s, 500, "{v}");
-    assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "错误信封应有 err: {v}");
+    assert!(
+        v["err"].as_str().is_some_and(|e| !e.is_empty()),
+        "错误信封应有 err: {v}"
+    );
     assert!(v["msg"].as_str().is_some_and(|m| !m.is_empty()), "{v}");
     let (doc_br, st_br, err_br): (i64, i8, String) = sqlx::query_as(
         "SELECT id, status, error FROM erik_kb_document WHERE kb_id = ? AND content_md5 = ?",
@@ -105,11 +110,23 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     // 正常服务上 retry 恢复：清旧失败任务、重新入队、stream 有条目
     for doc_id in [doc_br, doc_qbr] {
         let h_id = enc_id(doc_id as u64);
-        let (s, v) = call(&c, Method::POST, &api(&base, &format!("/documents/{h_id}/retry")), Some(&tok_a), None).await;
+        let (s, v) = call(
+            &c,
+            Method::POST,
+            &api(&base, &format!("/documents/{h_id}/retry")),
+            Some(&tok_a),
+            None,
+        )
+        .await;
         assert_eq!(s, 200, "retry {h_id}: {v}");
         assert_eq!(doc_state(&pool, doc_id).await, (0, 1, String::new()));
         assert_eq!(
-            db_count(&pool, "SELECT COUNT(*) FROM erik_kb_job WHERE ref_id = ? AND status = 3", &[doc_id]).await,
+            db_count(
+                &pool,
+                "SELECT COUNT(*) FROM erik_kb_job WHERE ref_id = ? AND status = 3",
+                &[doc_id]
+            )
+            .await,
             0,
             "旧失败 kb_job 应清除"
         );
@@ -142,7 +159,10 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
         .execute(&pool)
         .await
         .unwrap();
-    let chunks_br = api(&base_br, &format!("/documents/{}/chunks", enc_id(chunk_doc as u64)));
+    let chunks_br = api(
+        &base_br,
+        &format!("/documents/{}/chunks", enc_id(chunk_doc as u64)),
+    );
     let (s, v) = call(
         &c,
         Method::POST,
@@ -154,13 +174,21 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     assert_eq!(s, 500, "新增分块入队失败应 500: {v}");
     assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "{v}");
     assert_eq!(
-        db_count(&pool, "SELECT COUNT(*) FROM erik_kb_chunk WHERE doc_id = ?", &[chunk_doc]).await,
+        db_count(
+            &pool,
+            "SELECT COUNT(*) FROM erik_kb_chunk WHERE doc_id = ?",
+            &[chunk_doc]
+        )
+        .await,
         0,
         "入队失败应回滚刚插入的分块行"
     );
 
     // ── 分块编辑：入队失败 CAS 回滚旧内容/哈希/词数/时间并返回 500 ──
-    let chunks_ok = api(&base, &format!("/documents/{}/chunks", enc_id(chunk_doc as u64)));
+    let chunks_ok = api(
+        &base,
+        &format!("/documents/{}/chunks", enc_id(chunk_doc as u64)),
+    );
     let (s, v) = call(
         &c,
         Method::POST,
@@ -172,12 +200,18 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     assert_eq!(s, 200, "正常新增分块: {v}");
     let chunk_id = dec_id(v["data"]["id"].as_str().unwrap());
     let old_hash = md5_hex("原始分块内容");
-    let (old_content, old_hash_db, old_tokens, old_updated_at): (String, String, i32, chrono::NaiveDateTime) =
-        sqlx::query_as("SELECT content, content_hash, token_count, updated_at FROM erik_kb_chunk WHERE id = ?")
-            .bind(chunk_id)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+    let (old_content, old_hash_db, old_tokens, old_updated_at): (
+        String,
+        String,
+        i32,
+        chrono::NaiveDateTime,
+    ) = sqlx::query_as(
+        "SELECT content, content_hash, token_count, updated_at FROM erik_kb_chunk WHERE id = ?",
+    )
+    .bind(chunk_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert_eq!(old_content, "原始分块内容");
     assert_eq!(old_hash_db, old_hash);
     let chunk_br = api(&base_br, &format!("/chunks/{}", enc_id(chunk_id as u64)));
@@ -191,12 +225,18 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     .await;
     assert_eq!(s, 500, "编辑分块入队失败应 500: {v}");
     assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "{v}");
-    let (content_after, hash_after, tokens_after, updated_after): (String, String, i32, chrono::NaiveDateTime) =
-        sqlx::query_as("SELECT content, content_hash, token_count, updated_at FROM erik_kb_chunk WHERE id = ?")
-            .bind(chunk_id)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+    let (content_after, hash_after, tokens_after, updated_after): (
+        String,
+        String,
+        i32,
+        chrono::NaiveDateTime,
+    ) = sqlx::query_as(
+        "SELECT content, content_hash, token_count, updated_at FROM erik_kb_chunk WHERE id = ?",
+    )
+    .bind(chunk_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert_eq!(content_after, old_content, "入队失败应回滚旧内容");
     assert_eq!(hash_after, old_hash_db, "入队失败应回滚旧哈希");
     assert_eq!(tokens_after, old_tokens, "入队失败应回滚旧词数");
@@ -232,12 +272,18 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     let (js, jkey, _jpayload, jentry) = latest_job(&pool, chunk_doc, "reindex").await;
     assert_eq!(js, 3, "kb_job 应 failed");
     assert_eq!(jkey, format!("doc:{chunk_doc}:v2"));
-    assert!(jentry.is_none(), "入队失败不应回写 stream_entry_id: {jentry:?}");
+    assert!(
+        jentry.is_none(),
+        "入队失败不应回写 stream_entry_id: {jentry:?}"
+    );
     // 正常服务 retry 恢复：清旧失败任务，按最新 reindex kind 重新入队
     let (s, v) = call(
         &c,
         Method::POST,
-        &api(&base, &format!("/documents/{}/retry", enc_id(chunk_doc as u64))),
+        &api(
+            &base,
+            &format!("/documents/{}/retry", enc_id(chunk_doc as u64)),
+        ),
         Some(&tok_a),
         None,
     )

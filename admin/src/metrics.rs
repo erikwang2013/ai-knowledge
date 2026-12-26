@@ -121,7 +121,8 @@ fn record(st: &PathStat, secs: f64) {
 /// 闸内的记账本体（调用方已持 [`GATE`]）。
 fn record_locked(st: &PathStat, secs: f64) {
     st.count.fetch_add(1, Ordering::Relaxed);
-    st.sum_micros.fetch_add((secs * 1e6) as u64, Ordering::Relaxed);
+    st.sum_micros
+        .fetch_add((secs * 1e6) as u64, Ordering::Relaxed);
     for (i, (_, bound)) in BUCKETS.iter().enumerate() {
         if secs <= *bound {
             st.buckets[i].fetch_add(1, Ordering::Relaxed);
@@ -153,7 +154,10 @@ fn class_index(status: u16) -> Option<usize> {
 /// 落到兜底路由（404）的请求也都要计数 —— 这些正是运维要看的信号。
 pub async fn metrics_mw(req: Request, next: Next) -> Response {
     // 模板在进入本层之前就已由路由器写进请求扩展（见模块注释），这里只是读出来
-    let path = req.extensions().get::<MatchedPath>().map(|p| p.as_str().to_string());
+    let path = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map(|p| p.as_str().to_string());
     let started = Instant::now();
     let resp = next.run(req).await;
     observe(
@@ -202,7 +206,9 @@ fn snapshot() -> Snapshot {
     let status = std::array::from_fn(|i| STATUS[i].load(Ordering::Relaxed));
     let paths = {
         let map = PATHS.read().unwrap();
-        map.iter().map(|(k, st)| (k.clone(), values_of(st))).collect()
+        map.iter()
+            .map(|(k, st)| (k.clone(), values_of(st)))
+            .collect()
     };
     Snapshot { status, paths }
 }
@@ -225,7 +231,9 @@ fn render() -> String {
         ));
     }
 
-    out.push_str("# HELP http_requests_by_path_total 按路由模板的请求数（模板而非原始路径，防高基数）\n");
+    out.push_str(
+        "# HELP http_requests_by_path_total 按路由模板的请求数（模板而非原始路径，防高基数）\n",
+    );
     out.push_str("# TYPE http_requests_by_path_total counter\n");
     for (path, st) in &snap.paths {
         out.push_str(&format!(
@@ -289,7 +297,9 @@ mod tests {
             .find(|l| l.starts_with(prefix))
             .and_then(|l| l.rsplit(' ').next())
             .unwrap_or_else(|| panic!("缺样本 {prefix}:\n{out}"));
-        let (secs, frac) = text.split_once('.').unwrap_or_else(|| panic!("sum 不是定点小数: {text}"));
+        let (secs, frac) = text
+            .split_once('.')
+            .unwrap_or_else(|| panic!("sum 不是定点小数: {text}"));
         secs.parse::<u64>().unwrap() * 1_000_000 + frac.parse::<u64>().unwrap()
     }
 
@@ -312,7 +322,7 @@ mod tests {
                         record(&st, 0.001);
                         n += 1;
                         // 让出 CPU：修好后快照要拿独占锁，密集读者不应把写者饿死
-                        if n % 64 == 0 {
+                        if n.is_multiple_of(64) {
                             std::thread::yield_now();
                         }
                     }
@@ -324,9 +334,18 @@ mod tests {
             let out = render();
             let prefix = format!("path=\"{path}\"");
             let total = line_value(&out, &format!("http_requests_by_path_total{{{prefix}}} "));
-            let count = line_value(&out, &format!("http_request_duration_seconds_count{{{prefix}}} "));
-            let micros = sum_micros(&out, &format!("http_request_duration_seconds_sum{{{prefix}}} "));
-            assert_eq!(total, count, "第 {i} 次抓取：同一路径 total 与直方图 count 不是同刻:\n{out}");
+            let count = line_value(
+                &out,
+                &format!("http_request_duration_seconds_count{{{prefix}}} "),
+            );
+            let micros = sum_micros(
+                &out,
+                &format!("http_request_duration_seconds_sum{{{prefix}}} "),
+            );
+            assert_eq!(
+                total, count,
+                "第 {i} 次抓取：同一路径 total 与直方图 count 不是同刻:\n{out}"
+            );
             assert_eq!(
                 micros,
                 count * 1000,
@@ -367,16 +386,36 @@ mod tests {
         let line = |le: &str| {
             format!("http_request_duration_seconds_bucket{{le=\"{le}\",path=\"/api/v1/health\"}} ")
         };
-        assert!(out.contains(&format!("{}1\n", line("0.005"))), "0.001 进第一档:\n{out}");
-        assert!(out.contains(&format!("{}1\n", line("0.02"))), "0.03 装不进 0.02，不累加:\n{out}");
-        assert!(out.contains(&format!("{}2\n", line("0.1"))), "0.001+0.03 累积:\n{out}");
-        assert!(out.contains(&format!("{}2\n", line("2"))), "3s 不进有限档:\n{out}");
         assert!(
-            out.contains("http_request_duration_seconds_bucket{le=\"+Inf\",path=\"/api/v1/health\"} 3\n"),
+            out.contains(&format!("{}1\n", line("0.005"))),
+            "0.001 进第一档:\n{out}"
+        );
+        assert!(
+            out.contains(&format!("{}1\n", line("0.02"))),
+            "0.03 装不进 0.02，不累加:\n{out}"
+        );
+        assert!(
+            out.contains(&format!("{}2\n", line("0.1"))),
+            "0.001+0.03 累积:\n{out}"
+        );
+        assert!(
+            out.contains(&format!("{}2\n", line("2"))),
+            "3s 不进有限档:\n{out}"
+        );
+        assert!(
+            out.contains(
+                "http_request_duration_seconds_bucket{le=\"+Inf\",path=\"/api/v1/health\"} 3\n"
+            ),
             "+Inf = 观测总数:\n{out}"
         );
-        assert!(out.contains("_sum{path=\"/api/v1/health\"} 3.031000\n"), "sum = 0.001+0.03+3:\n{out}");
-        assert!(out.contains("_count{path=\"/api/v1/health\"} 3\n"), "+Inf 与 count 一致:\n{out}");
+        assert!(
+            out.contains("_sum{path=\"/api/v1/health\"} 3.031000\n"),
+            "sum = 0.001+0.03+3:\n{out}"
+        );
+        assert!(
+            out.contains("_count{path=\"/api/v1/health\"} 3\n"),
+            "+Inf 与 count 一致:\n{out}"
+        );
     }
 
     /// 渲染出来的骨架要有：启动时间 gauge、四个状态码序列、末尾换行

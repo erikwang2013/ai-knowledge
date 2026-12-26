@@ -8,7 +8,10 @@ use serde::{Deserialize, Serialize};
 #[bee(table = "erik_job")]
 pub struct Job {
     #[bee(pk)]
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub id: i64,
     #[bee(sql_type = "VARCHAR(64)")]
     pub name: String,
@@ -41,7 +44,10 @@ pub struct Job {
 #[bee(table = "erik_job_log")]
 pub struct JobLog {
     #[bee(pk)]
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub id: i64,
     #[bee(sql_type = "VARCHAR(64)")]
     pub job_code: String,

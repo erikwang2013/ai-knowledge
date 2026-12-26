@@ -26,7 +26,8 @@ pub struct SseDecoder {
 
 impl SseDecoder {
     pub fn push(&mut self, chunk: &[u8]) -> Vec<SseEvent> {
-        self.buf.extend(chunk.iter().copied().filter(|b| *b != b'\r'));
+        self.buf
+            .extend(chunk.iter().copied().filter(|b| *b != b'\r'));
         let mut out = Vec::new();
         while let Some(pos) = self.buf.windows(2).position(|w| w == b"\n\n") {
             let block: Vec<u8> = self.buf.drain(..pos + 2).take(pos).collect();

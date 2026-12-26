@@ -28,7 +28,10 @@ async fn insert_attachment(
     entity_type: &str,
     entity_id: i64,
 ) {
-    let now = chrono::Local::now().naive_local().format("%Y-%m-%d %H:%M:%S").to_string();
+    let now = chrono::Local::now()
+        .naive_local()
+        .format("%Y-%m-%d %H:%M:%S")
+        .to_string();
     sqlx::query(
         "INSERT INTO erik_attachment \
          (id, name, ext, mime, size, sha256, stored_path, admin_id, entity_type, entity_id, sort, created_at, updated_at) \
@@ -49,7 +52,11 @@ async fn insert_attachment(
 }
 
 async fn count(pool: &MySqlPool, sql: &str, bind: i64) -> i64 {
-    sqlx::query_scalar(sql).bind(bind).fetch_one(pool).await.unwrap()
+    sqlx::query_scalar(sql)
+        .bind(bind)
+        .fetch_one(pool)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -59,7 +66,9 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
     let (_server, base) = common::start_server().await;
     let api = |p: &str| format!("{base}/api/v1{p}");
     let c = reqwest::Client::new();
-    let token = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let token = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
     let pool = MySqlPool::connect(&dsn).await.unwrap();
     let admin_id = common::dec_id(&common::my_id(&base, &token).await);
 
@@ -89,7 +98,10 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
     insert_attachment(&pool, target, "attach_gatedel_loose.png", "", 0).await;
     insert_attachment(&pool, target, "attach_gatedel_notice.png", "notice", notice).await;
     insert_attachment(&pool, admin_id, "attach_gatedel_admin.png", "", 0).await;
-    let now = chrono::Local::now().naive_local().format("%Y-%m-%d %H:%M:%S").to_string();
+    let now = chrono::Local::now()
+        .naive_local()
+        .format("%Y-%m-%d %H:%M:%S")
+        .to_string();
     for aid in [target, admin_id] {
         sqlx::query("INSERT INTO erik_notice_read (notice_id, admin_id, read_at) VALUES (?, ?, ?)")
             .bind(notice)
@@ -101,9 +113,22 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
     }
 
     // 删除前状态不是空的（否则后面的 0 是假绿）
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_notice_read WHERE admin_id = ?", target).await, 1);
     assert_eq!(
-        count(&pool, "SELECT COUNT(*) FROM erik_attachment WHERE admin_id = ?", target).await,
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM erik_notice_read WHERE admin_id = ?",
+            target
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM erik_attachment WHERE admin_id = ?",
+            target
+        )
+        .await,
         2
     );
 
@@ -118,9 +143,22 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
     assert_eq!(st, 200, "删管理员: {v}");
 
     // 管理员行、其已读记录、其未绑定附件都清掉
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_admin WHERE id = ?", target).await, 0);
     assert_eq!(
-        count(&pool, "SELECT COUNT(*) FROM erik_notice_read WHERE admin_id = ?", target).await,
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM erik_admin WHERE id = ?",
+            target
+        )
+        .await,
+        0
+    );
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM erik_notice_read WHERE admin_id = ?",
+            target
+        )
+        .await,
         0,
         "删管理员要一并清 notice_read，否则 notice_read 永远拦着公告删除"
     );
@@ -136,7 +174,15 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
     );
 
     // 负控：公告及其配图、其他人的未绑定附件、其他人的已读记录都不动
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_notice WHERE id = ?", notice).await, 1);
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM erik_notice WHERE id = ?",
+            notice
+        )
+        .await,
+        1
+    );
     assert_eq!(
         count(
             &pool,
@@ -158,7 +204,12 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
         "别人的附件不能误删"
     );
     assert_eq!(
-        count(&pool, "SELECT COUNT(*) FROM erik_notice_read WHERE admin_id = ?", admin_id).await,
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM erik_notice_read WHERE admin_id = ?",
+            admin_id
+        )
+        .await,
         1,
         "别人的已读记录不能误删"
     );

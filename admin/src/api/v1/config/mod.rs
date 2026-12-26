@@ -21,14 +21,18 @@ fn valid_key(key: &str) -> bool {
     (2..=128).contains(&n)
         && key.split('.').all(|seg| {
             !seg.is_empty()
-                && seg.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                && seg
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
         })
 }
 
 /// 分组名：小写字母/数字/下划线，最长 64；空串 = 未分组（合法）。
 fn valid_group(group: &str) -> bool {
     group.chars().count() <= 64
-        && group.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        && group
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
 /// 值的三种类型：单行 / 多行 / 布尔。布尔落库也存 `"true"` / `"false"` 字符串，
@@ -38,8 +42,10 @@ const TYPES: [&str; 3] = ["string", "text", "bool"];
 /// 敏感键（值以密文形态存在、由专用页面维护）：本页**不列、不改、不删**。
 /// 列出来等于把口令键暴露给每个有 `system:config:list` 的人，改一下就能把
 /// 「落库加密」换成明文 —— `加密存` 就成了摆设。名单是显式的：加新键时记得往这儿补。
-const SECRET_KEYS: [&str; 2] =
-    [crate::notify::KEY_SMTP_PASSWORD, crate::notify::KEY_WEBHOOK_SECRET];
+const SECRET_KEYS: [&str; 2] = [
+    crate::notify::KEY_SMTP_PASSWORD,
+    crate::notify::KEY_WEBHOOK_SECRET,
+];
 
 fn is_secret_key(key: &str) -> bool {
     SECRET_KEYS.contains(&key)
@@ -128,7 +134,10 @@ fn check_type(t: &str) -> Result<(), ApiError> {
     if TYPES.contains(&t) {
         return Ok(());
     }
-    Err(ApiError::BadRequest(format!("配置类型只能是 {}", TYPES.join(" / "))))
+    Err(ApiError::BadRequest(format!(
+        "配置类型只能是 {}",
+        TYPES.join(" / ")
+    )))
 }
 
 #[apidoc::title("系统配置列表")]
@@ -147,9 +156,15 @@ pub async fn list(
     auth.require("system:config:list")?;
     let mut qs = SysConfig::query();
     if let Some(g) = q.group.as_deref().filter(|s| !s.trim().is_empty()) {
-        qs = qs.filter_eq("group_name", g.trim()).map_err(ApiError::from)?;
+        qs = qs
+            .filter_eq("group_name", g.trim())
+            .map_err(ApiError::from)?;
     }
-    let mut rows = qs.order_by("config_key ASC").all(&state.db).await.map_err(ApiError::from)?;
+    let mut rows = qs
+        .order_by("config_key ASC")
+        .all(&state.db)
+        .await
+        .map_err(ApiError::from)?;
     // 口令键（见 SECRET_KEYS）与 `notify.*` 托管键都不上这一页
     rows.retain(|c| !is_secret_key(&c.key) && !is_notify_managed(&c.key));
     let total = rows.len();
@@ -159,12 +174,18 @@ pub async fn list(
 /// 公开读：免登录（登录页/侧边栏页脚要用）。只回 is_public=1 的键，
 /// 值按类型转换（bool → JSON 布尔）。**没有缓存**：改配置后刷新立即可见。
 #[apidoc::title("公开配置（免登录）")]
-#[apidoc::desc("登录页/页脚读取用：只回标记为公开的键，值按类型转换（bool → JSON 布尔）。不带 token")]
+#[apidoc::desc(
+    "登录页/页脚读取用：只回标记为公开的键，值按类型转换（bool → JSON 布尔）。不带 token"
+)]
 #[apidoc::url("/api/v1/configs/public")]
 #[apidoc::method("GET")]
 #[apidoc::tag("系统配置")]
 #[apidoc::response_status("200")]
-#[apidoc::returned(name = "data", ty = "object", desc = "{ \"site.copyright\": \"…\", \"site.footer_enabled\": true, … }")]
+#[apidoc::returned(
+    name = "data",
+    ty = "object",
+    desc = "{ \"site.copyright\": \"…\", \"site.footer_enabled\": true, … }"
+)]
 pub async fn public_list(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
     let rows = SysConfig::query()
         .filter_eq("is_public", 1)
@@ -186,15 +207,30 @@ pub async fn public_list(State(state): State<AppState>) -> Result<Json<Value>, A
 }
 
 #[apidoc::title("新建系统配置")]
-#[apidoc::desc("key 唯一且小写字母/数字/下划线（点号分段）；is_public 默认 0（私有，要公开得显式开）")]
+#[apidoc::desc(
+    "key 唯一且小写字母/数字/下划线（点号分段）；is_public 默认 0（私有，要公开得显式开）"
+)]
 #[apidoc::url("/api/v1/configs")]
 #[apidoc::method("POST")]
 #[apidoc::tag("系统配置")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "key", ty = "string", required, desc = "配置键（唯一，如 site.copyright）")]
+#[apidoc::param(
+    name = "key",
+    ty = "string",
+    required,
+    desc = "配置键（唯一，如 site.copyright）"
+)]
 #[apidoc::param(name = "value", ty = "string", desc = "配置值（字符串落库）")]
-#[apidoc::param(name = "value_type", ty = "string", desc = "string / text / bool，默认 string")]
-#[apidoc::param(name = "group", ty = "string", desc = "分组（如 site），默认空 = 未分组")]
+#[apidoc::param(
+    name = "value_type",
+    ty = "string",
+    desc = "string / text / bool，默认 string"
+)]
+#[apidoc::param(
+    name = "group",
+    ty = "string",
+    desc = "分组（如 site），默认空 = 未分组"
+)]
 #[apidoc::param(name = "is_public", ty = "int", desc = "1 公开 / 0 私有，默认 0")]
 #[apidoc::param(name = "remark", ty = "string", desc = "备注（管理页的说明文字）")]
 #[apidoc::response_status("200")]
@@ -218,7 +254,9 @@ pub async fn create(
     check_value(&body.value)?;
     check_type(&body.value_type)?;
     if !valid_group(&body.group) {
-        return Err(ApiError::BadRequest("分组名只能是小写字母、数字、下划线，最长 64".into()));
+        return Err(ApiError::BadRequest(
+            "分组名只能是小写字母、数字、下划线，最长 64".into(),
+        ));
     }
     check_len("remark", &body.remark, 255)?;
 
@@ -244,9 +282,18 @@ pub async fn create(
 #[apidoc::method("PUT")]
 #[apidoc::tag("系统配置")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "配置对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "配置对外 id（hashids 短串）"
+)]
 #[apidoc::param(name = "value", ty = "string", desc = "配置值（不传不动）")]
-#[apidoc::param(name = "value_type", ty = "string", desc = "string / text / bool（不传不动）")]
+#[apidoc::param(
+    name = "value_type",
+    ty = "string",
+    desc = "string / text / bool（不传不动）"
+)]
 #[apidoc::param(name = "is_public", ty = "int", desc = "1 公开 / 0 私有（不传不动）")]
 #[apidoc::param(name = "remark", ty = "string", desc = "备注（不传不动）")]
 #[apidoc::response_status("200")]
@@ -303,12 +350,19 @@ pub async fn update(
 }
 
 #[apidoc::title("删除系统配置")]
-#[apidoc::desc("不存在回 404。删公开键等于从登录页/页脚撤下（前端回落内置默认值）；内置键被删掉后，**下次启动服务时会被种子流程补回来**（补的是种子默认值，不是删前的值）")]
+#[apidoc::desc(
+    "不存在回 404。删公开键等于从登录页/页脚撤下（前端回落内置默认值）；内置键被删掉后，**下次启动服务时会被种子流程补回来**（补的是种子默认值，不是删前的值）"
+)]
 #[apidoc::url("/api/v1/configs/{id}")]
 #[apidoc::method("DELETE")]
 #[apidoc::tag("系统配置")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "配置对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "配置对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 pub async fn remove(
@@ -369,13 +423,23 @@ mod tests {
     fn notify_namespace_is_managed_but_site_is_not() {
         assert!(is_notify_managed("notify.webhook_url"));
         assert!(is_notify_managed("notify.smtp_host"));
-        assert!(is_notify_managed("notify.any_future_key"), "前缀匹配：新增键自动在内");
+        assert!(
+            is_notify_managed("notify.any_future_key"),
+            "前缀匹配：新增键自动在内"
+        );
         assert!(!is_notify_managed("site.copyright"));
         assert!(!is_notify_managed("notify"), "没有点号不是 notify 命名空间");
-        assert!(!is_notify_managed("notifyx.webhook_url"), "必须是 notify. 前缀");
+        assert!(
+            !is_notify_managed("notifyx.webhook_url"),
+            "必须是 notify. 前缀"
+        );
         assert!(!is_notify_managed(""));
         // 口令键仍是敏感键（两套判定各自独立，别互相替代）
-        assert!(SECRET_KEYS.iter().all(|k| is_secret_key(k) && is_notify_managed(k)));
+        assert!(
+            SECRET_KEYS
+                .iter()
+                .all(|k| is_secret_key(k) && is_notify_managed(k))
+        );
     }
 
     #[test]
@@ -393,9 +457,17 @@ mod tests {
         assert_eq!(public_value("bool", "true"), json!(true));
         assert_eq!(public_value("bool", "1"), json!(true));
         assert_eq!(public_value("bool", "TRUE"), json!(true), "大小写不敏感");
-        assert_eq!(public_value("bool", " true "), json!(true), "先 trim（手写库值时常见）");
+        assert_eq!(
+            public_value("bool", " true "),
+            json!(true),
+            "先 trim（手写库值时常见）"
+        );
         assert_eq!(public_value("bool", "false"), json!(false));
-        assert_eq!(public_value("bool", ""), json!(false), "空值按 false —— 绝不因解析失败回 true");
+        assert_eq!(
+            public_value("bool", ""),
+            json!(false),
+            "空值按 false —— 绝不因解析失败回 true"
+        );
         assert_eq!(public_value("bool", "yes"), json!(false));
         // 其余类型原样字符串（含数字样式的值，不做隐式转换）
         assert_eq!(public_value("string", "true"), json!("true"));

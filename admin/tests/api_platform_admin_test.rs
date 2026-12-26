@@ -46,7 +46,12 @@ async fn register(c: &reqwest::Client, base: &str, username: &str) -> (String, S
     )
 }
 
-async fn app_login(c: &reqwest::Client, base: &str, username: &str, password: &str) -> (u16, Value) {
+async fn app_login(
+    c: &reqwest::Client,
+    base: &str,
+    username: &str,
+    password: &str,
+) -> (u16, Value) {
     call(
         c,
         Method::POST,
@@ -63,7 +68,14 @@ async fn app_login(c: &reqwest::Client, base: &str, username: &str, password: &s
 }
 
 async fn app_me(c: &reqwest::Client, base: &str, token: &str) -> (u16, Value) {
-    call(c, Method::GET, format!("{base}/api/v1/app/me"), Some(token), None).await
+    call(
+        c,
+        Method::GET,
+        format!("{base}/api/v1/app/me"),
+        Some(token),
+        None,
+    )
+    .await
 }
 
 fn collect_perms(v: &Value, out: &mut Vec<String>) {
@@ -84,11 +96,7 @@ fn collect_perms(v: &Value, out: &mut Vec<String>) {
 }
 
 /// 取某路径最近一条成功审计行的 (username, changes JSON)。
-async fn last_success_audit(
-    pool: &sqlx::MySqlPool,
-    path: &str,
-    method: &str,
-) -> (String, Value) {
+async fn last_success_audit(pool: &sqlx::MySqlPool, path: &str, method: &str) -> (String, Value) {
     let (username, changes): (String, String) = sqlx::query_as(
         "SELECT username, changes FROM erik_audit_log \
          WHERE path = ? AND method = ? AND status = 1 ORDER BY id DESC LIMIT 1",
@@ -111,7 +119,9 @@ async fn tenant_and_app_user_admin_apis() {
     let c = reqwest::Client::new();
     let api = |p: &str| format!("{base}/api/v1{p}");
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录失败");
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录失败");
 
     // ── 1. 菜单种子：/auth/menus 有 16 个菜单；菜单树（含按钮）含平台与模型管理权限码 ──
     let (st, v) = call(&c, Method::GET, api("/auth/menus"), Some(&admin), None).await;
@@ -119,17 +129,27 @@ async fn tenant_and_app_user_admin_apis() {
     let root = &v["data"][0];
     assert_eq!(root["path"], "/system");
     let children = root["children"].as_array().unwrap();
-    assert_eq!(children.len(), 16, "原有 13 + 租户管理 + 平台用户 + 模型管理: {v}");
+    assert_eq!(
+        children.len(),
+        16,
+        "原有 13 + 租户管理 + 平台用户 + 模型管理: {v}"
+    );
     assert!(
-        children.iter().any(|m| m["name"] == "租户管理" && m["path"] == "/kb/tenant"),
+        children
+            .iter()
+            .any(|m| m["name"] == "租户管理" && m["path"] == "/kb/tenant"),
         "缺「租户管理」菜单: {v}"
     );
     assert!(
-        children.iter().any(|m| m["name"] == "平台用户" && m["path"] == "/kb/user"),
+        children
+            .iter()
+            .any(|m| m["name"] == "平台用户" && m["path"] == "/kb/user"),
         "缺「平台用户」菜单: {v}"
     );
     assert!(
-        children.iter().any(|m| m["name"] == "模型管理" && m["path"] == "/kb/model"),
+        children
+            .iter()
+            .any(|m| m["name"] == "模型管理" && m["path"] == "/kb/model"),
         "缺「模型管理」菜单: {v}"
     );
 
@@ -148,7 +168,10 @@ async fn tenant_and_app_user_admin_apis() {
         "kb:model:remove",
         "kb:model:test",
     ] {
-        assert!(perms.iter().any(|p| p == code), "菜单/按钮权限码缺 {code}: {perms:?}");
+        assert!(
+            perms.iter().any(|p| p == code),
+            "菜单/按钮权限码缺 {code}: {perms:?}"
+        );
     }
 
     // ── 7a. 未登录 → 401（各路由统一） ──
@@ -217,7 +240,14 @@ async fn tenant_and_app_user_admin_apis() {
     assert_eq!(org_a["name"], "alice 的个人空间");
 
     // 详情：同字段
-    let (st, v) = call(&c, Method::GET, api(&format!("/tenants/{org_a_id}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/tenants/{org_a_id}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["id"], org_a_id.as_str());
     assert_eq!(v["data"]["kind"], 0);
@@ -228,15 +258,36 @@ async fn tenant_and_app_user_admin_apis() {
     assert_eq!(v["data"]["owner"]["username"], "alice");
 
     // 租户关键字 + 分页
-    let (st, v) = call(&c, Method::GET, api("/tenants?keyword=alice"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/tenants?keyword=alice"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["total"], 1, "关键字按名称筛选: {v}");
     assert_eq!(v["data"]["list"][0]["id"], org_a_id.as_str());
-    let (st, v) = call(&c, Method::GET, api("/tenants?page=1&size=1"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/tenants?page=1&size=1"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["total"], 2);
     assert_eq!(v["data"]["list"].as_array().unwrap().len(), 1);
-    let (st, v) = call(&c, Method::GET, api("/tenants?keyword=nobody-xyz"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/tenants?keyword=nobody-xyz"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["total"], 0);
     assert!(v["data"]["list"].as_array().unwrap().is_empty());
@@ -244,7 +295,14 @@ async fn tenant_and_app_user_admin_apis() {
     // 非法 / 不存在 id
     let (st, v) = call(&c, Method::GET, api("/tenants/!!!"), Some(&admin), None).await;
     assert_eq!(st, 400, "非法 hashid: {v}");
-    let (st, v) = call(&c, Method::GET, api(&format!("/tenants/{bogus_id}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/tenants/{bogus_id}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 404, "不存在的租户: {v}");
     assert_eq!(v["err"], "common.not_found");
 
@@ -259,7 +317,14 @@ async fn tenant_and_app_user_admin_apis() {
     )
     .await;
     assert_eq!(st, 200, "{v}");
-    let (st, v) = call(&c, Method::GET, api(&format!("/tenants/{org_a_id}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/tenants/{org_a_id}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["monthly_token_quota"], 1000);
     let (actor, ch) = last_success_audit(&pool, &format!("/api/v1{quota_path}"), "PUT").await;
@@ -308,9 +373,19 @@ async fn tenant_and_app_user_admin_apis() {
     )
     .await;
     assert_eq!(st, 400, "{v}");
-    let (st, v) = call(&c, Method::GET, api(&format!("/tenants/{org_a_id}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/tenants/{org_a_id}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
-    assert_eq!(v["data"]["monthly_token_quota"], 1000, "失败的配额请求不得改值");
+    assert_eq!(
+        v["data"]["monthly_token_quota"], 1000,
+        "失败的配额请求不得改值"
+    );
 
     // 非法 / 不存在 id
     let (st, _) = call(
@@ -354,10 +429,18 @@ async fn tenant_and_app_user_admin_apis() {
     )
     .await;
     assert_eq!(st, 200, "{v}");
-    let (st, v) = call(&c, Method::GET, api(&format!("/tenants/{org_a_id}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/tenants/{org_a_id}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["status"], 0);
-    let (actor, ch) = last_success_audit(&pool, &format!("/api/v1/tenants/{org_a_id}/status"), "PUT").await;
+    let (actor, ch) =
+        last_success_audit(&pool, &format!("/api/v1/tenants/{org_a_id}/status"), "PUT").await;
     assert_eq!(actor, "admin");
     assert_eq!(ch["status"]["old"], 1);
     assert_eq!(ch["status"]["new"], 0);
@@ -406,10 +489,11 @@ async fn tenant_and_app_user_admin_apis() {
     assert_eq!(st, 400, "{v}");
     assert_eq!(v["err"], "app_user.invalid_status");
 
-    let (ver_before,): (i64,) = sqlx::query_as("SELECT token_version FROM erik_user_account WHERE username = 'bob'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let (ver_before,): (i64,) =
+        sqlx::query_as("SELECT token_version FROM erik_user_account WHERE username = 'bob'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     let (st, v) = call(
         &c,
         Method::PUT,
@@ -421,7 +505,8 @@ async fn tenant_and_app_user_admin_apis() {
     assert_eq!(st, 200, "{v}");
     let (st, v) = app_me(&c, &base, &tok_b).await;
     assert_eq!(st, 401, "禁用平台用户后旧 JWT 必须失效: {v}");
-    let (actor, ch) = last_success_audit(&pool, &format!("/api/v1/app-users/{uid_b}/status"), "PUT").await;
+    let (actor, ch) =
+        last_success_audit(&pool, &format!("/api/v1/app-users/{uid_b}/status"), "PUT").await;
     assert_eq!(actor, "admin");
     assert_eq!(ch["status"]["old"], 1);
     assert_eq!(ch["status"]["new"], 0);
@@ -437,10 +522,11 @@ async fn tenant_and_app_user_admin_apis() {
     assert_eq!(st, 200, "{v}");
     let (st, v) = app_me(&c, &base, &tok_b).await;
     assert_eq!(st, 200, "重新启用后旧 JWT 应恢复可用: {v}");
-    let (ver_after,): (i64,) = sqlx::query_as("SELECT token_version FROM erik_user_account WHERE username = 'bob'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let (ver_after,): (i64,) =
+        sqlx::query_as("SELECT token_version FROM erik_user_account WHERE username = 'bob'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(ver_before, ver_after, "启停不改 token_version");
 
     let (st, _) = call(
@@ -463,12 +549,26 @@ async fn tenant_and_app_user_admin_apis() {
     assert_eq!(st, 404);
 
     // ── 5. 平台用户列表：分页 + 关键字（用户名 / 昵称），绝不带密码字段 ──
-    let (st, v) = call(&c, Method::GET, api("/app-users?page=1&size=1"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/app-users?page=1&size=1"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["total"], 2, "{v}");
     let page1 = v["data"]["list"].as_array().unwrap();
     assert_eq!(page1.len(), 1);
-    let (st, v) = call(&c, Method::GET, api("/app-users?page=2&size=1"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/app-users?page=2&size=1"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let page2 = v["data"]["list"].as_array().unwrap();
     assert_eq!(page2.len(), 1);
@@ -479,12 +579,25 @@ async fn tenant_and_app_user_admin_apis() {
         assert!(row["nickname"].is_string());
         assert!(row["status"].is_number());
         assert!(row["created_at"].is_string());
-        assert!(row.get("last_login_at").is_some(), "应有 last_login_at 键: {row}");
-        assert!(row.get("password_hash").is_none(), "不得返回密码哈希: {row}");
+        assert!(
+            row.get("last_login_at").is_some(),
+            "应有 last_login_at 键: {row}"
+        );
+        assert!(
+            row.get("password_hash").is_none(),
+            "不得返回密码哈希: {row}"
+        );
         assert!(row.get("password").is_none(), "不得返回密码: {row}");
     }
 
-    let (st, v) = call(&c, Method::GET, api("/app-users?keyword=ali"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/app-users?keyword=ali"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["total"], 1, "按用户名筛选: {v}");
     assert_eq!(v["data"]["list"][0]["username"], "alice");
@@ -500,11 +613,25 @@ async fn tenant_and_app_user_admin_apis() {
     )
     .await;
     assert_eq!(st, 200, "{v}");
-    let (st, v) = call(&c, Method::GET, api("/app-users?keyword=Nick"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/app-users?keyword=Nick"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["total"], 1, "按昵称筛选: {v}");
     assert_eq!(v["data"]["list"][0]["username"], "alice");
-    let (st, v) = call(&c, Method::GET, api("/app-users?keyword=zzz-none"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/app-users?keyword=zzz-none"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["total"], 0);
 
@@ -591,7 +718,10 @@ async fn tenant_and_app_user_admin_apis() {
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["code"], 0);
     assert!(v["data"].is_null(), "响应不得带数据（更不得回显密码）: {v}");
-    assert!(!v.to_string().contains("resetpass123"), "响应不得含明文密码: {v}");
+    assert!(
+        !v.to_string().contains("resetpass123"),
+        "响应不得含明文密码: {v}"
+    );
 
     // 旧 token 立即失效
     let (st, v) = app_me(&c, &base, &tok_b).await;
@@ -607,11 +737,12 @@ async fn tenant_and_app_user_admin_apis() {
     assert_eq!(st, 200, "新 token 应可用: {v}");
 
     // 库里：argon2id 重哈希、token_version +1、不含明文
-    let (hash, ver): (String, i64) =
-        sqlx::query_as("SELECT password_hash, token_version FROM erik_user_account WHERE username = 'bob'")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+    let (hash, ver): (String, i64) = sqlx::query_as(
+        "SELECT password_hash, token_version FROM erik_user_account WHERE username = 'bob'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert!(hash.starts_with("$argon2id$"), "应是 argon2id 哈希: {hash}");
     assert!(!hash.contains("resetpass123"));
     assert_eq!(ver, ver_before + 1, "重置密码要 token_version + 1");
@@ -625,15 +756,30 @@ async fn tenant_and_app_user_admin_apis() {
     .fetch_all(&pool)
     .await
     .unwrap();
-    assert!(audit_rows.iter().any(|(s, ..)| *s == 1), "应有成功的重置密码审计行");
-    assert!(audit_rows.iter().any(|(s, ..)| *s == 0), "失败的重置尝试也应留痕");
+    assert!(
+        audit_rows.iter().any(|(s, ..)| *s == 1),
+        "应有成功的重置密码审计行"
+    );
+    assert!(
+        audit_rows.iter().any(|(s, ..)| *s == 0),
+        "失败的重置尝试也应留痕"
+    );
     for (_, username, msg, changes) in &audit_rows {
         assert_eq!(username, "admin", "审计应归因到操作管理员");
-        assert!(!msg.contains("resetpass123"), "审计 msg 泄露明文密码: {msg}");
-        assert!(!changes.contains("resetpass123"), "审计 changes 泄露明文密码: {changes}");
+        assert!(
+            !msg.contains("resetpass123"),
+            "审计 msg 泄露明文密码: {msg}"
+        );
+        assert!(
+            !changes.contains("resetpass123"),
+            "审计 changes 泄露明文密码: {changes}"
+        );
     }
     let (_, _, _, success_changes) = audit_rows.iter().find(|(s, ..)| *s == 1).unwrap();
     let ch: Value = serde_json::from_str(success_changes).unwrap();
     assert_eq!(ch["password"]["changed"], true, "审计应记密码已变更: {ch}");
-    assert!(ch["password"].get("old").is_none() && ch["password"].get("new").is_none(), "密码值不得进摘要: {ch}");
+    assert!(
+        ch["password"].get("old").is_none() && ch["password"].get("new").is_none(),
+        "密码值不得进摘要: {ch}"
+    );
 }

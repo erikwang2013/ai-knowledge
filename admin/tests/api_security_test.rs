@@ -55,15 +55,20 @@ async fn scan_rows(pool: &sqlx::MySqlPool, path: &str) -> Vec<(i8, String)> {
 
 /// 该路径上「非扫描」的审计行数（= `audit_mw` 写的那种），用来证明中间件的层级顺序。
 async fn audit_rows(pool: &sqlx::MySqlPool, path: &str) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM erik_audit_log WHERE action <> '安全扫描命中' AND path = ?")
-        .bind(path)
-        .fetch_one(pool)
-        .await
-        .unwrap()
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM erik_audit_log WHERE action <> '安全扫描命中' AND path = ?",
+    )
+    .bind(path)
+    .fetch_one(pool)
+    .await
+    .unwrap()
 }
 
 async fn notice_count(pool: &sqlx::MySqlPool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM erik_notice").fetch_one(pool).await.unwrap()
+    sqlx::query_scalar("SELECT COUNT(*) FROM erik_notice")
+        .fetch_one(pool)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -89,7 +94,10 @@ async fn security_scan_reports_then_blocks() {
     assert_eq!(rows.len(), 1, "命中要留痕一条: {rows:?}");
     let (status, msg) = &rows[0];
     assert_eq!(*status, 1, "off 模式请求照常走完 → status=1（成功）");
-    assert!(msg.contains("sql_injection"), "msg 要记命中的检测器名: {msg}");
+    assert!(
+        msg.contains("sql_injection"),
+        "msg 要记命中的检测器名: {msg}"
+    );
     assert!(msg.contains("CRITICAL"), "msg 要记等级: {msg}");
     assert!(
         !msg.contains("UNION") && !msg.contains("password"),
@@ -105,7 +113,11 @@ async fn security_scan_reports_then_blocks() {
     assert_eq!(r.status().as_u16(), 200, "off 模式照常放行");
     let rows = scan_rows(&pool, "/api/v1/health").await;
     assert_eq!(rows.len(), 2, "编码态的命中也要留痕: {rows:?}");
-    assert!(rows[1].1.contains("sql_injection"), "解码后要认出 SQLi: {}", rows[1].1);
+    assert!(
+        rows[1].1.contains("sql_injection"),
+        "解码后要认出 SQLi: {}",
+        rows[1].1
+    );
 
     // JSON 体里的 SQLi：**扫完原样放回**，业务照常解析 —— 登录能成功就是证明
     // （body 被吃掉的话 Json 提取器会回 400「请求体格式错误」）。附带字段只是载体。
@@ -131,7 +143,11 @@ async fn security_scan_reports_then_blocks() {
         .await
         .unwrap();
     assert_eq!(r.status().as_u16(), 200, "off 模式带头部命中照常放行");
-    assert_eq!(scan_rows(&pool, "/api/v1/health").await.len(), 3, "头部命中是新的一条");
+    assert_eq!(
+        scan_rows(&pool, "/api/v1/health").await.len(),
+        3,
+        "头部命中是新的一条"
+    );
 
     // 误报护栏（下限）：最普通的查询串不留痕
     let (st, v) = call(
@@ -143,21 +159,38 @@ async fn security_scan_reports_then_blocks() {
     )
     .await;
     assert_eq!(st, 200, "{v}");
-    assert!(scan_rows(&pool, "/api/v1/admins").await.is_empty(), "正常查询串不该留痕");
+    assert!(
+        scan_rows(&pool, "/api/v1/admins").await.is_empty(),
+        "正常查询串不该留痕"
+    );
 
     // ══ 二、`[security] scan = high`：到阈值 403 + err = security.blocked ═════
-    let (_hi, base) = common::start_server_conf(|conf| format!("{conf}\n[security]\nscan = high\n")).await;
-    let admin = common::login(&base, "admin", "admin123").await.expect("high 模式登录");
+    let (_hi, base) =
+        common::start_server_conf(|conf| format!("{conf}\n[security]\nscan = high\n")).await;
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("high 模式登录");
 
     // 查询串命中 → 拦：信封形状与 C3 契约一致（静态码，不带 args）
-    let (st, v) = call(&c, Method::GET, format!("{base}/api/v1/health?q={SQLI_QUERY}"), None, None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        format!("{base}/api/v1/health?q={SQLI_QUERY}"),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(st, 403, "达到阈值的命中要拦住: {v}");
     assert_eq!(v["code"], 403, "{v}");
     assert_eq!(v["err"], "security.blocked", "{v}");
     assert_eq!(v["msg"], "请求被安全策略拦截", "msg 是中文原文: {v}");
     assert!(v.get("args").is_none(), "静态码整个不带 args 键: {v}");
     let rows = scan_rows(&pool, "/api/v1/health").await;
-    assert_eq!(rows.last().unwrap().0, 0, "被拦的请求 status=0（失败）: {rows:?}");
+    assert_eq!(
+        rows.last().unwrap().0,
+        0,
+        "被拦的请求 status=0（失败）: {rows:?}"
+    );
 
     // 百分号编码的 SQLi（原文认不出、解码后才命中）：high 档下同样要拦
     let (st, v) = call(
@@ -170,12 +203,19 @@ async fn security_scan_reports_then_blocks() {
     .await;
     assert_eq!(st, 403, "编码后的 SQLi 也要拦住（解码后扫）: {v}");
     assert_eq!(v["err"], "security.blocked", "{v}");
-    assert_eq!(scan_rows(&pool, "/api/v1/health").await.last().unwrap().0, 0, "同样留痕 status=0");
+    assert_eq!(
+        scan_rows(&pool, "/api/v1/health").await.last().unwrap().0,
+        0,
+        "同样留痕 status=0"
+    );
 
     // Referer 也是 URL：查询串里编码掉的载荷同理要拦（这里带的是已解码命中的那条）
     let r = c
         .get(format!("{base}/api/v1/health"))
-        .header("Referer", format!("http://127.0.0.1/nothing?q={SQLI_QUERY_ENCODED}"))
+        .header(
+            "Referer",
+            format!("http://127.0.0.1/nothing?q={SQLI_QUERY_ENCODED}"),
+        )
         .send()
         .await
         .unwrap();
@@ -196,7 +236,11 @@ async fn security_scan_reports_then_blocks() {
 
     // 顺序证据：安全扫描在**审计层之外**，被拦的请求根本走不到审计层 ——
     // POST 是审计层会记的操作，这里没有「新增公告」的行就是顺序对了
-    assert_eq!(audit_rows(&pool, "/api/v1/notices").await, 0, "被拦的请求不进审计层");
+    assert_eq!(
+        audit_rows(&pool, "/api/v1/notices").await,
+        0,
+        "被拦的请求不进审计层"
+    );
 
     // 误报护栏（拦截模式下的底线）：正常请求一律要能走完
     // （这条路径上已经有一条被拦时的扫描留痕，比较条数：正常请求不该再多出一条）
@@ -215,7 +259,11 @@ async fn security_scan_reports_then_blocks() {
     .await;
     assert_eq!(st, 200, "正常中文公告不能被拦: {v}");
     assert_eq!(notice_count(&pool).await, 1);
-    assert_eq!(audit_rows(&pool, "/api/v1/notices").await, 1, "放行的写操作照常审计");
+    assert_eq!(
+        audit_rows(&pool, "/api/v1/notices").await,
+        1,
+        "放行的写操作照常审计"
+    );
     assert_eq!(
         scan_rows(&pool, "/api/v1/notices").await.len(),
         notices_scans,
@@ -258,9 +306,14 @@ async fn security_scan_reports_then_blocks() {
     };
     assert_eq!(st, 200, "multipart 上传不能被拦（体不扫）: {v}");
     // 2.x 起成功体不再带 `error` 字段；有 chunk_size 就说明预处理真的走通了
-    assert!(v["data"]["chunk_size"].as_u64().unwrap_or(0) > 0, "上传预处理照常成功: {v}");
     assert!(
-        scan_rows(&pool, "/api/v1/avatar/upload/preprocess").await.is_empty(),
+        v["data"]["chunk_size"].as_u64().unwrap_or(0) > 0,
+        "上传预处理照常成功: {v}"
+    );
+    assert!(
+        scan_rows(&pool, "/api/v1/avatar/upload/preprocess")
+            .await
+            .is_empty(),
         "multipart 的体不扫，不该留扫描痕"
     );
 }

@@ -73,7 +73,9 @@ async fn user_with_menus(
     )
     .await;
     assert_eq!(st, 200, "建用户 {name}: {v}");
-    common::login(base, name, "pass12345").await.unwrap_or_else(|| panic!("{name} 登录"))
+    common::login(base, name, "pass12345")
+        .await
+        .unwrap_or_else(|| panic!("{name} 登录"))
 }
 
 #[tokio::test]
@@ -84,7 +86,9 @@ async fn attach_list_hides_draft_notice_title() {
     let api = |p: &str| format!("{base}/api/v1{p}");
     let c = reqwest::Client::new();
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
     let admin_num = common::dec_id(&common::my_id(&base, &admin).await);
 
     // ── 一条已发布 + 一条草稿 ──────────────────────────────────
@@ -142,7 +146,11 @@ async fn attach_list_hides_draft_notice_title() {
     let (st, v) = call(&c, Method::GET, api("/attachments"), Some(&admin), None).await;
     assert_eq!(st, 200, "超管附件列表: {v}");
     assert_eq!(v["data"]["total"], 2, "{v}");
-    assert_eq!(row(&v, &draft)["entity_label"], "草稿配图", "超管能看草稿标题: {v}");
+    assert_eq!(
+        row(&v, &draft)["entity_label"],
+        "草稿配图",
+        "超管能看草稿标题: {v}"
+    );
     assert_eq!(row(&v, &draft)["is_public"], false, "草稿不是公开对象: {v}");
     assert_eq!(row(&v, &published)["entity_label"], "已发布配图", "{v}");
     assert_eq!(row(&v, &published)["is_public"], true, "{v}");
@@ -154,9 +162,15 @@ async fn attach_list_hides_draft_notice_title() {
         find_perm(&v["data"], "system:attach:list").expect("种子里有 system:attach:list");
     let notice_list =
         find_perm(&v["data"], "system:notice:list").expect("种子里有 system:notice:list");
-    let attach_only =
-        user_with_menus(&c, &base, &admin, "attach_only", &[attach_list], 1).await;
-    let (st, v) = call(&c, Method::GET, api("/attachments"), Some(&attach_only), None).await;
+    let attach_only = user_with_menus(&c, &base, &admin, "attach_only", &[attach_list], 1).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/attachments"),
+        Some(&attach_only),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "附件管理员列表: {v}");
     assert_eq!(v["data"]["total"], 2, "数据范围全部应看到两条: {v}");
     assert_eq!(
@@ -165,14 +179,40 @@ async fn attach_list_hides_draft_notice_title() {
         "没有公告列表权限时不能泄露草稿标题: {v}"
     );
     assert_eq!(row(&v, &draft)["is_public"], false, "{v}");
-    assert_eq!(row(&v, &published)["entity_label"], "已发布配图", "已发布标题保留: {v}");
+    assert_eq!(
+        row(&v, &published)["entity_label"],
+        "已发布配图",
+        "已发布标题保留: {v}"
+    );
     assert_eq!(row(&v, &published)["is_public"], true, "{v}");
 
     // 同时有 system:notice:list（非超管）：草稿标题恢复可见
-    let attach_lister =
-        user_with_menus(&c, &base, &admin, "attach_lister", &[attach_list, notice_list], 1).await;
-    let (st, v) = call(&c, Method::GET, api("/attachments"), Some(&attach_lister), None).await;
+    let attach_lister = user_with_menus(
+        &c,
+        &base,
+        &admin,
+        "attach_lister",
+        &[attach_list, notice_list],
+        1,
+    )
+    .await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/attachments"),
+        Some(&attach_lister),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "公告管理员看附件列表: {v}");
-    assert_eq!(row(&v, &draft)["entity_label"], "草稿配图", "有公告列表权限就能看: {v}");
-    assert_eq!(row(&v, &draft)["is_public"], false, "可见标题不代表公开: {v}");
+    assert_eq!(
+        row(&v, &draft)["entity_label"],
+        "草稿配图",
+        "有公告列表权限就能看: {v}"
+    );
+    assert_eq!(
+        row(&v, &draft)["is_public"],
+        false,
+        "可见标题不代表公开: {v}"
+    );
 }

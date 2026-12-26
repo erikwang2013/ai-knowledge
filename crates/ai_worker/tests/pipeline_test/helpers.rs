@@ -38,8 +38,7 @@ pub const DIM: usize = 4;
 pub const FIXED_VEC: [f32; DIM] = [0.1, 0.2, 0.3, 0.4];
 pub const GROUP: &str = "kb-workers-test";
 pub const ENCRYPT_KEY: &str = "base64:YmVlLWFkbWluLXRlc3Qta2V5LTMyLWJ5dGVzLW9rISE=";
-pub const SMALL_CHUNK_CONFIG: &str =
-    r#"{"target_tokens":60,"overlap_tokens":0,"min_tokens":10,"max_tokens":100,"strategy":"structural"}"#;
+pub const SMALL_CHUNK_CONFIG: &str = r#"{"target_tokens":60,"overlap_tokens":0,"min_tokens":10,"max_tokens":100,"strategy":"structural"}"#;
 
 const DROP_TABLES: [&str; 14] = [
     "erik_usage_daily",
@@ -66,7 +65,9 @@ pub struct EnvVars {
 
 /// 三个环境变量缺任一返回 None；DSN 指到非 `*_test` 库直接 panic（测试会 DROP 全部表）。
 pub fn require_env() -> Option<EnvVars> {
-    let dsn = std::env::var("BEE_ADMIN_DB_DSN").ok().filter(|s| !s.is_empty());
+    let dsn = std::env::var("BEE_ADMIN_DB_DSN")
+        .ok()
+        .filter(|s| !s.is_empty());
     if let Some(d) = &dsn {
         let db = d
             .split("://")
@@ -79,9 +80,17 @@ pub fn require_env() -> Option<EnvVars> {
             "拒绝执行：BEE_ADMIN_DB_DSN 指向的库 `{db}` 不是 *_test 库（测试会 DROP 全部表）"
         );
     }
-    let redis_url = std::env::var("AK_TEST_REDIS_URL").ok().filter(|s| !s.is_empty())?;
-    let qdrant_url = std::env::var("AK_TEST_QDRANT_URL").ok().filter(|s| !s.is_empty())?;
-    Some(EnvVars { dsn: dsn?, redis_url, qdrant_url })
+    let redis_url = std::env::var("AK_TEST_REDIS_URL")
+        .ok()
+        .filter(|s| !s.is_empty())?;
+    let qdrant_url = std::env::var("AK_TEST_QDRANT_URL")
+        .ok()
+        .filter(|s| !s.is_empty())?;
+    Some(EnvVars {
+        dsn: dsn?,
+        redis_url,
+        qdrant_url,
+    })
 }
 
 #[derive(Clone)]
@@ -106,12 +115,19 @@ impl Drop for MockEmbed {
     }
 }
 
-async fn embed_handler(State(st): State<MockState>, Json(body): Json<JsonValue>) -> (StatusCode, Json<JsonValue>) {
+async fn embed_handler(
+    State(st): State<MockState>,
+    Json(body): Json<JsonValue>,
+) -> (StatusCode, Json<JsonValue>) {
     st.requests.fetch_add(1, Ordering::SeqCst);
     st.started.send_modify(|v| *v += 1);
     let inputs: Vec<String> = body["input"]
         .as_array()
-        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default();
     st.batches.lock().unwrap().push(inputs.len());
     st.inputs.lock().unwrap().extend(inputs.iter().cloned());
@@ -120,19 +136,27 @@ async fn embed_handler(State(st): State<MockState>, Json(body): Json<JsonValue>)
         tokio::time::sleep(Duration::from_millis(delay)).await;
     }
     if st.fail.load(Ordering::SeqCst) {
-        return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": "mock embedding failure"})));
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"error": "mock embedding failure"})),
+        );
     }
     let data: Vec<JsonValue> = inputs
         .iter()
         .enumerate()
         .map(|(i, _)| json!({"index": i, "embedding": FIXED_VEC}))
         .collect();
-    (StatusCode::OK, Json(json!({"data": data, "model": body["model"]})))
+    (
+        StatusCode::OK,
+        Json(json!({"data": data, "model": body["model"]})),
+    )
 }
 
 impl MockEmbed {
     async fn start() -> Self {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("绑定 mock 端口");
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("绑定 mock 端口");
         let addr = listener.local_addr().expect("mock 地址");
         let (started, _) = watch::channel(0usize);
         let state = MockState {
@@ -149,7 +173,11 @@ impl MockEmbed {
         let handle = tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
         });
-        Self { base_url: format!("http://{addr}/v1"), state, handle }
+        Self {
+            base_url: format!("http://{addr}/v1"),
+            state,
+            handle,
+        }
     }
 
     pub fn base_url(&self) -> &str {
@@ -214,7 +242,9 @@ impl TestEnv {
 
         let pool = Pool::connect(&vars.dsn, 10).expect("mysql 连接");
         for table in DROP_TABLES {
-            let _ = pool.execute(&format!("DROP TABLE IF EXISTS {table}"), &[]).await;
+            let _ = pool
+                .execute(&format!("DROP TABLE IF EXISTS {table}"), &[])
+                .await;
         }
         for stmt in ai_store::schema::statements() {
             pool.execute(stmt, &[]).await.expect("建表");
@@ -227,7 +257,10 @@ impl TestEnv {
         let store: Arc<dyn ObjectStore> =
             Arc::new(LocalStore::new(tmp.path().to_path_buf()).expect("local store"));
 
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         let base = format!("akpt:{}:{}", std::process::id(), nanos);
         let prefix = format!("{base}:");
         let stream = format!("{base}:stream");
@@ -246,6 +279,7 @@ impl TestEnv {
             reclaim_idle_ms: 1000,
             retry_backoff_secs: vec![5, 30, 120],
             stream_trim_secs: 86_400,
+            worker_enabled: true,
             parse_timeout_secs: 30,
             snowflake_worker: 1,
             snowflake_dc: 1,
@@ -324,7 +358,11 @@ impl TestEnv {
         delete_collection(&self.qdrant_url, MODEL2_ID).await;
         self.cleanup_redis().await;
         for table in DROP_TABLES {
-            let _ = self.ctx.db.execute(&format!("DROP TABLE IF EXISTS {table}"), &[]).await;
+            let _ = self
+                .ctx
+                .db
+                .execute(&format!("DROP TABLE IF EXISTS {table}"), &[])
+                .await;
         }
     }
 
@@ -342,7 +380,11 @@ impl TestEnv {
 
     pub async fn xlen(&self, stream: &str) -> i64 {
         let mut conn = self.ctx.redis.clone();
-        redis::cmd("XLEN").arg(stream).query_async(&mut conn).await.expect("XLEN")
+        redis::cmd("XLEN")
+            .arg(stream)
+            .query_async(&mut conn)
+            .await
+            .expect("XLEN")
     }
 
     pub async fn pending_ids(&self, stream: &str) -> Vec<String> {
@@ -359,12 +401,11 @@ impl TestEnv {
         let mut ids = Vec::new();
         if let redis::Value::Array(items) = reply {
             for item in items {
-                if let redis::Value::Array(parts) = item {
-                    if let Some(redis::Value::BulkString(b)) = parts.first() {
-                        if let Ok(s) = String::from_utf8(b.clone()) {
-                            ids.push(s);
-                        }
-                    }
+                if let redis::Value::Array(parts) = item
+                    && let Some(redis::Value::BulkString(b)) = parts.first()
+                    && let Ok(s) = String::from_utf8(b.clone())
+                {
+                    ids.push(s);
                 }
             }
         }
@@ -373,18 +414,26 @@ impl TestEnv {
 
     pub async fn pttl(&self, key: &str) -> i64 {
         let mut conn = self.ctx.redis.clone();
-        redis::cmd("PTTL").arg(key).query_async(&mut conn).await.expect("PTTL")
+        redis::cmd("PTTL")
+            .arg(key)
+            .query_async(&mut conn)
+            .await
+            .expect("PTTL")
     }
 
     pub async fn lock_pttl(&self, scope: &str, ref_id: i64) -> i64 {
-        self.pttl(&format!("{}lock:{scope}:{ref_id}", self.prefix)).await
+        self.pttl(&format!("{}lock:{scope}:{ref_id}", self.prefix))
+            .await
     }
 
     pub async fn doc(&self, doc_id: i64) -> Row {
         let rows = self
             .ctx
             .db
-            .query("SELECT * FROM erik_kb_document WHERE id = ?", &[Value::from(doc_id)])
+            .query(
+                "SELECT * FROM erik_kb_document WHERE id = ?",
+                &[Value::from(doc_id)],
+            )
             .await
             .expect("查 kb_document");
         rows.into_iter().next().expect("kb_document 行不存在")
@@ -405,7 +454,10 @@ impl TestEnv {
         let rows = self
             .ctx
             .db
-            .query("SELECT * FROM erik_kb_job WHERE id = ?", &[Value::from(job_id)])
+            .query(
+                "SELECT * FROM erik_kb_job WHERE id = ?",
+                &[Value::from(job_id)],
+            )
             .await
             .expect("查 kb_job");
         rows.into_iter().next()
@@ -434,7 +486,10 @@ impl TestEnv {
 
     pub async fn db_now(&self) -> NaiveDateTime {
         let rows = self.ctx.db.query("SELECT NOW() AS now", &[]).await.unwrap();
-        let s = rows[0].get("now").and_then(JsonValue::as_str).expect("DB NOW()");
+        let s = rows[0]
+            .get("now")
+            .and_then(JsonValue::as_str)
+            .expect("DB NOW()");
         NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%.f").expect("解析 DB NOW()")
     }
 
@@ -465,7 +520,10 @@ impl TestEnv {
             .db
             .execute(
                 "UPDATE erik_llm_model SET enabled = ? WHERE id = ?",
-                &[Value::from(if enabled { 1i8 } else { 0i8 }), Value::from(model_id)],
+                &[
+                    Value::from(if enabled { 1i8 } else { 0i8 }),
+                    Value::from(model_id),
+                ],
             )
             .await
             .expect("更新模型启用状态");

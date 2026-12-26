@@ -8,7 +8,10 @@ pub fn parse_text(bytes: &[u8]) -> Result<ParsedDoc, ParseError> {
         .map_err(|_| ParseError::Corrupt("不是有效的 UTF-8 文本".to_string()))?;
     let raw = raw.strip_prefix('\u{feff}').unwrap_or(raw);
     let markdown = raw.replace("\r\n", "\n").replace('\r', "\n");
-    Ok(ParsedDoc { markdown, ..ParsedDoc::default() })
+    Ok(ParsedDoc {
+        markdown,
+        ..ParsedDoc::default()
+    })
 }
 
 /// 首行为表头，渲染为 Markdown 表格；空文件返回空 markdown。
@@ -26,14 +29,17 @@ pub fn parse_csv(bytes: &[u8]) -> Result<ParsedDoc, ParseError> {
     }
     let mut lines = Vec::new();
     lines.push(render_row(headers.iter()));
-    lines.push(render_row(std::iter::repeat("---").take(headers.len())));
+    lines.push(render_row(std::iter::repeat_n("---", headers.len())));
     for record in rdr.records() {
         let record = record.map_err(|e| ParseError::Corrupt(format!("CSV 解析失败: {e}")))?;
         lines.push(render_row(record.iter()));
     }
     let mut markdown = lines.join("\n");
     markdown.push('\n');
-    Ok(ParsedDoc { markdown, ..ParsedDoc::default() })
+    Ok(ParsedDoc {
+        markdown,
+        ..ParsedDoc::default()
+    })
 }
 
 fn render_row<'a>(cells: impl Iterator<Item = &'a str>) -> String {

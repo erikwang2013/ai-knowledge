@@ -1,4 +1,3 @@
-
 use super::clean::{collectable, final_files, part_files};
 use super::kinds::KINDS;
 use super::run::{
@@ -9,7 +8,10 @@ use chrono::NaiveDateTime;
 
 #[test]
 fn kinds_are_unique_and_looked_up_by_code() {
-    assert_eq!(spec("audit-log").map(|k| k.perm), Some("system:auditlog:list"));
+    assert_eq!(
+        spec("audit-log").map(|k| k.perm),
+        Some("system:auditlog:list")
+    );
     assert_eq!(spec("login-log").map(|k| k.file_prefix), Some("login-logs"));
     assert!(spec("nope").is_none(), "没注册的类型必须找不到");
     let mut codes: Vec<&str> = KINDS.iter().map(|k| k.code).collect();
@@ -27,21 +29,28 @@ fn part_files_only_matches_the_naming_convention() {
     let dir = std::env::temp_dir().join(format!("bee-parts-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for name in [
-        "7.csv.part",                       // 旧格式（升级前残留 / 手工兜底）
-        "8.20261017123456123456.csv.part",  // 新格式：{id}.{代次}.csv.part
-        "abc.csv.part",                     // id 不是数字
+        "7.csv.part",                      // 旧格式（升级前残留 / 手工兜底）
+        "8.20261017123456123456.csv.part", // 新格式：{id}.{代次}.csv.part
+        "abc.csv.part",                    // id 不是数字
         "readme.txt",
         "9.csv",
-        "10.123.csv.part",                  // 代次不是 20 位
-        "11.2026101712345612345x.csv.part", // 代次里有非数字
+        "10.123.csv.part",                    // 代次不是 20 位
+        "11.2026101712345612345x.csv.part",   // 代次里有非数字
         "12.20261017123456123456.x.csv.part", // 多一段
     ] {
         std::fs::write(dir.join(name), b"x").unwrap();
     }
-    let mut got: Vec<i64> = part_files(&dir).unwrap().into_iter().map(|(id, _)| id).collect();
+    let mut got: Vec<i64> = part_files(&dir)
+        .unwrap()
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
     got.sort_unstable();
     assert_eq!(got, vec![7, 8], "只认两种导出半份名字");
-    assert!(part_files(&dir.join("nope")).unwrap().is_empty(), "目录不存在 = 空手而归");
+    assert!(
+        part_files(&dir.join("nope")).unwrap().is_empty(),
+        "目录不存在 = 空手而归"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -54,12 +63,19 @@ fn part_path_is_generation_scoped() {
     let b = part_path(dir, 42, now() + chrono::Duration::microseconds(1));
     assert_ne!(a, b, "不同代次不能共用同一个 .part");
     let name = a.file_name().unwrap().to_str().unwrap();
-    assert!(name.starts_with("42.") && name.ends_with(".csv.part"), "命名约定: {name}");
+    assert!(
+        name.starts_with("42.") && name.ends_with(".csv.part"),
+        "命名约定: {name}"
+    );
     // 造出来的名字必须能被回收器认回来
     let tmp = std::env::temp_dir().join(format!("bee-part-gen-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).unwrap();
     std::fs::write(tmp.join(name), b"x").unwrap();
-    assert_eq!(part_files(&tmp).unwrap(), vec![(42, tmp.join(name))], "回收器认新名字");
+    assert_eq!(
+        part_files(&tmp).unwrap(),
+        vec![(42, tmp.join(name))],
+        "回收器认新名字"
+    );
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
@@ -72,13 +88,20 @@ fn final_path_is_generation_scoped() {
     let b = final_path(dir, 42, now() + chrono::Duration::microseconds(1));
     assert_ne!(a, b, "不同代次不能共用同一个成品路径");
     let name = a.file_name().unwrap().to_str().unwrap();
-    assert!(name.starts_with("42.") && name.ends_with(".csv"), "命名约定: {name}");
+    assert!(
+        name.starts_with("42.") && name.ends_with(".csv"),
+        "命名约定: {name}"
+    );
     assert!(!name.ends_with(".part"), "成品名不能带 .part");
     // 造出来的名字必须能被清理器认回来
     let tmp = std::env::temp_dir().join(format!("bee-final-gen-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).unwrap();
     std::fs::write(tmp.join(name), b"x").unwrap();
-    assert_eq!(final_files(&tmp, 42).unwrap(), vec![tmp.join(name)], "清理器认新名字");
+    assert_eq!(
+        final_files(&tmp, 42).unwrap(),
+        vec![tmp.join(name)],
+        "清理器认新名字"
+    );
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
@@ -89,15 +112,15 @@ fn final_files_matches_old_and_generation_names() {
     let dir = std::env::temp_dir().join(format!("bee-finals-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for name in [
-        "42.csv",                            // 旧命名（升级前的成品）
-        "42.20261017123456123456.csv",       // 新命名
-        "42.20261017123456123457.csv",       // 同一行的另一个代次（输家）
-        "42.20261017123456123456.csv.part",  // 半份：另有回收路径
-        "42.2026101712345612345x.csv",       // 代次里有非数字
-        "42.123.csv",                        // 代次不是 20 位
-        "142.csv",                           // 别的 id
-        "43.csv",                            // 别的 id
-        "42.csv.bak",                        // 运维手放的
+        "42.csv",                           // 旧命名（升级前的成品）
+        "42.20261017123456123456.csv",      // 新命名
+        "42.20261017123456123457.csv",      // 同一行的另一个代次（输家）
+        "42.20261017123456123456.csv.part", // 半份：另有回收路径
+        "42.2026101712345612345x.csv",      // 代次里有非数字
+        "42.123.csv",                       // 代次不是 20 位
+        "142.csv",                          // 别的 id
+        "43.csv",                           // 别的 id
+        "42.csv.bak",                       // 运维手放的
     ] {
         std::fs::write(dir.join(name), b"x").unwrap();
     }
@@ -109,10 +132,17 @@ fn final_files_matches_old_and_generation_names() {
     got.sort_unstable();
     assert_eq!(
         got,
-        vec!["42.20261017123456123456.csv", "42.20261017123456123457.csv", "42.csv"],
+        vec![
+            "42.20261017123456123456.csv",
+            "42.20261017123456123457.csv",
+            "42.csv"
+        ],
         "只认旧命名与代次命名的成品"
     );
-    assert!(final_files(&dir.join("nope"), 42).unwrap().is_empty(), "目录不存在 = 空手而归");
+    assert!(
+        final_files(&dir.join("nope"), 42).unwrap().is_empty(),
+        "目录不存在 = 空手而归"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -120,7 +150,10 @@ fn final_files_matches_old_and_generation_names() {
 /// 跨 tick 叠加）。这条红了说明并发上限只能管住单次派发。
 #[test]
 fn gate_is_process_wide() {
-    assert!(Arc::ptr_eq(&gate(), &gate()), "所有 dispatch 必须共享同一个进程级信号量");
+    assert!(
+        Arc::ptr_eq(&gate(), &gate()),
+        "所有 dispatch 必须共享同一个进程级信号量"
+    );
 }
 
 /// 终态没写进去时撤不撤成品（M1）：只有**取消赢**（4）或行被删才撤；
@@ -148,14 +181,20 @@ fn lost_finish_keeps_artifact_unless_canceled_or_deleted() {
 #[test]
 fn claim_predicates_are_exclusive() {
     let pending = claim_sql(0);
-    assert!(pending.ends_with("AND status = 0"), "待处理分支按 status = 0: {pending}");
+    assert!(
+        pending.ends_with("AND status = 0"),
+        "待处理分支按 status = 0: {pending}"
+    );
     let stale = claim_sql(1);
     assert!(
         stale.ends_with("AND status = 1 AND started_at < ?"),
         "超时分支要带时戳条件（认领会刷 started_at，第二次不命中）: {stale}"
     );
     for sql in [pending, stale] {
-        assert!(!sql.contains("IN (0, 1)"), "老谓词会让认领变成非排他: {sql}");
+        assert!(
+            !sql.contains("IN (0, 1)"),
+            "老谓词会让认领变成非排他: {sql}"
+        );
     }
 }
 
@@ -173,11 +212,20 @@ fn headers_come_from_the_sync_exporters() {
 #[test]
 fn claim_beat_and_finish_sql_agree_on_progress_and_heartbeat() {
     let pending = claim_sql(0);
-    assert!(pending.contains("heartbeat_at = ?"), "认领那一手就要起心跳: {pending}");
-    assert!(pending.contains("progress_rows = 0"), "重跑要清掉上一位执行者的进度: {pending}");
+    assert!(
+        pending.contains("heartbeat_at = ?"),
+        "认领那一手就要起心跳: {pending}"
+    );
+    assert!(
+        pending.contains("progress_rows = 0"),
+        "重跑要清掉上一位执行者的进度: {pending}"
+    );
 
     let beat = beat_sql();
-    assert!(beat.contains("progress_rows = ?") && beat.contains("heartbeat_at = ?"), "一次写回两列: {beat}");
+    assert!(
+        beat.contains("progress_rows = ?") && beat.contains("heartbeat_at = ?"),
+        "一次写回两列: {beat}"
+    );
     // 谓词带 status = 1 + 代次 token：取消（4）、被删、被新执行者重新认领的行都不许再写回
     assert!(
         beat.ends_with("AND status = 1 AND started_at = ?"),
@@ -185,8 +233,14 @@ fn claim_beat_and_finish_sql_agree_on_progress_and_heartbeat() {
     );
 
     let done = finish_sql();
-    assert!(done.contains("progress_rows = ?"), "终态要把进度补齐（取消的行停在部分值）: {done}");
-    assert!(done.contains("file_path = ?"), "路径与终态同一次写回: {done}");
+    assert!(
+        done.contains("progress_rows = ?"),
+        "终态要把进度补齐（取消的行停在部分值）: {done}"
+    );
+    assert!(
+        done.contains("file_path = ?"),
+        "路径与终态同一次写回: {done}"
+    );
     assert!(
         done.ends_with("AND status = 1 AND started_at = ?"),
         "取消赢 + 归属 fencing：终态不许覆盖 4，也不许覆盖赢家: {done}"
@@ -204,7 +258,11 @@ fn last_seen_prefers_heartbeat_over_started_at() {
     t.heartbeat_at = None;
     assert_eq!(t.last_seen(), Some(old), "没心跳过：回落认领时刻");
     t.heartbeat_at = Some(fresh);
-    assert_eq!(t.last_seen(), Some(fresh), "有心跳：心跳说了算（跑了 1 小时也不算死）");
+    assert_eq!(
+        t.last_seen(),
+        Some(fresh),
+        "有心跳：心跳说了算（跑了 1 小时也不算死）"
+    );
 }
 
 /// 残留 `.part` 收不收（批次 E T5 的口径 + 取消）：只看行的现状。
@@ -225,15 +283,39 @@ fn collectable_covers_canceled_but_not_live_rows() {
         t
     };
     assert!(collectable(None, now_, stale), "行没了（运行中被删）= 孤儿");
-    assert!(collectable(Some(&r(2, None, -1)), now_, stale), "已完成还留着半份");
-    assert!(collectable(Some(&r(3, None, -1)), now_, stale), "已失败还留着半份");
-    assert!(collectable(Some(&r(4, Some(dead), -1)), now_, stale), "已取消：半份要能收");
-    assert!(!collectable(Some(&r(0, None, -1)), now_, stale), "待处理：马上要跑，别拆它的台");
+    assert!(
+        collectable(Some(&r(2, None, -1)), now_, stale),
+        "已完成还留着半份"
+    );
+    assert!(
+        collectable(Some(&r(3, None, -1)), now_, stale),
+        "已失败还留着半份"
+    );
+    assert!(
+        collectable(Some(&r(4, Some(dead), -1)), now_, stale),
+        "已取消：半份要能收"
+    );
+    assert!(
+        !collectable(Some(&r(0, None, -1)), now_, stale),
+        "待处理：马上要跑，别拆它的台"
+    );
     // 执行中：过期 + 超时（没心跳）才收；心跳还在的活任务一律不碰（M1）
-    assert!(collectable(Some(&r(1, Some(dead), -1)), now_, stale), "卡死的执行中行");
-    assert!(!collectable(Some(&r(1, Some(stale), -1)), now_, stale), "正好卡在阈值那一秒：还不算死（严格小于）");
-    assert!(!collectable(Some(&r(1, Some(now_), -1)), now_, stale), "心跳还热的活任务");
-    assert!(!collectable(Some(&r(1, Some(dead), 1)), now_, stale), "没到过期时刻不介入");
+    assert!(
+        collectable(Some(&r(1, Some(dead), -1)), now_, stale),
+        "卡死的执行中行"
+    );
+    assert!(
+        !collectable(Some(&r(1, Some(stale), -1)), now_, stale),
+        "正好卡在阈值那一秒：还不算死（严格小于）"
+    );
+    assert!(
+        !collectable(Some(&r(1, Some(now_), -1)), now_, stale),
+        "心跳还热的活任务"
+    );
+    assert!(
+        !collectable(Some(&r(1, Some(dead), 1)), now_, stale),
+        "没到过期时刻不介入"
+    );
 }
 
 /// 并发闸：任务数超过上限时排队，且**每个任务都要跑到**；两次派发共享同一个闸
@@ -320,7 +402,10 @@ fn sample_task() -> ExportTask {
 #[test]
 fn check_rejects_wrong_param_types() {
     let k = spec("login-log").unwrap();
-    assert!((k.check)(&serde_json::json!({})).is_ok(), "空筛选 = 全量，合法");
+    assert!(
+        (k.check)(&serde_json::json!({})).is_ok(),
+        "空筛选 = 全量，合法"
+    );
     assert!((k.check)(&serde_json::json!({"username": "a"})).is_ok());
     assert!((k.check)(&serde_json::json!({"status": "不是整数"})).is_err());
 }

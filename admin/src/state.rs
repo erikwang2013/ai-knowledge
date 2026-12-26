@@ -91,7 +91,7 @@ impl AppState {
     pub async fn redis(&self) -> Result<redis::aio::ConnectionManager, ApiError> {
         self.redis_cell
             .get_or_try_init(|| async {
-                crate::redis_ext::connect(&self.cfg.redis_url())
+                crate::redis_ext::connect(self.cfg.redis_url())
                     .await
                     .map_err(|e| ApiError::internal(format!("redis 连接失败: {e}")))
             })

@@ -15,11 +15,11 @@ use bee_orm::{Model, OrmError, Value as DbValue};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-mod types;
 mod items;
+mod types;
 
-pub use self::types::*;
 pub use self::items::*;
+pub use self::types::*;
 
 #[cfg(test)]
 mod tests {

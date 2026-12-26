@@ -72,7 +72,10 @@ async fn apidoc_menu_dept_bodies_are_documented() {
         .json()
         .await
         .expect("apidoc auth 不是 JSON");
-    let token = v["token"].as_str().unwrap_or_else(|| panic!("换 token 失败: {v}")).to_string();
+    let token = v["token"]
+        .as_str()
+        .unwrap_or_else(|| panic!("换 token 失败: {v}"))
+        .to_string();
 
     let doc: Value = c
         .get(format!("{base}/apidoc/api.json"))
@@ -132,16 +135,36 @@ async fn apidoc_menu_dept_bodies_are_documented() {
     assert_eq!(
         node_fields(endpoint(&doc, "GET", "/api/v1/menus/tree")),
         [
-            "id", "parent_id", "name", "type", "perm", "path", "component", "icon", "sort",
-            "visible", "status", "created_at", "updated_at", "children"
+            "id",
+            "parent_id",
+            "name",
+            "type",
+            "perm",
+            "path",
+            "component",
+            "icon",
+            "sort",
+            "visible",
+            "status",
+            "created_at",
+            "updated_at",
+            "children"
         ],
         "GET /menus/tree 的节点字段与 Menu 模型不一致"
     );
     assert_eq!(
         node_fields(endpoint(&doc, "GET", "/api/v1/depts/tree")),
         [
-            "id", "parent_id", "name", "sort", "leader", "phone", "status", "created_at",
-            "updated_at", "children"
+            "id",
+            "parent_id",
+            "name",
+            "sort",
+            "leader",
+            "phone",
+            "status",
+            "created_at",
+            "updated_at",
+            "children"
         ],
         "GET /depts/tree 的节点字段与 Dept 模型不一致"
     );

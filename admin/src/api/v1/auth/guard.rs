@@ -4,8 +4,7 @@ use super::*;
 /// （A2：提前返回会跳过 argon2，快出来的那截就是用户名枚举的时序侧信道）。
 /// 这是用本项目 `util::hash_password("bee-admin-dummy")` 生成的一次性 argon2id
 /// 哈希，只烧 CPU，结果丢弃。
-pub(crate) const DUMMY_PASSWORD_HASH: &str =
-    "$argon2id$v=19$m=19456,t=2,p=1$dhEKLDVWOgNaVRGlknZrTw$SoG1K6HuZZmwffQCWSyxO55B9KpBGRKrsxC8w+CVhTs";
+pub(crate) const DUMMY_PASSWORD_HASH: &str = "$argon2id$v=19$m=19456,t=2,p=1$dhEKLDVWOgNaVRGlknZrTw$SoG1K6HuZZmwffQCWSyxO55B9KpBGRKrsxC8w+CVhTs";
 
 /// 客户端 IP：nginx 透传的 X-Real-IP → X-Forwarded-For 首个 → unknown。
 /// 头部由客户端可控，截到 IPv6 文本最长 45 字符，避免写库超长报错。
@@ -152,8 +151,9 @@ pub fn login_throttle(
             config,
         )))
     } else {
-        let store = crate::redis_ext::RedisThrottleStore::new(cfg.redis_url(), cfg.redis_key_prefix())
-            .map_err(|e| format!("初始化管理员登录限流 Redis 客户端失败: {e}"))?;
+        let store =
+            crate::redis_ext::RedisThrottleStore::new(cfg.redis_url(), cfg.redis_key_prefix())
+                .map_err(|e| format!("初始化管理员登录限流 Redis 客户端失败: {e}"))?;
         crate::redis_ext::LoginThrottle::Redis(Arc::new(Throttle::new(store, config)))
     };
     Ok(Some(Arc::new(throttle)))
@@ -175,7 +175,9 @@ pub(crate) fn valid_login_username(username: &str) -> bool {
     let username = username.trim();
     !username.is_empty()
         && username.chars().count() <= LOGIN_USERNAME_MAX
-        && username.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && username
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 /// 账号维度的桶名。trim + ASCII 小写归一（大小写变体共用同一个失败计数桶 ——
@@ -195,7 +197,9 @@ pub(crate) fn ip_key(ip: &str) -> Option<String> {
 /// 一次登录失败计两个维度：账号（谁被猜）+ IP（从哪猜的）。
 /// 计数写失败不影响响应 —— 限流是纵深防御，不是主认证闸门。
 pub(crate) fn record_login_failure(state: &AppState, username: &str, ip: &str) {
-    let Some(throttle) = &state.throttle else { return };
+    let Some(throttle) = &state.throttle else {
+        return;
+    };
     let now = now_unix();
     // 达到阈值的判定由库在 record_failure 内部做（返回 Banned），这里不用再算。
     // 「刚好刷爆桶」的这一次顺手发一个通知事件（项 6）——只发**账号**维度：
@@ -211,10 +215,10 @@ pub(crate) fn record_login_failure(state: &AppState, username: &str, ip: &str) {
         Ok(_) => {}
         Err(e) => tracing::error!("登录限流计数失败 ({uk}): {e}"),
     }
-    if let Some(ik) = ip_key(ip) {
-        if let Err(e) = throttle.record_failure(&ik, now) {
-            tracing::error!("登录限流计数失败 ({ik}): {e}");
-        }
+    if let Some(ik) = ip_key(ip)
+        && let Err(e) = throttle.record_failure(&ik, now)
+    {
+        tracing::error!("登录限流计数失败 ({ik}): {e}");
     }
 }
 
@@ -334,14 +338,20 @@ pub(crate) fn verify_captcha(
 /// `[auth] captcha = false` 时 `data` 为 `null`：开关只在这一处判断，前端不需要另开
 /// 一个「查配置」接口，也不会出现「前端显示了验证码而后端根本不校验」的错位。
 #[apidoc::title("生成登录验证码")]
-#[apidoc::desc("**公开接口**。返回 poster-rust 的验证码载荷（key + 图形数据），登录时随登录体一起提交校验；按 IP 限流（60 秒窗口）")]
+#[apidoc::desc(
+    "**公开接口**。返回 poster-rust 的验证码载荷（key + 图形数据），登录时随登录体一起提交校验；按 IP 限流（60 秒窗口）"
+)]
 #[apidoc::url("/api/v1/captcha/new")]
 #[apidoc::method("GET")]
 #[apidoc::tag("认证")]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("429")]
-#[apidoc::returned(name = "data", ty = "object", desc = "插件原始载荷：key + 图形数据（字段随验证码类型
-（点击 / 旋转 / 滑块，每次随机切）变化）")]
+#[apidoc::returned(
+    name = "data",
+    ty = "object",
+    desc = "插件原始载荷：key + 图形数据（字段随验证码类型
+（点击 / 旋转 / 滑块，每次随机切）变化）"
+)]
 pub async fn captcha_new(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -395,7 +405,11 @@ mod tests {
     fn user_key_normalizes_case_and_trim() {
         assert_eq!(user_key("Admin"), user_key("admin"));
         assert_eq!(user_key("  ADMIN  "), user_key("admin"));
-        assert_eq!(user_key("ÁDMIN"), user_key("Ádmin"), "非 ASCII 原样保留，ASCII 部分小写");
+        assert_eq!(
+            user_key("ÁDMIN"),
+            user_key("Ádmin"),
+            "非 ASCII 原样保留，ASCII 部分小写"
+        );
     }
 
     /// 截断仍在（超长用户名不能把内存撑爆）。

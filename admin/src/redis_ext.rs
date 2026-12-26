@@ -257,13 +257,18 @@ mod tests {
     /// 测试 Redis 由 `AK_TEST_REDIS_URL` 指定（未设置则跳过：不连本机默认库）。
     fn test_store() -> Option<RedisThrottleStore> {
         let url = std::env::var("AK_TEST_REDIS_URL").ok()?;
-        let prefix = format!("ak-test-{}-{}:", std::process::id(), crate::util::now_unix());
+        let prefix = format!(
+            "ak-test-{}-{}:",
+            std::process::id(),
+            crate::util::now_unix()
+        );
         Some(RedisThrottleStore::new(&url, &prefix).expect("redis url 合法"))
     }
 
     #[test]
     fn keys_use_prefix_and_throttle_namespace() {
-        let s = RedisThrottleStore::new("redis://127.0.0.1:1/0", "ak:").expect("只解析 URL，不建连");
+        let s =
+            RedisThrottleStore::new("redis://127.0.0.1:1/0", "ak:").expect("只解析 URL，不建连");
         assert_eq!(s.fkey("user:alice"), "ak:throttle:user:alice");
         assert_eq!(s.bkey("user:alice"), "ak:throttle:user:alice:b");
     }
@@ -278,10 +283,22 @@ mod tests {
         let now = crate::util::now_unix();
         // 窗口内：旧的滑出、新的计入
         assert_eq!(store.record_failure(key, now - 100, 60).unwrap(), 1);
-        assert_eq!(store.failure_count(key, now - 50, 60).unwrap(), 1, "t=now-100 仍在窗口内");
-        assert_eq!(store.failure_count(key, now, 60).unwrap(), 0, "t=now-100 已滑出窗口");
+        assert_eq!(
+            store.failure_count(key, now - 50, 60).unwrap(),
+            1,
+            "t=now-100 仍在窗口内"
+        );
+        assert_eq!(
+            store.failure_count(key, now, 60).unwrap(),
+            0,
+            "t=now-100 已滑出窗口"
+        );
         assert_eq!(store.record_failure(key, now, 60).unwrap(), 1);
-        assert_eq!(store.record_failure(key, now, 60).unwrap(), 2, "同秒两次失败不互相覆盖");
+        assert_eq!(
+            store.record_failure(key, now, 60).unwrap(),
+            2,
+            "同秒两次失败不互相覆盖"
+        );
         assert_eq!(store.failure_count(key, now, 60).unwrap(), 2);
 
         // 封禁只延长不缩短；过期时间不写永久键
@@ -290,7 +307,11 @@ mod tests {
         store.ban(key, now + 30).unwrap();
         assert_eq!(store.is_banned(key, now).unwrap(), Some(now + 30));
         store.ban(key, now + 10).unwrap();
-        assert_eq!(store.is_banned(key, now).unwrap(), Some(now + 30), "更早的 until 被忽略");
+        assert_eq!(
+            store.is_banned(key, now).unwrap(),
+            Some(now + 30),
+            "更早的 until 被忽略"
+        );
         store.ban(key, now + 100).unwrap();
         assert_eq!(store.is_banned(key, now).unwrap(), Some(now + 100));
 
@@ -306,7 +327,11 @@ mod tests {
         let key2 = "k2";
         store.ban(key2, now + 1).unwrap();
         assert!(store.purge_expired(now + 2).unwrap() >= 1);
-        assert_eq!(store.is_banned(key2, now + 2).unwrap(), None, "过期封禁键已被删");
+        assert_eq!(
+            store.is_banned(key2, now + 2).unwrap(),
+            None,
+            "过期封禁键已被删"
+        );
         store.reset(key).unwrap();
         store.reset(key2).unwrap();
     }

@@ -68,13 +68,13 @@ impl RetrievalConfig {
         if self.top_k < 1 {
             return Err("top_k 必须 >= 1".to_string());
         }
-        if !(self.rrf_k > 0.0) {
+        if self.rrf_k.is_nan() || self.rrf_k <= 0.0 {
             return Err("rrf_k 必须 > 0".to_string());
         }
-        if !(self.vector_weight >= 0.0) {
+        if self.vector_weight.is_nan() || self.vector_weight < 0.0 {
             return Err("vector_weight 必须 >= 0".to_string());
         }
-        if !(self.sparse_weight >= 0.0) {
+        if self.sparse_weight.is_nan() || self.sparse_weight < 0.0 {
             return Err("sparse_weight 必须 >= 0".to_string());
         }
         if self.vector_weight == 0.0 && self.sparse_weight == 0.0 {

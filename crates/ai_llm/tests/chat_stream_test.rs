@@ -57,7 +57,11 @@ async fn anthropic_chat(State(st): State<MockState>, headers: HeaderMap) -> Resp
     for name in ["x-api-key", "anthropic-version"] {
         h.push((
             name.into(),
-            headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string(),
+            headers
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("")
+                .to_string(),
         ));
     }
     sse(concat!(
@@ -154,7 +158,11 @@ async fn collect(stream: ai_llm::ChatStream) -> (String, Option<TokenUsage>, Vec
 async fn openai_stream_collects_text_and_usage() {
     let (base, _) = spawn_mock("ok").await;
     let gw = Gateway::new(reqwest::Client::new());
-    let prov = provider(&format!("{base}/v1"), ProviderKind::OpenAiCompatible, "sk-key");
+    let prov = provider(
+        &format!("{base}/v1"),
+        ProviderKind::OpenAiCompatible,
+        "sk-key",
+    );
     let stream = gw
         .chat_stream(&prov, "m", &ping_messages(), &ChatParams::default())
         .await
@@ -182,7 +190,10 @@ async fn openai_stream_early_close_yields_error() {
         .unwrap();
     let (text, _, errors) = collect(stream).await;
     assert_eq!(text, "你");
-    assert!(errors.iter().any(|e| matches!(e, LlmError::Upstream(_))), "{errors:?}");
+    assert!(
+        errors.iter().any(|e| matches!(e, LlmError::Upstream(_))),
+        "{errors:?}"
+    );
 }
 
 #[tokio::test]
@@ -226,7 +237,10 @@ async fn anthropic_stream_text_usage_and_headers() {
         })
     );
     let headers = state.headers.lock().unwrap().clone();
-    assert!(headers.contains(&("x-api-key".to_string(), "sk-ant-test".to_string())), "{headers:?}");
+    assert!(
+        headers.contains(&("x-api-key".to_string(), "sk-ant-test".to_string())),
+        "{headers:?}"
+    );
     assert!(headers.contains(&("anthropic-version".to_string(), "2023-06-01".to_string())));
 }
 
@@ -240,7 +254,9 @@ async fn rerank_aligns_scores_and_connectivity_probes() {
     assert_eq!(scores, vec![0.1, 0.9]);
 
     for kind in [ModelKind::Chat, ModelKind::Embedding, ModelKind::Rerank] {
-        gw.test_connectivity(&prov, "m", kind).await.unwrap_or_else(|e| panic!("{kind:?}: {e:?}"));
+        gw.test_connectivity(&prov, "m", kind)
+            .await
+            .unwrap_or_else(|e| panic!("{kind:?}: {e:?}"));
     }
     assert_eq!(gw.embedding_probe(&prov, "emb").await.unwrap(), 4);
 

@@ -17,7 +17,15 @@ pub async fn logout(
 ) -> Result<Json<Value>, ApiError> {
     // 当前 token 立即失效；设备行一起置 0（否则列表里留一排「在用」的僵尸设备）
     crate::auth::revoke_sessions(&state, auth.admin.id, None, None).await?;
-    write_login_log(&state, auth.admin.id, &auth.admin.username, &headers, 1, "退出登录").await;
+    write_login_log(
+        &state,
+        auth.admin.id,
+        &auth.admin.username,
+        &headers,
+        1,
+        "退出登录",
+    )
+    .await;
     Ok(ok(Value::Null))
 }
 
@@ -25,7 +33,9 @@ pub async fn logout(
 /// 换发一枚新版本的 token —— 用旧版本签的当前设备 token 也一起失效了，
 /// 不回新就得把发起者自己也踢下线。前端契约：新 token 在 `data.token`。
 #[apidoc::title("退出其他设备")]
-#[apidoc::desc("所有旧 token 一起作废，并给当前设备换发新 token（不回新 token 会把发起者自己也踢下线）。需要登录")]
+#[apidoc::desc(
+    "所有旧 token 一起作废，并给当前设备换发新 token（不回新 token 会把发起者自己也踢下线）。需要登录"
+)]
 #[apidoc::url("/api/v1/auth/logout-others")]
 #[apidoc::method("POST")]
 #[apidoc::tag("认证")]
@@ -67,12 +77,22 @@ pub async fn logout_others(
         device_id,
         expire_secs(&state.cfg),
     )?;
-    write_login_log(&state, auth.admin.id, &auth.admin.username, &headers, 1, "退出其他设备").await;
+    write_login_log(
+        &state,
+        auth.admin.id,
+        &auth.admin.username,
+        &headers,
+        1,
+        "退出其他设备",
+    )
+    .await;
     Ok(ok(json!({ "token": token, "expires_in": expires_in })))
 }
 
 #[apidoc::title("当前用户信息")]
-#[apidoc::desc("个人中心回显：用户资料 + 角色标识 + 权限码集合（email / phone 出口解密为明文）。需要登录")]
+#[apidoc::desc(
+    "个人中心回显：用户资料 + 角色标识 + 权限码集合（email / phone 出口解密为明文）。需要登录"
+)]
 #[apidoc::url("/api/v1/auth/profile")]
 #[apidoc::method("GET")]
 #[apidoc::tag("认证")]
@@ -126,7 +146,9 @@ pub async fn profile(State(state): State<AppState>, auth: Auth) -> Result<Json<V
 
 /// 当前用户的菜单树（只含目录/菜单；超管全量，否则按角色勾选）。
 #[apidoc::title("当前用户菜单树")]
-#[apidoc::desc("只含目录 / 菜单（不含按钮）；超管拿全量，其余按已启用角色勾选（缺祖先节点时自动补全）。需要登录")]
+#[apidoc::desc(
+    "只含目录 / 菜单（不含按钮）；超管拿全量，其余按已启用角色勾选（缺祖先节点时自动补全）。需要登录"
+)]
 #[apidoc::url("/api/v1/auth/menus")]
 #[apidoc::method("GET")]
 #[apidoc::tag("认证")]
@@ -212,14 +234,24 @@ pub struct ProfileBody {
 
 /// 改自己的资料。不碰密码/状态/角色，也不换 token（否则改个昵称就被踢下线）。
 #[apidoc::title("修改个人资料")]
-#[apidoc::desc("只改自己的昵称 / 邮箱 / 手机号：不碰密码、状态、角色，也不换 token（改个昵称不该被踢下线）")]
+#[apidoc::desc(
+    "只改自己的昵称 / 邮箱 / 手机号：不碰密码、状态、角色，也不换 token（改个昵称不该被踢下线）"
+)]
 #[apidoc::url("/api/v1/auth/profile")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("认证")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
 #[apidoc::param(name = "nickname", ty = "string", desc = "昵称，最长 64 字符")]
-#[apidoc::param(name = "email", ty = "string", desc = "邮箱（落库加密），最长 128 字符")]
-#[apidoc::param(name = "phone", ty = "string", desc = "手机号（落库加密），最长 20 字符")]
+#[apidoc::param(
+    name = "email",
+    ty = "string",
+    desc = "邮箱（落库加密），最长 128 字符"
+)]
+#[apidoc::param(
+    name = "phone",
+    ty = "string",
+    desc = "手机号（落库加密），最长 20 字符"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]
@@ -255,13 +287,20 @@ pub async fn update_profile(
 }
 
 #[apidoc::title("修改自己的密码")]
-#[apidoc::desc("校验原密码后换成新密码（argon2id）；成功后所有端下线（token_version 自增），需重新登录")]
+#[apidoc::desc(
+    "校验原密码后换成新密码（argon2id）；成功后所有端下线（token_version 自增），需重新登录"
+)]
 #[apidoc::url("/api/v1/auth/password")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("认证")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
 #[apidoc::param(name = "old_password", ty = "string", required, desc = "原密码")]
-#[apidoc::param(name = "new_password", ty = "string", required, desc = "新密码，至少 8 位且含字母/数字/符号中至少两类")]
+#[apidoc::param(
+    name = "new_password",
+    ty = "string",
+    required,
+    desc = "新密码，至少 8 位且含字母/数字/符号中至少两类"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]
@@ -281,7 +320,9 @@ pub async fn change_password(
     }
     // 只写 password / token_version / updated_at，并把设备行置 0：
     // 全端下线，需重新登录（设备缓存由 helper 一并清掉）
-    let password = hash_password_async(body.new_password).await.map_err(ApiError::internal)?;
+    let password = hash_password_async(body.new_password)
+        .await
+        .map_err(ApiError::internal)?;
     crate::auth::revoke_sessions(&state, auth.admin.id, None, Some(&password)).await?;
     Ok(ok(Value::Null))
 }

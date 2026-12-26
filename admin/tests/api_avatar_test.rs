@@ -7,7 +7,10 @@ mod common;
 #[path = "api_avatar_test/helpers.rs"]
 mod helpers;
 
-use helpers::{big_jpeg, call, chunk_form, db_avatar, jpeg_bytes, png_bytes, post_form, preprocess_form, saved_file};
+use helpers::{
+    big_jpeg, call, chunk_form, db_avatar, jpeg_bytes, png_bytes, post_form, preprocess_form,
+    saved_file,
+};
 use reqwest::Method;
 use serde_json::json;
 
@@ -22,7 +25,9 @@ async fn v18_avatar_chunked_upload() {
     let c = reqwest::Client::new();
     let api = |p: &str| format!("{base}/api/v1{p}");
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
     let admin_id = common::my_id(&base, &admin).await;
     let admin_num = common::dec_id(&admin_id);
 
@@ -51,7 +56,8 @@ async fn v18_avatar_chunked_upload() {
     let data = &v["data"];
     // 2.x 起成功体不再带 `error` 字段（失败走 Problem：真实状态码 + 稳定码透传，下面各处有断言）
     assert_eq!(
-        data["chunk_size"], 128 * 1024,
+        data["chunk_size"],
+        128 * 1024,
         "chunk_size 由服务端给（必须小于 512KB 上限，否则头像永远只有一片）: {v}"
     );
     assert_eq!(data["resource_ext"], "png", "扩展名来自原文件名: {v}");
@@ -64,7 +70,10 @@ async fn v18_avatar_chunked_upload() {
         subdir.len() == 6 && subdir.bytes().all(|b| b.is_ascii_digit()),
         "默认按月分目录（202610 这种）: {v}"
     );
-    let temp_base = data["resource_temp_base_name"].as_str().unwrap().to_string();
+    let temp_base = data["resource_temp_base_name"]
+        .as_str()
+        .unwrap()
+        .to_string();
     assert!(!temp_base.is_empty(), "临时名要给回来: {v}");
     assert_eq!(db_avatar(&pool, admin_num).await, "", "没传完之前不动库");
 
@@ -108,20 +117,48 @@ async fn v18_avatar_chunked_upload() {
     assert_eq!(st, 200, "末片: {v}");
     let saved = v["data"]["saved_path"].as_str().unwrap_or("").to_string();
     assert!(!saved.is_empty(), "末片返回成品路径: {v}");
-    assert!(saved.ends_with(".png"), "文件名是内容 md5 + 扩展名: {saved}");
-    assert_eq!(saved, format!("avatar_{subdir}_{png_hash}.png"), "saved_path 三段式: {v}");
-    assert_eq!(db_avatar(&pool, admin_num).await, saved, "末片把 saved_path 写进库");
+    assert!(
+        saved.ends_with(".png"),
+        "文件名是内容 md5 + 扩展名: {saved}"
+    );
     assert_eq!(
-        v["data"]["avatar"], format!("/api/v1/avatar/{admin_id}"),
+        saved,
+        format!("avatar_{subdir}_{png_hash}.png"),
+        "saved_path 三段式: {v}"
+    );
+    assert_eq!(
+        db_avatar(&pool, admin_num).await,
+        saved,
+        "末片把 saved_path 写进库"
+    );
+    assert_eq!(
+        v["data"]["avatar"],
+        format!("/api/v1/avatar/{admin_id}"),
         "响应额外带一个可直接用的地址，前端立即刷新用: {v}"
     );
-    assert!(saved_file(&saved).exists(), "成品落盘: {}", saved_file(&saved).display());
+    assert!(
+        saved_file(&saved).exists(),
+        "成品落盘: {}",
+        saved_file(&saved).display()
+    );
 
     // ── 读取：公开、形状不变 ──────────────────────────────────────
-    let r = c.get(api(&format!("/avatar/{admin_id}"))).send().await.unwrap();
+    let r = c
+        .get(api(&format!("/avatar/{admin_id}")))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(r.status(), 200, "头像读取公开（<img> 带不了 token）");
-    assert_eq!(r.headers()["content-type"], "image/png", "Content-Type 由扩展名决定");
-    assert_eq!(r.bytes().await.unwrap().as_ref(), png.as_slice(), "读回字节与上传一致");
+    assert_eq!(
+        r.headers()["content-type"],
+        "image/png",
+        "Content-Type 由扩展名决定"
+    );
+    assert_eq!(
+        r.bytes().await.unwrap().as_ref(),
+        png.as_slice(),
+        "读回字节与上传一致"
+    );
 
     // 列表 / 详情 / 个人资料里的 avatar 仍是 URL（列里存的是 saved_path，不能漏出去）
     for (path, pointer) in [
@@ -148,9 +185,20 @@ async fn v18_avatar_chunked_upload() {
     .await;
     assert_eq!(st, 200, "重传预处理: {v}");
     assert_eq!(v["data"]["saved_path"], saved, "秒传命中返回既有成品: {v}");
-    assert_eq!(v["data"]["avatar"], format!("/api/v1/avatar/{admin_id}"), "{v}");
-    assert_eq!(db_avatar(&pool, admin_num).await, saved, "秒传也要把库写成这个值");
-    assert!(saved_file(&saved).exists(), "秒传命中不能把自己的文件删掉（幂等）");
+    assert_eq!(
+        v["data"]["avatar"],
+        format!("/api/v1/avatar/{admin_id}"),
+        "{v}"
+    );
+    assert_eq!(
+        db_avatar(&pool, admin_num).await,
+        saved,
+        "秒传也要把库写成这个值"
+    );
+    assert!(
+        saved_file(&saved).exists(),
+        "秒传命中不能把自己的文件删掉（幂等）"
+    );
 
     // ── 换一张图（换成 jpg）：库更新、旧文件删掉 ────────────────────
     let jpeg = jpeg_bytes();
@@ -182,13 +230,21 @@ async fn v18_avatar_chunked_upload() {
     assert_eq!(st, 200, "jpg 单片上传: {v}");
     let saved_jpg = v["data"]["saved_path"].as_str().unwrap_or("").to_string();
     assert!(saved_jpg.ends_with(".jpg"), "{v}");
-    assert_eq!(db_avatar(&pool, admin_num).await, saved_jpg, "库换成新图: {v}");
+    assert_eq!(
+        db_avatar(&pool, admin_num).await,
+        saved_jpg,
+        "库换成新图: {v}"
+    );
     assert!(
         !saved_file(&saved).exists(),
         "上一张头像的文件必须删掉（否则每换一次头像多留一个文件）"
     );
     assert!(saved_file(&saved_jpg).exists());
-    let r = c.get(api(&format!("/avatar/{admin_id}"))).send().await.unwrap();
+    let r = c
+        .get(api(&format!("/avatar/{admin_id}")))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(r.status(), 200);
     assert_eq!(r.headers()["content-type"], "image/jpeg", "换图后立刻生效");
     assert_eq!(r.bytes().await.unwrap().as_ref(), jpeg.as_slice());
@@ -210,7 +266,10 @@ async fn v18_avatar_chunked_upload() {
     )
     .await;
     assert_eq!(st, 200, "重发末片: {v}");
-    assert!(saved_file(&saved_jpg).exists(), "重发末片不该删掉自己的文件: {v}");
+    assert!(
+        saved_file(&saved_jpg).exists(),
+        "重发末片不该删掉自己的文件: {v}"
+    );
 
     // ── A → B → A：删旧文件必须连带清秒传索引，否则 A 命中死链 ───────
     // 现在库里是 jpg、png 的文件刚被删。再传同一张 png 若还走秒传命中，拿到的就是那个
@@ -227,7 +286,10 @@ async fn v18_avatar_chunked_upload() {
         v["data"]["saved_path"], "",
         "旧文件删了，索引也得清掉（否则秒传命中一个不存在的文件）: {v}"
     );
-    let temp_base = v["data"]["resource_temp_base_name"].as_str().unwrap().to_string();
+    let temp_base = v["data"]["resource_temp_base_name"]
+        .as_str()
+        .unwrap()
+        .to_string();
     let (first, second) = png.split_at(30);
     for (idx, part) in [(1usize, first), (2usize, second)] {
         let (st, v) = post_form(
@@ -239,13 +301,31 @@ async fn v18_avatar_chunked_upload() {
         .await;
         assert_eq!(st, 200, "重传第 {idx} 片: {v}");
         if idx == 2 {
-            assert_eq!(v["data"]["saved_path"], saved, "重新落盘到同一个成品名: {v}");
+            assert_eq!(
+                v["data"]["saved_path"], saved,
+                "重新落盘到同一个成品名: {v}"
+            );
         }
     }
-    assert_eq!(db_avatar(&pool, admin_num).await, saved, "A → B → A：库指回 png 的成品");
-    assert!(saved_file(&saved).exists(), "重传后文件必须真的在盘上（不是指向被删的那份）");
-    let r = c.get(api(&format!("/avatar/{admin_id}"))).send().await.unwrap();
-    assert_eq!(r.status(), 200, "换回旧图后头像必须读得到（命中死链就会 404）");
+    assert_eq!(
+        db_avatar(&pool, admin_num).await,
+        saved,
+        "A → B → A：库指回 png 的成品"
+    );
+    assert!(
+        saved_file(&saved).exists(),
+        "重传后文件必须真的在盘上（不是指向被删的那份）"
+    );
+    let r = c
+        .get(api(&format!("/avatar/{admin_id}")))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        r.status(),
+        200,
+        "换回旧图后头像必须读得到（命中死链就会 404）"
+    );
     assert_eq!(r.bytes().await.unwrap().as_ref(), png.as_slice());
 
     // 上一张头像的文件**先不在盘上**再换头像：`delete_resource` 会在 `fs::remove_file`
@@ -266,10 +346,16 @@ async fn v18_avatar_chunked_upload() {
     .await;
     assert_eq!(st, 200, "大图预处理: {v}");
     let chunk_size = v["data"]["chunk_size"].as_u64().unwrap() as usize;
-    let temp_base = v["data"]["resource_temp_base_name"].as_str().unwrap().to_string();
+    let temp_base = v["data"]["resource_temp_base_name"]
+        .as_str()
+        .unwrap()
+        .to_string();
     let big_subdir = v["data"]["group_sub_dir"].as_str().unwrap().to_string();
     let total = big.len().div_ceil(chunk_size);
-    assert!(total >= 2, "512KB 上限的头像至少要切 2 片，否则分片是结构性的死代码: {total} 片");
+    assert!(
+        total >= 2,
+        "512KB 上限的头像至少要切 2 片，否则分片是结构性的死代码: {total} 片"
+    );
     for idx in 1..=total {
         let start = (idx - 1) * chunk_size;
         let end = (start + chunk_size).min(big.len());
@@ -277,7 +363,15 @@ async fn v18_avatar_chunked_upload() {
             &c,
             api("/avatar/upload/chunk"),
             Some(&admin),
-            chunk_form(&temp_base, "jpg", &big_subdir, &big_hash, idx, total, big[start..end].to_vec()),
+            chunk_form(
+                &temp_base,
+                "jpg",
+                &big_subdir,
+                &big_hash,
+                idx,
+                total,
+                big[start..end].to_vec(),
+            ),
         )
         .await;
         assert_eq!(st, 200, "大图第 {idx}/{total} 片: {v}");
@@ -287,11 +381,27 @@ async fn v18_avatar_chunked_upload() {
             assert_ne!(db_avatar(&pool, admin_num).await, "", "上一张头像还在库里");
         } else {
             assert!(!saved_now.is_empty(), "末片组装完成: {v}");
-            assert_eq!(db_avatar(&pool, admin_num).await, saved_now, "末片才换库里的值");
-            assert!(saved_file(&saved_now).exists(), "成品落盘: {}", saved_file(&saved_now).display());
-            let r = c.get(api(&format!("/avatar/{admin_id}"))).send().await.unwrap();
+            assert_eq!(
+                db_avatar(&pool, admin_num).await,
+                saved_now,
+                "末片才换库里的值"
+            );
+            assert!(
+                saved_file(&saved_now).exists(),
+                "成品落盘: {}",
+                saved_file(&saved_now).display()
+            );
+            let r = c
+                .get(api(&format!("/avatar/{admin_id}")))
+                .send()
+                .await
+                .unwrap();
             assert_eq!(r.status(), 200);
-            assert_eq!(r.bytes().await.unwrap().as_ref(), big.as_slice(), "整份内容一致（多片拼对了）");
+            assert_eq!(
+                r.bytes().await.unwrap().as_ref(),
+                big.as_slice(),
+                "整份内容一致（多片拼对了）"
+            );
         }
     }
 
@@ -309,7 +419,10 @@ async fn v18_avatar_chunked_upload() {
         v["data"]["saved_path"], "",
         "删文件失败不等于索引可以留着（命中即死链）: {v}"
     );
-    let temp_base = v["data"]["resource_temp_base_name"].as_str().unwrap().to_string();
+    let temp_base = v["data"]["resource_temp_base_name"]
+        .as_str()
+        .unwrap()
+        .to_string();
     let (st, v) = post_form(
         &c,
         api("/avatar/upload/chunk"),
@@ -319,21 +432,39 @@ async fn v18_avatar_chunked_upload() {
     .await;
     assert_eq!(st, 200, "重新上传: {v}");
     assert_eq!(v["data"]["saved_path"], saved, "{v}");
-    assert!(saved_file(&saved).exists(), "文件必须真的重新落盘（不是指向被删的那份）");
+    assert!(
+        saved_file(&saved).exists(),
+        "文件必须真的重新落盘（不是指向被删的那份）"
+    );
     assert_eq!(db_avatar(&pool, admin_num).await, saved);
-    let r = c.get(api(&format!("/avatar/{admin_id}"))).send().await.unwrap();
+    let r = c
+        .get(api(&format!("/avatar/{admin_id}")))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(r.status(), 200, "换回旧图后头像必须读得到");
     assert_eq!(r.bytes().await.unwrap().as_ref(), png.as_slice());
 
     // ── saved_path 指向的文件没了（被清理任务/手工删）→ 404，不是 500 ──
     sqlx::query("UPDATE erik_admin SET avatar = ? WHERE id = ?")
-        .bind(format!("avatar_202610_{}.png", "0123456789abcdef".repeat(4))) // 形态合法、文件不存在
+        .bind(format!(
+            "avatar_202610_{}.png",
+            "0123456789abcdef".repeat(4)
+        )) // 形态合法、文件不存在
         .bind(admin_num)
         .execute(&pool)
         .await
         .unwrap();
-    let r = c.get(api(&format!("/avatar/{admin_id}"))).send().await.unwrap();
-    assert_eq!(r.status(), 404, "saved_path 的文件不在 → 404（读文件那步不许 500）");
+    let r = c
+        .get(api(&format!("/avatar/{admin_id}")))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        r.status(),
+        404,
+        "saved_path 的文件不在 → 404（读文件那步不许 500）"
+    );
 
     // ── 存量兼容：老 URL 形态的值 → 老路径上的文件照样读得出来 ───────
     let legacy_name = format!("{admin_num}.png");
@@ -345,7 +476,11 @@ async fn v18_avatar_chunked_upload() {
         .execute(&pool)
         .await
         .unwrap();
-    let r = c.get(api(&format!("/avatar/{admin_id}"))).send().await.unwrap();
+    let r = c
+        .get(api(&format!("/avatar/{admin_id}")))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(r.status(), 200, "存量头像不迁移也要能显示");
     assert_eq!(r.headers()["content-type"], "image/png");
     assert_eq!(r.bytes().await.unwrap().as_ref(), png.as_slice());
@@ -377,7 +512,10 @@ async fn v18_avatar_chunked_upload() {
     .await;
     assert_eq!(st, 400, "超过 512 KB: {v}");
     assert!(
-        v["msg"].as_str().unwrap_or("").contains("头像不能超过 512 KB"),
+        v["msg"]
+            .as_str()
+            .unwrap_or("")
+            .contains("头像不能超过 512 KB"),
         "超限走我们自己的文案（插件的 invalid_resource_params 不点明「太大」，不用它）: {v}"
     );
     assert_eq!(v["err"], "avatar.too_large", "稳定码给前端译: {v}");
@@ -415,7 +553,11 @@ async fn v18_avatar_chunked_upload() {
         .execute(&pool)
         .await
         .unwrap();
-    let r = c.get(api(&format!("/avatar/{admin_id}"))).send().await.unwrap();
+    let r = c
+        .get(api(&format!("/avatar/{admin_id}")))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(r.status(), 404, "没有头像 → 404");
 
     let _ = std::fs::remove_dir_all("target/test-uploads/avatar");

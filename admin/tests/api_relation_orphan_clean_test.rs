@@ -44,15 +44,22 @@ async fn log_retention_cleans_orphan_relations() {
     let api = |p: &str| format!("{base}/api/v1{p}");
     let c = reqwest::Client::new();
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
 
     // ── 造一组**有效**关系：角色-菜单、角色-部门、用户-角色、用户-部门 ──
     let (st, v) = call(&c, Method::GET, api("/menus/tree"), Some(&admin), None).await;
     assert_eq!(st, 200, "菜单树: {v}");
     let menu = find_perm(&v["data"], "system:notice:list").expect("种子里有 system:notice:list");
-    let (st, v) =
-        call(&c, Method::POST, api("/depts"), Some(&admin), Some(json!({"name": "清理测试部"})))
-            .await;
+    let (st, v) = call(
+        &c,
+        Method::POST,
+        api("/depts"),
+        Some(&admin),
+        Some(json!({"name": "清理测试部"})),
+    )
+    .await;
     assert_eq!(st, 200, "建部门: {v}");
     let dept = common::as_id(&v["data"]["id"]);
     let (st, v) = call(
@@ -60,7 +67,9 @@ async fn log_retention_cleans_orphan_relations() {
         Method::POST,
         api("/roles"),
         Some(&admin),
-        Some(json!({"name": "清理角色", "code": "orphan_clean_role", "data_scope": 5, "status": 1})),
+        Some(
+            json!({"name": "清理角色", "code": "orphan_clean_role", "data_scope": 5, "status": 1}),
+        ),
     )
     .await;
     assert_eq!(st, 200, "建角色: {v}");
@@ -177,32 +186,62 @@ async fn log_retention_cleans_orphan_relations() {
         }
     };
     assert_eq!(
-        count("SELECT COUNT(*) FROM erik_admin_role WHERE admin_id = ? AND role_id = ?", admin_a, ghost_role).await,
+        count(
+            "SELECT COUNT(*) FROM erik_admin_role WHERE admin_id = ? AND role_id = ?",
+            admin_a,
+            ghost_role
+        )
+        .await,
         0,
         "指向已删角色的授权行要清"
     );
     assert_eq!(
-        count("SELECT COUNT(*) FROM erik_admin_role WHERE admin_id = ? AND role_id = ?", admin_a, role_num).await,
+        count(
+            "SELECT COUNT(*) FROM erik_admin_role WHERE admin_id = ? AND role_id = ?",
+            admin_a,
+            role_num
+        )
+        .await,
         1,
         "有效用户-角色关系不能动"
     );
     assert_eq!(
-        count("SELECT COUNT(*) FROM erik_role_menu WHERE role_id = ? AND menu_id = ?", ghost_role2, ghost_menu).await,
+        count(
+            "SELECT COUNT(*) FROM erik_role_menu WHERE role_id = ? AND menu_id = ?",
+            ghost_role2,
+            ghost_menu
+        )
+        .await,
         0,
         "指向已删角色的菜单关联要清"
     );
     assert_eq!(
-        count("SELECT COUNT(*) FROM erik_role_menu WHERE role_id = ? AND menu_id = ?", role_num, common::dec_id(menu)).await,
+        count(
+            "SELECT COUNT(*) FROM erik_role_menu WHERE role_id = ? AND menu_id = ?",
+            role_num,
+            common::dec_id(menu)
+        )
+        .await,
         1,
         "有效角色-菜单关系不能动"
     );
     assert_eq!(
-        count("SELECT COUNT(*) FROM erik_role_dept WHERE role_id = ? AND dept_id = ?", ghost_role, ghost_dept).await,
+        count(
+            "SELECT COUNT(*) FROM erik_role_dept WHERE role_id = ? AND dept_id = ?",
+            ghost_role,
+            ghost_dept
+        )
+        .await,
         0,
         "指向已删角色的部门关联要清"
     );
     assert_eq!(
-        count("SELECT COUNT(*) FROM erik_role_dept WHERE role_id = ? AND dept_id = ?", role_num, dept_num).await,
+        count(
+            "SELECT COUNT(*) FROM erik_role_dept WHERE role_id = ? AND dept_id = ?",
+            role_num,
+            dept_num
+        )
+        .await,
         1,
         "有效角色-部门关系不能动"
     );
