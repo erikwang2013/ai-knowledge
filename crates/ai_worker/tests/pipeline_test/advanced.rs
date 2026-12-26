@@ -18,7 +18,7 @@ async fn old_model_job_late_does_not_touch_old_collection() {
 
     // ── 用例 11：KB 切换嵌入模型并重建后，旧模型/旧版本任务晚到不改写旧集合与状态 ──
     let (doc_id, _) = insert_note(&env, "旧模型时代的文档内容。").await;
-    pipeline::handle(&env.ctx, &ingest_job(doc_id, next_job_id())).await.expect("v1 ingest");
+    run_handle(&env, &ingest_job(doc_id, next_job_id())).await.expect("v1 ingest");
     let old_points = scroll_points(&env, MODEL_ID, Some(doc_id)).await;
     assert!(!old_points.is_empty(), "旧模型集合应有 v1 点");
     let old_point_ids: HashSet<i64> = old_points
@@ -30,7 +30,7 @@ async fn old_model_job_late_does_not_touch_old_collection() {
     env.set_kb_model(MODEL2_ID).await;
     rewrite_doc_source(&env, doc_id, "新模型时代全新内容，用于切换后的重建索引。").await;
     let v2 = bump_doc_version(&env, doc_id).await;
-    pipeline::handle(&env.ctx, &reindex_job(doc_id, v2, next_job_id()))
+    run_handle(&env, &reindex_job(doc_id, v2, next_job_id()))
         .await
         .expect("v2 reindex under new model");
     let new_points = scroll_points(&env, MODEL2_ID, Some(doc_id)).await;
@@ -82,7 +82,7 @@ async fn old_model_job_late_does_not_touch_old_collection() {
 }
 
 #[tokio::test]
-async fn slow_job_heartbeat_renews_lock_and_keeps_duplicate_pending() {
+async fn slow_job_heartbeat_renews_lock_and_lock_busy_requeue() {
     let Some(_) = require_env() else { return };
     let _g = LOCK.lock().await;
     let env = TestEnv::setup_with(|c| {
@@ -124,21 +124,43 @@ async fn slow_job_heartbeat_renews_lock_and_keeps_duplicate_pending() {
     let t1 = r_dt(&row_t1, "updated_at").expect("updated_at");
     assert!(t1 > t0, "心跳应刷新 kb_job.updated_at: t0={t0}, t1={t1}");
 
-    // 重复投递同一文档（新的 kb_job）：拿不到锁 → 不碰 kb_job、消息留在 pending
+    // 同一任务的重复投递（status=1）：拿不到锁 → 不调度，消息留在 pending
+    let dup_entry = queue::enqueue(&mut rconn, &env.stream, &job1).await.expect("重复 XADD");
+    let mut c_dup = QueueConsumer::new(env.ctx.redis.clone(), &env.stream, &env.group, "hb-dup")
+        .await
+        .expect("建重复投递消费组");
+    let (got_dup_entry, got_dup) = c_dup.read_next(1000).await.expect("读重复投递").expect("重复投递消息");
+    assert_eq!(got_dup_entry, dup_entry);
+    pipeline::execute_job(&env.ctx, &mut c_dup, &dup_entry, &got_dup)
+        .await
+        .expect("running 重复投递应返回 Ok");
+    let row_dup = env.job(job1.id).await.expect("kb_job 行");
+    assert_eq!(r_i64(&row_dup, "status"), 1, "running 任务不应被重复投递改写");
+    assert_eq!(r_dt(&row_dup, "next_attempt_at"), None, "running 不应安排延迟重投");
+    let pending = env.pending_ids(&env.stream).await;
+    assert!(pending.contains(&dup_entry), "running 重复消息应留在 pending（未 ACK）: {pending:?}");
+
+    // 另一个 queued（status=0）任务同文档：锁忙 → 置约 now+5s 延迟重投并 ACK 当前消息
     let job2 = ingest_job(doc_id, next_job_id());
     let entry2 = enqueue_job(&env, &job2).await;
     let mut c2 = QueueConsumer::new(env.ctx.redis.clone(), &env.stream, &env.group, "hb-c2")
         .await
-        .expect("建重复消费组");
-    let (got_entry2, got2) = c2.read_next(1000).await.expect("读重复任务").expect("重复任务消息");
+        .expect("建第二任务消费组");
+    let (got_entry2, got2) = c2.read_next(1000).await.expect("读第二任务").expect("第二任务消息");
     assert_eq!(got_entry2, entry2);
+    let before_scan = env.db_now().await;
     pipeline::execute_job(&env.ctx, &mut c2, &entry2, &got2)
         .await
-        .expect("锁忙 execute_job 应返回 Ok");
+        .expect("queued 锁忙 execute_job 应返回 Ok");
+    let after_scan = env.db_now().await;
     let row_j2 = env.job(job2.id).await.expect("job2 行");
-    assert_eq!(r_i64(&row_j2, "status"), 0, "锁忙不应改变 kb_job 状态");
+    assert_eq!(r_i64(&row_j2, "status"), 0, "锁忙 queued 任务保持 queued");
+    let next_at = r_dt(&row_j2, "next_attempt_at").expect("锁忙 queued 应写 next_attempt_at");
+    let lo = before_scan + ChronoDuration::seconds(5) - ChronoDuration::seconds(2);
+    let hi = after_scan + ChronoDuration::seconds(5) + ChronoDuration::seconds(2);
+    assert!(next_at >= lo && next_at <= hi, "next_attempt_at 应约 now+5s: next={next_at} ({lo}..{hi})");
     let pending = env.pending_ids(&env.stream).await;
-    assert!(pending.contains(&entry2), "重复消息应留在 pending（未 ACK）: {pending:?}");
+    assert!(!pending.contains(&entry2), "queued 锁忙消息应 ACK（等 due 重投）: {pending:?}");
 
     // 首任务成功收尾
     first.await.expect("首任务 join").expect("首任务应成功");
@@ -147,21 +169,28 @@ async fn slow_job_heartbeat_renews_lock_and_keeps_duplicate_pending() {
     assert_eq!(env.lock_pttl("doc", doc_id).await, -2, "任务结束锁应释放");
     assert_eq!(r_i64(&env.doc(doc_id).await, "status"), 3);
 
-    // 重复消息被回收后才真正处理
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let mut c3 = QueueConsumer::new(env.ctx.redis.clone(), &env.stream, &env.group, "hb-c3")
+    // 拨回退避时间 → due 扫描重投 job2；文档已就绪，任务直接收尾不重复嵌入
+    env.ctx
+        .db
+        .execute(
+            "UPDATE kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE id = ?",
+            &[Value::from(job2.id)],
+        )
         .await
-        .expect("建回收消费组");
-    let reclaimed = c3.reclaim_stale(50).await.expect("reclaim");
-    let (re_entry, re_job) = reclaimed
-        .into_iter()
-        .find(|(id, j)| id == &entry2 && j.id == job2.id)
-        .expect("应回收未 ACK 的重复消息");
-    pipeline::execute_job(&env.ctx, &mut c3, &re_entry, &re_job)
+        .expect("拨回过期时间");
+    let n = queue::enqueue_due_delayed(&env.ctx.db, &mut rconn, &env.stream)
         .await
-        .expect("回收后重放应成功");
-    assert_eq!(r_i64(&env.job(job2.id).await.unwrap(), "status"), 2);
-    assert!(env.pending_ids(&env.stream).await.is_empty(), "重放处理后无 pending");
+        .expect("due scan");
+    assert_eq!(n, 1, "到期应重投 job2");
+    let (entry_j2, got_j2) = c2.read_next(1000).await.expect("读重投").expect("重投消息");
+    assert_eq!(got_j2.id, job2.id);
+    let reqs_before_replay = env.mock.requests();
+    pipeline::execute_job(&env.ctx, &mut c2, &entry_j2, &got_j2)
+        .await
+        .expect("到期重投应成功");
+    assert_eq!(r_i64(&env.job(job2.id).await.unwrap(), "status"), 2, "重投后 job2 应完成");
+    assert_eq!(env.mock.requests(), reqs_before_replay, "文档已就绪不应重新嵌入");
+    assert_eq!(r_i64(&env.doc(doc_id).await, "status"), 3);
 
     env.finish().await;
 }
@@ -175,7 +204,7 @@ async fn parse_timeout_marks_doc_failed() {
     // ── 用例 13：解析超时（parse_timeout_secs=0 视为立即超时）→ 文档 failed ──
     let (doc_id, _) = insert_file(&env, "sample.pdf", "application/pdf", &fixture("sample.pdf")).await;
     let job = ingest_job(doc_id, next_job_id());
-    let err = pipeline::handle(&env.ctx, &job).await.expect_err("解析超时应 Fatal");
+    let err = run_handle(&env, &job).await.expect_err("解析超时应 Fatal");
     let JobError::Fatal(msg) = err else { panic!("应返回 Fatal，实际 {err:?}") };
     assert!(msg.contains("解析超时"), "错误应包含解析超时: {msg}");
     let doc = env.doc(doc_id).await;
@@ -273,6 +302,15 @@ async fn retry_backoff_due_scan_and_dead_letter() {
     assert_eq!(dead_job.id, job.id);
     assert_eq!(dead_job.attempts, 2);
 
+    // 重试耗尽后文档也必须收尾为 failed（带可读错误），不再停在 indexing
+    let doc_dead = env.doc(doc_id).await;
+    assert_eq!(r_i64(&doc_dead, "status"), 4, "重试耗尽后文档应置 failed");
+    assert_eq!(r_i64(&doc_dead, "version"), 1, "版本守卫不应改写版本");
+    let doc_err = r_str(&doc_dead, "error");
+    assert!(!doc_err.is_empty(), "文档 error 应为重试错误信息");
+    assert!(!env.doc_chunks(doc_id).await.is_empty(), "重试耗尽不清理已写分块");
+    assert!(scroll_points(&env, MODEL_ID, Some(doc_id)).await.is_empty(), "重试耗尽后应无 Qdrant 点");
+
     env.finish().await;
 }
 
@@ -284,7 +322,7 @@ async fn embedding_usage_accumulates_across_reindex() {
 
     // ── 用例 14：usage_log / usage_daily 记账；同内容重建（缓存命中）也累计 ──
     let (doc_id, _) = insert_note(&env, "嵌入用量统计测试文档，包含若干个汉字用于估算 token。").await;
-    pipeline::handle(&env.ctx, &ingest_job(doc_id, next_job_id())).await.expect("ingest");
+    run_handle(&env, &ingest_job(doc_id, next_job_id())).await.expect("ingest");
     let chunks = env.doc_chunks(doc_id).await;
     let expected: i64 = chunks.iter().map(|c| r_i64(c, "token_count")).sum();
     assert!(expected > 0);
@@ -323,7 +361,7 @@ async fn embedding_usage_accumulates_across_reindex() {
     // 同内容 Reindex：缓存命中（不再请求 mock），用量仍累计
     let reqs_before = env.mock.requests();
     let v2 = bump_doc_version(&env, doc_id).await;
-    pipeline::handle(&env.ctx, &reindex_job(doc_id, v2, next_job_id()))
+    run_handle(&env, &reindex_job(doc_id, v2, next_job_id()))
         .await
         .expect("reindex");
     assert_eq!(env.mock.requests(), reqs_before, "同内容应命中嵌入缓存");

@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use ai_core::chunk::{Chunk, estimate_tokens};
-use ai_core::parse::{ParsedDoc, ParseError, SourceKind, kind_from_filename, parse_bytes};
+use ai_core::parse::{ParsedDoc, ParseError, SourceKind, kind_from_filename, parse_bytes_with_limits};
 use ai_index::error::IndexError;
 use ai_index::qdrant::{Point, SearchFilter};
 use bee_orm::Value;
@@ -43,13 +43,15 @@ pub async fn run(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
     if doc.version != expected_version {
         return Ok(());
     }
-    ctx.db
-        .execute(
-            "UPDATE kb_document SET status = 1, error = '', updated_at = NOW() WHERE id = ? AND version = ?",
-            &[Value::from(doc.id), Value::from(expected_version)],
-        )
-        .await
-        .map_err(|e| JobError::Retry(format!("更新文档为解析中失败: {e}")))?;
+    let updated = ctx.db.execute(
+        "UPDATE kb_document SET status = 1, error = '', updated_at = NOW() \
+         WHERE id = ? AND version = ? AND status IN (0, 1, 2)",
+        &[Value::from(doc.id), Value::from(expected_version)],
+    ).await.map_err(|e| JobError::Retry(format!("更新文档为解析中失败: {e}")))?;
+    // 已就绪（3）/失败（4）或被并发改写：不再进入解析
+    if updated == 0 && !lock::doc_active(ctx, doc.id, expected_version).await? {
+        return Ok(());
+    }
 
     let mut attempt = Attempt { ids: Vec::new(), model_id: None };
     match run_inner(ctx, &doc, expected_version, &mut attempt).await {
@@ -96,6 +98,12 @@ async fn run_inner(
     // 阶段 5 守卫：解析/分块期间文档可能被删除、改版本或状态被改写
     if !lock::doc_active(ctx, doc.id, expected_version).await? {
         return Ok(());
+    }
+
+    // development-plan §3.3 文档大小上限：分块数 / token 总数
+    let total_tokens: usize = chunks.iter().map(|c| c.token_count).sum();
+    if chunks.len() > ctx.conf.max_chunks_per_doc || total_tokens > ctx.conf.max_doc_tokens {
+        return Err(JobError::Fatal("文档超过大小上限：分块数/token 数超出限制".into()));
     }
 
     let mut new_chunks = Vec::with_capacity(chunks.len());
@@ -251,7 +259,7 @@ async fn obtain_markdown(ctx: &WorkerCtx, doc: &DocRow) -> Result<String, JobErr
         .get(&doc.source_key)
         .await
         .map_err(|e| JobError::Fatal(format!("读取源文件失败: {e}")))?;
-    let parsed = match parse_source(kind, bytes, ctx.conf.parse_timeout_secs).await {
+    let parsed = match parse_source(kind, bytes, ctx.conf.parse_timeout_secs, ctx.conf.pdf_max_pages).await {
         ParseOutcome::TimedOut => return Err(JobError::Fatal("解析超时".into())),
         ParseOutcome::Panicked(msg) => return Err(JobError::Retry(format!("任务 panic: {msg}"))),
         ParseOutcome::Done(Err(ParseError::NeedsOcr)) => {
@@ -292,11 +300,11 @@ enum ParseOutcome {
 }
 
 /// `timeout_secs == 0` 视为立即超时；解析 panic 被捕获为 Retry。
-async fn parse_source(kind: SourceKind, bytes: Vec<u8>, timeout_secs: u64) -> ParseOutcome {
+async fn parse_source(kind: SourceKind, bytes: Vec<u8>, timeout_secs: u64, pdf_max_pages: usize) -> ParseOutcome {
     if timeout_secs == 0 {
         return ParseOutcome::TimedOut;
     }
-    let handle = tokio::task::spawn_blocking(move || parse_bytes(kind, &bytes));
+    let handle = tokio::task::spawn_blocking(move || parse_bytes_with_limits(kind, &bytes, pdf_max_pages));
     match tokio::time::timeout(Duration::from_secs(timeout_secs), handle).await {
         Err(_) => ParseOutcome::TimedOut,
         Ok(Err(join)) => {

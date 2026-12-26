@@ -250,6 +250,10 @@ impl TestEnv {
             snowflake_worker: 1,
             snowflake_dc: 1,
             encrypt_key: ENCRYPT_KEY.to_string(),
+            qdrant_timeout_ms: 1500,
+            max_chunks_per_doc: 2000,
+            max_doc_tokens: 2_000_000,
+            pdf_max_pages: 2000,
         };
         modify(&mut conf);
 

@@ -7,6 +7,8 @@ mod helpers;
 mod advanced;
 #[path = "pipeline_test/extras.rs"]
 mod extras;
+#[path = "pipeline_test/guards.rs"]
+mod guards;
 
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
@@ -26,7 +28,7 @@ async fn ingest_search_idempotent_reindex_and_embed_cache() {
     let text = "第一段内容。\n\n第二段内容。";
     let (doc_id, md5) = insert_note(&env, text).await;
     let job = ingest_job(doc_id, next_job_id());
-    pipeline::handle(&env.ctx, &job).await.expect("首次 ingest 应成功");
+    run_handle(&env, &job).await.expect("首次 ingest 应成功");
 
     let doc = env.doc(doc_id).await;
     assert_eq!(r_i64(&doc, "status"), 3, "文档应 ready");
@@ -92,7 +94,7 @@ async fn ingest_search_idempotent_reindex_and_embed_cache() {
     // ── 用例 3 / 7：重复投递幂等 + emb 缓存命中不重复请求 ──
     let reqs_first = env.mock.requests();
     assert!(reqs_first >= 1);
-    pipeline::handle(&env.ctx, &job).await.expect("重复 handle 应成功");
+    run_handle(&env, &job).await.expect("重复 handle 应成功");
     assert_eq!(env.doc_chunks(doc_id).await.len(), chunks.len(), "kb_chunk 行数不应增加");
     assert_eq!(
         scroll_points(&env, MODEL_ID, Some(doc_id)).await.len(),
@@ -114,7 +116,7 @@ async fn ingest_search_idempotent_reindex_and_embed_cache() {
     let v2 = bump_doc_version(&env, doc_id).await;
     assert_eq!(v2, 2);
     let reindex = reindex_job(doc_id, v2, next_job_id());
-    pipeline::handle(&env.ctx, &reindex).await.expect("Reindex 应成功");
+    run_handle(&env, &reindex).await.expect("Reindex 应成功");
     let doc = env.doc(doc_id).await;
     assert_eq!(r_i64(&doc, "status"), 3);
     assert_eq!(r_i64(&doc, "version"), 2);
@@ -149,7 +151,7 @@ async fn scanned_pdf_and_disabled_model_fail_document() {
     // ── 用例 5：扫描版 PDF → NeedsOcr → Fatal + 文档 failed ──
     let (doc_id, _) = insert_file(&env, "scanned.pdf", "application/pdf", &fixture("scanned.pdf")).await;
     let job = ingest_job(doc_id, next_job_id());
-    let err = pipeline::handle(&env.ctx, &job).await.expect_err("扫描 PDF 应 Fatal");
+    let err = run_handle(&env, &job).await.expect_err("扫描 PDF 应 Fatal");
     let JobError::Fatal(msg) = err else { panic!("应返回 Fatal，实际 {err:?}") };
     assert!(msg.contains("OCR"), "错误信息应说明 OCR: {msg}");
     let doc = env.doc(doc_id).await;
@@ -163,7 +165,7 @@ async fn scanned_pdf_and_disabled_model_fail_document() {
     // 禁用嵌入模型 → Fatal + 可读错误
     let (doc2, _) = insert_note(&env, "模型禁用测试文本。").await;
     env.set_model_enabled(MODEL_ID, false).await;
-    let err = pipeline::handle(&env.ctx, &ingest_job(doc2, next_job_id()))
+    let err = run_handle(&env, &ingest_job(doc2, next_job_id()))
         .await
         .expect_err("禁用模型应 Fatal");
     let JobError::Fatal(msg) = err else { panic!("应返回 Fatal，实际 {err:?}") };
@@ -188,7 +190,7 @@ async fn upstream_failure_returns_retry_preserving_doc() {
     let mock_url = env.mock.base_url().to_string();
     env.set_provider_base_url("http://127.0.0.1:1/v1").await;
     let job = ingest_job(doc_id, next_job_id());
-    let err = pipeline::handle(&env.ctx, &job).await.expect_err("不可达应 Retry");
+    let err = run_handle(&env, &job).await.expect_err("不可达应 Retry");
     assert!(matches!(err, JobError::Retry(_)), "应返回 Retry，实际 {err:?}");
     let doc = env.doc(doc_id).await;
     assert_eq!(r_i64(&doc, "status"), 2, "Retry 应保留 indexing 状态");
@@ -198,7 +200,7 @@ async fn upstream_failure_returns_retry_preserving_doc() {
 
     // 恢复上游后重试成功
     env.set_provider_base_url(&mock_url).await;
-    pipeline::handle(&env.ctx, &job).await.expect("恢复后重试应成功");
+    run_handle(&env, &job).await.expect("恢复后重试应成功");
     assert_eq!(r_i64(&env.doc(doc_id).await, "status"), 3);
     assert!(!scroll_points(&env, MODEL_ID, Some(doc_id)).await.is_empty());
 
@@ -215,6 +217,7 @@ async fn concurrent_handle_only_one_runs() {
     let (doc_id, _) = insert_note(&env, "第一段内容。\n\n第二段内容。").await;
     env.mock.set_delay_ms(300);
     let job = ingest_job(doc_id, next_job_id());
+    insert_job_row(&env, &job).await;
     let ctx1 = env.ctx.clone();
     let job1 = job.clone();
     let base_reqs = env.mock.requests();
@@ -222,7 +225,7 @@ async fn concurrent_handle_only_one_runs() {
     env.mock.wait_requests(base_reqs + 1).await;
 
     let started = Instant::now();
-    let second = pipeline::handle(&env.ctx, &job).await.expect("锁忙应返回 Ok");
+    let second = run_handle(&env, &job).await.expect("锁忙应返回 Ok");
     let _ = second;
     assert!(started.elapsed() < Duration::from_millis(150), "锁忙应快速返回，实际 {:?}", started.elapsed());
     first.await.expect("首任务 join").expect("首个任务应成功");
@@ -247,6 +250,7 @@ async fn doc_deleted_during_embedding_cleans_attempt_chunks_and_points() {
     let (doc_id, _) = insert_note(&env, "删除竞态测试文档内容。").await;
     env.mock.set_delay_ms(400);
     let job = ingest_job(doc_id, next_job_id());
+    insert_job_row(&env, &job).await;
     let ctx1 = env.ctx.clone();
     let base_reqs = env.mock.requests();
     let task = tokio::spawn(async move { pipeline::handle(&ctx1, &job).await });
@@ -277,13 +281,13 @@ async fn stale_version_job_is_ignored_and_acked() {
 
     // ── 用例 10：旧版本任务晚到，不覆盖新版本结果 ──
     let (doc_id, _) = insert_note(&env, "版本一内容。").await;
-    pipeline::handle(&env.ctx, &ingest_job(doc_id, next_job_id())).await.expect("v1 首次 ingest");
+    run_handle(&env, &ingest_job(doc_id, next_job_id())).await.expect("v1 首次 ingest");
     let stale_job = reindex_job(doc_id, 1, next_job_id());
 
     rewrite_doc_source(&env, doc_id, "版本二全新内容，用于覆盖旧版本索引结果。").await;
     let v2 = bump_doc_version(&env, doc_id).await;
     assert_eq!(v2, 2);
-    pipeline::handle(&env.ctx, &reindex_job(doc_id, 2, next_job_id()))
+    run_handle(&env, &reindex_job(doc_id, 2, next_job_id()))
         .await
         .expect("v2 reindex");
     let chunks_v2 = env.doc_chunks(doc_id).await;
@@ -340,7 +344,7 @@ async fn qa_and_url_sources_ingest() {
     let question = "什么是 Rust？";
     let answer = "一门系统编程语言。";
     let qa_doc = insert_qa(&env, question, answer).await;
-    pipeline::handle(&env.ctx, &ingest_job(qa_doc, next_job_id())).await.expect("QA ingest");
+    run_handle(&env, &ingest_job(qa_doc, next_job_id())).await.expect("QA ingest");
     let qa_chunks = env.doc_chunks(qa_doc).await;
     assert_eq!(qa_chunks.len(), 1);
     let expected = format!("问题：{question}\n答案：{answer}");
@@ -355,7 +359,7 @@ async fn qa_and_url_sources_ingest() {
 
     // URL：复用 parse_cache ready 的 parsed 对象
     let url_doc = insert_url_doc(&env, "# 标题\n\n链接正文内容，直接来自解析产物。", true).await;
-    pipeline::handle(&env.ctx, &ingest_job(url_doc, next_job_id())).await.expect("URL ingest");
+    run_handle(&env, &ingest_job(url_doc, next_job_id())).await.expect("URL ingest");
     let url_chunks = env.doc_chunks(url_doc).await;
     assert!(!url_chunks.is_empty());
     assert!(url_chunks.iter().any(|c| r_str(c, "content").contains("链接正文内容")));
@@ -366,7 +370,7 @@ async fn qa_and_url_sources_ingest() {
 
     // URL：parse_cache 缺失 → Fatal + doc failed 可读原因，不调用嵌入
     let bad_url_doc = insert_url_doc(&env, "没有解析缓存的链接正文。", false).await;
-    let err = pipeline::handle(&env.ctx, &ingest_job(bad_url_doc, next_job_id()))
+    let err = run_handle(&env, &ingest_job(bad_url_doc, next_job_id()))
         .await
         .expect_err("缺少 parse_cache 应 Fatal");
     let JobError::Fatal(msg) = err else { panic!("应返回 Fatal，实际 {err:?}") };

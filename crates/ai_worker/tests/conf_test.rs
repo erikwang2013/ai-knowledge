@@ -74,6 +74,10 @@ fn parses_complete_test_ini_with_defaults() {
     assert_eq!(c.retry_backoff_secs, vec![5, 30, 120]);
     assert_eq!(c.stream_trim_secs, 86_400);
     assert_eq!(c.parse_timeout_secs, 120);
+    assert_eq!(c.qdrant_timeout_ms, 1500);
+    assert_eq!(c.max_chunks_per_doc, 2000);
+    assert_eq!(c.max_doc_tokens, 2_000_000);
+    assert_eq!(c.pdf_max_pages, 2000);
     assert_eq!(c.snowflake_worker, 1);
     assert_eq!(c.snowflake_dc, 1);
     assert_eq!(c.encrypt_key, "base64:YmVlLWFkbWluLXRlc3Qta2V5LTMyLWJ5dGVzLW9rISE=");
@@ -115,6 +119,10 @@ stream_trim_secs = 3600
 
 [rag]
 parse_timeout_secs = 90
+qdrant_timeout_ms = 800
+max_chunks_per_doc = 100
+max_doc_tokens = 12345
+pdf_max_pages = 7
 "#;
     let c = WorkerConf::from_ini(CUSTOM).expect("解析自定义配置");
     assert_eq!(c.db_dsn, "mysql://u:p@127.0.0.1:3306/kb");
@@ -132,6 +140,10 @@ parse_timeout_secs = 90
     assert_eq!(c.retry_backoff_secs, vec![1, 10, 60, 300]);
     assert_eq!(c.stream_trim_secs, 3_600);
     assert_eq!(c.parse_timeout_secs, 90);
+    assert_eq!(c.qdrant_timeout_ms, 800);
+    assert_eq!(c.max_chunks_per_doc, 100);
+    assert_eq!(c.max_doc_tokens, 12_345);
+    assert_eq!(c.pdf_max_pages, 7);
     assert_eq!(c.snowflake_worker, 3);
     assert_eq!(c.snowflake_dc, 2);
     assert_eq!(c.encrypt_key, "base64:abc");

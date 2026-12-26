@@ -10,7 +10,7 @@ use bee_orm::pool::mysql::Pool;
 use futures_util::FutureExt;
 
 use crate::conf::WorkerConf;
-use crate::queue::{Job, JobKind, QueueConsumer};
+use crate::queue::{Job, JobKind, QueueConsumer, RetryOutcome};
 
 mod common;
 mod ingest;
@@ -35,9 +35,12 @@ pub enum JobError {
     Fatal(String),
 }
 
-/// 处理单个任务：获取文档锁后执行；锁被占用时直接返回 Ok 且不触碰 kb_job
-/// （由调用方根据 kb_job 状态决定是否 ACK）。
+/// 处理单个任务：终态任务直接返回 Ok；获取文档锁后执行；锁被占用时 queued 任务
+/// 安排 5 秒后延迟重投，其余由调用方根据 kb_job 状态决定是否 ACK。
 pub async fn handle(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
+    if lock::is_terminal(ctx, job.id).await? {
+        return Ok(());
+    }
     let (scope, ref_id) = match lock::lock_target(job) {
         Ok(v) => v,
         Err(e) => {
@@ -52,6 +55,7 @@ pub async fn handle(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
     let key = format!("{}lock:{scope}:{ref_id}", ctx.conf.redis_key_prefix);
     let token = lock::new_lock_token();
     if !lock::acquire_lock(ctx, &key, &token).await? {
+        lock::on_lock_busy(ctx, job.id).await;
         return Ok(());
     }
     let result = run_locked(ctx, job, &key, &token).await;
@@ -60,7 +64,10 @@ pub async fn handle(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
 }
 
 async fn run_locked(ctx: &WorkerCtx, job: &Job, key: &str, token: &str) -> Result<(), JobError> {
-    lock::mark_job_running(ctx, job.id).await?;
+    if !lock::mark_job_running(ctx, job.id).await? {
+        // 行不存在或已被改成终态（2/3）：不执行
+        return Ok(());
+    }
     let _heartbeat = lock::spawn_heartbeat(ctx, job.id, key.to_string(), token.to_string());
     let res = match job.kind {
         JobKind::Ingest | JobKind::Reindex => ingest::run(ctx, job).await,
@@ -99,8 +106,13 @@ pub async fn execute_job(
     };
     match result {
         Ok(()) => {
-            let status = lock::job_status(ctx, job.id).await?;
-            if status == Some(2) {
+            let ack = match lock::job_state(ctx, job.id).await? {
+                None => true,               // 任务行已删除：旧消息直接 ACK
+                Some((2 | 3, _)) => true,   // 终态（含重投的终态消息）直接 ACK
+                Some((0, true)) => true,    // 锁忙已安排延迟重投：ACK 当前消息
+                Some(_) => false,           // 运行中（1）或无调度排队：保持 pending
+            };
+            if ack {
                 consumer
                     .ack(entry_id)
                     .await
@@ -128,6 +140,10 @@ pub async fn execute_job(
                 )
                 .await;
             match res {
+                Ok(RetryOutcome::Dead) => {
+                    lock::fail_doc_on_dead(ctx, job, &msg).await;
+                    Err(JobError::Retry(msg))
+                }
                 Ok(_) => Err(JobError::Retry(msg)),
                 Err(e) => Err(JobError::Retry(format!("重试入队失败: {e}"))),
             }

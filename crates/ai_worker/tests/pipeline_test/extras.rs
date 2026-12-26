@@ -102,7 +102,7 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
     let env = TestEnv::setup().await;
 
     let (doc_id, _) = insert_note(&env, "分块重嵌入测试内容，包含足够文字构成一个完整分块。").await;
-    pipeline::handle(&env.ctx, &ingest_job(doc_id, next_job_id())).await.expect("ingest");
+    run_handle(&env, &ingest_job(doc_id, next_job_id())).await.expect("ingest");
     let chunks = env.doc_chunks(doc_id).await;
     assert_eq!(chunks.len(), 1);
     let chunk_id = r_i64(&chunks[0], "id");
@@ -236,7 +236,7 @@ async fn embedding_batches_and_truncates_to_context_length() {
         .collect::<Vec<_>>()
         .join("\n\n");
     let (doc_id, _) = insert_note(&env, &text).await;
-    pipeline::handle(&env.ctx, &ingest_job(doc_id, next_job_id())).await.expect("ingest");
+    run_handle(&env, &ingest_job(doc_id, next_job_id())).await.expect("ingest");
 
     let doc = env.doc(doc_id).await;
     assert_eq!(r_i64(&doc, "status"), 3);

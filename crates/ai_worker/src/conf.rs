@@ -24,6 +24,10 @@ pub struct WorkerConf {
     pub snowflake_worker: i64,
     pub snowflake_dc: i64,
     pub encrypt_key: String,
+    pub qdrant_timeout_ms: u64,
+    pub max_chunks_per_doc: usize,
+    pub max_doc_tokens: usize,
+    pub pdf_max_pages: usize,
 }
 
 impl WorkerConf {
@@ -87,6 +91,12 @@ impl WorkerConf {
             .map_err(|_| "[queue] max_retries 超出 u32 范围".to_string())?;
         let worker_concurrency = usize::try_from(uint("queue", "worker_concurrency", 2)?)
             .map_err(|_| "[queue] worker_concurrency 超出范围".to_string())?;
+        let max_chunks_per_doc = usize::try_from(uint("rag", "max_chunks_per_doc", 2000)?)
+            .map_err(|_| "[rag] max_chunks_per_doc 超出范围".to_string())?;
+        let max_doc_tokens = usize::try_from(uint("rag", "max_doc_tokens", 2_000_000)?)
+            .map_err(|_| "[rag] max_doc_tokens 超出范围".to_string())?;
+        let pdf_max_pages = usize::try_from(uint("rag", "pdf_max_pages", 2000)?)
+            .map_err(|_| "[rag] pdf_max_pages 超出范围".to_string())?;
 
         Ok(WorkerConf {
             db_dsn,
@@ -107,6 +117,10 @@ impl WorkerConf {
             snowflake_worker: num("app", "snowflake_worker", 0)?,
             snowflake_dc: num("app", "snowflake_dc", 0)?,
             encrypt_key: opt("app", "encrypt_key", ""),
+            qdrant_timeout_ms: uint("rag", "qdrant_timeout_ms", 1500)?,
+            max_chunks_per_doc,
+            max_doc_tokens,
+            pdf_max_pages,
         })
     }
 }

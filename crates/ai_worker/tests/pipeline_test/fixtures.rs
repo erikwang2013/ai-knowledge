@@ -70,6 +70,32 @@ pub fn panicking_pdf() -> Vec<u8> {
     out
 }
 
+/// 生成 `pages` 个空白页的最小合法 PDF（用于 `pdf_max_pages` 上限测试）。
+pub fn blank_pdf(pages: usize) -> Vec<u8> {
+    let mut bodies = vec!["<< /Type /Catalog /Pages 2 0 R >>".to_string()];
+    let kids: Vec<String> = (0..pages).map(|i| format!("{} 0 R", i + 3)).collect();
+    bodies.push(format!("<< /Type /Pages /Kids [{}] /Count {pages} >>", kids.join(" ")));
+    for _ in 0..pages {
+        bodies.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>".to_string());
+    }
+    let mut out = b"%PDF-1.4\n".to_vec();
+    let mut offsets = Vec::with_capacity(bodies.len());
+    for (i, body) in bodies.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    let size = bodies.len() + 1;
+    out.extend_from_slice(format!("xref\n0 {size}\n0000000000 65535 f \n").as_bytes());
+    for off in offsets {
+        out.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(
+        format!("trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").as_bytes(),
+    );
+    out
+}
+
 // ── 数据种子 ─────────────────────────────────────────────────
 
 pub async fn insert_doc(
@@ -274,6 +300,14 @@ pub async fn insert_job_row(env: &TestEnv, job: &Job) {
         )
         .await
         .expect("插 kb_job");
+}
+
+/// 直接调用 `pipeline::handle` 的测试辅助：先确保 kb_job 行存在（生产里流消息必有对应行）。
+pub async fn run_handle(env: &TestEnv, job: &Job) -> Result<(), ai_worker::pipeline::JobError> {
+    if env.job(job.id).await.is_none() {
+        insert_job_row(env, job).await;
+    }
+    ai_worker::pipeline::handle(&env.ctx, job).await
 }
 
 /// 插 kb_job 行 + XADD + 回写 stream_entry_id。

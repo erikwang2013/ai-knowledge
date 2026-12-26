@@ -55,7 +55,10 @@ async fn run() -> Result<(), String> {
     let mut redis = ConnectionManager::new(client)
         .await
         .map_err(|e| format!("Redis 连接失败: {e}"))?;
-    let index = QdrantIndex::new(conf.qdrant_url.clone());
+    let index = QdrantIndex::with_timeout(
+        conf.qdrant_url.clone(),
+        Duration::from_millis(conf.qdrant_timeout_ms.max(1)),
+    );
     let store: Arc<dyn ObjectStore> = Arc::new(
         LocalStore::new(conf.storage_dir.clone())
             .map_err(|e| format!("初始化本地存储 {} 失败: {e}", conf.storage_dir))?,
