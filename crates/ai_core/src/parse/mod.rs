@@ -82,8 +82,17 @@ pub fn kind_from_filename(name: &str, mime: &str) -> Option<SourceKind> {
     }
 }
 
-/// 解析字节为 Markdown 文档。
+/// 解析字节为 Markdown 文档（PDF 页数上限取默认 2000）。
 pub fn parse_bytes(kind: SourceKind, bytes: &[u8]) -> Result<ParsedDoc, ParseError> {
+    parse_bytes_with_limits(kind, bytes, pdf::MAX_PDF_PAGES)
+}
+
+/// 同 [`parse_bytes`]，PDF 页数上限可配置（`[rag] pdf_max_pages`）。
+pub fn parse_bytes_with_limits(
+    kind: SourceKind,
+    bytes: &[u8],
+    pdf_max_pages: usize,
+) -> Result<ParsedDoc, ParseError> {
     match kind {
         SourceKind::Markdown | SourceKind::Text => text::parse_text(bytes),
         SourceKind::Html => html::parse_html(bytes),
@@ -91,6 +100,6 @@ pub fn parse_bytes(kind: SourceKind, bytes: &[u8]) -> Result<ParsedDoc, ParseErr
         SourceKind::Docx => office::parse_docx(bytes),
         SourceKind::Pptx => office::parse_pptx(bytes),
         SourceKind::Xlsx => office::parse_xlsx(bytes),
-        SourceKind::Pdf => pdf::parse_pdf(bytes),
+        SourceKind::Pdf => pdf::parse_pdf_with_max_pages(bytes, pdf_max_pages),
     }
 }

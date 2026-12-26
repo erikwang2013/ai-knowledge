@@ -3,15 +3,20 @@
 use super::{ParseError, ParsedDoc};
 
 /// 与 `[rag] pdf_max_pages` 默认值一致。
-const MAX_PDF_PAGES: usize = 2000;
+pub const MAX_PDF_PAGES: usize = 2000;
 
 /// 解析 PDF 字节；提取文本层，有效字符不足 8 个视为扫描件。
 pub fn parse_pdf(bytes: &[u8]) -> Result<ParsedDoc, ParseError> {
+    parse_pdf_with_max_pages(bytes, MAX_PDF_PAGES)
+}
+
+/// 同 [`parse_pdf`]，页数上限由调用方配置（`[rag] pdf_max_pages`）。
+pub fn parse_pdf_with_max_pages(bytes: &[u8], max_pages: usize) -> Result<ParsedDoc, ParseError> {
     let doc = pdf_extract::Document::load_mem(bytes).map_err(classify_err)?;
     if doc.is_encrypted() {
         return Err(ParseError::Unsupported("PDF 已加密".to_string()));
     }
-    if doc.get_pages().len() > MAX_PDF_PAGES {
+    if doc.get_pages().len() > max_pages {
         return Err(ParseError::TooLarge("PDF 页数超过上限".to_string()));
     }
     let text = pdf_extract::extract_text_from_mem(bytes).map_err(classify_err)?;

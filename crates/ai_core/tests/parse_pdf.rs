@@ -1,4 +1,4 @@
-use ai_core::parse::{parse_bytes, ParseError, SourceKind};
+use ai_core::parse::{parse_bytes, parse_bytes_with_limits, ParseError, SourceKind};
 
 fn fixture(name: &str) -> Vec<u8> {
     std::fs::read(format!("{}/tests/fixtures/{}", env!("CARGO_MANIFEST_DIR"), name)).unwrap()
@@ -29,6 +29,19 @@ fn pdf_over_page_limit_is_too_large() {
         matches!(r, Err(ParseError::TooLarge(ref msg)) if msg.contains("页数")),
         "超过 2000 页应返回 TooLarge，实际 {r:?}"
     );
+}
+
+#[test]
+fn pdf_page_limit_is_configurable() {
+    let bytes = pdf_with_pages(2);
+    let r = parse_bytes_with_limits(SourceKind::Pdf, &bytes, 1);
+    assert!(
+        matches!(r, Err(ParseError::TooLarge(ref msg)) if msg.contains("页数")),
+        "limit=1 应拒绝 2 页 PDF，实际 {r:?}"
+    );
+    // 上限放宽到 2 页后过页数检查；空白页无文本 → NeedsOcr
+    let r = parse_bytes_with_limits(SourceKind::Pdf, &bytes, 2);
+    assert!(matches!(r, Err(ParseError::NeedsOcr)), "limit=2 不应报 TooLarge，实际 {r:?}");
 }
 
 /// 生成 `count` 个空白页的最小合法 PDF。

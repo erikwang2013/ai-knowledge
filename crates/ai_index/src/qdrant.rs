@@ -1,8 +1,12 @@
 //! Qdrant REST 适配。
 
+use std::time::Duration;
+
 use crate::error::IndexError;
 use ai_core::sparse::SparseVector;
 use serde_json::{Value, json};
+
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
 const PAYLOAD_INDEXES: [(&str, &str); 5] = [
     ("org_id", "integer"),
@@ -65,9 +69,19 @@ fn build_filter(filter: &SearchFilter) -> Value {
 
 impl QdrantIndex {
     pub fn new(base_url: impl Into<String>) -> Self {
+        Self::with_timeout(base_url, DEFAULT_TIMEOUT)
+    }
+
+    /// 以指定连接/请求超时构建（来源：`[rag] qdrant_timeout_ms`）。
+    pub fn with_timeout(base_url: impl Into<String>, timeout: Duration) -> Self {
+        let client = reqwest::Client::builder()
+            .connect_timeout(timeout)
+            .timeout(timeout)
+            .build()
+            .expect("构建 Qdrant HTTP 客户端失败");
         Self {
             base_url: base_url.into().trim_end_matches('/').to_string(),
-            client: reqwest::Client::new(),
+            client,
         }
     }
 
@@ -280,5 +294,43 @@ impl QdrantIndex {
             limit,
         )
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    #[tokio::test]
+    async fn with_timeout_times_out_slow_response() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            // 接受连接后不回响应，触发客户端请求超时
+            if let Ok((stream, _)) = listener.accept() {
+                std::thread::sleep(Duration::from_secs(5));
+                drop(stream);
+            }
+        });
+        let idx = QdrantIndex::with_timeout(format!("http://{addr}"), Duration::from_millis(100));
+        let filter = SearchFilter {
+            org_id: 1,
+            kb_ids: vec![1],
+            doc_id: None,
+            chunk_id: None,
+            enabled_only: false,
+        };
+        let started = Instant::now();
+        let err = idx
+            .search_dense(1, &[0.1; 4], &filter, 1)
+            .await
+            .expect_err("超时应失败");
+        assert!(matches!(err, IndexError::Http(_)), "超时应为 Http 错误: {err:?}");
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "应在超时附近返回: {:?}",
+            started.elapsed()
+        );
     }
 }
