@@ -252,6 +252,7 @@ ai-knowledge/
 - 项目原创宠物「明眸（Mingmou）」及其图集（`assets/pet/`、`assets/favicon.svg`；站点自有副本位于开发分支 `dev` 的 `site/`）为原创作品，随项目以 Apache-2.0 许可分发（见 [docs/pet.md](docs/pet.md) §5）。
 - 从 bee-rust-admin 沿用的视觉资产（如 `admin/web/public/keeper*.svg` 等）**不在开源许可范围内**，商业使用需取得授权，详见 [ASSETS-LICENSE.md](ASSETS-LICENSE.md)。
 - Flutter 客户端（`app/`）内附有同一份许可证副本 `app/LICENSE`。
+- **商业授权**请联系：[erik@erik.xyz](mailto:erik@erik.xyz)。
 ## 构建与混淆
 
 - **Rust**：`[profile.release]` 启用 LTO、`codegen-units = 1` 与 `strip = "symbols"`（去符号，保留 unwind 以支持 worker 任务级 panic 隔离）。
