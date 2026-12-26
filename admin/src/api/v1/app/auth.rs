@@ -431,6 +431,25 @@ pub async fn register(
     headers: HeaderMap,
     AppJson(body): AppJson<AuthBody>,
 ) -> Result<Json<Value>, ApiError> {
+    match state.cfg.app_auth().registration_mode.as_str() {
+        "closed" => {
+            return Err(ApiError::Coded {
+                status: StatusCode::FORBIDDEN,
+                err: "auth.registration_closed",
+                msg: "平台暂未开放注册".into(),
+                args: Value::Null,
+            })
+        }
+        "invite_only" => {
+            return Err(ApiError::Coded {
+                status: StatusCode::FORBIDDEN,
+                err: "auth.registration_invite_only",
+                msg: "当前仅限邀请注册，暂不支持自助注册".into(),
+                args: Value::Null,
+            })
+        }
+        _ => {}
+    }
     let username = body.username.trim().to_string();
     let ip = client_ip(&headers);
     let reg_key = register_ip_key(&ip);

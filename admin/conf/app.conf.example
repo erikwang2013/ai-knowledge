@@ -157,6 +157,8 @@ max_inflight_per_org = 2
 retry_backoff_secs = 5,30,120
 # 队列定期安全裁剪（第十三轮复核）：早于安全窗口（默认 24h）且非 pending 的消息才裁
 stream_trim_secs = 86400
+# worker 消费开关（默认 true）：false 时 ai_worker 启动后不消费任务、等待退出信号（紧急止损/维护用）
+worker_enabled = true
 # 终态 erik_kb_job（2 完成 / 3 失败）保留天数（0 = 永久保留）；由 kb_job_clean 每天清理，
 # queued / running 的任务记录一律不碰。默认 30 天。
 job_retain_days = 30
@@ -204,6 +206,34 @@ qdrant_timeout_ms = 1500
 # 仅测试用：允许抓取回环地址（SSRF 集成测试用，生产保持 false）
 allow_loopback_fetch = false
 
+[features]
+# 业务关停开关：默认全部 true；false 时对应入口返回 503 + err=feature.disabled（读接口保留，
+# 管理后台运营能力不受影响；平台用户 API 总开关关闭时 /api/v1/app/* 全部 503）。
+# 平台用户 API 总开关（维护模式）
+platform_api_enabled = true
+# 创建企业组织
+platform_org_create_enabled = true
+# 凭邀请码加入组织
+platform_org_join_enabled = true
+# 组织管理写操作（邀请码 / 成员角色 / 组织设置）
+platform_org_manage_enabled = true
+# 知识库 / 文档 / 分块 / 上传暂存等全部写操作总开关
+platform_kb_write_enabled = true
+# 新文档提交总开关（POST /kbs/{id}/documents）
+platform_document_submit_enabled = true
+# 文件上传（暂存接口 + source_type=file 提交）
+platform_file_upload_enabled = true
+# 网页 URL 提交（source_type=url）
+platform_url_submit_enabled = true
+# 问答对 / 笔记提交（source_type=qa|note）
+platform_qa_note_submit_enabled = true
+# 检索测试（POST /kbs/{id}/retrieve-test）
+platform_retrieval_test_enabled = true
+# 管理后台模型供应商 / 模型写操作（POST/PUT/DELETE /api/v1/llm-*）
+model_manage_enabled = true
+# 管理后台模型连通性测试
+model_test_enabled = true
+
 [app_auth]
 captcha = true
 max_fail = 5
@@ -223,7 +253,9 @@ rate_upload_per_min = 60
 rate_retrieve_per_min = 60
 # 平台验证码生成：单 IP 每分钟上限（全局 150 次/分是固定上限）
 rate_captcha_per_min = 60
-# 注册控制（第七轮复核，V11-A-07）：open / invite_only / closed
+# 注册控制：open（正常）/ invite_only（拒绝自助注册，仅已注册用户可登录）/ closed（关闭注册）。
+# closed 时 POST /api/v1/app/auth/register 返回 403 auth.registration_closed；invite_only 返回
+# 403 auth.registration_invite_only；任意其它值拒绝启动。
 registration_mode = open
 # email_domains_allow = example.com
 # email_domains_deny =

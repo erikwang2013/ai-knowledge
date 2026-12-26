@@ -9,6 +9,7 @@ mod crypto;
 mod datascope;
 mod error;
 mod export;
+mod feature;
 mod hid;
 mod job_queue;
 mod jobs;
@@ -538,6 +539,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // 路由级兜底（A1）挂在 layer 之前：未匹配路径上的写操作照旧被审计留痕
         .fallback(api_not_found)
         .method_not_allowed_fallback(api_method_not_allowed)
+        // 业务关停开关（[features]）：在鉴权/提取器之前按路径统一拦截，返回 503 feature.disabled
+        .layer(axum::middleware::from_fn_with_state(state.clone(), feature::gate_mw))
         // 操作日志中间件（B5）：只记写操作，审计失败不影响业务
         .layer(axum::middleware::from_fn_with_state(state.clone(), audit::audit_mw))
         // 请求安全扫描（阶段 5a）挂**最外层**：后加的 layer 在更外层，于是请求先被扫、

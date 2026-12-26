@@ -1,6 +1,6 @@
 # 运维：备份、恢复与数据增长治理
 
-> 适用版本：v1.3.0+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
+> 适用版本：v1.3.1+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
 
 ## 1. 数据丢失防护与恢复
 
@@ -101,3 +101,35 @@ ORDER BY (data_length + index_length) DESC;
    - 应用层或中间件（Vitess / ShardingSphere）按分片映射表路由；避免跨分片事务与 JOIN，后台跨租户列表/导出走 fan-out 聚合或分析库；
    - 迁移按租户批次：备份 → 双写/CDC → 校验行数/哈希 → 切读 → 切写 → 回滚预案。
 5. **触发阈值（经验值）**：单实例磁盘持续 > 70%、单表数千万行/几十 GB 以上且增长不可控、核心写入 P99 明显变差、备份/恢复窗口不可接受——达到后再进入下一阶段。
+
+## 3. 业务关停开关
+
+`[features]` 下的开关全部默认 `true`；置 `false` 后对应入口返回 **503**，统一信封：
+`{"code":503,"err":"feature.disabled","args":{"feature":"<开关名>"},"msg":"功能已暂时关闭：<开关名>"}`。
+关停只拦写入/入口，**读接口与已存数据保留**；管理后台运营能力不受平台总开关影响。修改配置后重启 server 生效（`worker_enabled` 需重启 worker）。
+
+| 开关 | 作用范围 |
+|---|---|
+| `[features] platform_api_enabled` | 平台用户 API 总开关：`/api/v1/app/*` 全部 503（维护模式）；管理后台 `/api/v1/*` 与 `/health` 不受影响 |
+| `[features] platform_org_create_enabled` | 创建企业组织（POST `/api/v1/app/orgs`） |
+| `[features] platform_org_join_enabled` | 凭邀请码加入组织（POST `/api/v1/app/orgs/join`） |
+| `[features] platform_org_manage_enabled` | 组织管理写操作：邀请码 / 成员角色 / 组织设置 |
+| `[features] platform_kb_write_enabled` | 知识库 / 文档 / 分块 / 上传暂存等全部写操作总开关（读接口保留） |
+| `[features] platform_document_submit_enabled` | 新文档提交（POST `/api/v1/app/kbs/{id}/documents`） |
+| `[features] platform_file_upload_enabled` | 文件上传暂存（`kb-upload/preprocess`、`kb-upload/chunk`）与 `source_type=file` 提交 |
+| `[features] platform_url_submit_enabled` | 网页 URL 提交（`source_type=url`） |
+| `[features] platform_qa_note_submit_enabled` | 问答对 / 笔记提交（`source_type=qa|note`） |
+| `[features] platform_retrieval_test_enabled` | 检索测试（POST `/api/v1/app/kbs/{id}/retrieve-test`） |
+| `[features] model_manage_enabled` | 管理后台模型供应商 / 模型写操作（POST/PUT/DELETE `/api/v1/llm-*`；读取与预设仍可用） |
+| `[features] model_test_enabled` | 管理后台模型连通性测试接口（provider/model test） |
+| `[app_auth] registration_mode` | `open` 正常 / `invite_only` 拒绝自助注册（403 `auth.registration_invite_only`）/ `closed` 关闭注册（403 `auth.registration_closed`）；非法值拒绝启动 |
+| `[queue] worker_enabled` | ai_worker 消费开关（默认 true）：false 时 worker 启动后不消费任务、打印告警并等待退出信号，用于紧急止损 |
+
+已有开关（非 `[features]`）：
+
+- `[job] enabled`：管理后台定时任务调度总开关（手动触发仍可用）；
+- `[backup] uploads` / `[backup] verify`：上传目录备份 / 备份校验任务；
+- 通知设置（`notify.webhook_enabled` / `notify.smtp_enabled` / `notify.email_notice_enabled`）；
+- `[auth] captcha` / `[app_auth] captcha` / `[auth] captcha_trajectory`；
+- `[app_auth] rate_*=0` 或 `[auth] max_fail=0`：关闭对应限流/锁定；
+- `[apidoc] enabled`：接口文档站开关。

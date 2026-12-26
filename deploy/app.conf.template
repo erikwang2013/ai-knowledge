@@ -64,6 +64,21 @@ max_inflight_per_org = 2
 retry_backoff_secs = 5,30,120
 stream_trim_secs = 86400
 job_retain_days = 30
+worker_enabled = true
+
+[features]
+platform_api_enabled = true
+platform_org_create_enabled = true
+platform_org_join_enabled = true
+platform_org_manage_enabled = true
+platform_kb_write_enabled = true
+platform_document_submit_enabled = true
+platform_file_upload_enabled = true
+platform_url_submit_enabled = true
+platform_qa_note_submit_enabled = true
+platform_retrieval_test_enabled = true
+model_manage_enabled = true
+model_test_enabled = true
 
 [rag]
 top_k = 6

@@ -50,6 +50,18 @@ pub async fn submit_document(
     AppPath(kb_id): AppPath<String>,
     AppJson(body): AppJson<SubmitDocumentBody>,
 ) -> Result<Json<Value>, ApiError> {
+    let f = &state.cfg.features;
+    crate::feature::ensure(f.platform_document_submit_enabled, "platform_document_submit_enabled")?;
+    crate::feature::ensure(f.platform_kb_write_enabled, "platform_kb_write_enabled")?;
+    match body.source_type.as_str() {
+        "file" => crate::feature::ensure(f.platform_file_upload_enabled, "platform_file_upload_enabled")?,
+        "url" => crate::feature::ensure(f.platform_url_submit_enabled, "platform_url_submit_enabled")?,
+        "qa" | "note" => crate::feature::ensure(
+            f.platform_qa_note_submit_enabled,
+            "platform_qa_note_submit_enabled",
+        )?,
+        _ => {}
+    }
     state.app_rates.check_write(auth.user_id).await?;
     let kb_id = hid::dec(&kb_id)?;
     let kb_row = shared::load_kb(&state, kb_id).await?;

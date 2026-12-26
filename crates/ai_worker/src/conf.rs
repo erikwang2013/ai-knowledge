@@ -19,6 +19,8 @@ pub struct WorkerConf {
     pub reclaim_idle_ms: u64,
     pub retry_backoff_secs: Vec<u64>,
     pub stream_trim_secs: u64,
+    /// 消费开关（`[queue] worker_enabled`，默认 true）：false 时 worker 启动后不消费任务、等待退出信号。
+    pub worker_enabled: bool,
     pub parse_timeout_secs: u64,
     pub snowflake_worker: i64,
     pub snowflake_dc: i64,
@@ -74,6 +76,14 @@ impl WorkerConf {
             let n = num(sec, key, default as i64)?;
             u64::try_from(n).map_err(|_| format!("[{sec}] {key} 不能为负，得到 {n}"))
         };
+        let flag = |sec: &str, key: &str, default: bool| -> Result<bool, String> {
+            let raw = opt(sec, key, if default { "true" } else { "false" });
+            match raw.trim().to_ascii_lowercase().as_str() {
+                "true" | "1" => Ok(true),
+                "false" | "0" => Ok(false),
+                _ => Err(format!("[{sec}] {key} 只能是 true / false，得到 {raw:?}")),
+            }
+        };
 
         let db_dsn = opt("db", "dsn", "");
         if db_dsn.is_empty() {
@@ -112,6 +122,7 @@ impl WorkerConf {
             reclaim_idle_ms: uint("queue", "reclaim_idle_ms", 900_000)?,
             retry_backoff_secs,
             stream_trim_secs: uint("queue", "stream_trim_secs", 86_400)?,
+            worker_enabled: flag("queue", "worker_enabled", true)?,
             parse_timeout_secs: uint("rag", "parse_timeout_secs", 120)?,
             snowflake_worker: num("app", "snowflake_worker", 0)?,
             snowflake_dc: num("app", "snowflake_dc", 0)?,

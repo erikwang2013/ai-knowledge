@@ -1,6 +1,6 @@
 # ai-knowledge 业务请求周期
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.0）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.1）；M3 剩余、M4 为规划
 > 配套：[项目架构](architecture.md) · [技术架构](technical-architecture.md) · [功能说明](features.md)
 
 本文档按「一次业务请求从客户端到落库返回」的顺序，说明平台的主要请求周期。每张图对应一条主链路，文字部分补充失败分支与边界。
@@ -126,7 +126,7 @@ React 管理后台 → nginx（`/api/` 反代、透传 `X-Real-IP`）→ bee_rou
 5. 连通性测试：`POST /api/v1/llm-providers/{id}/test`（可选 `model_id`，缺省取该供应商首个启用模型）或 `POST /api/v1/llm-models/{id}/test` → 解密密钥组装 `ProviderConfig` → 15s 超时、0 重试网关 → chat 消费首个 SSE 事件 / embedding 探针 / rerank 探针 → 始终 200 返回 `{ok, latency_ms, message}` 并写审计。
 6. 错误统一走 `{code, msg, data}` + 稳定 `err`（`llm.invalid_url`、`llm.invalid_kind`、`llm.invalid_dimension`、`llm.model_in_use` 等）；列表 / 详情绝不下发明文密钥。
 
-### 8.2 备份、校验与保留任务（v1.3.0+）
+### 8.2 备份、校验与保留任务（v1.3.1）
 
 - 调度：server 内置定时任务循环按 `job.id ASC` 串行执行到期任务（`[job] enabled=true`），同一 code 用 `Busy` 闸互斥；管理后台「定时任务」可手动触发、执行记录落 `job_log`。
 - 备份：`db_backup` 跑 `mysqldump --single-transaction --no-tablespaces` 产出 `backup_<时间>.sql`（0600、`.part` 原子改名、空文件视为失败）并写 `.sha256`；`uploads_backup` 用 `tar --create --gzip` 打包 `upload_dir`（排除 `backups/`、`exports/`、`*.part`）写 `.sha256`；成功后按 `[backup] keep` 清理旧份，配置 `mirror_dir` 时复制并校验镜像副本。

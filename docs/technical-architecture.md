@@ -1,6 +1,6 @@
 # ai-knowledge 技术架构
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.0）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.1）；M3 剩余、M4 为规划
 > 配套：[项目架构](architecture.md) · [使用的技术说明](technology.md) · [业务请求周期](request-flows.md) · [设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
 
 ![技术架构图](diagrams/technical-architecture.svg)
@@ -167,7 +167,7 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 
 ## 10. 配置、可观测与工程约定
 
-- **配置**：`conf/app.conf`（INI，bee_config）+ 环境变量覆盖；新增 `[redis]`、`[qdrant]`、`[storage]`（M2 仅 local；s3 随 M4）、`[queue]`（stream / group / max_retries / worker_concurrency / heartbeat_secs / reclaim_idle_ms / max_inflight_per_org / retry_backoff_secs / stream_trim_secs / job_retain_days）、`[rag]`（检索 / 分块 / 解析默认值与上限：`parse_timeout_secs`、`pdf_max_pages`、`max_chunks_per_doc`、`max_doc_tokens`、`qdrant_timeout_ms` 等）、`[backup]`（dir / keep / mirror_dir / uploads / verify / verify_max_age_hours）、`[usage]`（retain_days）、`[log]`（retain_days）；复用 `[app]` 的 snowflake / hashids / encrypt_key 配置。server 用 `BEE_ADMIN_CONF`，worker 用 `AK_CONF` 指向同一份 INI；完整键见 `admin/conf/app.conf.example` 与 `deploy/app.conf.template`。
+- **配置**：`conf/app.conf`（INI，bee_config）+ 环境变量覆盖；新增 `[redis]`、`[qdrant]`、`[storage]`（M2 仅 local；s3 随 M4）、`[queue]`（stream / group / max_retries / worker_concurrency / heartbeat_secs / reclaim_idle_ms / max_inflight_per_org / retry_backoff_secs / stream_trim_secs / job_retain_days）、`[rag]`（检索 / 分块 / 解析默认值与上限：`parse_timeout_secs`、`pdf_max_pages`、`max_chunks_per_doc`、`max_doc_tokens`、`qdrant_timeout_ms` 等）、`[backup]`（dir / keep / mirror_dir / uploads / verify / verify_max_age_hours）、`[usage]`（retain_days）、`[log]`（retain_days）、`[features]`（平台 API 总开关与各业务关停子开关）、`[app_auth] registration_mode`（open / invite_only / closed）、`[queue] worker_enabled`；复用 `[app]` 的 snowflake / hashids / encrypt_key 配置。server 用 `BEE_ADMIN_CONF`，worker 用 `AK_CONF` 指向同一份 INI；完整键见 `admin/conf/app.conf.example` 与 `deploy/app.conf.template`。
 - **日志**：bee_logs（tracing）；关键链路（入库、检索、模型调用）打结构化日志。
 - **指标**：`/metrics` 输出进程内 HTTP 指标与数据库表占用（`db_table_size_bytes` / `db_table_rows_est`，`information_schema.tables`，60s 缓存）。
 - **接口文档**：apidoc-rust 注解生成（随 M4 补全）。
@@ -178,7 +178,7 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 
 M1 先搭 workspace、compose 与账号组织；M2 实现 `ai_core` 解析分块 / 稀疏与 RRF + `ai_index` + `ai_llm` embedding + `ai_store` 知识模型 + `ai_worker` 入库流水线与知识库 / 文档 / 分块 / 检索测试 API（已完成，v1.2.0）；v1.3.0 完成 `ai_llm` chat / rerank / Anthropic 流式、模型管理 API 与后台页面、连通性测试、供应商预设、安全可靠性加固与运维数据治理加固；M3 剩余实现检索问答、总结与 Flutter 聊天 / 总结；M4 补齐安全、文档与分布式部署验证。详细任务拆分保存在开发分支 `dev` 的 `plan/`。
 
-## 12. 备份、保留与数据治理（v1.3.0+ 加固）
+## 12. 备份、保留与数据治理（v1.3.1 加固）
 
 - **表前缀**：全部 36 张业务/管理表统一 `erik_` 前缀；`seed/schema.rs` 启动时先执行 `rename_legacy_tables`，旧无前缀表存在且新表不存在时 `RENAME TABLE old TO erik_old` 保留数据/索引，再建新表与补列；两者并存只告警不合并。
 - **数据库备份**：`db_backup`（`mysqldump --single-transaction --no-tablespaces` → `backup_<时间>.sql` + `.sha256`，0600，`.part` 原子改名）；`uploads_backup`（`tar --create --gzip` 打包上传目录，排除 `backups/`、`exports/`、`*.part` → `uploads_<时间>.tar.gz` + `.sha256`）；`[backup] keep` 清理 `.sql` / `.tar.gz` 与 `.sha256`。

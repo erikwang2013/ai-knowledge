@@ -6,7 +6,7 @@
 
 Rust（bee-rust 框架）· Flutter 客户端 · React 管理后台（基于 [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)）· 参考 Dify / FastGPT / RAGFlow 取长补短 · Docker 单机与分布式部署。
 
-> 当前状态：v1.3.0 —— M1（骨架与账号）与 M2（知识提交与入库）已完成；v1.3.0 新增国内外主流大模型支持（OpenAI 兼容 / Anthropic Messages / Ollama；流式对话、rerank、连通性测试）与管理后台模型管理（供应商 / 模型 / 预设 / 接口地址与密钥配置），并完成限流、AES-256-GCM 落库加密、嵌入缓存防击穿与模型调用重试/并发/限流加固。M3 剩余（问答与总结）与 M4（上线打磨）按规划推进，详见下方[文档](#文档)。
+> 当前状态：v1.3.1 —— M1（骨架与账号）与 M2（知识提交与入库）已完成；v1.3.0 增加国内外主流大模型支持与管理后台模型管理；v1.3.1 完成运维与数据治理加固（数据库/上传备份 + 校验 + 镜像 + PITR、用量/任务历史保留清理、`/metrics` 表大小指标、全部表 `erik_` 前缀自动迁移）与业务关停开关（`[features]`、`registration_mode`、`worker_enabled`）。M3 剩余（问答与总结）与 M4（上线打磨）按规划推进，详见下方[文档](#文档)。
 
 ## 这是什么
 
@@ -29,7 +29,7 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 - **运营与配额**（M3 规划）：逐次 token 用量、组织月度配额、管理后台（租户、用户、知识库、任务队列、用量、仪表盘）。
 - **客户端**（Flutter M1/M2 已实现登录/组织/知识库/提交/分块管理/检索测试）：Flutter（Android / iOS）面向最终用户；React 管理后台面向平台运营。
 - **安全与可靠性**（v1.3.0）：登录 / 注册 / 验证码 / 业务接口限流（Redis 共享，`[app_auth] rate_*` / 管理员登录锁定 Redis）；敏感字段与模型 API Key AES-256-GCM 落库加密；上传白名单与 URL SSRF 防护；队列重试退避 / 死信 / 版本守卫；嵌入缓存 TTL 抖动、单飞锁与坏值自愈；模型调用超时 60s、重试退避、并发与 Redis 限流；nginx 边缘限流。
-- **运维与数据治理**（v1.3.0+）：内置 `db_backup`（mysqldump + `.sha256`）、`uploads_backup`（上传目录 tar.gz + `.sha256`）与 `backup_verify`（存在性 / 非空 / 摘要 / 时效 / 镜像校验，失败 Webhook `backup.failed`）；compose 分离 `backups-data` / `backups-mirror-data` 卷并开启 MySQL ROW binlog 支持 PITR；`usage_log_clean`、`kb_job_clean` 等保留清理任务控制表增长；`/metrics` 暴露数据库表大小 / 行数估计；全部数据库表统一 `erik_` 前缀，旧库启动自动 RENAME 迁移；详见 [docs/operations.md](docs/operations.md)。
+- **运维与数据治理**（v1.3.1）：支持业务关停开关（`[features]` 平台 API 总开关、组织/KB 写/上传/URL/QA 笔记/检索测试/模型管理/连通性测试，`[app_auth] registration_mode` 注册控制、`[queue] worker_enabled` worker 消费开关，关停返回 503 `feature.disabled`）；内置 `db_backup`（mysqldump + `.sha256`）、`uploads_backup`（上传目录 tar.gz + `.sha256`）与 `backup_verify`（存在性 / 非空 / 摘要 / 时效 / 镜像校验，失败 Webhook `backup.failed`）；compose 分离 `backups-data` / `backups-mirror-data` 卷并开启 MySQL ROW binlog 支持 PITR；`usage_log_clean`、`kb_job_clean` 等保留清理任务控制表增长；`/metrics` 暴露数据库表大小 / 行数估计；全部数据库表统一 `erik_` 前缀，旧库启动自动 RENAME 迁移；详见 [docs/operations.md](docs/operations.md)。
 
 ## 功能地图
 
@@ -190,7 +190,7 @@ curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
 3. **模型配置与知识库/提交（M2/M3）**：登录管理后台 `http://127.0.0.1:8081` →「模型管理（`/kb/model`）」添加供应商（接口地址 + API Key，可选用国内外主流供应商预设）与模型（chat / embedding / rerank）并测试连通性；`GET /api/v1/app/models?org_id=...` 可查询已启用模型。`POST /api/v1/app/kbs` 创建知识库；文件走 `/api/v1/app/kb-upload/preprocess` → `/api/v1/app/kb-upload/chunk` 上传后，调用 `POST /api/v1/app/kbs/{kb_id}/documents`（`source_type=file`）登记，URL / 问答对 / 笔记也通过该接口提交；`POST /api/v1/app/kbs/{kb_id}/retrieve-test` 做检索测试。同时需要 `ai_worker` 在线消费队列。
 4. **Flutter 客户端**：使用注册账号登录，首页展示个人/企业组织并可切换；已提供知识库列表 / 创建 / 详情、文档提交（文件 / URL / 问答对 / 笔记）、文档详情（分块管理）与检索测试；聊天、总结与用量随 M3 开放。
 
-当前版本（v1.3.0）提供账号、组织、成员、邀请码与管理后台租户/平台用户 API、国内外主流模型供应商与模型管理（管理后台 `/kb/model` 与 `/api/v1/llm-providers` 接口），以及知识库、文档提交（文件分片 / URL / 问答对 / 笔记）、纯 Rust 解析分块、`ai_worker` 入库流水线、分块管理与检索测试 API 与 Flutter 页面；问答、总结与管理后台其余页面在后续里程碑提供。
+当前版本（v1.3.1）提供账号、组织、成员、邀请码与管理后台租户/平台用户 API、国内外主流模型供应商与模型管理（管理后台 `/kb/model` 与 `/api/v1/llm-providers` 接口）、运维与数据治理能力（备份校验镜像、保留清理、指标、`erik_` 表前缀迁移）与业务关停开关，以及知识库、文档提交（文件分片 / URL / 问答对 / 笔记）、纯 Rust 解析分块、`ai_worker` 入库流水线、分块管理与检索测试 API 与 Flutter 页面；问答、总结与管理后台其余页面在后续里程碑提供。
 
 ## 文档
 
@@ -241,7 +241,7 @@ ai-knowledge/
 
 ## 路线图
 
-- **v1**（进行中，M1、M2 与 v1.3.0 模型管理/安全加固已完成）：docker 部署、登录注册、提交知识、模型接入管理、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
+- **v1**（进行中，M1、M2 与 v1.3.0/v1.3.1 模型管理、运维加固已完成）：docker 部署、登录注册、提交知识、模型接入管理、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
 - **v1.1**：标签 / 元数据过滤、父子分块、PDF 页码定位、分享链接 / 嵌入 / 海报、对外 API + API Key + OpenAI 兼容端点、知识库级授权、组织审计、回收站、暗色模式、k8s manifests。
 - **v2**：第三方连接器与批量爬取、OCR / 版面解析可选服务、模板分块、图片 / 音视频、GraphRAG / Wiki / RAPTOR、Agentic 检索、联网搜索、MCP、IM 渠道、SSO / OIDC、文档级 ACL、评测集、Web 用户端、工作流 / Agent。
 

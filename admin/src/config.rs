@@ -85,6 +85,54 @@ pub struct AppAuthConf {
     pub email_domains_deny: Vec<String>,
 }
 
+/// 业务关停开关（`[features]`）：全部默认 true；关停返回 503 `feature.disabled`。
+#[derive(Debug, Clone)]
+pub struct FeaturesConf {
+    /// 平台用户 API 总开关（`/api/v1/app/*` 全部 503；管理后台不受影响）。
+    pub platform_api_enabled: bool,
+    /// 创建企业组织（POST /api/v1/app/orgs）。
+    pub platform_org_create_enabled: bool,
+    /// 凭邀请码加入组织（POST /api/v1/app/orgs/join）。
+    pub platform_org_join_enabled: bool,
+    /// 组织管理写操作：邀请码 / 成员角色 / 组织设置。
+    pub platform_org_manage_enabled: bool,
+    /// 知识库 / 文档 / 分块 / 上传暂存等全部写操作总开关（读接口保留）。
+    pub platform_kb_write_enabled: bool,
+    /// 新文档提交总开关（POST /kbs/{id}/documents）。
+    pub platform_document_submit_enabled: bool,
+    /// 文件上传暂存与 `source_type=file` 提交。
+    pub platform_file_upload_enabled: bool,
+    /// 网页 URL 提交（source_type=url）。
+    pub platform_url_submit_enabled: bool,
+    /// 问答对 / 笔记提交（source_type=qa|note）。
+    pub platform_qa_note_submit_enabled: bool,
+    /// 检索测试（POST /kbs/{id}/retrieve-test）。
+    pub platform_retrieval_test_enabled: bool,
+    /// 管理后台模型供应商 / 模型写操作（POST/PUT/DELETE /api/v1/llm-*）。
+    pub model_manage_enabled: bool,
+    /// 管理后台模型连通性测试（供应商 / 模型 test 接口）。
+    pub model_test_enabled: bool,
+}
+
+impl Default for FeaturesConf {
+    fn default() -> Self {
+        Self {
+            platform_api_enabled: true,
+            platform_org_create_enabled: true,
+            platform_org_join_enabled: true,
+            platform_org_manage_enabled: true,
+            platform_kb_write_enabled: true,
+            platform_document_submit_enabled: true,
+            platform_file_upload_enabled: true,
+            platform_url_submit_enabled: true,
+            platform_qa_note_submit_enabled: true,
+            platform_retrieval_test_enabled: true,
+            model_manage_enabled: true,
+            model_test_enabled: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct AppConfig {
     pub app_name: String,
@@ -145,6 +193,8 @@ pub struct AppConfig {
     /// 终态 kb_job 记录保留天数（`[queue] job_retain_days`，默认 30；0 = 永久保留）。
     /// 只清 status=2（完成）/ 3（失败）的旧行，queued / running 一律不碰。
     pub kb_job_retain_days: i64,
+    /// 业务关停开关（`[features]`，默认全部开启；见 `crate::feature`）。
+    pub features: FeaturesConf,
     /// 导出文件保留天数（`[export] retain_days`，默认 7）——过期由 export_clean 任务
     /// 删记录 + 文件。**必须 >= 1**：0 等于刚导完就过期，导出中心什么也留不下。
     pub export_retain_days: i64,
@@ -412,6 +462,30 @@ impl AppConfig {
             allow_loopback_fetch: flag("rag", "allow_loopback_fetch", false)?,
         };
 
+        let features = FeaturesConf {
+            platform_api_enabled: flag("features", "platform_api_enabled", true)?,
+            platform_org_create_enabled: flag("features", "platform_org_create_enabled", true)?,
+            platform_org_join_enabled: flag("features", "platform_org_join_enabled", true)?,
+            platform_org_manage_enabled: flag("features", "platform_org_manage_enabled", true)?,
+            platform_kb_write_enabled: flag("features", "platform_kb_write_enabled", true)?,
+            platform_document_submit_enabled: flag("features", "platform_document_submit_enabled", true)?,
+            platform_file_upload_enabled: flag("features", "platform_file_upload_enabled", true)?,
+            platform_url_submit_enabled: flag("features", "platform_url_submit_enabled", true)?,
+            platform_qa_note_submit_enabled: flag("features", "platform_qa_note_submit_enabled", true)?,
+            platform_retrieval_test_enabled: flag("features", "platform_retrieval_test_enabled", true)?,
+            model_manage_enabled: flag("features", "model_manage_enabled", true)?,
+            model_test_enabled: flag("features", "model_test_enabled", true)?,
+        };
+
+        let registration_mode = opt("app_auth", "registration_mode", "open")
+            .trim()
+            .to_ascii_lowercase();
+        if !matches!(registration_mode.as_str(), "open" | "invite_only" | "closed") {
+            return Err(ConfigError::Invalid(format!(
+                "[app_auth] registration_mode 只能是 open / invite_only / closed，得到 {registration_mode}"
+            )));
+        }
+
         let app_auth = AppAuthConf {
             captcha: flag("app_auth", "captcha", true)?,
             max_fail: num("app_auth", "max_fail", 5)?,
@@ -426,7 +500,7 @@ impl AppConfig {
             rate_upload_per_min: uint("app_auth", "rate_upload_per_min", 60)? as u32,
             rate_retrieve_per_min: uint("app_auth", "rate_retrieve_per_min", 60)? as u32,
             rate_captcha_per_min: uint("app_auth", "rate_captcha_per_min", 60)? as u32,
-            registration_mode: opt("app_auth", "registration_mode", "open"),
+            registration_mode,
             email_domains_allow: list("app_auth", "email_domains_allow"),
             email_domains_deny: list("app_auth", "email_domains_deny"),
         };
@@ -453,6 +527,7 @@ impl AppConfig {
             device_keep_days: num("auth", "device_keep_days", 30)?,
             retain_days: num("log", "retain_days", 90)?,
             job_enabled: flag("job", "enabled", true)?,
+            features,
             backup_dir: opt("backup", "dir", ""),
             backup_keep,
             backup_mirror_dir: opt("backup", "mirror_dir", ""),
