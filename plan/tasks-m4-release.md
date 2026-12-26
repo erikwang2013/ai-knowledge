@@ -347,7 +347,7 @@ git commit -m "chore: add load test scripts and baseline methodology"
 - [ ] `cargo test --workspace`（含 DB/Redis/Qdrant 环境变量）全绿；既有 admin 测试全绿
 - [ ] `cd app && flutter analyze && flutter test` 通过
 - [ ] `cd admin/web && pnpm install --frozen-lockfile && pnpm test && pnpm build` 通过
-- [ ] CI 全绿（M4-8，远端 rust / web / flutter / docker / audit）且 main branch protection / required checks 已启用
+- [ ] CI 全绿（M4-8，远端 rust / web / flutter / docker / audit）且 main branch protection / required checks 已启用；记录首个全绿 main run 链接
 - [ ] 端到端 E2E 关键路径通过（M4-12：管理后台 Playwright + Flutter integration_test）
 - [ ] RAG 质量评测（M4-10）与压测基线（M4-6）达到任务定义的默认门槛，报告归档
 - [ ] Beta 试点报告完成且无未解决 P0（M4-14）；成本 / 单位经济基线记录（V11-I-07 口径）
@@ -394,7 +394,7 @@ git commit -m "chore(release): v1.4.0"
   - `web`：`actions/setup-node` + `corepack enable` → `cd admin/web && pnpm install --frozen-lockfile && pnpm test && pnpm build`（仓库使用 pnpm 10，`pnpm-lock.yaml` 已入库）。
   - `flutter`：`subosito/flutter-action`（固定 `flutter-version: 3.47.6`，与本地验证版本一致，避免 stable 漂移引入新弃用告警）→ `cd app && flutter pub get && flutter analyze && flutter test`。
   - `docker`：`docker build -t ai-knowledge:ci .`（验证 Dockerfile 可构建；不 push）。
-- 触发：`push` 到 main / dev 与 `pull_request`；设置 job 超时（rust 60m、web 20m、flutter 30m、docker 45m）与 Docker buildx GHA 缓存，避免慢构建挂死。`concurrency` 仅对 PR 启用 `cancel-in-progress`，main / dev 的 push 运行保留作为发布证据；记录首次全绿 run 链接。
+- 触发：`push` 到 main / dev 与 `pull_request`；设置 job 超时（rust 60m、web 20m、flutter 30m、docker 45m）与 Docker buildx GHA 缓存，避免慢构建挂死。`concurrency` 仅对 PR 启用 `cancel-in-progress`，main / dev 的 push 运行保留作为发布证据；发布冻结期间不推送非阻塞改动，过期的 queued / in-progress run 手动取消以释放 runner；记录首次全绿 main run 链接到发布清单。
 - 完成后配置 main 分支保护（branch protection）与 required checks（`rust` / `web` / `flutter` / `docker`），禁止红灯合并；记录首次远端全绿运行链接。
 
 - [ ] **Step 1: 写工作流与 rustfmt 配置**
