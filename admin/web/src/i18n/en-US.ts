@@ -7,6 +7,7 @@ import { profile } from './dict/en/profile';
 import { content } from './dict/en/content';
 import { system } from './dict/en/system';
 import { ops } from './dict/en/ops';
+import { llm } from './dict/en/llm';
 import { errors } from './dict/en/errors';
 
 /**
@@ -24,5 +25,6 @@ export const enUS: Record<I18nKey, string> = {
   ...content,
   ...system,
   ...ops,
+  ...llm,
   ...errors,
 };

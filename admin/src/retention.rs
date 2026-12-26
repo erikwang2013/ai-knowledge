@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 保留策略（A4 / E2-2）：按 `[log] retain_days` 清理超期的 `login_log` / `audit_log` / `job_log`，
 //! 按 `[auth] device_keep_days` 清理「已踢且久未露面」的登录设备行（`device_clean` 任务）。
 //! v1.6 起 `purge_all` 也由 `log_retention` 任务按天调用（启动时仍先清一遍，见 main）。

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 附件中心（项 5）：分片上传 / 列表 / 下载 / 多态关联 / 删除。
 //!
 //! 上传复用 `api::avatar` 那套 aetherupload 内核接线（同一份 `[app] upload_dir` 下的

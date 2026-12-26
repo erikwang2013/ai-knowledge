@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 文档提交的 `file` / `url` 分支：校验入参、落对象 / parse_cache、插 kb_document、入队 Ingest，
 //! 以及失败时的引用计数补偿（只删确认无人引用的对象）。
 

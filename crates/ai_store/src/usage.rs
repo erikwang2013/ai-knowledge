@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! LLM 用量记账：`usage_log` 明细 + `usage_daily` 日汇总，同一事务写入。
 
 use bee_orm::Value;

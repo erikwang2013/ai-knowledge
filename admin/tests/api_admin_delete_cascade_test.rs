@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 修复 9：删管理员时一并清 `notice_read` 与该管理员的**未绑定**附件，
 //! 但保留已绑到公告（公共配图）的附件，让孤儿清理能回收其余文件。
 mod common;

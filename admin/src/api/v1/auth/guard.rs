@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use super::*;
 
 /// 用户名不存在时也要付一次 argon2 校验，抹平「用户存在与否」的响应时差
@@ -134,19 +133,30 @@ pub(crate) fn lock_secs(lock_minutes: i64) -> u64 {
 /// 两个维度同阈值是有意的：IP 桶比账号桶宽松时，攻击者能用「不触发自己上限」的
 /// 失败量反复把别人的账号刷封，而自己不被拦。
 /// `max_fail <= 0` 或 `lock_minutes <= 0` = 关闭（沿用既有配置约定）。
-pub fn login_throttle(cfg: &AppConfig) -> Option<Arc<Throttle<MemoryThrottleStore>>> {
+pub fn login_throttle(
+    cfg: &AppConfig,
+) -> Result<Option<Arc<crate::redis_ext::LoginThrottle>>, Box<dyn std::error::Error>> {
     if cfg.max_fail <= 0 || cfg.lock_minutes <= 0 {
-        return None;
+        return Ok(None);
     }
     let secs = lock_secs(cfg.lock_minutes);
-    Some(Arc::new(Throttle::new(
-        MemoryThrottleStore::new(),
-        ThrottleConfig {
-            threshold: cfg.max_fail.min(u32::MAX as i64) as u32,
-            window_secs: secs,
-            ban_secs: secs,
-        },
-    )))
+    let threshold = cfg.max_fail.min(u32::MAX as i64) as u32;
+    let config = ThrottleConfig {
+        threshold,
+        window_secs: secs,
+        ban_secs: secs,
+    };
+    let throttle = if cfg.login_throttle_store == "memory" {
+        crate::redis_ext::LoginThrottle::Memory(Arc::new(Throttle::new(
+            MemoryThrottleStore::new(),
+            config,
+        )))
+    } else {
+        let store = crate::redis_ext::RedisThrottleStore::new(cfg.redis_url(), cfg.redis_key_prefix())
+            .map_err(|e| format!("初始化管理员登录限流 Redis 客户端失败: {e}"))?;
+        crate::redis_ext::LoginThrottle::Redis(Arc::new(Throttle::new(store, config)))
+    };
+    Ok(Some(Arc::new(throttle)))
 }
 
 /// 登录用户名的长度上限。与创建用户名的 `validate_username` 一致（3-64）：库里不可能

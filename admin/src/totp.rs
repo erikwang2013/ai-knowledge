@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! TOTP 动态验证码（RFC 6238；底层 HOTP = RFC 4226）：HMAC-SHA1 + base32 密钥 +
 //! otpauth URL + 二维码 SVG。**纯函数**，不碰库、不打日志 —— 密钥只进不出
 //! （密文落库的加解密在调用方 `api::totp`，见 `crypto`）。

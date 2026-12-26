@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 对外 id 的编解码（hashids）：库里的主键是 i64（雪花），**出入 JSON 的 id 一律是短串**。
 //!
 //! 进程级 `OnceLock<Guard>`：serde 辅助函数（`ser_id` / `de_id` …）挂在字段上，

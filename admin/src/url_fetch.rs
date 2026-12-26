@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! URL 抓取（SSRF 防护）：仅 http/https、解析结果全部 IP 校验、禁重定向、大小/类型上限。
 //! 网页正文交给 `ai_core::parse` 转 Markdown，供 `documents` 的 URL 提交分支落 parse_cache。
 

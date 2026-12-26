@@ -8,3 +8,10 @@ members = [
     "crates/ai_store",
     "crates/ai_worker",
 ]
+
+# 发布构建：优化 + 去符号（减小体积、降低逆向可读性）；保留 unwind（worker 用 catch_unwind 做任务级 panic 隔离）
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

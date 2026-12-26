@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! F4 Webhook 用例的本机假服务、独立 HMAC 与 HTTP 辅助（F3 拆行数：断言零改动）。
 use super::common;
 use axum::Router;

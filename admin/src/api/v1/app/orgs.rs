@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台组织接口：组织创建/列表、邀请码、成员与组织设置。
 //!
 //! 权限口径：读操作要求成员（`require_member`），管理操作要求 owner/admin
@@ -264,6 +263,7 @@ pub async fn create_org(
     auth: AppAuth,
     AppJson(body): AppJson<CreateOrgBody>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_org_create(auth.user_id).await?;
     let name = body.name.trim().to_string();
     if name.is_empty() {
         return Err(invalid_org_name("组织名称不能为空"));
@@ -341,6 +341,7 @@ pub async fn create_invite(
     AppPath(org_id): AppPath<String>,
     AppJson(body): AppJson<CreateInviteBody>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let org_id = hid::dec(&org_id)?;
     let caller_role = super::require_admin(&state, &auth.0, org_id).await?;
     let role = body.role.trim();
@@ -459,6 +460,7 @@ pub async fn revoke_invite(
     auth: AppAuth,
     AppPath((org_id, invite_id)): AppPath<(String, String)>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let org_id = hid::dec(&org_id)?;
     let invite_id = hid::dec(&invite_id)?;
     let caller_role = super::require_admin(&state, &auth.0, org_id).await?;
@@ -502,6 +504,14 @@ pub async fn join_org(
     AppJson(body): AppJson<JoinBody>,
 ) -> Result<(AuditDetail, Json<Value>), ApiError> {
     let ip = client_ip(&headers);
+    state.app_rates.check_join(auth.user_id).await?;
+    {
+        let mut keys = vec![format!("join:{}", user_key(&auth.username))];
+        if let Some(ik) = ip_key(&ip) {
+            keys.push(format!("join:{ik}"));
+        }
+        super::auth::check_throttle(&state, &keys).await?;
+    }
     let code = body.code.trim().to_ascii_uppercase();
     let invite = OrgInvite::query()
         .filter_eq("code", code.as_str())
@@ -647,6 +657,7 @@ pub async fn update_member(
     AppPath((org_id, user_id)): AppPath<(String, String)>,
     AppJson(body): AppJson<MemberRoleBody>,
 ) -> Result<(AuditDetail, Json<Value>), ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let org_id = hid::dec(&org_id)?;
     let target_user_id = hid::dec(&user_id)?;
     let caller_role = super::require_admin(&state, &auth.0, org_id).await?;
@@ -744,6 +755,7 @@ pub async fn remove_member(
     auth: AppAuth,
     AppPath((org_id, user_id)): AppPath<(String, String)>,
 ) -> Result<(AuditDetail, Json<Value>), ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let org_id = hid::dec(&org_id)?;
     let target_user_id = hid::dec(&user_id)?;
     let caller_role = super::require_admin(&state, &auth.0, org_id).await?;
@@ -855,6 +867,7 @@ pub async fn update_settings(
     AppPath(org_id): AppPath<String>,
     AppJson(body): AppJson<OrgSettingsBody>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let org_id = hid::dec(&org_id)?;
     super::require_admin(&state, &auth.0, org_id).await?;
     let org = load_org(&state, org_id).await?;

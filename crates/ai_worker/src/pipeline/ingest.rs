@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! Ingest / Reindex：解析缓存 → 分块 → 嵌入（Redis 缓存 + usage）→ Qdrant 写入。
 
 use std::time::Duration;
@@ -8,6 +7,8 @@ use ai_core::parse::{ParsedDoc, ParseError, SourceKind, kind_from_filename, pars
 use ai_index::error::IndexError;
 use ai_index::qdrant::{Point, SearchFilter};
 use bee_orm::Value;
+use std::collections::HashMap;
+use std::time::Instant;
 
 use super::common::{self, DocRow, EmbedModel, EMBED_BATCH};
 use super::lock;
@@ -428,6 +429,13 @@ fn truncate_inputs(chunks: &[NewChunk], embed: &EmbedModel) -> (Vec<String>, i64
     (texts, prompt_tokens)
 }
 
+struct MissEntry {
+    hash: String,
+    positions: Vec<usize>,
+    text: String,
+    token: Option<String>,
+}
+
 async fn embed_chunks(
     ctx: &WorkerCtx,
     embed: &EmbedModel,
@@ -438,31 +446,114 @@ async fn embed_chunks(
     let mut vectors: Vec<Option<Vec<f32>>> = (0..n).map(|_| None).collect();
     for start in (0..n).step_by(EMBED_BATCH) {
         let end = (start + EMBED_BATCH).min(n);
-        let mut miss_pos = Vec::new();
-        let mut miss_inputs = Vec::new();
+        let mut misses: Vec<usize> = Vec::new();
         for pos in start..end {
             match common::cache_get(ctx, embed.model_id, &chunks[pos].content_hash).await? {
                 Some(v) if v.len() == embed.dimension => vectors[pos] = Some(v),
-                _ => {
-                    miss_pos.push(pos);
-                    miss_inputs.push(texts[pos].clone());
+                _ => misses.push(pos),
+            }
+        }
+        if misses.is_empty() {
+            continue;
+        }
+        // 同批内相同 content_hash 去重（只嵌入一次，再分发到各位置）
+        let mut entries: Vec<MissEntry> = Vec::new();
+        let mut by_hash: HashMap<String, usize> = HashMap::new();
+        for pos in misses {
+            let hash = chunks[pos].content_hash.clone();
+            if let Some(&idx) = by_hash.get(&hash) {
+                entries[idx].positions.push(pos);
+            } else {
+                by_hash.insert(hash.clone(), entries.len());
+                entries.push(MissEntry {
+                    hash,
+                    positions: vec![pos],
+                    text: texts[pos].clone(),
+                    token: None,
+                });
+            }
+        }
+
+        // 跨 worker singleflight：对每个唯一内容哈希抢 Redis 锁；持有锁/超时未等到缓存的条目走模型。
+        let mut held: Vec<(String, String)> = Vec::new();
+        let result: Result<(), JobError> = async {
+            for e in &mut entries {
+                if let Some(token) =
+                    common::embed_lock_acquire(ctx, embed.model_id, &e.hash).await?
+                {
+                    e.token = Some(token.clone());
+                    held.push((e.hash.clone(), token));
                 }
             }
-        }
-        if !miss_inputs.is_empty() {
-            let out = common::embed_batch(
-                ctx,
-                &embed.provider,
-                &embed.model_name,
-                &miss_inputs,
-                embed.dimension,
-            )
-            .await?;
-            for (pos, v) in miss_pos.into_iter().zip(out) {
-                common::cache_set(ctx, embed.model_id, &chunks[pos].content_hash, &v).await?;
-                vectors[pos] = Some(v);
+
+            // 锁被其他 worker 占用：轮询缓存等待回填（最多 EMBED_WAIT_MAX_MS）
+            let mut pending: Vec<usize> = entries
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.token.is_none() && !e.positions.iter().all(|&p| vectors[p].is_some()))
+                .map(|(i, _)| i)
+                .collect();
+            let deadline = Instant::now() + Duration::from_millis(common::EMBED_WAIT_MAX_MS);
+            while !pending.is_empty() {
+                let mut still = Vec::new();
+                for idx in pending {
+                    let e = &entries[idx];
+                    match common::cache_get(ctx, embed.model_id, &e.hash).await? {
+                        Some(v) if v.len() == embed.dimension => {
+                            for &pos in &e.positions {
+                                vectors[pos] = Some(v.clone());
+                            }
+                        }
+                        _ => still.push(idx),
+                    }
+                }
+                if still.is_empty() || Instant::now() >= deadline {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(common::EMBED_WAIT_STEP_MS)).await;
+                pending = still;
             }
+
+            // 仍有缺失的条目（持锁者或等待超时者）：先复查一次缓存，再批量调模型
+            let mut need: Vec<usize> = Vec::new();
+            for (idx, e) in entries.iter().enumerate() {
+                if e.positions.iter().all(|&p| vectors[p].is_some()) {
+                    continue;
+                }
+                match common::cache_get(ctx, embed.model_id, &e.hash).await? {
+                    Some(v) if v.len() == embed.dimension => {
+                        for &pos in &e.positions {
+                            vectors[pos] = Some(v.clone());
+                        }
+                    }
+                    _ => need.push(idx),
+                }
+            }
+            for group in need.chunks(EMBED_BATCH) {
+                let inputs: Vec<String> = group.iter().map(|&i| entries[i].text.clone()).collect();
+                let out = common::embed_batch(
+                    ctx,
+                    &embed.provider,
+                    &embed.model_name,
+                    &inputs,
+                    embed.dimension,
+                )
+                .await?;
+                for (k, v) in out.into_iter().enumerate() {
+                    let idx = group[k];
+                    for &pos in &entries[idx].positions {
+                        vectors[pos] = Some(v.clone());
+                    }
+                    common::cache_set(ctx, embed.model_id, &entries[idx].hash, &v).await?;
+                }
+            }
+            Ok(())
         }
+        .await;
+        for (hash, token) in &held {
+            common::embed_lock_release(ctx, embed.model_id, hash, token).await;
+        }
+        result?;
     }
     vectors
         .into_iter()

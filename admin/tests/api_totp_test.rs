@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 扩展工程 C2（项 7）：TOTP 动态验证码（绑定 / 解绑 / 登录校验）+ 登录设备管理
 //! （列表 / 单设备踢出）。起真实进程 + 真库（bee_admin_test），需要 `BEE_ADMIN_DB_DSN`。
 //!

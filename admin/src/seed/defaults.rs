@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 内置任务与配置键的默认值。
 
 use super::*;
@@ -37,7 +36,7 @@ pub async fn ensure_jobs(db: &Pool, sk: &Shared) -> Result<(), bee_orm::OrmError
 /// `site.*` 四个键对应前端原先写死的值（见 `SiteInfo.tsx` / 登录页），公开读给登录页
 /// 与页脚用；`notify.*`（项 6）全是内部地址与口令，**必须私有** ——
 /// `/configs/public` 是免登录接口，公开等于把 SMTP 服务器、webhook 地址抖给全世界。
-/// 版权文字里的年份是**种子时**的年份（字面量，不玩动态替换）：管理员改过一次后
+/// 页脚文字的年份是**种子时**的年份（字面量，不玩动态替换）：管理员改过一次后
 /// 启动流程绝不覆盖，跨年想换自己改。
 const DEFAULT_CONFIGS: [(&str, &str, &str, &str, &str, i8); 15] = [
     ("site.copyright", "", "string", "site", "页脚版权文字（原样显示，如 © 2026 erik）", 1),
@@ -100,7 +99,7 @@ pub async fn ensure_configs(db: &Pool, sk: &Shared) -> Result<(), bee_orm::OrmEr
         if exists {
             continue;
         }
-        // 版权默认值在种子这一刻取当前年，拼成字面量（见 `DEFAULT_CONFIGS` 注释）
+        // 页脚默认值在种子这一刻取当前年，拼成字面量（见 `DEFAULT_CONFIGS` 注释）
         let value = if key == "site.copyright" {
             format!("© {} erik", chrono::Local::now().format("%Y"))
         } else {

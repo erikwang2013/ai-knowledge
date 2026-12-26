@@ -1,10 +1,9 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 内置菜单树。
 
 use super::*;
 
 /// 内置菜单定义：(名称, 路径, 组件, 图标, 权限码前缀, 按钮后缀列表)。
-const BUILTIN_MENUS: [(&str, &str, &str, &str, &str, &[&str]); 15] = [
+const BUILTIN_MENUS: [(&str, &str, &str, &str, &str, &[&str]); 16] = [
     (
         "管理员管理",
         "/system/admin",
@@ -135,6 +134,15 @@ const BUILTIN_MENUS: [(&str, &str, &str, &str, &str, &[&str]); 15] = [
         "kb:user",
         &["list", "edit"],
     ),
+    // 模型管理（M3）：供应商/模型配置 + 连通性测试
+    (
+        "模型管理",
+        "/kb/model",
+        "kb/model/index",
+        "ApiOutlined",
+        "kb:model",
+        &["list", "add", "edit", "remove", "test"],
+    ),
 ];
 
 fn builtin(label: &str) -> String {
@@ -143,6 +151,7 @@ fn builtin(label: &str) -> String {
         "edit" => "编辑".into(),
         "remove" => "删除".into(),
         "resetPwd" => "重置密码".into(),
+        "test" => "测试".into(),
         other => other.to_string(),
     }
 }

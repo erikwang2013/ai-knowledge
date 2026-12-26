@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 数据库备份（扩展工程项 9）：内置任务 `db_backup` 的实现。
 //!
 //! 流程：解析 `[db] dsn` → 跑 `mysqldump` → 落盘 `{dir}/backup_<时间戳>.sql` →

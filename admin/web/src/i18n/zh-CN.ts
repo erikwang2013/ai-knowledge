@@ -23,6 +23,7 @@ import { profile } from './dict/zh/profile';
 import { content } from './dict/zh/content';
 import { system } from './dict/zh/system';
 import { ops } from './dict/zh/ops';
+import { llm } from './dict/zh/llm';
 import { errors } from './dict/zh/errors';
 
 export const zhCN = {
@@ -34,6 +35,7 @@ export const zhCN = {
   ...content,
   ...system,
   ...ops,
+  ...llm,
   ...errors,
 } as const;
 

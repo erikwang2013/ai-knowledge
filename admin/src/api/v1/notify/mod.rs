@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 通知渠道（扩展工程项 6）的三个接口：读配置 / 存配置 / 发一封测试邮件。
 //! 权限码：读 `system:notify:list`，写与发信 `system:notify:edit`。
 //!

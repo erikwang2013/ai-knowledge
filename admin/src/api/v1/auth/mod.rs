@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use crate::auth::{Auth, expire_secs, sign_token};
 use crate::config::AppConfig;
 use crate::crypto;

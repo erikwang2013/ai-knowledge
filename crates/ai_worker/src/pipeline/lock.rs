@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 文档锁、心跳、kb_job 状态更新与文档守卫。
 
 use std::sync::atomic::{AtomicU64, Ordering};

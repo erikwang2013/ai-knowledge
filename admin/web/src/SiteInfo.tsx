@@ -7,8 +7,8 @@ import { copyrightText, safeRepoUrl } from './siteinfo';
 declare const __APP_VERSION__: string;
 
 /**
- * 站点信息：版本 · 版权 · 项目地址，登录页底部与侧边栏底部共用，整行链到项目地址。
- * 版权文字与项目地址读 `/configs/public` 的 `site.copyright` / `site.repo_url`（改配置刷新即变），
+ * 站点信息：版本 · 页脚文字 · 项目地址，登录页底部与侧边栏底部共用，整行链到项目地址。
+ * 页脚文字与项目地址读 `/configs/public` 的 `site.copyright` / `site.repo_url`（改配置刷新即变），
  * 读不到就回落内置值；`site.footer_enabled = false` 时整块不渲染。
  * compact（侧边栏，220px 窄栏）：只是配色适配深色底，地址文字照显（放不下就折行）。
  */

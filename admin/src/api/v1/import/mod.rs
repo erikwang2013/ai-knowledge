@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! CSV 导入（扩展工程项 3）：管理员 / 部门 / 字典项三种。
 //!
 //! 契约：`GET /api/v1/imports/template?kind=…` 下模板（只有表头），

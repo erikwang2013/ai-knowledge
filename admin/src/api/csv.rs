@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! CSV 导出（B6）：BOM + 公式注入防护 + 附件响应（流式）。
 use crate::error::ApiError;
 use axum::body::{Body, Bytes};

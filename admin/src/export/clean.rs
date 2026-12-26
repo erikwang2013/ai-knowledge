@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! `export_clean` 清理任务与残留 `.part` 回收。
 
 use super::*;

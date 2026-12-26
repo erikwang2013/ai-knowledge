@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use bee_orm::Model;
 use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};

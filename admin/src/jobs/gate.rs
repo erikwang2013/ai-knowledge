@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 进程内「已在跑」闸与任务执行体。
 
 use super::*;

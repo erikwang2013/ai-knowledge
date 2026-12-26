@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! M1-9：平台隔离与负向回归（真实进程 + 真库 bee_admin_test）。
 mod common;
 use common::{dsn, reset_db, start_server};

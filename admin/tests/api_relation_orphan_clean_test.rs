@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 删除角色/部门/菜单是「先查引用再删」，与并发授权之间有窗口（#8）。
 //! 日志保留任务每轮兜底清 `admin_role` / `role_menu` / `role_dept` 的悬挂关联，
 //! 并把指向已删部门的 `admin.dept_id` 归零；本文件验证只清孤儿、不动有效关系。

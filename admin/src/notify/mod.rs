@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 通知渠道（扩展工程项 6）：出站 Webhook + SMTP 测试邮件。
 //!
 //! 配置存在 `sys_config` 的 `notify.*` 键上（项 1 的表），但**读写都收口在这里**：

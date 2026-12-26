@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台知识库接口：列表 / 创建 / 详情 / 更新 / 配置变更（含重建确认）/ 删除 / 重建。
 
 use crate::app_auth::AppAuth;
@@ -116,6 +115,7 @@ pub async fn create_kb(
     auth: AppAuth,
     AppJson(body): AppJson<CreateKbBody>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     if body.org_id <= 0 {
         return Err(ApiError::BadRequest(hid::INVALID_ID.into()));
     }
@@ -174,6 +174,7 @@ pub async fn update_kb(
     AppPath(kb_id): AppPath<String>,
     AppJson(body): AppJson<UpdateKbBody>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let kb_id = hid::dec(&kb_id)?;
     let row = shared::load_kb(&state, kb_id).await?;
     super::require_admin(&state, &auth.0, shared::row_i64(&row, "org_id")).await?;
@@ -214,6 +215,7 @@ pub async fn update_kb_config(
     AppPath(kb_id): AppPath<String>,
     AppJson(body): AppJson<UpdateConfigBody>,
 ) -> Result<Response, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let kb_id = hid::dec(&kb_id)?;
     let row = shared::load_kb(&state, kb_id).await?;
     let org_id = shared::row_i64(&row, "org_id");
@@ -288,6 +290,7 @@ pub async fn delete_kb(
     AppPath(kb_id): AppPath<String>,
     body: axum::body::Bytes,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let kb_id = hid::dec(&kb_id)?;
     let kb_row = shared::load_kb(&state, kb_id).await?;
     let org_id = shared::row_i64(&kb_row, "org_id");
@@ -449,6 +452,7 @@ pub async fn reindex_kb(
     auth: AppAuth,
     AppPath(kb_id): AppPath<String>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let kb_id = hid::dec(&kb_id)?;
     let row = shared::load_kb(&state, kb_id).await?;
     let org_id = shared::row_i64(&row, "org_id");

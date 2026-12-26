@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};

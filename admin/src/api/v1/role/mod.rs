@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //
 // ⚠️ 数据范围的取值说明（apidoc 的 `data_scope` desc）**必须与两处事实一致**：
 //   · 后端行为：`crate::datascope::resolve` 的 match 分支

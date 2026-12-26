@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 任务处理入口：加锁 → 心跳 → 按类型分发 → 收尾更新 kb_job 状态。
 
 use std::sync::Arc;

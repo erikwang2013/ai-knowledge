@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 附件中心（项 5）：分片上传 / 列表 / 下载（登录 + 数据权限）/ 删除 + 公告配图的多态关联。
 //!
 //! 起真实进程 + 真库（bee_admin_test），需要 BEE_ADMIN_DB_DSN；上传根是

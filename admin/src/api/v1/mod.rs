@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! v1 业务模块入口（对应 HTTP 面 `/api/v1`）。
 //!
 //! 版本化约定：
@@ -27,6 +26,7 @@ pub mod dict;
 pub mod export;
 pub mod import;
 pub mod job;
+pub mod llm;
 pub mod login_log;
 pub mod menu;
 pub mod notice;

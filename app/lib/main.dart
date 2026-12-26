@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/copyright.dart';
 import 'core/router.dart';
 import 'core/session.dart';
 
@@ -26,6 +27,18 @@ class AiKnowledgeApp extends ConsumerWidget {
       title: 'AI 知识库',
       theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
       routerConfig: router,
+      builder: (context, child) => Stack(
+        children: [
+          ?child,
+          Positioned(
+            left: 0,
+            top: 0,
+            child: Offstage(
+              child: Text(copyrightNotice(), key: const Key('wm_mark')),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

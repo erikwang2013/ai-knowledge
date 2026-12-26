@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! E2-7（M7）：删公告时连带清 `attachment` 行（同事务），磁盘文件**不删** ——
 //! 交给 `attach_orphan_clean` 按「无行引用」回收（`api_attach_test.rs` 已覆盖回收侧）。
 mod common;

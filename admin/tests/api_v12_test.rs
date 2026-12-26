@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! BRA v1.2 后端新能力集成测试：B2 禁用菜单即收权 / B3 提取器信封 / B4 登录锁定
 //! （含两处语义修正：成功登录清失败窗口、按 IP 限流）/ B5 操作日志 / B6 CSV 导出 /
 //! B7 个人资料 / B8 头像 / B9 菜单幂等补齐。
@@ -341,7 +340,7 @@ async fn v12_backend_features() {
     assert_eq!(st, 200);
     let mut perms = Vec::new();
     collect_perms(&v["data"], &mut perms);
-    assert_eq!(perms.len(), 46, "1 目录 + 15 菜单 + 30 按钮（v1.5 字典 4 个码、v1.6 任务 2 个码 + 公告 4 个码、项 1 系统配置 2 个码、项 4 导出中心 2 个码、项 6 通知设置 2 个码、项 5 附件中心 4 个码、M1-6 租户 1 个码 + 平台用户 1 个码）: {perms:?}");
+    assert_eq!(perms.len(), 51, "1 目录 + 16 菜单 + 34 按钮（v1.5 字典 4 个码、v1.6 任务 2 个码 + 公告 4 个码、项 1 系统配置 2 个码、项 4 导出中心 2 个码、项 6 通知设置 2 个码、项 5 附件中心 4 个码、M1-6 租户 1 个码 + 平台用户 1 个码、M3 模型管理 4 个码）: {perms:?}");
     assert_eq!(
         perms.iter().filter(|p| *p == "system:auditlog:list").count(), 1,
         "审计日志菜单恰好一条"
@@ -367,7 +366,7 @@ async fn v12_backend_features() {
     assert_eq!(st, 200);
     let mut perms = Vec::new();
     collect_perms(&v["data"], &mut perms);
-    assert_eq!(perms.len(), 46, "重启后补齐到 46 行且无重复: {perms:?}");
+    assert_eq!(perms.len(), 51, "重启后补齐到 51 行且无重复: {perms:?}");
     assert_eq!(
         perms.iter().filter(|p| *p == "system:auditlog:remove").count(), 1,
         "按钮也补齐且不重复"

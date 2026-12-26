@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! Redis Streams 任务队列：Job 编解码、入队、消费组读取 / ACK、退避重试 / 死信、
 //! 租约回收（XAUTOCLAIM）、到期延迟重投与安全裁剪。
 use std::time::{SystemTime, UNIX_EPOCH};

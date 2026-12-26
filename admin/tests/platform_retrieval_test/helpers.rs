@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! M2-13 检索测试夹具：mock 嵌入服务、固定 id 的 KB/文档/分块/Qdrant 点与清理。
 
 use crate::common::{self, Server, reset_db, start_server_conf};

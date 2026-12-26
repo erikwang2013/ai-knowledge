@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 批次 E 阶段 3 · A5：手动触发闸改成 **acquire-first**。
 //! 旧实现是「接口先 is_running 预检 → spawn 里再 acquire」，两个请求可能都过预检：
 //! 后一个被接口回了 200，但它的任务体在 `jobs::run` 里拿不到闸、静默跳过 ——

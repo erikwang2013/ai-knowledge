@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use super::*;
 use crate::util::verify_password_async;
 use bee_orm::Value as DbValue;

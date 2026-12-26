@@ -22,60 +22,60 @@
 
   <rect class="bg" x="0" y="0" width="980" height="600"/>
   <text class="t-title" x="24" y="32">ai-knowledge · 请求周期 · 检索测试</text>
-  <text class="t-sub" x="24" y="52">在知识库里输入一条 query，看能命中哪些片段与分数（借 FastGPT / MaxKB 的命中测试；不调用对话模型）</text>
+  <text class="t-sub" x="24" y="52">输入一条 query 看命中片段与分数（M2 已实现：dense+sparse → RRF → 回表；不调用对话模型）</text>
 
   <rect class="row" x="24" y="84" width="684" height="64" rx="7"/>
   <text class="t-step" x="38" y="106">① 入口与鉴权</text>
-  <text class="t-desc" x="38" y="124">Flutter 知识库页 / 管理后台 KB 页 → POST …/retrieve-test（query、top_k、参数覆盖）</text>
-  <text class="t-desc" x="38" y="140">JWT + org / KB 权限校验（与问答同一鉴权与隔离规则）</text>
+  <text class="t-desc" x="38" y="124">Flutter 知识库页 → POST /api/v1/app/kbs/{kb_id}/retrieve-test（query、top_k、config_override）</text>
+  <text class="t-desc" x="38" y="140">JWT + org/KB 成员校验；按用户限流（rate_retrieve_per_min，默认 60/分）</text>
   <path class="a" d="M366,148 L366,160" marker-end="url(#ar)"/>
 
   <rect class="row" x="24" y="162" width="684" height="64" rx="7"/>
   <text class="t-step" x="38" y="184">② 查询预处理</text>
-  <text class="t-desc" x="38" y="202">按请求 / 组织配置决定是否查询改写 → embedding(query)</text>
-  <text class="t-desc" x="38" y="218">使用该 KB 的嵌入模型（与正式问答一致）</text>
+  <text class="t-desc" x="38" y="202">组织默认检索配置 ← 请求 top_k / config_override → embedding(query)</text>
+  <text class="t-desc" x="38" y="218">当前 M2：直接 embedding（查询改写随 M3）；top_k ≤ 100</text>
   <path class="a" d="M366,226 L366,238" marker-end="url(#ar)"/>
 
   <rect class="row" x="24" y="240" width="684" height="64" rx="7"/>
   <text class="t-step" x="38" y="262">③ 混合检索（Qdrant）</text>
-  <text class="t-desc" x="38" y="280">dense + sparse BM25 两路召回，filter：org_id / kb_id / enabled</text>
-  <text class="t-desc" x="38" y="296">返回候选 chunk_id 与各路原始分数</text>
+  <text class="t-desc" x="38" y="280">dense + sparse 两路召回（collection emb_{model_id}），filter：org_id / kb_id / enabled</text>
+  <text class="t-desc" x="38" y="296">返回候选 chunk_id 与各路原始分数；Qdrant 超时可配</text>
   <path class="a" d="M366,304 L366,316" marker-end="url(#ar)"/>
 
   <rect class="row" x="24" y="318" width="684" height="64" rx="7"/>
   <text class="t-step" x="38" y="340">④ 取正文（MySQL）</text>
-  <text class="t-desc" x="38" y="358">按 chunk_id 批量取 kb_chunk（只返回 enabled 的块）</text>
+  <text class="t-desc" x="38" y="358">按 chunk_id 批量取 kb_chunk 正文与文档标题（只返回 enabled 的块）</text>
   <text class="t-desc" x="38" y="374">正文以 MySQL 为真源，Qdrant 只存向量与过滤元数据</text>
   <path class="a" d="M366,382 L366,394" marker-end="url(#ar)"/>
 
   <rect class="row" x="24" y="396" width="684" height="64" rx="7"/>
   <text class="t-step" x="38" y="418">⑤ 融合与排序</text>
-  <text class="t-desc" x="38" y="436">RRF 合并 dense / sparse →（若启用）rerank 模型 → 截断 top-k</text>
-  <text class="t-desc" x="38" y="452">输出片段、分数、来源文档（hashids id）与各阶段耗时</text>
+  <text class="t-desc" x="38" y="436">RRF 合并 dense / sparse（rrf_k / 权重 / 阈值）→ top-k（rerank 随 M3）</text>
+  <text class="t-desc" x="38" y="452">输出片段、分数、来源文档（hashids id）与 embed/search/fetch/total 耗时</text>
   <path class="a" d="M366,460 L366,472" marker-end="url(#ar)"/>
 
   <rect class="row" x="24" y="474" width="684" height="64" rx="7"/>
   <text class="t-step" x="38" y="496">⑥ 返回与展示</text>
-  <text class="t-desc" x="38" y="514">Flutter / 管理后台展示 top 片段列表 + 分数 + 耗时分解</text>
-  <text class="t-desc" x="38" y="530">只读：不调用 chat 模型、不计 token 配额、不落会话</text>
+  <text class="t-desc" x="38" y="514">Flutter 展示 top 片段列表 + 分数 + 耗时分解</text>
+  <text class="t-desc" x="38" y="530">只读：不调用 chat 模型、不计 token 配额、不写 Qdrant/MySQL、不落会话</text>
 
   <rect class="card" x="724" y="84" width="232" height="454" rx="7"/>
   <text class="t-card" x="738" y="104">规则与边界</text>
-  <text class="t-li" x="738" y="128">与正式问答共用同一检索内核</text>
-  <text class="t-li" x="738" y="148">（ai_core 的混合检索 + RRF）</text>
+  <text class="t-li" x="738" y="128">当前 M2：embedding → dense+sparse → RRF → 回表</text>
+  <text class="t-li" x="738" y="148">（与问答共用 ai_core 稀疏编码 / RRF / 配置）</text>
   <text class="t-li" x="738" y="168">用于调参：top-k / 阈值 / 权重</text>
-  <text class="t-li" x="738" y="188">rerank 开关 / 查询改写开关</text>
-  <text class="t-li" x="738" y="208">输出分阶段耗时：embedding / 检索</text>
-  <text class="t-li" x="738" y="228">/ rerank / 取正文</text>
+  <text class="t-li" x="738" y="188">rerank / 查询改写随 M3</text>
+  <text class="t-li" x="738" y="208">分阶段耗时：embedding / 检索</text>
+  <text class="t-li" x="738" y="228">/ 取正文 / 合计</text>
   <text class="t-li" x="738" y="248">只读接口：不写 Qdrant / MySQL</text>
   <text class="t-li" x="738" y="268">不计 token 配额、不落会话记录</text>
-  <text class="t-li" x="738" y="288">平台管理员可跨租户查看</text>
-  <text class="t-li" x="738" y="308">组织管理员只能测本组织 KB</text>
+  <text class="t-li" x="738" y="288">平台管理员跨租户页面随 M3</text>
+  <text class="t-li" x="738" y="308">组织成员可测本组织 KB</text>
   <text class="t-li" x="738" y="328">无命中时同样显示空结果与耗时</text>
   <text class="t-li" x="738" y="348">可用于排查「为什么没答出来」</text>
   <text class="t-li" x="738" y="368">检索参数：组织默认 + 请求覆盖</text>
-  <text class="t-li" x="738" y="388">（与问答同一套 default_retrieval_config）</text>
+  <text class="t-li" x="738" y="388">（default_retrieval_config + config_override）</text>
   <text class="t-li" x="738" y="408">编辑分块后先测一下再重建索引</text>
 
-  <text class="t-foot" x="24" y="578">ai-knowledge · 业务请求周期 · 检索测试</text>
+  <text class="t-foot" x="24" y="578">ai-knowledge · 业务请求周期 · 检索测试 · 2026-12-26 · https://erik.xyz</text>
 </svg>

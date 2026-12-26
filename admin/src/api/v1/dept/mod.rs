@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use crate::api::{check_len, would_cycle};
 use crate::audit::{AuditDetail, Diff};
 use crate::auth::Auth;

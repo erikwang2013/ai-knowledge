@@ -1,8 +1,7 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 use crate::config::AppConfig;
 use crate::error::ApiError;
 // 本项目只连 MySQL，直接持具体池类型（`Db` 是 trait，池层才有事务）
-use crate::redis_ext::RedisThrottleStore;
+use crate::redis_ext::{LoginThrottle, RedisThrottleStore};
 use bee_orm::pool::mysql::Pool;
 use encryptable::guard::Guard;
 use jwt_rust::Jwt;
@@ -15,9 +14,9 @@ pub struct AppState {
     pub db: Pool,
     pub cfg: Arc<AppConfig>,
     /// 登录限流闸门（账号维度 + IP 维度）。`None` = 配置关闭了锁定。
-    /// 内存实现：进程重启即清零 —— 只影响几分钟的可用性，不影响鉴权正确性。
+    /// 默认 Redis 存储（多实例共享）；`[auth] throttle_store = memory` 时退回进程内实现。
     /// `login_log` 仍是纯历史记录，限流判定不查它。
-    pub throttle: Option<Arc<Throttle<MemoryThrottleStore>>>,
+    pub throttle: Option<Arc<LoginThrottle>>,
     /// 雪花发号器：主键由代码给出（模型上没有 `#[bee(auto)]`），插入前取号。
     /// `Arc<Mutex<_>>` 壳子里只有一份生成器状态，克隆廉价。
     pub snowflake: Shared,
@@ -36,6 +35,8 @@ pub struct AppState {
     /// Redis 存储只 open URL 不建连；只计数不封禁（ban=0，窗口滑过自动恢复）。
     pub app_captcha_ip_throttle: Arc<Throttle<RedisThrottleStore>>,
     pub app_captcha_global_throttle: Arc<Throttle<RedisThrottleStore>>,
+    /// 平台业务接口限流（[app_auth] rate_*，Redis 共享，按分钟固定窗口）。
+    pub app_rates: crate::api::v1::app::AppRateLimits,
     /// admin.email / phone 的加解密守卫（[`crate::crypto`]）。内部是 Arc，克隆廉价。
     pub crypto: Guard,
     /// 登录验证码（poster-rust）。内部是 `Arc<CaptchaManager>`，克隆廉价。

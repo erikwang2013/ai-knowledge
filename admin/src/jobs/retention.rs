@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 日志保留与孤儿文件清理任务体。
 
 use super::*;

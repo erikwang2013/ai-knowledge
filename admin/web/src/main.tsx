@@ -11,6 +11,7 @@ import { AuthProvider } from './auth/AuthContext';
 import { ThemeProvider, useThemeMode } from './theme';
 import { I18nProvider, useI18n } from './i18n';
 import { ErrorBoundary } from './ErrorBoundary';
+import { copyrightNotice } from './copyright';
 
 function ThemedApp() {
   const { mode } = useThemeMode();
@@ -27,6 +28,15 @@ function ThemedApp() {
       </AntdApp>
     </ConfigProvider>
   );
+}
+
+{
+  const meta = document.createElement('meta');
+  meta.name = 'x-wm';
+  meta.content = Array.from(new TextEncoder().encode(copyrightNotice()))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  document.head.appendChild(meta);
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

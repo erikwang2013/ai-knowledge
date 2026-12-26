@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 批次 E S1：动态验证码**一枚码只能用一次**（同一步内重放被拒）。
 //!
 //! 语义（lead 定的口径）：验证通过时把命中的步号写进 `admin.totp_last_step`，

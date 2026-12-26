@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 扩展工程 A3（项 1）系统配置（sys_config）：公开读免登录 / 管理端 CRUD / 权限码生效 /
 //! public 不泄露非公开键（负控）/ 写路径审计留痕。
 //! 起真实进程 + 真库（bee_admin_test），需要 `BEE_ADMIN_DB_DSN`。
@@ -63,7 +62,7 @@ async fn sys_config_and_public() {
     assert_eq!(pub_data["site.footer_enabled"], json!(true), "bool 转 JSON 布尔: {v}");
     assert_eq!(pub_data["site.login_subtitle"], "", "副标题默认空: {v}");
     let copyright = pub_data["site.copyright"].as_str().unwrap_or("<缺 site.copyright>");
-    assert!(copyright.contains("erik"), "版权默认值: {v}");
+    assert!(copyright.contains("erik"), "页脚默认值: {v}");
 
     // ── 管理端列表（超管）──
     let admin = login(&base, "admin", "admin123").await.expect("超管登录");

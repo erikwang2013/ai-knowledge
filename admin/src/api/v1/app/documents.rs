@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台知识库文档接口：QA / 笔记提交、列表、详情、删除、重试与重建。
 
 use crate::app_auth::AppAuth;
@@ -51,6 +50,7 @@ pub async fn submit_document(
     AppPath(kb_id): AppPath<String>,
     AppJson(body): AppJson<SubmitDocumentBody>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let kb_id = hid::dec(&kb_id)?;
     let kb_row = shared::load_kb(&state, kb_id).await?;
     let org_id = shared::row_i64(&kb_row, "org_id");
@@ -259,6 +259,7 @@ pub async fn delete_document(
     auth: AppAuth,
     AppPath(doc_id): AppPath<String>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let doc_id = hid::dec(&doc_id)?;
     let doc = shared::load_doc(&state, doc_id).await?;
     let org_id = shared::row_i64(&doc, "org_id");
@@ -381,6 +382,7 @@ pub async fn retry_document(
     auth: AppAuth,
     AppPath(doc_id): AppPath<String>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let doc_id = hid::dec(&doc_id)?;
     let doc = shared::load_doc(&state, doc_id).await?;
     let org_id = shared::row_i64(&doc, "org_id");
@@ -451,6 +453,7 @@ pub async fn reindex_document(
     auth: AppAuth,
     AppPath(doc_id): AppPath<String>,
 ) -> Result<Json<Value>, ApiError> {
+    state.app_rates.check_write(auth.user_id).await?;
     let doc_id = hid::dec(&doc_id)?;
     let doc = shared::load_doc(&state, doc_id).await?;
     let org_id = shared::row_i64(&doc, "org_id");

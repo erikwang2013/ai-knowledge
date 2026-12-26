@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 系统配置（扩展工程项 1）：分组键值对。
 //! 除 `GET /configs/public`（免登录，只回 is_public=1 的键）外都要权限码：
 //! 读 `system:config:list`，写（增/改/删）`system:config:edit`。
@@ -363,7 +362,7 @@ mod tests {
         assert!(!valid_key(".site"), "首点");
         assert!(!valid_key("site."), "尾点");
         assert!(!valid_key("site copyright"));
-        assert!(!valid_key("站点.版权"));
+        assert!(!valid_key("站点.名称"));
     }
 
     #[test]

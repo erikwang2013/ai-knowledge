@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 平台 KB 配置变更（M2-10 用例 8/9c）：预览 409、确认重建、模型切换 / chunk_config 校验、
 //! KB reindex 与旧 Qdrant collection 点位清理。
 mod common;

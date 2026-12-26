@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! `export_run` 执行器：认领 / 心跳 / 取数 / 终态。
 
 use super::*;

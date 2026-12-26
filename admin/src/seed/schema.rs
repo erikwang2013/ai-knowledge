@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 建表 / 补列 / 约束 / 存量加密迁移。
 
 use super::*;

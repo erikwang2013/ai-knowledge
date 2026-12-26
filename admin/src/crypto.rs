@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! `admin.email` / `admin.phone` 的落库加密（encryptable-rust，AES-256-GCM）。
 //!
 //! 规矩只有两条，读写点各一条：

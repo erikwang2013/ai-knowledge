@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 字典管理（v1.5.0）：字典类型 + 字典项。
 //! 除 `GET /dicts/{code}/items`（下拉数据源，登录即可）外都要权限码。
 use crate::api::{PagingExt, check_len, csv, page_size};

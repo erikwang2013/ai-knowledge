@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 异步导出的「取消 / 进度 / 心跳 / 并发」契约（批次 E · E2-1）。
 //!
 //! 单开一个文件（没塞进 api_export_test.rs）：那边写满 ~460 行，家规 500 行上限；

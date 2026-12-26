@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 扩展工程 B1（项 9）数据库备份：手动触发 db_backup → 真跑一次 mysqldump →
 //! dump 非空且头部是 MySQL dump（可被 mysql 读）→ 保留策略删旧（keep=7）。
 //! 起真实进程 + 真库（bee_admin_test），需要 `BEE_ADMIN_DB_DSN`。

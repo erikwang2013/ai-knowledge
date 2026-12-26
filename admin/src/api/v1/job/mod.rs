@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 定时任务（v1.6.0 C2a）：列表 / 改间隔与开关 / 手动触发 / 执行记录。
 //! 任务体不落库（代码注册，见 `crate::jobs`），所以这里没有增删接口。
 use crate::api::{PagingExt, dt_ge, dt_le, page_size};

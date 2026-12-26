@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 阶段 5a：请求安全扫描（security-rust 3.0.0）的后端契约。
 //! 契约见 `docs/superpowers/plans/2026-10-06-bra-v1.5-c-modules.md`「阶段 5a 契约 · 请求安全扫描」。
 //!

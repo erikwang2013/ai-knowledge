@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! Redis 连接辅助。`ConnectionManager` 内部维护单连接并可自动重连，
 //! 克隆廉价；启动时不建连（见 [`crate::state::AppState::redis`]）。
 //!
@@ -7,7 +6,10 @@
 //! poster-rust 的 `RedisStorage` 同一套路；`Client::open` 不建连，Redis 不可达时服务照常启动。
 
 use redis::aio::ConnectionManager;
-use security_rust::throttle::{StoreError, ThrottleStore};
+use security_rust::throttle::{
+    MemoryThrottleStore, StoreError, Throttle, ThrottleDecision, ThrottleOutcome, ThrottleStore,
+};
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -96,6 +98,44 @@ impl RedisThrottleStore {
                 *guard = None;
                 Err(StoreError::Unavailable)
             }
+        }
+    }
+}
+
+/// 管理员登录失败锁定的存储后端：生产默认 Redis（多实例共享），
+/// 单实例/测试可用 `[auth] throttle_store = memory`。
+pub enum LoginThrottle {
+    Memory(Arc<Throttle<MemoryThrottleStore>>),
+    Redis(Arc<Throttle<RedisThrottleStore>>),
+}
+
+impl LoginThrottle {
+    pub fn check_any(&self, keys: &[&str], now: u64) -> ThrottleDecision {
+        match self {
+            Self::Memory(t) => t.check_any(keys, now),
+            Self::Redis(t) => t.check_any(keys, now),
+        }
+    }
+
+    pub fn record_failure(&self, key: &str, now: u64) -> Result<ThrottleOutcome, StoreError> {
+        match self {
+            Self::Memory(t) => t.record_failure(key, now),
+            Self::Redis(t) => t.record_failure(key, now),
+        }
+    }
+
+    pub fn record_success(&self, key: &str) -> Result<(), StoreError> {
+        match self {
+            Self::Memory(t) => t.record_success(key),
+            Self::Redis(t) => t.record_success(key),
+        }
+    }
+
+    /// Redis 键自带 TTL，无需周期清扫；内存实现需要。
+    pub fn purge_expired(&self, now: u64) -> Result<usize, StoreError> {
+        match self {
+            Self::Memory(t) => t.purge_expired(now),
+            Self::Redis(_) => Ok(0),
         }
     }
 }

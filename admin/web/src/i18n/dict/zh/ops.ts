@@ -81,6 +81,7 @@ export const ops = {
   'notify.url_too_long': '最长 512 字符（关着也要守：超长值会让审计摘要写不进去）',
   'auditlog.module.notify': '通知设置',
   'auditlog.module.attach': '附件',
+  'auditlog.module.llm': '模型管理',
 
   // ---- 操作日志 ----
   'auditlog.clear_confirm': '确认清空当前筛选条件下的操作日志？',

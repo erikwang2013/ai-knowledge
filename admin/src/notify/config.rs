@@ -1,4 +1,3 @@
-// Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 //! 配置模型、读写、校验与 Webhook 主机安全线。
 
 use super::*;
