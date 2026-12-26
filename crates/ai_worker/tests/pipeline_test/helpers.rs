@@ -42,20 +42,20 @@ pub const SMALL_CHUNK_CONFIG: &str =
     r#"{"target_tokens":60,"overlap_tokens":0,"min_tokens":10,"max_tokens":100,"strategy":"structural"}"#;
 
 const DROP_TABLES: [&str; 14] = [
-    "usage_daily",
-    "usage_log",
-    "kb_job",
-    "kb_chunk",
-    "kb_document",
-    "knowledge_base",
-    "parse_cache",
-    "llm_model",
-    "llm_provider",
-    "org",
-    "org_member",
-    "org_invite",
-    "user_account",
-    "app_login_log",
+    "erik_usage_daily",
+    "erik_usage_log",
+    "erik_kb_job",
+    "erik_kb_chunk",
+    "erik_kb_document",
+    "erik_knowledge_base",
+    "erik_parse_cache",
+    "erik_llm_model",
+    "erik_llm_provider",
+    "erik_org",
+    "erik_org_member",
+    "erik_org_invite",
+    "erik_user_account",
+    "erik_app_login_log",
 ];
 
 pub struct EnvVars {
@@ -260,7 +260,7 @@ impl TestEnv {
         let guard = Guard::new(&ArrayConfig::new(ENCRYPT_KEY)).expect("encrypt guard");
         let api_key_enc = guard.encrypt("sk-test").expect("加密测试 api key");
         pool.execute(
-            "INSERT INTO llm_provider (id, name, kind, base_url, api_key_enc, enabled, config, created_at, updated_at) \
+            "INSERT INTO erik_llm_provider (id, name, kind, base_url, api_key_enc, enabled, config, created_at, updated_at) \
              VALUES (?, 'mock', 'openai_compatible', ?, ?, 1, '{}', NOW(), NOW())",
             &[
                 Value::from(PROVIDER_ID),
@@ -272,7 +272,7 @@ impl TestEnv {
         .expect("seed llm_provider");
         for (model_id, name) in [(MODEL_ID, "mock-embed"), (MODEL2_ID, "mock-embed-2")] {
             pool.execute(
-                "INSERT INTO llm_model (id, provider_id, model_name, kind, dimension, context_length, \
+                "INSERT INTO erik_llm_model (id, provider_id, model_name, kind, dimension, context_length, \
                  max_output, is_default, enabled, created_at, updated_at) \
                  VALUES (?, ?, ?, 'embedding', ?, 0, 0, 1, 1, NOW(), NOW())",
                 &[
@@ -286,7 +286,7 @@ impl TestEnv {
             .expect("seed llm_model");
         }
         pool.execute(
-            "INSERT INTO knowledge_base (id, org_id, name, description, embedding_model_id, chunk_config, \
+            "INSERT INTO erik_knowledge_base (id, org_id, name, description, embedding_model_id, chunk_config, \
              status, created_by, created_at, updated_at) VALUES (?, ?, '测试知识库', '', ?, ?, 1, ?, NOW(), NOW())",
             &[
                 Value::from(KB_ID),
@@ -384,7 +384,7 @@ impl TestEnv {
         let rows = self
             .ctx
             .db
-            .query("SELECT * FROM kb_document WHERE id = ?", &[Value::from(doc_id)])
+            .query("SELECT * FROM erik_kb_document WHERE id = ?", &[Value::from(doc_id)])
             .await
             .expect("查 kb_document");
         rows.into_iter().next().expect("kb_document 行不存在")
@@ -394,7 +394,7 @@ impl TestEnv {
         self.ctx
             .db
             .query(
-                "SELECT * FROM kb_chunk WHERE doc_id = ? ORDER BY ordinal ASC",
+                "SELECT * FROM erik_kb_chunk WHERE doc_id = ? ORDER BY ordinal ASC",
                 &[Value::from(doc_id)],
             )
             .await
@@ -405,7 +405,7 @@ impl TestEnv {
         let rows = self
             .ctx
             .db
-            .query("SELECT * FROM kb_job WHERE id = ?", &[Value::from(job_id)])
+            .query("SELECT * FROM erik_kb_job WHERE id = ?", &[Value::from(job_id)])
             .await
             .expect("查 kb_job");
         rows.into_iter().next()
@@ -416,7 +416,7 @@ impl TestEnv {
             .ctx
             .db
             .query(
-                "SELECT * FROM parse_cache WHERE org_id = ? AND content_md5 = ?",
+                "SELECT * FROM erik_parse_cache WHERE org_id = ? AND content_md5 = ?",
                 &[Value::from(ORG_ID), Value::from(md5)],
             )
             .await
@@ -442,7 +442,7 @@ impl TestEnv {
         self.ctx
             .db
             .execute(
-                "UPDATE llm_provider SET base_url = ? WHERE id = ?",
+                "UPDATE erik_llm_provider SET base_url = ? WHERE id = ?",
                 &[Value::from(url), Value::from(PROVIDER_ID)],
             )
             .await
@@ -453,7 +453,7 @@ impl TestEnv {
         self.ctx
             .db
             .execute(
-                "UPDATE knowledge_base SET embedding_model_id = ? WHERE id = ?",
+                "UPDATE erik_knowledge_base SET embedding_model_id = ? WHERE id = ?",
                 &[Value::from(model_id), Value::from(KB_ID)],
             )
             .await
@@ -464,7 +464,7 @@ impl TestEnv {
         self.ctx
             .db
             .execute(
-                "UPDATE llm_model SET enabled = ? WHERE id = ?",
+                "UPDATE erik_llm_model SET enabled = ? WHERE id = ?",
                 &[Value::from(if enabled { 1i8 } else { 0i8 }), Value::from(model_id)],
             )
             .await
@@ -475,7 +475,7 @@ impl TestEnv {
         self.ctx
             .db
             .execute(
-                "UPDATE llm_model SET context_length = ? WHERE id = ?",
+                "UPDATE erik_llm_model SET context_length = ? WHERE id = ?",
                 &[Value::from(len), Value::from(model_id)],
             )
             .await

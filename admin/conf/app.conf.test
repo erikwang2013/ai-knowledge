@@ -42,6 +42,12 @@ initial_admin_password = admin123
 # 所以**这条键的写法是有测试依赖的**：改格式要同步改那边。
 quota_mb = 50
 
+[backup]
+# 集成测试不跑上传目录打包与备份校验（避免启动 tick 产生额外文件/失败噪声）；
+# 数据库备份任务本身仍保留，由专门用例手动触发验证。
+uploads = false
+verify = false
+
 [redis]
 url = redis://127.0.0.1:6379/15
 

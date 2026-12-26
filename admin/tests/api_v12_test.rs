@@ -98,7 +98,7 @@ async fn v12_backend_features() {
     // 下面断言的是**密文**：email/phone 走 encryptable 的 AEAD 落库，
     // 库里不该出现明文。能否解回原值由上面的 API 回读断言覆盖（那是真正的往返验证）。
     let (db_email, db_phone): (String, String) =
-        sqlx::query_as("SELECT email, phone FROM admin WHERE username = 'admin'")
+        sqlx::query_as("SELECT email, phone FROM erik_admin WHERE username = 'admin'")
             .fetch_one(&pool)
             .await
             .unwrap();
@@ -327,11 +327,11 @@ async fn v12_backend_features() {
     assert_eq!(st, 200, "其他 IP 不受这个桶影响: {v}");
 
     // login_log 只当历史/审计：被限流拦下的尝试也照写，并留下被尝试的用户名
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login_log WHERE ip = '1.1.1.1'")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_login_log WHERE ip = '1.1.1.1'")
         .fetch_one(&pool).await.unwrap();
     assert_eq!(n, 6, "5 次失败 + 1 次限流拦截: {n}");
     let u: String = sqlx::query_scalar(
-        "SELECT username FROM login_log WHERE ip = '1.1.1.1' AND msg LIKE '%频繁%'")
+        "SELECT username FROM erik_login_log WHERE ip = '1.1.1.1' AND msg LIKE '%频繁%'")
         .fetch_one(&pool).await.unwrap();
     assert_eq!(u, "admin", "被拦的尝试照记被尝试的用户名（库=历史，内存=限流）");
 

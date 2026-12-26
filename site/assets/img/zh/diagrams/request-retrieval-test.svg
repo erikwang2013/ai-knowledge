@@ -44,7 +44,7 @@
 
   <rect class="row" x="24" y="318" width="684" height="64" rx="7"/>
   <text class="t-step" x="38" y="340">④ 取正文（MySQL）</text>
-  <text class="t-desc" x="38" y="358">按 chunk_id 批量取 kb_chunk 正文与文档标题（只返回 enabled 的块）</text>
+  <text class="t-desc" x="38" y="358">按 chunk_id 批量取 erik_kb_chunk 正文与文档标题（只返回 enabled 的块）</text>
   <text class="t-desc" x="38" y="374">正文以 MySQL 为真源，Qdrant 只存向量与过滤元数据</text>
   <path class="a" d="M366,382 L366,394" marker-end="url(#ar)"/>
 

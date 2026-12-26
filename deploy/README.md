@@ -12,7 +12,7 @@
 | mysql | `mysql:8.4` | 3306 | `127.0.0.1:${MYSQL_PORT:-3306}` | `mysql-data`（`/var/lib/mysql`） |
 | redis | `redis:7-alpine` | 6379 | `127.0.0.1:${REDIS_PORT:-6379}` | `redis-data`（`/data`，开启 AOF） |
 | qdrant | `qdrant/qdrant:latest` | 6333 / 6334 | `127.0.0.1:${QDRANT_HTTP_PORT:-6333}` / `127.0.0.1:${QDRANT_GRPC_PORT:-6334}` | `qdrant-data`（`/qdrant/storage`） |
-| server | 本地构建 `ai-knowledge-server:${APP_VERSION:-dev}` | 8080 | 不发布宿主机端口 | `uploads-data`（`/app/uploads`） |
+| server | 本地构建 `ai-knowledge-server:${APP_VERSION:-dev}` | 8080 | 不发布宿主机端口 | `uploads-data`（`/app/uploads`）、`backups-data`（`/app/backups`） |
 | web | 本地构建 `ai-knowledge-web:latest`（nginx + 管理后台静态资源） | 80 | `${HTTP_HOST:-127.0.0.1}:${HTTP_PORT:-8081}` | — |
 
 MySQL 默认字符集 `utf8mb4`、排序规则 `utf8mb4_0900_ai_ci`，首次初始化自动建库 `${MYSQL_DATABASE}`（单机全栈默认 `bee_admin`）。Redis 开启 `appendonly yes` 与 `maxmemory-policy noeviction`，**必须带密码**（`--requirepass ${REDIS_PASSWORD}`）。所有服务同属 `ak-net` 网络。
@@ -130,23 +130,62 @@ cd deploy
 
 ### 备份
 
-数据全部位于命名卷（compose 项目名为 `ai-knowledge`，实际卷名为 `ai-knowledge_<卷名>`，以 `docker volume ls` 为准）：
+数据卷（compose 项目名 `ai-knowledge`，实际卷名 `ai-knowledge_<卷名>`，以 `docker volume ls` 为准）：
 
-| 卷 | 内容 |
-|---|---|
-| `mysql-data` | MySQL 数据（业务与分块真源） |
-| `redis-data` | Redis AOF（队列 / 缓存 / 限流） |
-| `qdrant-data` | Qdrant 向量数据 |
-| `uploads-data` | 上传原件、解析产物、头像、附件等 `/app/uploads` |
+| 卷 | 内容 | 是否必须备份 |
+|---|---|---|
+| `mysql-data` | MySQL 业务与分块真源（已开启 ROW binlog，保留 7 天） | 必须（每日全量 + binlog） |
+| `uploads-data` | 上传原件、解析产物、附件、头像 | 必须 |
+| `backups-data` | server 内置备份任务的输出目录 `/app/backups` | 建议复制到异地/独立磁盘 |
+| `backups-mirror-data` | mirror_dir 镜像副本目录 `/app/backups-mirror`（默认已启用；生产改为绑定到独立磁盘/异地存储） | 建议异地保存 |
+| `qdrant-data` | Qdrant 向量数据 | 可选（可由 MySQL 分块 + 模型重新嵌入重建，或做快照缩短恢复时间） |
+| `redis-data` | Redis AOF（队列 / 缓存 / 限流） | 不必须（Redis 不是持久真源；恢复后补偿入队） |
 
-示例（MySQL 逻辑备份）：
+**内置定时备份（每天，管理后台「定时任务」可见/可手动触发）**：
+
+| 任务 code | 内容 | 产物 |
+|---|---|---|
+| `db_backup` | `mysqldump --single-transaction`（不锁表） | `backup_YYYYmmdd_HHMMSS.sql` + `.sha256`（0600） |
+| `uploads_backup` | `tar --create --gzip` 打包 `upload_dir`，排除 `backups/`、`exports/`、`*.part` | `uploads_YYYYmmdd_HHMMSS.tar.gz` + `.sha256` |
+| `backup_verify` | 校验最新数据库/上传备份存在、非空、sha256 正确、年龄未超上限，且镜像副本一致 | 失败写 `erik_job_log` 并触发 Webhook `backup.failed` 事件 |
+
+配置在 `deploy/conf/app.conf` 的 `[backup]`（模板已写好默认值）：
+
+```ini
+[backup]
+dir = /app/backups            # 默认命名卷 backups-data；可改绑到独立磁盘
+mirror_dir =                  # 第二份镜像目录（强烈建议指向另一块磁盘/网络存储/同步目录）
+keep = 7                      # 保留份数（.sql / .tar.gz 与 .sha256 一起清理）
+uploads = true                # 是否打包上传目录
+verify = true                 # 是否启用每日校验
+verify_max_age_hours = 30     # 最新备份超过该年龄视为异常
+```
+
+**配置异地镜像（推荐）**：compose 已默认挂载独立卷 `backups-mirror-data` 到 `/app/backups-mirror` 并配置 `mirror_dir = /app/backups-mirror`；生产请把该卷替换为宿主机另一块磁盘/网络存储绑定挂载，例如在 `deploy/docker-compose.yml` 的 `server.volumes` 把 `backups-mirror-data:/app/backups-mirror` 改为 `- /mnt/offsite/ai-knowledge:/app/backups-mirror`，然后 `docker compose up -d server`。每次备份成功后会自动复制并校验副本、按 `keep` 清理旧镜像。
+
+**失败告警**：管理后台「通知设置」开启 Webhook 后，`db_backup` / `uploads_backup` / `backup_verify` 失败会发送 `backup.failed` 事件（`data: {job, error}`）；也可在「定时任务 → 执行记录」查看失败原因。
+
+**配置与密钥单独备份**（`deploy/.env`、`deploy/conf/app.conf` 含 `ENCRYPT_KEY` / JWT 密钥 / 数据库密码；丢失 `ENCRYPT_KEY` 会导致已加密的模型 API Key、邮箱、手机号无法解密）：
 
 ```bash
 cd deploy
-docker compose exec -T mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' > backup-$(date +%F).sql
+umask 077
+tar -czf /mnt/offsite/ai-knowledge-config-$(date +%F).tar.gz .env conf/app.conf
 ```
 
-卷的物理备份可用 `docker run --rm -v ai-knowledge_mysql-data:/data -v "$PWD":/backup alpine tar czf /backup/mysql-data.tgz -C /data .`。
+**时间点恢复（PITR）**：compose 的 MySQL 已开启 `--log-bin=mysql-bin --binlog-format=ROW --binlog_expire_logs_seconds=604800`（7 天）。每日全量 dump 之外，定期把 `/var/lib/mysql/mysql-bin.*` 复制到异地；恢复时先导入全量 dump，再用 `mysqlbinlog --start-datetime='...' /var/lib/mysql/mysql-bin.0000xx | mysql ...` 回放到故障前。
+
+**恢复步骤**（先停写入）：
+
+1. 停止 server / web（`docker compose stop server web`），并停掉手动运行的 `ai_worker`；
+2. 确认 `deploy/.env` 与 `deploy/conf/app.conf` 的 `ENCRYPT_KEY`、`HASHIDS_SALT`、JWT 密钥与原环境一致；
+3. 恢复 MySQL：`docker compose exec -T mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" < backup_xxx.sql`（需要 PITR 时再回放 binlog）；
+4. 恢复上传目录：把 `uploads_xxx.tar.gz` 解压到 `uploads-data` 卷（`-C /app/uploads`）；
+5. 处理 Qdrant：有快照则恢复；没有则由知识库重建索引（或重新入库）重建 `emb_{model_id}` collection；
+6. 处理 Redis：Redis 是缓存/队列，可重启/清空；启动 server 后 `kb_requeue_stuck` 会补偿 queued 任务，检查 `erik_kb_job`；
+7. 启动 server + worker，验证知识库、分块、检索测试、文档下载与模型连通性。
+
+> 完整演练清单、保留策略、表增长监控与分库分表路线见 [docs/operations.md](../docs/operations.md)。
 
 ### 重置
 
@@ -168,7 +207,7 @@ docker compose run --rm --entrypoint /app/ai_worker server
 - 它读取与 server 相同的 `conf/app.conf`（默认 `AK_CONF=conf/app.conf`，容器工作目录 `/app`，即挂载的 `/app/conf/app.conf`）和同一个 `uploads-data` 卷。
 - 未运行 worker 时，提交的文档停留在 `pending`（待处理），不会变为 `ready`；停止终端（Ctrl-C）或容器退出后 worker 停止，需要持续入库请自行用 tmux / systemd 托管。
 - 多进程部署时 `[app] snowflake_worker` / `snowflake_dc` 必须与 server 及其他副本不同（雪花 ID 不能重复）；可用 `AK_CONF=/path/to/worker.conf` 指向单独配置。
-- 入库需要 `llm_provider` / `llm_model` 表中有启用且维度明确的 embedding 模型（模型管理 API 与后台页面随 M3 提供，当前 M2 直接写表预置）。
+- 入库需要 `erik_llm_provider` / `erik_llm_model` 表中有启用且维度明确的 embedding 模型（模型管理 API 与后台页面随 M3 提供，当前 M2 直接写表预置）。
 
 ### 安全说明
 
@@ -185,7 +224,7 @@ docker compose run --rm --entrypoint /app/ai_worker server
 - **server 反复重启 / 读不到配置**：容器以 uid 10001 运行，`deploy/conf/app.conf` 需对其可读（脚本默认 `0644`）。检查 `chmod 0644 deploy/conf/app.conf` 与 `docker compose logs server`；同时确认 `.env` 中 `MYSQL_ROOT_PASSWORD`、`REDIS_PASSWORD` 等未改在 conf 之外。
 - **看到“复用现有配置”但配置未变**：脚本默认不覆盖已有 `.env` / `conf/app.conf`；要重新生成用 `--force-reinit`（会轮换密钥，记得备份）。
 - **构建时拉依赖失败**：确认宿主机能访问 crates.io / npm registry / Docker 镜像仓库，或按需配置镜像源后重试。
-- **提交的文档一直停在 pending**：确认 `ai_worker` 正在运行（Worker 说明）、`conf/app.conf` 中 `[queue]` / `[rag]` / Redis / Qdrant 配置正确、`llm_provider` / `llm_model` 中有启用的 embedding 模型；查看 worker 日志与 `kb_job` 表状态。
+- **提交的文档一直停在 pending**：确认 `ai_worker` 正在运行（Worker 说明）、`conf/app.conf` 中 `[queue]` / `[rag]` / Redis / Qdrant 配置正确、`erik_llm_provider` / `erik_llm_model` 中有启用的 embedding 模型；查看 worker 日志与 `erik_kb_job` 表状态。
 
 ---
 

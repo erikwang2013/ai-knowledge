@@ -468,7 +468,7 @@ pub async fn register(
     conn.begin().await.map_err(ApiError::from)?;
     let result: Result<(), OrmError> = async {
         conn.execute(
-            "INSERT INTO user_account (id, username, password_hash, nickname, status, \
+            "INSERT INTO erik_user_account (id, username, password_hash, nickname, status, \
              token_version, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1, ?, ?)",
             &[
                 DbValue::from(user_id),
@@ -481,7 +481,7 @@ pub async fn register(
         )
         .await?;
         conn.execute(
-            "INSERT INTO org (id, kind, name, owner_user_id, status, monthly_token_quota, \
+            "INSERT INTO erik_org (id, kind, name, owner_user_id, status, monthly_token_quota, \
              default_chat_model_id, default_retrieval_config, created_at, updated_at) \
              VALUES (?, 0, ?, ?, 1, 0, 0, ?, ?, ?)",
             &[
@@ -495,7 +495,7 @@ pub async fn register(
         )
         .await?;
         conn.execute(
-            "INSERT INTO org_member (id, org_id, user_id, role, created_at) \
+            "INSERT INTO erik_org_member (id, org_id, user_id, role, created_at) \
              VALUES (?, ?, ?, 'owner', ?)",
             &[
                 DbValue::from(member_id),
@@ -598,7 +598,7 @@ pub async fn login(
     state
         .db
         .execute(
-            "UPDATE user_account SET last_login_at = ?, updated_at = ? WHERE id = ?",
+            "UPDATE erik_user_account SET last_login_at = ?, updated_at = ? WHERE id = ?",
             &[
                 DbValue::from(ts),
                 DbValue::from(ts),
@@ -636,7 +636,7 @@ pub async fn logout(
     state
         .db
         .execute(
-            "UPDATE user_account SET token_version = token_version + 1, updated_at = ? WHERE id = ?",
+            "UPDATE erik_user_account SET token_version = token_version + 1, updated_at = ? WHERE id = ?",
             &[DbValue::from(now()), DbValue::from(auth.user_id)],
         )
         .await
@@ -723,7 +723,7 @@ pub async fn update_me(
     state
         .db
         .execute(
-            "UPDATE user_account SET nickname = ?, updated_at = ? WHERE id = ?",
+            "UPDATE erik_user_account SET nickname = ?, updated_at = ? WHERE id = ?",
             &[
                 DbValue::from(body.nickname),
                 DbValue::from(now()),
@@ -773,7 +773,7 @@ pub async fn change_password(
     state
         .db
         .execute(
-            "UPDATE user_account SET password_hash = ?, token_version = token_version + 1, \
+            "UPDATE erik_user_account SET password_hash = ?, token_version = token_version + 1, \
              updated_at = ? WHERE id = ?",
             &[
                 DbValue::from(password),

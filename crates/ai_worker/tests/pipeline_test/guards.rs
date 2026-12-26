@@ -31,7 +31,7 @@ async fn terminal_job_redelivery_acks_without_rerun() {
     let chunks_before: Vec<i64> = env.doc_chunks(doc_id).await.iter().map(|c| r_i64(c, "id")).collect();
     let points_before = scroll_points(&env, MODEL_ID, Some(doc_id)).await.len();
     let reqs_before = env.mock.requests();
-    let usage_sql = "SELECT COUNT(*) AS c FROM usage_log WHERE org_id = ? AND kind = 'embedding'";
+    let usage_sql = "SELECT COUNT(*) AS c FROM erik_usage_log WHERE org_id = ? AND kind = 'embedding'";
     let logs_before = env.scalar(usage_sql, &[Value::from(ORG_ID)]).await;
 
     let re_entry = queue::enqueue(&mut rconn, &env.stream, &job_done).await.expect("重投 XADD");

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 /// 多态关联的**唯一**语义在 `api::attach` 里：绑定了**已发布**公告的附件 = 公开
 /// （公告本身就对所有登录用户可见，配图必须跟着可见），其余一律按上传人的数据权限卡。
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "attachment")]
+#[bee(table = "erik_attachment")]
 pub struct Attachment {
     #[bee(pk)]
     #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]

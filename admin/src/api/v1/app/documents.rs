@@ -111,7 +111,7 @@ pub async fn submit_document(
     let dup = state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM kb_document WHERE kb_id = ? AND content_md5 = ?",
+            "SELECT COUNT(*) AS c FROM erik_kb_document WHERE kb_id = ? AND content_md5 = ?",
             &[DbValue::from(kb_id), DbValue::from(md5.as_str())],
         )
         .await
@@ -136,7 +136,7 @@ pub async fn submit_document(
     let insert = state
         .db
         .execute(
-            "INSERT INTO kb_document (id, org_id, kb_id, title, source_type, source_key, \
+            "INSERT INTO erik_kb_document (id, org_id, kb_id, title, source_type, source_key, \
              source_uri, content_md5, mime, size, status, error, chunk_count, token_count, \
              version, created_by, created_at, updated_at) \
              VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, 0, '', 0, 0, 1, ?, ?, ?)",
@@ -161,7 +161,7 @@ pub async fn submit_document(
         match state
             .db
             .query(
-                "SELECT COUNT(*) AS c FROM kb_document WHERE source_key = ?",
+                "SELECT COUNT(*) AS c FROM erik_kb_document WHERE source_key = ?",
                 &[DbValue::from(source_key.as_str())],
             )
             .await
@@ -208,14 +208,14 @@ pub async fn list_documents(
     let offset = ((page - 1) * size) as i64;
     let (count_sql, list_sql) = if q.status.is_some() {
         (
-            "SELECT COUNT(*) AS c FROM kb_document WHERE kb_id = ? AND status = ?",
-            "SELECT * FROM kb_document WHERE kb_id = ? AND status = ? \
+            "SELECT COUNT(*) AS c FROM erik_kb_document WHERE kb_id = ? AND status = ?",
+            "SELECT * FROM erik_kb_document WHERE kb_id = ? AND status = ? \
              ORDER BY id DESC LIMIT ? OFFSET ?",
         )
     } else {
         (
-            "SELECT COUNT(*) AS c FROM kb_document WHERE kb_id = ?",
-            "SELECT * FROM kb_document WHERE kb_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
+            "SELECT COUNT(*) AS c FROM erik_kb_document WHERE kb_id = ?",
+            "SELECT * FROM erik_kb_document WHERE kb_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
         )
     };
     let mut count_binds = vec![DbValue::from(kb_id)];
@@ -273,7 +273,7 @@ pub async fn delete_document(
     let chunk_rows = state
         .db
         .query(
-            "SELECT content_hash FROM kb_chunk WHERE org_id = ? AND doc_id = ?",
+            "SELECT content_hash FROM erik_kb_chunk WHERE org_id = ? AND doc_id = ?",
             &[DbValue::from(org_id), DbValue::from(doc_id)],
         )
         .await
@@ -296,7 +296,7 @@ pub async fn delete_document(
     let other_md5 = state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM kb_document \
+            "SELECT COUNT(*) AS c FROM erik_kb_document \
              WHERE org_id = ? AND content_md5 = ? AND id <> ?",
             &[
                 DbValue::from(org_id),
@@ -312,7 +312,7 @@ pub async fn delete_document(
         let pc = state
             .db
             .query(
-                "SELECT parsed_object_key FROM parse_cache WHERE org_id = ? AND content_md5 = ?",
+                "SELECT parsed_object_key FROM erik_parse_cache WHERE org_id = ? AND content_md5 = ?",
                 &[DbValue::from(org_id), DbValue::from(content_md5.as_str())],
             )
             .await
@@ -327,7 +327,7 @@ pub async fn delete_document(
     let other_key = state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM kb_document WHERE source_key = ? AND id <> ?",
+            "SELECT COUNT(*) AS c FROM erik_kb_document WHERE source_key = ? AND id <> ?",
             &[DbValue::from(source_key.as_str()), DbValue::from(doc_id)],
         )
         .await
@@ -339,19 +339,19 @@ pub async fn delete_document(
     conn.begin().await.map_err(ApiError::from)?;
     let result: Result<(), ApiError> = async {
         conn.execute(
-            "DELETE FROM kb_chunk WHERE org_id = ? AND doc_id = ?",
+            "DELETE FROM erik_kb_chunk WHERE org_id = ? AND doc_id = ?",
             &[DbValue::from(org_id), DbValue::from(doc_id)],
         )
         .await?;
         if remove_parse_cache {
             conn.execute(
-                "DELETE FROM parse_cache WHERE org_id = ? AND content_md5 = ?",
+                "DELETE FROM erik_parse_cache WHERE org_id = ? AND content_md5 = ?",
                 &[DbValue::from(org_id), DbValue::from(content_md5.as_str())],
             )
             .await?;
         }
         conn.execute(
-            "DELETE FROM kb_document WHERE id = ? AND org_id = ?",
+            "DELETE FROM erik_kb_document WHERE id = ? AND org_id = ?",
             &[DbValue::from(doc_id), DbValue::from(org_id)],
         )
         .await?;
@@ -394,7 +394,7 @@ pub async fn retry_document(
     let latest = state
         .db
         .query(
-            "SELECT kind FROM kb_job WHERE ref_id = ? AND kind IN ('ingest', 'reindex') \
+            "SELECT kind FROM erik_kb_job WHERE ref_id = ? AND kind IN ('ingest', 'reindex') \
              ORDER BY id DESC LIMIT 1",
             &[DbValue::from(doc_id)],
         )
@@ -411,7 +411,7 @@ pub async fn retry_document(
     state
         .db
         .execute(
-            "UPDATE kb_document SET status = 0, error = '', updated_at = NOW() WHERE id = ?",
+            "UPDATE erik_kb_document SET status = 0, error = '', updated_at = NOW() WHERE id = ?",
             &[DbValue::from(doc_id)],
         )
         .await
@@ -419,7 +419,7 @@ pub async fn retry_document(
     state
         .db
         .execute(
-            "DELETE FROM kb_job WHERE ref_id = ? AND org_id = ? AND status = 3 \
+            "DELETE FROM erik_kb_job WHERE ref_id = ? AND org_id = ? AND status = 3 \
              AND kind IN ('ingest', 'reindex')",
             &[DbValue::from(doc_id), DbValue::from(org_id)],
         )
@@ -462,7 +462,7 @@ pub async fn reindex_document(
     state
         .db
         .execute(
-            "UPDATE kb_document SET version = ?, status = 0, error = '', updated_at = NOW() \
+            "UPDATE erik_kb_document SET version = ?, status = 0, error = '', updated_at = NOW() \
              WHERE id = ?",
             &[DbValue::from(version), DbValue::from(doc_id)],
         )

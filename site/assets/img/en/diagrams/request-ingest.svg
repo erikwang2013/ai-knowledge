@@ -47,7 +47,7 @@
 
   <rect class="row-backend" x="24" y="164" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="188">② Server synchronous work (bee_admin)</text>
-  <text class="t-desc" x="38" y="206">JWT auth → org/role check → rate limit (rate_* · Redis) → KB MD5 dedupe → insert kb_document(0) + kb_job(0)</text>
+  <text class="t-desc" x="38" y="206">JWT auth → org/role check → rate limit (rate_* · Redis) → KB MD5 dedupe → insert erik_kb_document(0) + erik_kb_job(0)</text>
   <text class="t-desc" x="38" y="222">Store original under {storage_dir}/kb (MD5 name) → XADD kb:jobs (idempotency = doc version) → compensate → doc id</text>
 
   <path class="a" d="M366,230 L366,242" marker-end="url(#ar)"/>
@@ -61,15 +61,15 @@
 
   <rect class="row-ai" x="24" y="324" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="348">④ ai_worker: parse (skippable)</text>
-  <text class="t-desc" x="38" y="366">Check parse_cache (org_id + content_md5): same org + content already parsed → reuse output, skip parsing</text>
-  <text class="t-desc" x="38" y="382">Miss → pure-Rust parse (PDF/DOCX/XLSX/PPTX/MD/TXT/HTML/CSV; PDF ≤2000 pages) → write parse_cache</text>
+  <text class="t-desc" x="38" y="366">Check erik_parse_cache (org_id + content_md5): same org + content already parsed → reuse output, skip parsing</text>
+  <text class="t-desc" x="38" y="382">Miss → pure-Rust parse (PDF/DOCX/XLSX/PPTX/MD/TXT/HTML/CSV; PDF ≤2000 pages) → write erik_parse_cache</text>
 
   <path class="a" d="M366,390 L366,402" marker-end="url(#ar)"/>
 
   <rect class="row-ai" x="24" y="404" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="428">⑤ Chunk and write source of truth</text>
   <text class="t-desc" x="38" y="446">Structure-aware chunking (headings / paragraphs + token budget) · QA chunking; caps 2000 chunks / 2M tokens</text>
-  <text class="t-desc" x="38" y="462">Keep tables whole (repeat header when split) → MySQL kb_chunk (edit guarded by expected_content_hash)</text>
+  <text class="t-desc" x="38" y="462">Keep tables whole (repeat header when split) → MySQL erik_kb_chunk (edit guarded by expected_content_hash)</text>
 
   <path class="a" d="M366,470 L366,482" marker-end="url(#ar)"/>
 
@@ -82,8 +82,8 @@
 
   <rect class="row-ai" x="24" y="564" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="588">⑦ Finalize status &amp; failure handling</text>
-  <text class="t-desc" x="38" y="606">Update kb_document: status=3(ready) · chunk_count · token_count; Fatal/exhausted → status=4(failed) + reason</text>
-  <text class="t-desc" x="38" y="622">Retry / rebuild index (parse_cache re-chunk + re-embed); scanned PDFs → "OCR needed"; version guards</text>
+  <text class="t-desc" x="38" y="606">Update erik_kb_document: status=3(ready) · chunk_count · token_count; Fatal/exhausted → status=4(failed) + reason</text>
+  <text class="t-desc" x="38" y="622">Retry / rebuild index (erik_parse_cache re-chunk + re-embed); scanned PDFs → "OCR needed"; version guards</text>
 
   <!-- 右侧卡片 -->
   <rect class="card" x="724" y="84" width="232" height="124" rx="7"/>
@@ -91,11 +91,11 @@
   <text class="t-li" x="738" y="126">0 pending → 1 parsing → 2 indexing</text>
   <text class="t-li" x="738" y="146">→ 3 ready (searchable, answerable)</text>
   <text class="t-li" x="738" y="166">→ 4 failed (readable reason, retryable)</text>
-  <text class="t-li" x="738" y="186">Rebuild starts from parse_cache</text>
+  <text class="t-li" x="738" y="186">Rebuild starts from erik_parse_cache</text>
 
   <rect class="card" x="724" y="222" width="232" height="152" rx="7"/>
   <text class="t-card" x="738" y="242">Dedupe semantics</text>
-  <text class="t-li" x="738" y="264">parse_cache: (org_id, content_md5)</text>
+  <text class="t-li" x="738" y="264">erik_parse_cache: (org_id, content_md5)</text>
   <text class="t-li" x="738" y="284">Same org + content parsed once</text>
   <text class="t-li" x="738" y="304">Chunks &amp; vectors are per-KB</text>
   <text class="t-li" x="738" y="324">Duplicate upload in KB → rejected</text>

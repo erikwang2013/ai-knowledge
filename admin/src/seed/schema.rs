@@ -11,8 +11,79 @@ use super::*;
 ///   - **唯一键与索引改由这里建**（下方 `CONSTRAINTS`），与既有的连接表、复合唯一键同一套做法
 /// 命名沿用迁移前 syncdb 的约定（`uk_{表}_{列}` / `idx_{表}_{列}`）——名字变了会在已有库上
 /// 重复建一份同名不同名的索引。
+/// 旧库表名（无前缀）→ 新表名（`erik_` 前缀）。全部业务表统一使用 `erik_` 前缀。
+const LEGACY_TABLE_RENAMES: &[(&str, &str)] = &[
+    ("admin", "erik_admin"),
+    ("admin_backup_code", "erik_admin_backup_code"),
+    ("admin_email_phone_backup", "erik_admin_email_phone_backup"),
+    ("admin_login_device", "erik_admin_login_device"),
+    ("admin_role", "erik_admin_role"),
+    ("app_login_log", "erik_app_login_log"),
+    ("attachment", "erik_attachment"),
+    ("audit_log", "erik_audit_log"),
+    ("dept", "erik_dept"),
+    ("dict_item", "erik_dict_item"),
+    ("dict_type", "erik_dict_type"),
+    ("export_task", "erik_export_task"),
+    ("job", "erik_job"),
+    ("job_log", "erik_job_log"),
+    ("kb_chunk", "erik_kb_chunk"),
+    ("kb_document", "erik_kb_document"),
+    ("kb_job", "erik_kb_job"),
+    ("knowledge_base", "erik_knowledge_base"),
+    ("llm_model", "erik_llm_model"),
+    ("llm_provider", "erik_llm_provider"),
+    ("login_log", "erik_login_log"),
+    ("menu", "erik_menu"),
+    ("notice", "erik_notice"),
+    ("notice_read", "erik_notice_read"),
+    ("notify_delivery", "erik_notify_delivery"),
+    ("org", "erik_org"),
+    ("org_invite", "erik_org_invite"),
+    ("org_member", "erik_org_member"),
+    ("parse_cache", "erik_parse_cache"),
+    ("role", "erik_role"),
+    ("role_dept", "erik_role_dept"),
+    ("role_menu", "erik_role_menu"),
+    ("sys_config", "erik_sys_config"),
+    ("usage_daily", "erik_usage_daily"),
+    ("usage_log", "erik_usage_log"),
+    ("user_account", "erik_user_account"),
+];
+
+async fn table_exists(db: &Pool, table: &str) -> Result<bool, OrmError> {
+    let rows = db
+        .query(
+            "SELECT 1 AS x FROM information_schema.tables \
+             WHERE table_schema = DATABASE() AND table_name = ? LIMIT 1",
+            &[Value::from(table)],
+        )
+        .await?;
+    Ok(!rows.is_empty())
+}
+
+/// 幂等迁移旧表：旧表存在且新表不存在时 RENAME（保留数据/索引）；两者都存在只告警不合并。
+async fn rename_legacy_tables(db: &Pool) -> Result<(), OrmError> {
+    for (old, new) in LEGACY_TABLE_RENAMES {
+        if !table_exists(db, old).await? {
+            continue;
+        }
+        if table_exists(db, new).await? {
+            tracing::warn!("旧表 {old} 与新表 {new} 同时存在，跳过自动改名（请人工确认数据归属）");
+            continue;
+        }
+        db.execute(&format!("RENAME TABLE `{old}` TO `{new}`"), &[]).await?;
+        tracing::info!("表前缀迁移：{old} → {new}");
+    }
+    Ok(())
+}
+
 pub async fn migrate(db: &Pool) -> Result<(), OrmError> {
-    // 0) 平台账号与组织表（ai_store 定义，与 worker 共用；幂等 IF NOT EXISTS）
+    // 0) 旧版无前缀表（v1.3.0 及之前）→ `erik_` 前缀：必须在任何 CREATE TABLE 之前
+    //    执行，否则新建空表会与旧表并存，旧数据被留在无前缀表里。
+    rename_legacy_tables(db).await?;
+
+    // 1) 平台账号与组织表（ai_store 定义，与 worker 共用；幂等 IF NOT EXISTS）
     for ddl in ai_store::schema::statements() {
         db.execute(ddl, &[]).await?;
     }
@@ -25,7 +96,7 @@ pub async fn migrate(db: &Pool) -> Result<(), OrmError> {
     //    其它表一致 —— 留着自增会让人以为这里还能靠数据库发号（旧的库上该列仍是自增的，
     //    但应用侧总是显式给值，无害）。
     for ddl in [
-        "CREATE TABLE IF NOT EXISTS dict_item (
+        "CREATE TABLE IF NOT EXISTS erik_dict_item (
            id BIGINT NOT NULL,
            type_code VARCHAR(64) NOT NULL DEFAULT '',
            label VARCHAR(64) NOT NULL DEFAULT '',
@@ -38,7 +109,7 @@ pub async fn migrate(db: &Pool) -> Result<(), OrmError> {
            PRIMARY KEY (id),
            UNIQUE KEY uk_type_value (type_code, value)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS job_log (
+        "CREATE TABLE IF NOT EXISTS erik_job_log (
            id BIGINT NOT NULL,
            job_code VARCHAR(64) NOT NULL DEFAULT '',
            started_at DATETIME NOT NULL,
@@ -48,23 +119,23 @@ pub async fn migrate(db: &Pool) -> Result<(), OrmError> {
            PRIMARY KEY (id),
            KEY idx_code_time (job_code, started_at)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS admin_role (
+        "CREATE TABLE IF NOT EXISTS erik_admin_role (
            admin_id BIGINT NOT NULL,
            role_id BIGINT NOT NULL,
            PRIMARY KEY (admin_id, role_id)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS role_menu (
+        "CREATE TABLE IF NOT EXISTS erik_role_menu (
            role_id BIGINT NOT NULL,
            menu_id BIGINT NOT NULL,
            PRIMARY KEY (role_id, menu_id)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS role_dept (
+        "CREATE TABLE IF NOT EXISTS erik_role_dept (
            role_id BIGINT NOT NULL,
            dept_id BIGINT NOT NULL,
            PRIMARY KEY (role_id, dept_id)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         // 公告已读：同一公告同一人只有一行（重复标记靠 INSERT IGNORE 幂等）
-        "CREATE TABLE IF NOT EXISTS notice_read (
+        "CREATE TABLE IF NOT EXISTS erik_notice_read (
            notice_id BIGINT NOT NULL,
            admin_id BIGINT NOT NULL,
            read_at DATETIME NOT NULL,
@@ -72,7 +143,7 @@ pub async fn migrate(db: &Pool) -> Result<(), OrmError> {
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         // email / phone 存量加密前的**明文备份**（`encrypt_legacy` 写）。密钥丢了
         // 密文就解不开了，这是唯一的退路；只进不改（INSERT IGNORE，首份为准）。
-        "CREATE TABLE IF NOT EXISTS admin_email_phone_backup (
+        "CREATE TABLE IF NOT EXISTS erik_admin_email_phone_backup (
            id BIGINT NOT NULL,
            email VARCHAR(255) NOT NULL DEFAULT '',
            phone VARCHAR(64) NOT NULL DEFAULT '',
@@ -107,7 +178,7 @@ pub async fn migrate(db: &Pool) -> Result<(), OrmError> {
     //    上游属性里没有这两个概念，移到这儿。
     //    job_log 建表 DDL 已有 (job_code, started_at)，单列 idx_job_log_job_code 只是最左
     //    前缀的重复；从 CONSTRAINTS 移除后，还要把已有库上的那份删掉（幂等）。
-    drop_index_if_exists(db, "job_log", "idx_job_log_job_code").await?;
+    drop_index_if_exists(db, "erik_job_log", "idx_job_log_job_code").await?;
     for (table, index, ddl) in CONSTRAINTS {
         ensure_index(db, table, index, ddl).await?;
     }
@@ -115,8 +186,8 @@ pub async fn migrate(db: &Pool) -> Result<(), OrmError> {
     // 4) 新增列的存量行补值：`sync` 只加列、不给默认值（新列在旧行上是 NULL），
     //    而模型里 totp_secret / totp_enabled 都不是 Option —— 解 NULL 会直接报错。
     //    必须先补值再改列宽：MySQL 严格模式下 `MODIFY … NOT NULL` 遇到 NULL 会拒绝。
-    db.execute("UPDATE admin SET totp_secret = '' WHERE totp_secret IS NULL", &[]).await?;
-    db.execute("UPDATE admin SET totp_enabled = 0 WHERE totp_enabled IS NULL", &[]).await?;
+    db.execute("UPDATE erik_admin SET totp_secret = '' WHERE totp_secret IS NULL", &[]).await?;
+    db.execute("UPDATE erik_admin SET totp_enabled = 0 WHERE totp_enabled IS NULL", &[]).await?;
 
     // 5) 列宽：email / phone / totp_secret 落库存密文（比明文长 ≈1/3 再加 30 字节），
     //    旧库的 128 / 20 放不下。上游 migrate 只加列不改类型，只能裸 DDL 改。
@@ -128,10 +199,10 @@ pub async fn migrate(db: &Pool) -> Result<(), OrmError> {
 /// 密文长度 = 4 × ceil((明文字节数 + 30) / 3)：128 字节明文 → 212 字符，
 /// 20 字节 → 68 字符，255 都有余量（实测值见 crypto.rs 的 COL_MAX）。
 const ENCRYPTED_COLUMNS: &[(&str, &str, &str)] = &[
-    ("admin", "email", "VARCHAR(255)"),
-    ("admin", "phone", "VARCHAR(255)"),
+    ("erik_admin", "email", "VARCHAR(255)"),
+    ("erik_admin", "phone", "VARCHAR(255)"),
     // 动态验证码密钥：base32 明文 32 字符（项 7），落库同样是密文
-    ("admin", "totp_secret", "VARCHAR(255)"),
+    ("erik_admin", "totp_secret", "VARCHAR(255)"),
 ];
 
 /// 幂等改列宽：已是目标类型就跳过（每次启动都跑，不能每次 ALTER）。
@@ -170,7 +241,7 @@ async fn ensure_chunk_content_width(db: &Pool) -> Result<(), OrmError> {
     let rows = db
         .query(
             "SELECT column_type AS ty FROM information_schema.columns \
-             WHERE table_schema = DATABASE() AND table_name = 'kb_chunk' AND column_name = 'content'",
+             WHERE table_schema = DATABASE() AND table_name = 'erik_kb_chunk' AND column_name = 'content'",
             &[],
         )
         .await?;
@@ -182,7 +253,7 @@ async fn ensure_chunk_content_width(db: &Pool) -> Result<(), OrmError> {
         return Ok(());
     }
     tracing::info!("列宽迁移：kb_chunk.content 由 {current} 改为 MEDIUMTEXT");
-    db.execute("ALTER TABLE kb_chunk MODIFY COLUMN content MEDIUMTEXT NOT NULL", &[])
+    db.execute("ALTER TABLE erik_kb_chunk MODIFY COLUMN content MEDIUMTEXT NOT NULL", &[])
         .await?;
     Ok(())
 }
@@ -206,7 +277,7 @@ pub async fn encrypt_legacy(db: &Pool, guard: &encryptable::guard::Guard) -> Res
         let rows = db
             .query(
                 &format!(
-                    "SELECT id, email, phone FROM admin WHERE id > ? ORDER BY id ASC LIMIT {BATCH}"
+                    "SELECT id, email, phone FROM erik_admin WHERE id > ? ORDER BY id ASC LIMIT {BATCH}"
                 ),
                 &[Value::from(last)],
             )
@@ -227,7 +298,7 @@ pub async fn encrypt_legacy(db: &Pool, guard: &encryptable::guard::Guard) -> Res
 
             // 先备份原值再动它：写入失败也只是多一条备份（INSERT IGNORE 不覆盖首份）
             db.execute(
-                "INSERT IGNORE INTO admin_email_phone_backup (id, email, phone, backed_up_at) \
+                "INSERT IGNORE INTO erik_admin_email_phone_backup (id, email, phone, backed_up_at) \
                  VALUES (?, ?, ?, ?)",
                 &[Value::from(id), Value::from(email), Value::from(phone), Value::from(now())],
             )
@@ -255,7 +326,7 @@ pub async fn encrypt_legacy(db: &Pool, guard: &encryptable::guard::Guard) -> Res
                 }
             };
             db.execute(
-                "UPDATE admin SET email = ?, phone = ? WHERE id = ?",
+                "UPDATE erik_admin SET email = ?, phone = ? WHERE id = ?",
                 &[
                     Value::from(new_email.as_str()),
                     Value::from(new_phone.as_str()),
@@ -268,7 +339,7 @@ pub async fn encrypt_legacy(db: &Pool, guard: &encryptable::guard::Guard) -> Res
     }
     if encrypted > 0 || failed > 0 {
         tracing::info!(
-            "存量加密迁移：扫描 {scanned} 行，加密 {encrypted} 行，跳过 {skipped} 行（已是密文），失败 {failed} 行；原值备份在 admin_email_phone_backup"
+            "存量加密迁移：扫描 {scanned} 行，加密 {encrypted} 行，跳过 {skipped} 行（已是密文），失败 {failed} 行；原值备份在 erik_admin_email_phone_backup"
         );
     } else {
         tracing::debug!("存量加密迁移：无明文（扫描 {scanned} 行）");
@@ -277,121 +348,121 @@ pub async fn encrypt_legacy(db: &Pool, guard: &encryptable::guard::Guard) -> Res
     // 备份还在就提醒运维「可以清理了」：它是密钥丢失时的唯一退路，但也是明文 PII，
     // 无限期留着本身就是风险。数行失败只记 debug —— 这条迁移是「尽力而为」，
     // 不能因为一次查询把启动搞挂。
-    match db.query("SELECT COUNT(*) AS n FROM admin_email_phone_backup", &[]).await {
+    match db.query("SELECT COUNT(*) AS n FROM erik_admin_email_phone_backup", &[]).await {
         Ok(rows) => {
             let n = rows.first().and_then(|r| r.get("n")).and_then(|v| v.as_i64()).unwrap_or(0);
             if n > 0 {
                 tracing::warn!(
-                    "admin_email_phone_backup 仍有 {n} 行明文备份：确认新密钥下 email/phone 解密正常（登录后看个人资料的邮箱/手机号原文）后，可按 docs/faq.md 的「运维 · 清理明文备份」清理"
+                    "admin_email_phone_backup 仍有 {n} 行明文备份：确认新密钥下 email/phone 解密正常（登录后看个人资料的邮箱/手机号原文）后，可按 docs/operations.md 的「运维 · 清理明文备份」清理"
                 );
             }
         }
-        Err(e) => tracing::debug!("admin_email_phone_backup 行数统计失败（不影响启动）：{e}"),
+        Err(e) => tracing::debug!("erik_admin_email_phone_backup 行数统计失败（不影响启动）：{e}"),
     }
     Ok(())
 }
 
 /// 从模型属性搬过来的约束。名字必须与迁移前 syncdb 生成的一致。
 const CONSTRAINTS: &[(&str, &str, &str)] = &[
-    ("admin", "uk_admin_username", "CREATE UNIQUE INDEX uk_admin_username ON admin (username)"),
-    ("admin", "idx_admin_dept_id", "CREATE INDEX idx_admin_dept_id ON admin (dept_id)"),
-    ("admin", "idx_admin_status", "CREATE INDEX idx_admin_status ON admin (status)"),
-    ("role", "uk_role_code", "CREATE UNIQUE INDEX uk_role_code ON role (code)"),
-    ("dict_type", "uk_dict_type_code", "CREATE UNIQUE INDEX uk_dict_type_code ON dict_type (code)"),
+    ("erik_admin", "uk_admin_username", "CREATE UNIQUE INDEX uk_admin_username ON erik_admin (username)"),
+    ("erik_admin", "idx_admin_dept_id", "CREATE INDEX idx_admin_dept_id ON erik_admin (dept_id)"),
+    ("erik_admin", "idx_admin_status", "CREATE INDEX idx_admin_status ON erik_admin (status)"),
+    ("erik_role", "uk_role_code", "CREATE UNIQUE INDEX uk_role_code ON erik_role (code)"),
+    ("erik_dict_type", "uk_dict_type_code", "CREATE UNIQUE INDEX uk_dict_type_code ON erik_dict_type (code)"),
     (
-        "dict_item",
+        "erik_dict_item",
         "idx_dict_item_type_code",
-        "CREATE INDEX idx_dict_item_type_code ON dict_item (type_code)",
+        "CREATE INDEX idx_dict_item_type_code ON erik_dict_item (type_code)",
     ),
-    ("job", "uk_job_code", "CREATE UNIQUE INDEX uk_job_code ON job (code)"),
+    ("erik_job", "uk_job_code", "CREATE UNIQUE INDEX uk_job_code ON erik_job (code)"),
     // 保留清理按 started_at 扫；建表 DDL 的 (job_code, started_at) 不能单独服务 started_at
     (
-        "job_log",
+        "erik_job_log",
         "idx_job_log_started_at",
-        "CREATE INDEX idx_job_log_started_at ON job_log (started_at)",
+        "CREATE INDEX idx_job_log_started_at ON erik_job_log (started_at)",
     ),
     // 仪表盘的近 7 天按天窗口（项 2）每次进首页都查一遍：没有它是一次全表扫。
     // 登录记录列表的时间段筛选同样沾光。
     (
-        "login_log",
+        "erik_login_log",
         "idx_login_log_created_at",
-        "CREATE INDEX idx_login_log_created_at ON login_log (created_at)",
+        "CREATE INDEX idx_login_log_created_at ON erik_login_log (created_at)",
     ),
     // 数据权限按 admin_id 收窄后再按时间区间筛；清空日志也按同一组条件 keyset 翻页
     (
-        "login_log",
+        "erik_login_log",
         "idx_login_log_admin_created_at",
-        "CREATE INDEX idx_login_log_admin_created_at ON login_log (admin_id, created_at)",
+        "CREATE INDEX idx_login_log_admin_created_at ON erik_login_log (admin_id, created_at)",
     ),
     // audit_log 原先没有索引：数据权限 + 时间段筛必须走 (admin_id, created_at)，
     // 只按时间段（全量筛选 / 保留清理）另配单列 created_at
     (
-        "audit_log",
+        "erik_audit_log",
         "idx_audit_log_admin_created_at",
-        "CREATE INDEX idx_audit_log_admin_created_at ON audit_log (admin_id, created_at)",
+        "CREATE INDEX idx_audit_log_admin_created_at ON erik_audit_log (admin_id, created_at)",
     ),
     (
-        "audit_log",
+        "erik_audit_log",
         "idx_audit_log_created_at",
-        "CREATE INDEX idx_audit_log_created_at ON audit_log (created_at)",
+        "CREATE INDEX idx_audit_log_created_at ON erik_audit_log (created_at)",
     ),
     // 登录设备（项 7）只按账号查（列列表 / 每次登录找同 UA 的行），表很小但会很频繁
     (
-        "admin_login_device",
+        "erik_admin_login_device",
         "idx_admin_login_device_admin_id",
-        "CREATE INDEX idx_admin_login_device_admin_id ON admin_login_device (admin_id)",
+        "CREATE INDEX idx_admin_login_device_admin_id ON erik_admin_login_device (admin_id)",
     ),
     (
-        "sys_config",
+        "erik_sys_config",
         "uk_sys_config_key",
-        "CREATE UNIQUE INDEX uk_sys_config_key ON sys_config (config_key)",
+        "CREATE UNIQUE INDEX uk_sys_config_key ON erik_sys_config (config_key)",
     ),
     // 附件（项 5）：列表按上传人收窄、多态关联按 (entity_type, entity_id) 取「某个对象的
     // 配图」，各配一条。`stored_path` 那条**已无查询用它**（S2 后删除只删行、不再数引用），
     // 留着不删：索引删了要重建，但不该再按旧注释当成热路径
     (
-        "attachment",
+        "erik_attachment",
         "idx_attachment_admin_id",
-        "CREATE INDEX idx_attachment_admin_id ON attachment (admin_id)",
+        "CREATE INDEX idx_attachment_admin_id ON erik_attachment (admin_id)",
     ),
     (
-        "attachment",
+        "erik_attachment",
         "idx_attachment_stored_path",
-        "CREATE INDEX idx_attachment_stored_path ON attachment (stored_path)",
+        "CREATE INDEX idx_attachment_stored_path ON erik_attachment (stored_path)",
     ),
     (
-        "attachment",
+        "erik_attachment",
         "idx_attachment_entity",
-        "CREATE INDEX idx_attachment_entity ON attachment (entity_type, entity_id)",
+        "CREATE INDEX idx_attachment_entity ON erik_attachment (entity_type, entity_id)",
     ),
     // 导出中心（批次 E T4）：`export_run` 每分钟按 status 扫待处理/卡住的行，
     // `export_clean` 每天按 expire_at 扫过期的行 —— 两条各有索引，量大了才不会是全表扫
     (
-        "export_task",
+        "erik_export_task",
         "idx_export_task_status",
-        "CREATE INDEX idx_export_task_status ON export_task (status)",
+        "CREATE INDEX idx_export_task_status ON erik_export_task (status)",
     ),
     (
-        "export_task",
+        "erik_export_task",
         "idx_export_task_expire_at",
-        "CREATE INDEX idx_export_task_expire_at ON export_task (expire_at)",
+        "CREATE INDEX idx_export_task_expire_at ON erik_export_task (expire_at)",
     ),
     // F4-1：备用码登录按 (admin_id, used_at IS NULL) 取未用行；表很小，但登录是热路径
     (
-        "admin_backup_code",
+        "erik_admin_backup_code",
         "idx_admin_backup_code_admin",
-        "CREATE INDEX idx_admin_backup_code_admin ON admin_backup_code (admin_id)",
+        "CREATE INDEX idx_admin_backup_code_admin ON erik_admin_backup_code (admin_id)",
     ),
     // F4-3：重投任务按 (status, next_at) 找 due 行；30 天清理按 created_at 扫
     (
-        "notify_delivery",
+        "erik_notify_delivery",
         "idx_notify_delivery_due",
-        "CREATE INDEX idx_notify_delivery_due ON notify_delivery (status, next_at)",
+        "CREATE INDEX idx_notify_delivery_due ON erik_notify_delivery (status, next_at)",
     ),
     (
-        "notify_delivery",
+        "erik_notify_delivery",
         "idx_notify_delivery_created_at",
-        "CREATE INDEX idx_notify_delivery_created_at ON notify_delivery (created_at)",
+        "CREATE INDEX idx_notify_delivery_created_at ON erik_notify_delivery (created_at)",
     ),
 ];
 

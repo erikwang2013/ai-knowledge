@@ -73,7 +73,7 @@ pub async fn submit_file(
     let insert = state
         .db
         .execute(
-            "INSERT INTO kb_document (id, org_id, kb_id, title, source_type, source_key, \
+            "INSERT INTO erik_kb_document (id, org_id, kb_id, title, source_type, source_key, \
              source_uri, content_md5, mime, size, status, error, chunk_count, token_count, \
              version, created_by, created_at, updated_at) \
              VALUES (?, ?, ?, ?, 'file', ?, '', ?, ?, ?, 0, '', 0, 0, 1, ?, ?, ?)",
@@ -146,7 +146,7 @@ pub async fn submit_url(
     if let Err(e) = state
         .db
         .execute(
-            "INSERT INTO parse_cache (id, org_id, content_md5, parsed_object_key, status, \
+            "INSERT INTO erik_parse_cache (id, org_id, content_md5, parsed_object_key, status, \
              parser_version, error, created_at, updated_at) \
              VALUES (?, ?, ?, ?, 1, 1, '', NOW(), NOW()) \
              ON DUPLICATE KEY UPDATE parsed_object_key = VALUES(parsed_object_key), status = 1, \
@@ -173,7 +173,7 @@ pub async fn submit_url(
     let insert = state
         .db
         .execute(
-            "INSERT INTO kb_document (id, org_id, kb_id, title, source_type, source_key, \
+            "INSERT INTO erik_kb_document (id, org_id, kb_id, title, source_type, source_key, \
              source_uri, content_md5, mime, size, status, error, chunk_count, token_count, \
              version, created_by, created_at, updated_at) \
              VALUES (?, ?, ?, ?, 'url', '', ?, ?, 'text/markdown', ?, 0, '', 0, 0, 1, ?, ?, ?)",
@@ -217,7 +217,7 @@ async fn has_duplicate(state: &AppState, kb_id: i64, md5: &str) -> Result<bool, 
     let rows = state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM kb_document WHERE kb_id = ? AND content_md5 = ?",
+            "SELECT COUNT(*) AS c FROM erik_kb_document WHERE kb_id = ? AND content_md5 = ?",
             &[DbValue::from(kb_id), DbValue::from(md5)],
         )
         .await
@@ -253,7 +253,7 @@ async fn cleanup_upload(state: &AppState, storage_key: &str, md5: &str, saved_pa
     let refs = state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM kb_document WHERE source_key = ? OR content_md5 = ?",
+            "SELECT COUNT(*) AS c FROM erik_kb_document WHERE source_key = ? OR content_md5 = ?",
             &[DbValue::from(storage_key), DbValue::from(md5)],
         )
         .await;
@@ -276,7 +276,7 @@ async fn cleanup_parsed(state: &AppState, org_id: i64, md5: &str, parsed_key: &s
     let refs = state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM kb_document WHERE org_id = ? AND content_md5 = ?",
+            "SELECT COUNT(*) AS c FROM erik_kb_document WHERE org_id = ? AND content_md5 = ?",
             &[DbValue::from(org_id), DbValue::from(md5)],
         )
         .await;
@@ -285,7 +285,7 @@ async fn cleanup_parsed(state: &AppState, org_id: i64, md5: &str, parsed_key: &s
             if let Err(e) = state
                 .db
                 .execute(
-                    "DELETE FROM parse_cache \
+                    "DELETE FROM erik_parse_cache \
                      WHERE org_id = ? AND content_md5 = ? AND parsed_object_key = ?",
                     &[
                         DbValue::from(org_id),

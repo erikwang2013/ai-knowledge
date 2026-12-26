@@ -53,7 +53,7 @@ async fn insert_attachment(
 ) {
     let now = chrono::Local::now().naive_local().format("%Y-%m-%d %H:%M:%S").to_string();
     sqlx::query(
-        "INSERT INTO attachment \
+        "INSERT INTO erik_attachment \
          (id, name, ext, mime, size, sha256, stored_path, admin_id, entity_type, entity_id, sort, created_at, updated_at) \
          VALUES (?, ?, 'png', 'image/png', 6, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
@@ -89,7 +89,7 @@ async fn notice_delete_cascades_attachment_rows_and_keeps_files() {
     let c = reqwest::Client::new();
     let token = common::login(&base, "admin", "admin123").await.expect("登录失败");
     let pool = MySqlPool::connect(&dsn).await.unwrap();
-    let admin_id: i64 = sqlx::query_scalar("SELECT id FROM admin ORDER BY id LIMIT 1")
+    let admin_id: i64 = sqlx::query_scalar("SELECT id FROM erik_admin ORDER BY id LIMIT 1")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -109,7 +109,7 @@ async fn notice_delete_cascades_attachment_rows_and_keeps_files() {
     insert_attachment(&pool, admin_id, "attach_noticedel_loose.png", "", 0, 0).await;
     let now = chrono::Local::now().naive_local().format("%Y-%m-%d %H:%M:%S").to_string();
     for n in [gone, kept] {
-        sqlx::query("INSERT INTO notice_read (notice_id, admin_id, read_at) VALUES (?, ?, ?)")
+        sqlx::query("INSERT INTO erik_notice_read (notice_id, admin_id, read_at) VALUES (?, ?, ?)")
             .bind(n)
             .bind(admin_id)
             .bind(&now)
@@ -119,33 +119,33 @@ async fn notice_delete_cascades_attachment_rows_and_keeps_files() {
     }
 
     // 删除前的状态不是空的 —— 否则删完的 0 是假绿
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM attachment WHERE entity_type = 'notice' AND entity_id = ?", &[gone]).await, 2);
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM attachment WHERE entity_type = 'notice' AND entity_id = ?", &[kept]).await, 1);
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM attachment WHERE entity_type = '' AND entity_id = 0", &[]).await, 1);
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM notice_read WHERE notice_id = ?", &[gone]).await, 1);
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_attachment WHERE entity_type = 'notice' AND entity_id = ?", &[gone]).await, 2);
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_attachment WHERE entity_type = 'notice' AND entity_id = ?", &[kept]).await, 1);
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_attachment WHERE entity_type = '' AND entity_id = 0", &[]).await, 1);
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_notice_read WHERE notice_id = ?", &[gone]).await, 1);
 
     // ── 2. 删公告 → 200
     let (st, v) = call(&c, Method::DELETE, api(&format!("/notices/{}", common::enc_id(gone as u64))), &token, None).await;
     assert_eq!(st, 200, "删公告: {v}");
 
     // ── 3. 公告行、已读行、配图附件行全部没了（同一事务一起提交）
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM notice WHERE id = ?", &[gone]).await, 0, "公告行没了");
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM notice_read WHERE notice_id = ?", &[gone]).await, 0, "已读记录跟着删");
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_notice WHERE id = ?", &[gone]).await, 0, "公告行没了");
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_notice_read WHERE notice_id = ?", &[gone]).await, 0, "已读记录跟着删");
     assert_eq!(
-        count(&pool, "SELECT COUNT(*) FROM attachment WHERE entity_type = 'notice' AND entity_id = ?", &[gone]).await,
+        count(&pool, "SELECT COUNT(*) FROM erik_attachment WHERE entity_type = 'notice' AND entity_id = ?", &[gone]).await,
         0,
         "配图附件行跟着删"
     );
 
     // ── 4. 负控：别的公告的附件、未绑定附件、别的公告的一律不动
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM notice WHERE id = ?", &[kept]).await, 1, "别的公告还在");
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM notice_read WHERE notice_id = ?", &[kept]).await, 1, "别的公告的已读还在");
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_notice WHERE id = ?", &[kept]).await, 1, "别的公告还在");
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_notice_read WHERE notice_id = ?", &[kept]).await, 1, "别的公告的已读还在");
     assert_eq!(
-        count(&pool, "SELECT COUNT(*) FROM attachment WHERE entity_type = 'notice' AND entity_id = ?", &[kept]).await,
+        count(&pool, "SELECT COUNT(*) FROM erik_attachment WHERE entity_type = 'notice' AND entity_id = ?", &[kept]).await,
         1,
         "别的公告的配图不动"
     );
-    let loose: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM attachment WHERE stored_path = 'attach_noticedel_loose.png'")
+    let loose: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_attachment WHERE stored_path = 'attach_noticedel_loose.png'")
         .fetch_one(&pool)
         .await
         .unwrap();

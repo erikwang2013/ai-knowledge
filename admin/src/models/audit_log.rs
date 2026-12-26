@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// 操作日志（审计）：中间件对写操作自动落一条。
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "audit_log")]
+#[bee(table = "erik_audit_log")]
 pub struct AuditLog {
     #[bee(pk)]
     #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]

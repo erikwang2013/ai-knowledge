@@ -197,7 +197,7 @@ pub async fn cancel(
     let n = state
         .db
         .execute(
-            "UPDATE export_task SET status = 4, finished_at = ?, msg = ? WHERE id = ? AND status IN (0, 1)",
+            "UPDATE erik_export_task SET status = 4, finished_at = ?, msg = ? WHERE id = ? AND status IN (0, 1)",
             &[
                 bee_orm::Value::from(now()),
                 bee_orm::Value::from("已取消"),
@@ -261,7 +261,7 @@ pub async fn remove(
     }
     let deleted = state
         .db
-        .execute("DELETE FROM export_task WHERE id = ?", &[bee_orm::Value::from(task.id)])
+        .execute("DELETE FROM erik_export_task WHERE id = ?", &[bee_orm::Value::from(task.id)])
         .await
         .map_err(ApiError::from)?;
     Ok(ok(json!({ "deleted": deleted })))

@@ -178,7 +178,7 @@ async fn v17_err_envelope_contract() {
     // ── 409 + args.code：库里残留的幽灵任务 ──
     let ghost = common::new_row_id();
     sqlx::query(
-        "INSERT INTO job (id, name, code, cron, status, last_msg, created_at, updated_at) \
+        "INSERT INTO erik_job (id, name, code, cron, status, last_msg, created_at, updated_at) \
          VALUES (?, '幽灵任务', 'v17_ghost', '60', 1, '', NOW(), NOW())",
     )
     .bind(ghost)

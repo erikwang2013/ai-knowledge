@@ -128,6 +128,23 @@ pub struct AppConfig {
     /// 备份保留份数（`[backup] keep`，默认 7）。**必须 >= 1**：0 等于每跑一次就把
     /// 所有备份删光（包括刚生成的那份），几乎必然是误配，拒绝启动。
     pub backup_keep: i64,
+    /// 备份镜像目录（`[backup] mirror_dir`，缺省空 = 不镜像）：每次备份成功后
+    /// 复制一份（含校验文件）到该目录，建议挂载独立磁盘 / 异地存储。不能与 dir 相同。
+    pub backup_mirror_dir: String,
+    /// 是否备份上传目录（`[backup] uploads`，默认 true）：`uploads_backup` 任务把
+    /// `{upload_dir}` 打包成 tar.gz（排除 backups / exports / *.part）。
+    pub backup_uploads: bool,
+    /// 是否启用备份校验任务（`[backup] verify`，默认 true）：`backup_verify` 每天校验
+    /// 最新数据库备份 / 上传备份存在、非空、sha256 正确、时效未超 max age；失败走 Webhook。
+    pub backup_verify: bool,
+    /// 备份校验允许的最大年龄（小时，`[backup] verify_max_age_hours`，默认 30，须 >= 1）。
+    pub backup_verify_max_age_hours: i64,
+    /// LLM 用量明细保留天数（`[usage] retain_days`，默认 180；0 = 永久保留）。
+    /// `usage_daily` 日汇总长期保留，明细过期由 `usage_log_clean` 每天清理。
+    pub usage_log_retain_days: i64,
+    /// 终态 kb_job 记录保留天数（`[queue] job_retain_days`，默认 30；0 = 永久保留）。
+    /// 只清 status=2（完成）/ 3（失败）的旧行，queued / running 一律不碰。
+    pub kb_job_retain_days: i64,
     /// 导出文件保留天数（`[export] retain_days`，默认 7）——过期由 export_clean 任务
     /// 删记录 + 文件。**必须 >= 1**：0 等于刚导完就过期，导出中心什么也留不下。
     pub export_retain_days: i64,
@@ -268,6 +285,24 @@ impl AppConfig {
         if backup_keep < 1 {
             return Err(ConfigError::Invalid(
                 "[backup] keep 必须 >= 1（0 等于跑一次就把备份全删了）".into(),
+            ));
+        }
+        let backup_verify_max_age_hours = num("backup", "verify_max_age_hours", 30)?;
+        if backup_verify_max_age_hours < 1 {
+            return Err(ConfigError::Invalid(
+                "[backup] verify_max_age_hours 必须 >= 1".into(),
+            ));
+        }
+        let usage_log_retain_days = num("usage", "retain_days", 180)?;
+        if usage_log_retain_days < 0 {
+            return Err(ConfigError::Invalid(
+                "[usage] retain_days 不能是负数（0 = 永久保留）".into(),
+            ));
+        }
+        let kb_job_retain_days = num("queue", "job_retain_days", 30)?;
+        if kb_job_retain_days < 0 {
+            return Err(ConfigError::Invalid(
+                "[queue] job_retain_days 不能是负数（0 = 永久保留）".into(),
             ));
         }
 
@@ -420,6 +455,12 @@ impl AppConfig {
             job_enabled: flag("job", "enabled", true)?,
             backup_dir: opt("backup", "dir", ""),
             backup_keep,
+            backup_mirror_dir: opt("backup", "mirror_dir", ""),
+            backup_uploads: flag("backup", "uploads", true)?,
+            backup_verify: flag("backup", "verify", true)?,
+            backup_verify_max_age_hours,
+            usage_log_retain_days,
+            kb_job_retain_days,
             export_retain_days,
             attach_quota_mb,
             security_scan,

@@ -121,7 +121,7 @@ async fn llm_provider_and_model_admin_apis() {
     assert_eq!(v["data"]["max_concurrency"], 2);
     let openai_provider = common::as_id(&v["data"]["id"]);
     let openai_provider_num = common::dec_id(&openai_provider);
-    let enc: String = sqlx::query_scalar("SELECT api_key_enc FROM llm_provider WHERE id = ?")
+    let enc: String = sqlx::query_scalar("SELECT api_key_enc FROM erik_llm_provider WHERE id = ?")
         .bind(openai_provider_num)
         .fetch_one(&pool)
         .await
@@ -420,7 +420,7 @@ async fn llm_provider_and_model_admin_apis() {
 
     // 审计动作落库
     let (module, action): (String, String) = sqlx::query_as(
-        "SELECT module, action FROM audit_log WHERE path = ? AND method = 'POST' AND status = 1 ORDER BY id DESC LIMIT 1",
+        "SELECT module, action FROM erik_audit_log WHERE path = ? AND method = 'POST' AND status = 1 ORDER BY id DESC LIMIT 1",
     )
     .bind(format!("/api/v1/llm-providers/{openai_provider}/test"))
     .fetch_one(&pool)

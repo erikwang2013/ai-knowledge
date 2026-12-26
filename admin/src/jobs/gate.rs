@@ -5,12 +5,12 @@ use bee_orm::Value as DbValue;
 
 /// 抢占：**只写 `last_run_at`**。整行 update 会把读快照写回 job 行，撤销管理员在
 /// 执行期间改的 cron / status（任务跑一半时点「停用」会被悄悄改回启用）。
-const CLAIM_SQL: &str = "UPDATE job SET last_run_at = ? WHERE id = ?";
+const CLAIM_SQL: &str = "UPDATE erik_job SET last_run_at = ? WHERE id = ?";
 
 /// 收尾：**只写执行结果三列**，同样不能整行 update —— 读快照里的 cron / status /
 /// last_run_at 都可能已被并发编辑或下一轮抢占改过。
 const FINISH_SQL: &str =
-    "UPDATE job SET last_status = ?, last_msg = ?, updated_at = ? WHERE id = ?";
+    "UPDATE erik_job SET last_status = ?, last_msg = ?, updated_at = ? WHERE id = ?";
 
 /// 同进程内的「已在跑」闸：手动触发改成**后台执行**后（api::job::run 里 spawn），
 /// 光靠 `last_run_at` 拦不住并发 —— 它只在调度 tick 内部串行有效，连点几次触发就是
@@ -124,10 +124,10 @@ mod tests {
     /// 这里把 SQL 钉死（回归时改回 `job.update()` 会立刻在这里红）。
     #[test]
     fn job_execution_writes_only_its_own_columns() {
-        assert_eq!(CLAIM_SQL, "UPDATE job SET last_run_at = ? WHERE id = ?");
+        assert_eq!(CLAIM_SQL, "UPDATE erik_job SET last_run_at = ? WHERE id = ?");
         assert_eq!(
             FINISH_SQL,
-            "UPDATE job SET last_status = ?, last_msg = ?, updated_at = ? WHERE id = ?"
+            "UPDATE erik_job SET last_status = ?, last_msg = ?, updated_at = ? WHERE id = ?"
         );
         for sql in [CLAIM_SQL, FINISH_SQL] {
             assert!(!sql.contains("cron"), "执行路径不能回写 cron: {sql}");

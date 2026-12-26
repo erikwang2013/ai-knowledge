@@ -55,7 +55,7 @@ fn sample_job(id: i64, attempts: u32) -> Job {
 
 async fn insert_kb_job(pool: &Pool, job: &Job, status: i8, next: Option<NaiveDateTime>) {
     pool.execute(
-        "INSERT INTO kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
+        "INSERT INTO erik_kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
          idempotency_key, next_attempt_at, stream_entry_id, created_at, updated_at) \
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NOW(), NOW())",
         &[
@@ -77,17 +77,17 @@ async fn db_now(pool: &Pool) -> NaiveDateTime {
 }
 
 async fn delete_kb_job(pool: &Pool, id: i64) {
-    let _ = pool.execute("DELETE FROM kb_job WHERE id = ?", &[Value::from(id)]).await;
+    let _ = pool.execute("DELETE FROM erik_kb_job WHERE id = ?", &[Value::from(id)]).await;
 }
 
 /// due 扫描按表全量查，共享测试库其他用例留下的行（next_attempt_at 可能在别的时钟帧）
 /// 会混进计数；每个用例开头清空 kb_job（进程内已串行）。
 async fn clear_kb_job(pool: &Pool) {
-    pool.execute("DELETE FROM kb_job", &[]).await.expect("清空 kb_job");
+    pool.execute("DELETE FROM erik_kb_job", &[]).await.expect("清空 kb_job");
 }
 
 async fn kb_row(pool: &Pool, id: i64) -> serde_json::Map<String, serde_json::Value> {
-    let rows = pool.query("SELECT * FROM kb_job WHERE id = ?", &[Value::from(id)]).await.unwrap();
+    let rows = pool.query("SELECT * FROM erik_kb_job WHERE id = ?", &[Value::from(id)]).await.unwrap();
     rows.into_iter().next().expect("kb_job 行不存在")
 }
 
@@ -241,7 +241,7 @@ async fn retry_backoff_then_due_scan_then_dead() {
     assert_eq!(n, 0, "未到期不应重投");
     // 把 next_attempt_at 拨到过去（DB 时钟）→ 到期扫描重新 XADD（带库里的 attempts=1）
     pool.execute(
-        "UPDATE kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE id = ?",
+        "UPDATE erik_kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE id = ?",
         &[Value::from(job.id)],
     )
     .await
@@ -281,7 +281,7 @@ async fn retry_backoff_then_due_scan_then_dead() {
     assert!(consumer.read_next(50).await.expect("退避空读").is_none());
     // 再次拨到过期 → 第 3 次处理时 attempts 2 → 3 > max_retries=2：Dead
     pool.execute(
-        "UPDATE kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE id = ?",
+        "UPDATE erik_kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE id = ?",
         &[Value::from(job.id)],
     )
     .await
@@ -381,7 +381,7 @@ async fn enqueue_due_delayed_skips_disabled_and_keeps_row_on_xadd_failure() {
     let bad = uniq("due-bad");
     let _: String = redis::cmd("SET").arg(&bad).arg("not-a-stream").query_async(&mut conn).await.unwrap();
     pool.execute(
-        "UPDATE kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 5 SECOND), stream_entry_id = NULL \
+        "UPDATE erik_kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 5 SECOND), stream_entry_id = NULL \
          WHERE id = ?",
         &[Value::from(due.id)],
     )

@@ -32,7 +32,7 @@ pub async fn enqueue_job(
     state
         .db
         .execute(
-            "INSERT INTO kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
+            "INSERT INTO erik_kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
              idempotency_key, next_attempt_at, stream_entry_id, created_at, updated_at) \
              VALUES (?, ?, ?, ?, 0, 0, '', ?, ?, NULL, NULL, NOW(), NOW())",
             &[
@@ -64,7 +64,7 @@ pub async fn enqueue_job(
             state
                 .db
                 .execute(
-                    "UPDATE kb_job SET stream_entry_id = ?, updated_at = NOW() WHERE id = ?",
+                    "UPDATE erik_kb_job SET stream_entry_id = ?, updated_at = NOW() WHERE id = ?",
                     &[Value::from(entry_id.as_str()), Value::from(id)],
                 )
                 .await
@@ -96,7 +96,7 @@ async fn db_now(pool: &Pool) -> Result<NaiveDateTime, ApiError> {
 async fn mark_failed(pool: &Pool, id: i64, msg: &str) {
     if let Err(e) = pool
         .execute(
-            "UPDATE kb_job SET status = 3, error = ?, updated_at = NOW() WHERE id = ?",
+            "UPDATE erik_kb_job SET status = 3, error = ?, updated_at = NOW() WHERE id = ?",
             &[Value::from(msg), Value::from(id)],
         )
         .await
@@ -121,7 +121,7 @@ pub async fn requeue_stuck_queued(
     let rows = state
         .db
         .query(
-            "SELECT * FROM kb_job WHERE status = 0 AND stream_entry_id IS NULL AND \
+            "SELECT * FROM erik_kb_job WHERE status = 0 AND stream_entry_id IS NULL AND \
              next_attempt_at IS NULL AND updated_at < ? ORDER BY id LIMIT ?",
             &[Value::from(cutoff), Value::from(limit as i64)],
         )
@@ -143,7 +143,7 @@ pub async fn requeue_stuck_queued(
                 let updated = state
                     .db
                     .execute(
-                        "UPDATE kb_job SET stream_entry_id = ?, updated_at = NOW() \
+                        "UPDATE erik_kb_job SET stream_entry_id = ?, updated_at = NOW() \
                          WHERE id = ? AND status = 0",
                         &[Value::from(entry_id.as_str()), Value::from(job.id)],
                     )

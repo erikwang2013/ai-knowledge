@@ -173,7 +173,7 @@ async fn slow_job_heartbeat_renews_lock_and_lock_busy_requeue() {
     env.ctx
         .db
         .execute(
-            "UPDATE kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE id = ?",
+            "UPDATE erik_kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE id = ?",
             &[Value::from(job2.id)],
         )
         .await
@@ -266,7 +266,7 @@ async fn retry_backoff_due_scan_and_dead_letter() {
     env.ctx
         .db
         .execute(
-            "UPDATE kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE id = ?",
+            "UPDATE erik_kb_job SET next_attempt_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE id = ?",
             &[Value::from(job.id)],
         )
         .await
@@ -331,7 +331,7 @@ async fn embedding_usage_accumulates_across_reindex() {
     let logs = env
         .ctx
         .db
-        .query("SELECT * FROM usage_log WHERE org_id = ? AND kind = 'embedding'", &[Value::from(ORG_ID)])
+        .query("SELECT * FROM erik_usage_log WHERE org_id = ? AND kind = 'embedding'", &[Value::from(ORG_ID)])
         .await
         .expect("查 usage_log");
     assert_eq!(logs.len(), 1);
@@ -348,7 +348,7 @@ async fn embedding_usage_accumulates_across_reindex() {
         .ctx
         .db
         .query(
-            "SELECT * FROM usage_daily WHERE org_id = ? AND model_id = ? AND kind = 'embedding'",
+            "SELECT * FROM erik_usage_daily WHERE org_id = ? AND model_id = ? AND kind = 'embedding'",
             &[Value::from(ORG_ID), Value::from(MODEL_ID)],
         )
         .await
@@ -368,7 +368,7 @@ async fn embedding_usage_accumulates_across_reindex() {
     let logs = env
         .ctx
         .db
-        .query("SELECT * FROM usage_log WHERE org_id = ? AND kind = 'embedding'", &[Value::from(ORG_ID)])
+        .query("SELECT * FROM erik_usage_log WHERE org_id = ? AND kind = 'embedding'", &[Value::from(ORG_ID)])
         .await
         .expect("查 usage_log");
     assert_eq!(logs.len(), 2, "每次文档尝试记一条 embedding 用量");
@@ -381,7 +381,7 @@ async fn embedding_usage_accumulates_across_reindex() {
         .ctx
         .db
         .query(
-            "SELECT * FROM usage_daily WHERE org_id = ? AND model_id = ? AND kind = 'embedding'",
+            "SELECT * FROM erik_usage_daily WHERE org_id = ? AND model_id = ? AND kind = 'embedding'",
             &[Value::from(ORG_ID), Value::from(MODEL_ID)],
         )
         .await

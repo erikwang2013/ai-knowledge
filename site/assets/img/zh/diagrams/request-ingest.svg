@@ -37,7 +37,7 @@
 
   <rect class="row-backend" x="24" y="164" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="188">② server 同步处理（bee_admin）</text>
-  <text class="t-desc" x="38" y="206">JWT 鉴权 → org/角色校验 → 限流（rate_* · Redis）→ 同 KB MD5 查重 → 写 kb_document(0) + kb_job(0)</text>
+  <text class="t-desc" x="38" y="206">JWT 鉴权 → org/角色校验 → 限流（rate_* · Redis）→ 同 KB MD5 查重 → 写 erik_kb_document(0) + erik_kb_job(0)</text>
   <text class="t-desc" x="38" y="222">原件落 {storage_dir}/kb（MD5 命名）→ XADD kb:jobs（幂等键 = 文档版本）→ 失败补偿 → 返回 doc id</text>
 
   <path class="a" d="M366,230 L366,242" marker-end="url(#ar)"/>
@@ -51,15 +51,15 @@
 
   <rect class="row-ai" x="24" y="324" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="348">④ ai_worker：解析（可跳过）</text>
-  <text class="t-desc" x="38" y="366">查 parse_cache（org_id + content_md5）：同组织同内容已解析过 → 复用解析产物，跳过解析</text>
-  <text class="t-desc" x="38" y="382">未命中 → 纯 Rust 解析（PDF/DOCX/XLSX/PPTX/MD/TXT/HTML/CSV；PDF ≤2000 页）→ 写 parse_cache</text>
+  <text class="t-desc" x="38" y="366">查 erik_parse_cache（org_id + content_md5）：同组织同内容已解析过 → 复用解析产物，跳过解析</text>
+  <text class="t-desc" x="38" y="382">未命中 → 纯 Rust 解析（PDF/DOCX/XLSX/PPTX/MD/TXT/HTML/CSV；PDF ≤2000 页）→ 写 erik_parse_cache</text>
 
   <path class="a" d="M366,390 L366,402" marker-end="url(#ar)"/>
 
   <rect class="row-ai" x="24" y="404" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="428">⑤ 分块并写入真源</text>
   <text class="t-desc" x="38" y="446">结构感知分块（标题 / 段落 + token 预算与重叠）· QA 分块；校验文档上限 2000 块 / 2M token</text>
-  <text class="t-desc" x="38" y="462">表格整表保留（超长按行重复表头）→ 写 MySQL kb_chunk（编辑带 expected_content_hash）</text>
+  <text class="t-desc" x="38" y="462">表格整表保留（超长按行重复表头）→ 写 MySQL erik_kb_chunk（编辑带 expected_content_hash）</text>
 
   <path class="a" d="M366,470 L366,482" marker-end="url(#ar)"/>
 
@@ -72,8 +72,8 @@
 
   <rect class="row-ai" x="24" y="564" width="684" height="66" rx="7"/>
   <text class="t-step" x="38" y="588">⑦ 状态收尾与失败处理</text>
-  <text class="t-desc" x="38" y="606">更新 kb_document：status=3(ready) · chunk_count · token_count；Fatal / 重试耗尽 → status=4(failed) + 原因</text>
-  <text class="t-desc" x="38" y="622">重试 / 重建索引（parse_cache 重切块 + 重嵌入）；扫描件 PDF →「需要 OCR」；版本守卫防并发覆盖</text>
+  <text class="t-desc" x="38" y="606">更新 erik_kb_document：status=3(ready) · chunk_count · token_count；Fatal / 重试耗尽 → status=4(failed) + 原因</text>
+  <text class="t-desc" x="38" y="622">重试 / 重建索引（erik_parse_cache 重切块 + 重嵌入）；扫描件 PDF →「需要 OCR」；版本守卫防并发覆盖</text>
 
   <!-- 右侧卡片 -->
   <rect class="card" x="724" y="84" width="232" height="124" rx="7"/>
@@ -81,11 +81,11 @@
   <text class="t-li" x="738" y="126">0 pending → 1 parsing → 2 indexing</text>
   <text class="t-li" x="738" y="146">→ 3 ready（可检索、可问答）</text>
   <text class="t-li" x="738" y="166">→ 4 failed（可读原因，可重试）</text>
-  <text class="t-li" x="738" y="186">重建索引从 parse_cache 起步</text>
+  <text class="t-li" x="738" y="186">重建索引从 erik_parse_cache 起步</text>
 
   <rect class="card" x="724" y="222" width="232" height="152" rx="7"/>
   <text class="t-card" x="738" y="242">去重语义</text>
-  <text class="t-li" x="738" y="264">parse_cache：(org_id, content_md5)</text>
+  <text class="t-li" x="738" y="264">erik_parse_cache：(org_id, content_md5)</text>
   <text class="t-li" x="738" y="284">同组织同内容只解析一次</text>
   <text class="t-li" x="738" y="304">分块与向量按 KB 独立</text>
   <text class="t-li" x="738" y="324">同一 KB 重复上传 → 直接拒绝</text>

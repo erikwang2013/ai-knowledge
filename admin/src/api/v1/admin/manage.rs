@@ -48,7 +48,7 @@ pub async fn detail(
     datascope::ensure_admin_in_scope(&auth, &state.db, &a).await?;
     let role_ids = state
         .db
-        .get_relations("admin_role", ("admin_id", id), "role_id")
+        .get_relations("erik_admin_role", ("admin_id", id), "role_id")
         .await
         .map_err(ApiError::from)?;
     let mut v = serde_json::to_value(&a).map_err(|e| ApiError::internal(format!("序列化失败: {e}")))?;
@@ -134,7 +134,7 @@ pub async fn create(
     a.insert(&state.db).await.map_err(username_taken)?;
     state
         .db
-        .set_relations("admin_role", ("admin_id", a.id), "role_id", &dedup_ids(body.role_ids))
+        .set_relations("erik_admin_role", ("admin_id", a.id), "role_id", &dedup_ids(body.role_ids))
         .await
         .map_err(ApiError::from)?;
 
@@ -213,11 +213,11 @@ pub async fn update(
     // 不看旧状态：哪怕快照显示已禁用，库里可能刚被并发启用，再写 0 也必须让旧 token 失效。
     let disabling = new_status == 0;
     let sql = if disabling {
-        "UPDATE admin SET nickname = ?, email = ?, phone = ?, sex = ?, dept_id = ?, \
+        "UPDATE erik_admin SET nickname = ?, email = ?, phone = ?, sex = ?, dept_id = ?, \
          status = ?, remark = ?, updated_at = ?, token_version = token_version + 1 \
          WHERE id = ?"
     } else {
-        "UPDATE admin SET nickname = ?, email = ?, phone = ?, sex = ?, dept_id = ?, \
+        "UPDATE erik_admin SET nickname = ?, email = ?, phone = ?, sex = ?, dept_id = ?, \
          status = ?, remark = ?, updated_at = ? WHERE id = ?"
     };
     let mut params = vec![
@@ -238,7 +238,7 @@ pub async fn update(
         if let Err(e) = state
             .db
             .execute(
-                "UPDATE admin_login_device SET status = 0 WHERE admin_id = ? AND status = 1",
+                "UPDATE erik_admin_login_device SET status = 0 WHERE admin_id = ? AND status = 1",
                 &[DbValue::from(id)],
             )
             .await
@@ -250,7 +250,7 @@ pub async fn update(
 
     state
         .db
-        .set_relations("admin_role", ("admin_id", id), "role_id", &dedup_ids(body.role_ids))
+        .set_relations("erik_admin_role", ("admin_id", id), "role_id", &dedup_ids(body.role_ids))
         .await
         .map_err(ApiError::from)?;
 
@@ -310,19 +310,19 @@ pub async fn remove(
     let mut conn = state.db.get().await.map_err(ApiError::from)?;
     conn.begin().await.map_err(ApiError::from)?;
     let result = async {
-        conn.execute("DELETE FROM admin_role WHERE admin_id = ?", &[DbValue::from(id)]).await?;
-        conn.execute("DELETE FROM admin_login_device WHERE admin_id = ?", &[DbValue::from(id)])
+        conn.execute("DELETE FROM erik_admin_role WHERE admin_id = ?", &[DbValue::from(id)]).await?;
+        conn.execute("DELETE FROM erik_admin_login_device WHERE admin_id = ?", &[DbValue::from(id)])
             .await?;
-        conn.execute("DELETE FROM admin_backup_code WHERE admin_id = ?", &[DbValue::from(id)])
+        conn.execute("DELETE FROM erik_admin_backup_code WHERE admin_id = ?", &[DbValue::from(id)])
             .await?;
-        conn.execute("DELETE FROM notice_read WHERE admin_id = ?", &[DbValue::from(id)])
+        conn.execute("DELETE FROM erik_notice_read WHERE admin_id = ?", &[DbValue::from(id)])
             .await?;
         conn.execute(
-            "DELETE FROM attachment WHERE admin_id = ? AND (entity_type = '' OR entity_id = 0)",
+            "DELETE FROM erik_attachment WHERE admin_id = ? AND (entity_type = '' OR entity_id = 0)",
             &[DbValue::from(id)],
         )
         .await?;
-        conn.execute("DELETE FROM admin WHERE id = ?", &[DbValue::from(id)]).await?;
+        conn.execute("DELETE FROM erik_admin WHERE id = ?", &[DbValue::from(id)]).await?;
         Ok::<(), OrmError>(())
     }
     .await;
@@ -374,10 +374,10 @@ pub async fn set_status(
     // 只写 status/updated_at；禁用时 token_version 在 SQL 里用库中当前值自增
     // （整行 update 会拿读快照撤销并发的改密/绑定）。
     let sql = if a.status != 1 {
-        "UPDATE admin SET status = ?, updated_at = ?, token_version = token_version + 1 \
+        "UPDATE erik_admin SET status = ?, updated_at = ?, token_version = token_version + 1 \
          WHERE id = ?"
     } else {
-        "UPDATE admin SET status = ?, updated_at = ? WHERE id = ?"
+        "UPDATE erik_admin SET status = ?, updated_at = ? WHERE id = ?"
     };
     state
         .db
@@ -396,7 +396,7 @@ pub async fn set_status(
         if let Err(e) = state
             .db
             .execute(
-                "UPDATE admin_login_device SET status = 0 WHERE admin_id = ? AND status = 1",
+                "UPDATE erik_admin_login_device SET status = 0 WHERE admin_id = ? AND status = 1",
                 &[DbValue::from(id)],
             )
             .await
@@ -478,7 +478,7 @@ pub async fn set_roles(
     datascope::ensure_roles_added_grantable(&auth, &state.db, target.id, &body.role_ids).await?;
     state
         .db
-        .set_relations("admin_role", ("admin_id", id), "role_id", &dedup_ids(body.role_ids))
+        .set_relations("erik_admin_role", ("admin_id", id), "role_id", &dedup_ids(body.role_ids))
         .await
         .map_err(ApiError::from)?;
     Ok(ok(Value::Null))

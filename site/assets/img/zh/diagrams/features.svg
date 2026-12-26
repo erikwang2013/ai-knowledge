@@ -43,7 +43,7 @@
   <text class="t-li" x="512" y="151">· 格式：PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV</text>
   <text class="t-li" x="512" y="171">· 网页 URL：SSRF 防护抓取 → 正文抽取 → Markdown</text>
   <text class="t-li" x="512" y="191">· 手工提交：问答对（Q/A 一块）、笔记 / Markdown</text>
-  <text class="t-li" x="512" y="211">· 同组织解析产物去重（parse_cache）；同 KB 拒绝重复</text>
+  <text class="t-li" x="512" y="211">· 同组织解析产物去重（erik_parse_cache）；同 KB 拒绝重复</text>
   <text class="t-li11" x="512" y="231">· v1.1 外部知识库 API</text>
   <text class="t-li2" x="512" y="251">· v2 第三方连接器 · 批量网页爬取</text>
 

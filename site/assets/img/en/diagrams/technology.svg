@@ -57,7 +57,7 @@
   <circle class="dot" cx="362" cy="211" r="2.2"/><text class="t-li" x="372" y="215">dense vectors + sparse BM25 → RRF fusion</text>
   <circle class="dot" cx="362" cy="236" r="2.2"/><text class="t-li" x="372" y="240">rerank model (optional) → top-k / token budget</text>
   <circle class="dot" cx="362" cy="261" r="2.2"/><text class="t-li" x="372" y="265">Object storage: local volume / oss / cloud S3</text>
-  <circle class="dot" cx="362" cy="286" r="2.2"/><text class="t-li" x="372" y="290">Parse cache parse_cache (content MD5)</text>
+  <circle class="dot" cx="362" cy="286" r="2.2"/><text class="t-li" x="372" y="290">Parse cache erik_parse_cache (content MD5)</text>
   <circle class="dot" cx="362" cy="311" r="2.2"/><text class="t-li" x="372" y="315">payload: org / kb / doc / chunk / enabled</text>
   <circle class="dot" cx="362" cy="336" r="2.2"/><text class="t-li" x="372" y="340">Queue: Redis Streams group + retry</text>
 

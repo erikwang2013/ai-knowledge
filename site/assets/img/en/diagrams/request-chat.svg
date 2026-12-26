@@ -111,7 +111,7 @@
   <text class="t-msg" x="226" y="524">⑪ Persist chat_message (content / citations / tokens)</text>
 
   <path class="msg" d="M220,568 L360,568" marker-end="url(#m)"/>
-  <text class="t-msg" x="226" y="562">⑫ Usage counters + quota debit (usage_daily)</text>
+  <text class="t-msg" x="226" y="562">⑫ Usage counters + quota debit (erik_usage_daily)</text>
 
   <!-- 旁注 -->
   <rect class="notebox" x="24" y="604" width="932" height="84" rx="6"/>

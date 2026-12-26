@@ -3,7 +3,7 @@ use chrono::NaiveDateTime;
 
 /// 知识库文档。
 #[derive(Model, Clone, Debug)]
-#[bee(table = "kb_document")]
+#[bee(table = "erik_kb_document")]
 pub struct KbDocument {
     #[bee(pk)]
     pub id: i64,

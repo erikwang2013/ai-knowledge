@@ -47,7 +47,7 @@ async fn chunked_upload_url_submit_and_compensation() {
     assert_eq!(md5_hex(&parsed_md), url_md5, "content_md5 应为 markdown 的 md5");
     assert_eq!(v["data"]["size"], parsed_md.len() as i64);
     let pc: (String, i8) = sqlx::query_as(
-        "SELECT parsed_object_key, status FROM parse_cache WHERE org_id = ? AND content_md5 = ?",
+        "SELECT parsed_object_key, status FROM erik_parse_cache WHERE org_id = ? AND content_md5 = ?",
     )
     .bind(org_a_num)
     .bind(&url_md5)
@@ -63,12 +63,12 @@ async fn chunked_upload_url_submit_and_compensation() {
     assert_eq!(xlen(&mut rconn).await, xlen0 + 1);
 
     // URL 同 KB 重复提交 → 409，不新增文档/任务，parse_cache 与 parsed 对象保留
-    let docs_after_url = db_count(&pool, "SELECT COUNT(*) FROM kb_document", &[]).await;
+    let docs_after_url = db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document", &[]).await;
     let jobs_after_url = total_jobs(&pool).await;
     let (s, v) = post_doc(&base, json!({"source_type": "url", "url": page_url})).await;
     assert_eq!(s, 409, "{v}");
     assert_eq!(v["err"], "kb.duplicate_document", "{v}");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document", &[]).await, docs_after_url);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document", &[]).await, docs_after_url);
     assert_eq!(total_jobs(&pool).await, jobs_after_url);
     assert_eq!(parse_cache_count(&pool, org_a_num, &url_md5).await, 1);
     assert!(parsed_path.exists());
@@ -77,7 +77,7 @@ async fn chunked_upload_url_submit_and_compensation() {
     let (s, v) = post_doc(&base, json!({"source_type": "url", "url": format!("http://127.0.0.1:{port}/redir")})).await;
     assert_eq!(s, 400, "{v}");
     assert_eq!(v["err"], "doc.url_blocked", "{v}");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document", &[]).await, docs_after_url);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document", &[]).await, docs_after_url);
 
     // 3. 关闭 allow_loopback_fetch 的服务：回环地址被挡 → 400 doc.url_blocked，不写 parse_cache
     let (server_no_loop, base_no_loop) = common::start_server_conf(|conf| {
@@ -96,7 +96,7 @@ async fn chunked_upload_url_submit_and_compensation() {
     assert_eq!(s, 400, "{v}");
     assert_eq!(v["err"], "doc.url_blocked", "{v}");
     drop(server_no_loop);
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document", &[]).await, docs_after_url);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document", &[]).await, docs_after_url);
 
     // 4. 分片上传：preprocess → chunk → saved_path；提交 file 文档 → 200
     let content = "# 标题\n\n正文内容。";
@@ -158,7 +158,7 @@ async fn chunked_upload_url_submit_and_compensation() {
     assert_eq!(serde_json::from_str::<Value>(&jpayload).unwrap(), json!({"doc_id": file_doc_num}));
     assert!(xmember(&mut rconn, &jentry.expect("file stream entry")).await);
     // 重复提交同内容 file → 409，原上传资源保留（仍被引用）
-    let docs_after_file = db_count(&pool, "SELECT COUNT(*) FROM kb_document", &[]).await;
+    let docs_after_file = db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document", &[]).await;
     let jobs_after_file = total_jobs(&pool).await;
     let (s, v) = post_doc(
         &base,
@@ -170,7 +170,7 @@ async fn chunked_upload_url_submit_and_compensation() {
     assert_eq!(s, 409, "{v}");
     assert_eq!(v["err"], "kb.duplicate_document", "{v}");
     assert!(object_path(&skey).exists(), "重复提交不得删除仍被引用的上传资源");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document", &[]).await, docs_after_file);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document", &[]).await, docs_after_file);
     assert_eq!(total_jobs(&pool).await, jobs_after_file);
     // 非法 file 入参：空文件名 / 路径穿越 resource_key / 不存在的 resource_key → 400
     for upload in [
@@ -192,7 +192,7 @@ async fn chunked_upload_url_submit_and_compensation() {
     .await;
     assert_eq!(s, 400, "{v}");
     assert_eq!(v["err"], "doc.unsupported_type", "{v}");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document", &[]).await, docs_after_file);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document", &[]).await, docs_after_file);
 
     // 5. 上传闸门：非白名单扩展名 400 doc.unsupported_type；大写扩展名放行；非成员/非法 kb_id
     let (s, v) = post_form(
@@ -252,7 +252,7 @@ async fn chunked_upload_url_submit_and_compensation() {
         .text("resource_hash", md5_hex("no-kb-id"));
     let (s, v) = post_form(&c, api(&base, "/kb-upload/preprocess"), Some(&tok_a), no_kb_form).await;
     assert_eq!(s, 400, "缺 kb_id 应 400: {v}");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document", &[]).await, docs_after_file);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document", &[]).await, docs_after_file);
 
     // 6. 入队失败补偿：Redis 不可达的新服务 → 500、文档 failed，资源保留且被引用、无无引用对象
     let (server_fail, base_fail) = common::start_server_conf(|conf| {
@@ -299,7 +299,7 @@ async fn chunked_upload_url_submit_and_compensation() {
     assert_eq!(s, 500, "{v}");
     assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "{v}");
     let (f_doc, f_status, f_err): (i64, i8, String) = sqlx::query_as(
-        "SELECT id, status, error FROM kb_document WHERE kb_id = ? AND content_md5 = ?",
+        "SELECT id, status, error FROM erik_kb_document WHERE kb_id = ? AND content_md5 = ?",
     )
     .bind(kb_a_num)
     .bind(&fail_md5)
@@ -323,7 +323,7 @@ async fn chunked_upload_url_submit_and_compensation() {
     assert_eq!(s, 500, "{v}");
     assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "{v}");
     let (u2_doc, u2_status, u2_err, u2_md5): (i64, i8, String, String) = sqlx::query_as(
-        "SELECT id, status, error, content_md5 FROM kb_document WHERE kb_id = ? AND source_type = 'url' AND source_uri = ?",
+        "SELECT id, status, error, content_md5 FROM erik_kb_document WHERE kb_id = ? AND source_type = 'url' AND source_uri = ?",
     )
     .bind(kb_a_num)
     .bind(&page2_url)
@@ -337,8 +337,8 @@ async fn chunked_upload_url_submit_and_compensation() {
     assert_eq!(parse_cache_count(&pool, org_a_num, &u2_md5).await, 1);
     assert_eq!(unreferenced_store_files(&pool, org_a_num).await, Vec::<String>::new());
     let orphan_pc: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM parse_cache pc WHERE pc.org_id = ? AND NOT EXISTS (\
-         SELECT 1 FROM kb_document d WHERE d.org_id = pc.org_id AND d.content_md5 = pc.content_md5)",
+        "SELECT COUNT(*) FROM erik_parse_cache pc WHERE pc.org_id = ? AND NOT EXISTS (\
+         SELECT 1 FROM erik_kb_document d WHERE d.org_id = pc.org_id AND d.content_md5 = pc.content_md5)",
     )
     .bind(org_a_num)
     .fetch_one(&pool)
@@ -387,7 +387,7 @@ async fn chunked_upload_url_submit_and_compensation() {
 
     // 7b. org B 提交 org A 仍引用的 skey2 时 INSERT 失败：全局引用计数 > 0 → 文件保留
     sqlx::raw_sql(
-        "CREATE TRIGGER kb_document_force_insert_fail BEFORE INSERT ON kb_document \
+        "CREATE TRIGGER kb_document_force_insert_fail BEFORE INSERT ON erik_kb_document \
          FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'forced insert failure'",
     )
     .execute(&pool)
@@ -400,7 +400,7 @@ async fn chunked_upload_url_submit_and_compensation() {
     assert_eq!(s, 500, "{v}");
     assert!(object_path(&skey2).exists(), "插入失败补偿不得删除别的组织仍引用的文件");
     let b_docs: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM kb_document WHERE kb_id = ? AND content_md5 = ?",
+        "SELECT COUNT(*) FROM erik_kb_document WHERE kb_id = ? AND content_md5 = ?",
     )
     .bind(kb_b_num)
     .bind(&fail_md5)
@@ -424,7 +424,7 @@ async fn chunked_upload_url_submit_and_compensation() {
     assert_eq!(s, 200, "{v}");
     assert!(object_path(&skey2).exists(), "别的组织文档仍引用 skey2，删 KB 不得删文件");
     assert!(!object_path(&skey).exists(), "最后一个引用随 KB 删除后应清理文件");
-    let b_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM kb_document WHERE kb_id = ?")
+    let b_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_kb_document WHERE kb_id = ?")
         .bind(kb_b_num)
         .fetch_one(&pool)
         .await

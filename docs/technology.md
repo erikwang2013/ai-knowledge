@@ -33,15 +33,16 @@
 
 | 技术 | 用途 | 说明 |
 |---|---|---|
-| MySQL 8.4 | 业务数据真源 | `kb_chunk` 是分块真源；分块检索命中后按 chunk_id 回表取正文；用量、审计、会话都在这里 |
+| MySQL 8.4 | 业务数据真源 | `erik_kb_chunk` 是分块真源；分块检索命中后按 chunk_id 回表取正文；用量、审计、会话都在这里 |
 | Redis 7 | 缓存、任务队列、验证码、限流、令牌桶、用量计数 | 队列使用 **Redis Streams**（消费组 / pending 重试 / 死信）；多副本共享状态全部在 Redis |
 | Qdrant | 向量与混合检索 | 每个嵌入模型一个 collection，命名 `emb_{model_id}`（维度随模型固定）；dense 向量 + sparse 向量（jieba 分词 + xxh3 词哈希 + `1 + ln(tf)`）+ payload（org_id / kb_id / doc_id / chunk_id / enabled，5 个 payload 索引）；REST 由 `ai_index` 适配，默认超时 30s、可按 `[rag] qdrant_timeout_ms` 配置 |
 | 对象存储 | 原件与解析产物 | 单机 = 本地磁盘卷（aetherupload 以内容 MD5 命名）；分布式 = 自研 oss（S3 兼容，见下）；aetherupload S3 驱动 |
 | 自研 oss（[erikwang2013/oss](https://github.com/erikwang2013/oss)） | 分布式对象存储服务（S3 兼容，替代 MinIO） | Rust 自研分布式对象存储：S3 API、纠删码 8+4、版本控制、生命周期、SSE、对象锁、STS、桶策略等；Docker 镜像部署（固定 tag `v1.33.0`）；**未发布 crates.io**，作为部署组件通过 S3 协议接入（`ai_index::storage_s3::S3Store` 走 SigV4 + path-style，不依赖其内部 crate） |
 | 可选：Elasticsearch / OpenSearch（v1.1） | 可选全文检索后端（全局文档搜索 / 会话搜索 / 命中高亮 / 混合检索关键词通道） | `RetrievalConfig.keyword_backend = qdrant_sparse`（默认）或 `es`；中文分词 ik / smartcn；优先复用 `bee_search` 的 elasticsearch / opensearch 驱动；不启用时回退 Qdrant sparse + MySQL 关键词 |
-| 可选：ClickHouse（v1.1） | 可选分析型存储（`usage_events` / `qa_events` 明细、看板、计费、成本中心） | MergeTree 按天分区 + TTL；HTTP `INSERT … FORMAT JSONEachRow` 批量写；优先复用 `bee_search` 的 clickhouse 驱动；`[analytics]` 启用；配额检查仍读 MySQL `usage_daily` |
+| 可选：ClickHouse（v1.1） | 可选分析型存储（`usage_events` / `qa_events` 明细、看板、计费、成本中心） | MergeTree 按天分区 + TTL；HTTP `INSERT … FORMAT JSONEachRow` 批量写；优先复用 `bee_search` 的 clickhouse 驱动；`[analytics]` 启用；配额检查仍读 MySQL `erik_usage_daily` |
 | 可选：NATS JetStream（v1.1） | 可选事件总线（领域事件扇出、回放、DLQ） | `async-nats` 官方纯 Rust 客户端；`[mq] driver = redis / nats`，默认 Redis Streams；compose profile `mq`；Kafka 仅作文档替代选项 |
-| parse_cache 表 | 同组织同内容解析去重 | 按 (org_id, content_md5) 唯一；分块与向量按 KB 独立 |
+| erik_parse_cache 表 | 同组织同内容解析去重 | 按 (org_id, content_md5) 唯一；分块与向量按 KB 独立 |
+| 备份与恢复工具 | 数据丢失防护 / PITR | `mysqldump --single-transaction` + `sha2` 生成 `.sha256`；`tar --gzip` 打包上传目录；Webhook 失败告警；compose MySQL 开启 ROW binlog（7 天）；备份目录与镜像目录独立卷；全部表统一 `erik_` 前缀并启动自动 RENAME 迁移 |
 
 检索链路：dense + sparse（jieba 中文分词 + xxh3 词哈希 + log TF）→ RRF 融合（`rrf_k` 默认 60，权重来自 `[rag]`）→ 可选 rerank → top-k + 上下文 token 预算裁剪。M2 已实现前两段（检索测试的 dense / sparse 召回 + RRF + 回表）；多 KB 分组、查询改写、rerank 接入问答与问答 / 总结随 M3 剩余里程碑（rerank 网关能力已在 v1.3.0 就绪）。
 
@@ -115,7 +116,7 @@
 |---|---|
 | Python / FastAPI / LangChain 主链路 | 保持单栈 Rust、单镜像部署；OCR / 版面解析留作 v2 可选外部服务 |
 | Elasticsearch / OpenSearch（v1 默认不选） | v1 用 Qdrant sparse + MySQL 关键词即可，部署更轻；v1.1 作为**可选**全文检索后端（`keyword_backend=es`）引入，不默认启用（见开发分支 `dev` 的 `plan/scale-infrastructure.md`） |
-| ClickHouse（v1 默认不选） | v1 用量走 MySQL `usage_daily` / `usage_log`；v1.1 作为**可选**分析存储 profile 引入（看板 / 计费 / 成本中心） |
+| ClickHouse（v1 默认不选） | v1 用量走 MySQL `erik_usage_daily` / `erik_usage_log`；v1.1 作为**可选**分析存储 profile 引入（看板 / 计费 / 成本中心） |
 | Kafka / RabbitMQ | 事件总线选 NATS JetStream（纯 Rust 客户端、单二进制轻量）；Kafka 仅作文档替代选项，不自研适配 |
 | Milvus / Weaviate | 向量检索继续只用 Qdrant，不做多向量库适配 |
 | MongoDB / PostgreSQL | 已有 MySQL（bee_orm）与关系模型；避免多数据库 |

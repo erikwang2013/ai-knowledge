@@ -112,7 +112,7 @@
 </tbody>
 </table>
 <ul>
-  <li><strong>去重</strong>：同组织同内容复用解析产物（<code>parse_cache</code>）；同一知识库内重复上传直接拒绝。</li>
+  <li><strong>去重</strong>：同组织同内容复用解析产物（<code>erik_parse_cache</code>）；同一知识库内重复上传直接拒绝。</li>
   <li><strong>状态</strong>：<code>pending → parsing → indexing → ready</code>（可检索、可问答）或 <code>failed</code>（带可读原因，可重试）。</li>
 </ul>
 <figure class="diagram-frame">
@@ -125,7 +125,7 @@
   <li>分块策略：<strong>结构感知分块</strong>（标题层级 / 段落，目标 token + 重叠，最小 / 最大阈值）、<strong>QA 分块</strong>、<strong>表格</strong>整表保留（或按行带表头）。</li>
   <li>扫描件 PDF 不做 OCR（v2 规划），会明确提示「需要 OCR，v1 不支持」；单文档上限 <code>max_chunks_per_doc=2000</code> / <code>max_doc_tokens=2000000</code>、PDF 默认上限 2000 页。</li>
   <li>分块可<strong>预览、启用 / 停用、编辑、新增、删除</strong>；文字改动触发<strong>单块重嵌入</strong>；停用的块不参与检索。</li>
-  <li>文档可<strong>重试</strong>或<strong>重建索引</strong>（复用 <code>parse_cache</code> 重切块 + 重嵌入）。</li>
+  <li>文档可<strong>重试</strong>或<strong>重建索引</strong>（复用 <code>erik_parse_cache</code> 重切块 + 重嵌入）。</li>
 </ul>
 
 <h2 id="retrieval-test">5. 检索测试（M2 已实现）</h2>
@@ -180,7 +180,7 @@
 <h2 id="org">9. 组织、用量与配额（成员 / 邀请码 M1 已实现；用量配额 M3）</h2>
 <ul>
   <li><strong>成员与邀请码</strong>：owner / admin 生成邀请码（可设角色与有效期），成员在 Flutter 输入邀请码加入；可调整角色、移除成员。</li>
-  <li><strong>月度配额</strong>：组织每月 token 配额；每次问答、嵌入（入库 / 重嵌入）、rerank 都记录用量并落 <code>usage_daily</code>；超额在发起时即拒绝。</li>
+  <li><strong>月度配额</strong>：组织每月 token 配额；每次问答、嵌入（入库 / 重嵌入）、rerank 都记录用量并落 <code>erik_usage_daily</code>；超额在发起时即拒绝。</li>
   <li><strong>用量查看</strong>：Flutter「我的用量」按组织与月份查看；管理后台用量页可按租户 / 用户 / 模型汇总。</li>
 </ul>
 
@@ -189,6 +189,7 @@
   <li>已交付：模型管理 <code>/kb/model</code>（供应商配置、模型列表、主流供应商预设、接口地址 / API Key、连通性测试、引用保护）。</li>
   <li>其余页面：租户、用户、知识库、文档、分块、任务队列（状态 / 重试）、用量、仪表盘随后续里程碑补全。</li>
   <li>沿用 bee-rust-admin：RBAC 菜单 + 按钮权限码、部门数据权限、操作审计（POST / PUT / DELETE 自动留痕）；定时任务（备份、日志保留、通知重投等）在多副本下用 Redis 锁互斥。</li>
+  <li><strong>运维与数据治理</strong>：内置 <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code>（校验 + 镜像 + Webhook <code>backup.failed</code>）、<code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code> 等保留任务；<code>/metrics</code> 暴露 <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>；全部表使用 <code>erik_</code> 前缀，旧库启动自动迁移；恢复演练与分库分表路线见仓库 <code>docs/operations.md</code>。</li>
   <li>ID 出入 JSON 一律 hashids 短串（非法短串 → 400）；接口统一信封 <code>{code, msg, data}</code>，错误带稳定业务错误码 <code>err</code>（+ <code>args</code>）。</li>
 </ul>
 <figure class="diagram-frame">
@@ -200,7 +201,8 @@
 <ul>
   <li>输入长度上限：聊天消息 ≤ 8000 字符；检索测试 / 总结问题 ≤ 2000 字符；聊天与总结接口按用户限流。</li>
   <li>修改分块或检索参数后，先在「检索测试」看命中，再决定是否重建索引。</li>
-  <li>密钥只写在 <code>app.conf</code>（权限 600）或 <code>deploy/.env</code>，不要入库、不要进 git。</li>
+  <li>密钥只写在 <code>app.conf</code>（权限 600）或 <code>deploy/.env</code>，不要入库、不要进 git；<code>ENCRYPT_KEY</code> / <code>HASHIDS_SALT</code> 需与数据库备份分开加密保管。</li>
+  <li>定期查看「定时任务 → 执行记录」中的 <code>backup_verify</code> 结果与 <code>/metrics</code> 的 <code>db_table_size_bytes</code>，确认备份时效与表增长。</li>
 </ul>
 
 </article></div>

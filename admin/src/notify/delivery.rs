@@ -73,7 +73,7 @@ async fn claim(state: &AppState, id: i64, next_at: chrono::NaiveDateTime) -> Res
     let n = state
         .db
         .execute(
-            "UPDATE notify_delivery SET next_at = ? \
+            "UPDATE erik_notify_delivery SET next_at = ? \
              WHERE id = ? AND next_at = ? AND status = 'pending'",
             &[
                 bee_orm::Value::from(lease),
@@ -96,7 +96,7 @@ pub async fn notify_retry(state: AppState) -> Result<String, String> {
         let rows = state
             .db
             .query(
-                "SELECT * FROM notify_delivery \
+                "SELECT * FROM erik_notify_delivery \
                  WHERE status = 'pending' AND next_at IS NOT NULL AND next_at <= ? \
                  ORDER BY next_at ASC, id ASC LIMIT ?",
                 &[bee_orm::Value::from(now()), bee_orm::Value::from(BATCH as i64)],
@@ -153,7 +153,7 @@ pub async fn notify_retry(state: AppState) -> Result<String, String> {
     let purged = state
         .db
         .execute(
-            "DELETE FROM notify_delivery WHERE created_at < ?",
+            "DELETE FROM erik_notify_delivery WHERE created_at < ?",
             &[bee_orm::Value::from(now() - chrono::Duration::days(KEEP_DAYS))],
         )
         .await

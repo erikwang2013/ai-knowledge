@@ -237,7 +237,7 @@ async fn finish(state: &AppState, admin: &Admin, saved_path: &str) -> Result<(),
     state
         .db
         .execute(
-            "UPDATE admin SET avatar = ?, updated_at = ? WHERE id = ?",
+            "UPDATE erik_admin SET avatar = ?, updated_at = ? WHERE id = ?",
             &[
                 DbValue::from(saved_path),
                 DbValue::from(now()),

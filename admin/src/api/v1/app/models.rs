@@ -28,7 +28,7 @@ pub async fn list_models(
     let rows = state
         .db
         .query(
-            "SELECT id, model_name, kind, dimension, is_default FROM llm_model \
+            "SELECT id, model_name, kind, dimension, is_default FROM erik_llm_model \
              WHERE enabled = 1 ORDER BY id ASC",
             &[],
         )

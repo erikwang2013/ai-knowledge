@@ -150,7 +150,7 @@ pub async fn unreferenced_store_files(pool: &sqlx::MySqlPool, org_id: i64) -> Ve
                 continue;
             }
             let refs: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM kb_document WHERE org_id = ? AND source_key = ?",
+                "SELECT COUNT(*) FROM erik_kb_document WHERE org_id = ? AND source_key = ?",
             )
             .bind(org_id)
             .bind(&rel)

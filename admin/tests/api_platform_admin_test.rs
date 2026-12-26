@@ -90,7 +90,7 @@ async fn last_success_audit(
     method: &str,
 ) -> (String, Value) {
     let (username, changes): (String, String) = sqlx::query_as(
-        "SELECT username, changes FROM audit_log \
+        "SELECT username, changes FROM erik_audit_log \
          WHERE path = ? AND method = ? AND status = 1 ORDER BY id DESC LIMIT 1",
     )
     .bind(path)
@@ -406,7 +406,7 @@ async fn tenant_and_app_user_admin_apis() {
     assert_eq!(st, 400, "{v}");
     assert_eq!(v["err"], "app_user.invalid_status");
 
-    let (ver_before,): (i64,) = sqlx::query_as("SELECT token_version FROM user_account WHERE username = 'bob'")
+    let (ver_before,): (i64,) = sqlx::query_as("SELECT token_version FROM erik_user_account WHERE username = 'bob'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -437,7 +437,7 @@ async fn tenant_and_app_user_admin_apis() {
     assert_eq!(st, 200, "{v}");
     let (st, v) = app_me(&c, &base, &tok_b).await;
     assert_eq!(st, 200, "重新启用后旧 JWT 应恢复可用: {v}");
-    let (ver_after,): (i64,) = sqlx::query_as("SELECT token_version FROM user_account WHERE username = 'bob'")
+    let (ver_after,): (i64,) = sqlx::query_as("SELECT token_version FROM erik_user_account WHERE username = 'bob'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -608,7 +608,7 @@ async fn tenant_and_app_user_admin_apis() {
 
     // 库里：argon2id 重哈希、token_version +1、不含明文
     let (hash, ver): (String, i64) =
-        sqlx::query_as("SELECT password_hash, token_version FROM user_account WHERE username = 'bob'")
+        sqlx::query_as("SELECT password_hash, token_version FROM erik_user_account WHERE username = 'bob'")
             .fetch_one(&pool)
             .await
             .unwrap();
@@ -618,7 +618,7 @@ async fn tenant_and_app_user_admin_apis() {
 
     // 审计：有成功记录，changes 只记 masked，且全部该路径审计行都不含明文密码
     let audit_rows: Vec<(i8, String, String, String)> = sqlx::query_as(
-        "SELECT status, username, msg, changes FROM audit_log \
+        "SELECT status, username, msg, changes FROM erik_audit_log \
          WHERE path = ? AND method = 'PUT' ORDER BY id",
     )
     .bind(format!("/api/v1{reset_path}"))

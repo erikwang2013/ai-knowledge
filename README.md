@@ -29,6 +29,7 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 - **运营与配额**（M3 规划）：逐次 token 用量、组织月度配额、管理后台（租户、用户、知识库、任务队列、用量、仪表盘）。
 - **客户端**（Flutter M1/M2 已实现登录/组织/知识库/提交/分块管理/检索测试）：Flutter（Android / iOS）面向最终用户；React 管理后台面向平台运营。
 - **安全与可靠性**（v1.3.0）：登录 / 注册 / 验证码 / 业务接口限流（Redis 共享，`[app_auth] rate_*` / 管理员登录锁定 Redis）；敏感字段与模型 API Key AES-256-GCM 落库加密；上传白名单与 URL SSRF 防护；队列重试退避 / 死信 / 版本守卫；嵌入缓存 TTL 抖动、单飞锁与坏值自愈；模型调用超时 60s、重试退避、并发与 Redis 限流；nginx 边缘限流。
+- **运维与数据治理**（v1.3.0+）：内置 `db_backup`（mysqldump + `.sha256`）、`uploads_backup`（上传目录 tar.gz + `.sha256`）与 `backup_verify`（存在性 / 非空 / 摘要 / 时效 / 镜像校验，失败 Webhook `backup.failed`）；compose 分离 `backups-data` / `backups-mirror-data` 卷并开启 MySQL ROW binlog 支持 PITR；`usage_log_clean`、`kb_job_clean` 等保留清理任务控制表增长；`/metrics` 暴露数据库表大小 / 行数估计；全部数据库表统一 `erik_` 前缀，旧库启动自动 RENAME 迁移；详见 [docs/operations.md](docs/operations.md)。
 
 ## 功能地图
 
@@ -129,7 +130,7 @@ docker compose down                      # 停止并保留数据卷
 >
 > 未运行 worker 时，提交的文档会停留在 `pending` 状态，不会变为 `ready`。
 
-服务端口、环境变量、升级 / 备份 / 重置、worker 与故障排查见 [deploy/README.md](deploy/README.md)；完整配置项说明见 [admin/conf/app.conf.example](admin/conf/app.conf.example)。
+服务端口、环境变量、升级 / 备份 / 重置、worker 与故障排查见 [deploy/README.md](deploy/README.md)；备份恢复、保留策略与数据增长治理见 [docs/operations.md](docs/operations.md)；完整配置项说明见 [admin/conf/app.conf.example](admin/conf/app.conf.example)。
 
 ### 方式二：本地源码运行（开发）
 
@@ -201,6 +202,7 @@ curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
 | [docs/technical-architecture.md](docs/technical-architecture.md) | 技术架构：crate 划分、数据模型、异步队列、RAG 内核、模型网关、并发与安全实现 |
 | [docs/request-flows.md](docs/request-flows.md) | 业务请求周期：登录鉴权、知识入库、检索测试、问答 SSE、总结、管理后台请求 |
 | [docs/technology.md](docs/technology.md) | 使用的技术说明：每项技术用在哪、为什么选它、复用了哪些 crate |
+| [docs/operations.md](docs/operations.md) | 运维与数据治理：备份 / 恢复 / PITR、镜像与校验、保留清理任务、表增长监控与分库分表路线 |
 | [docs/README.md](docs/README.md) | 文档索引与 SVG 图目录 |
 | [docs/pet.md](docs/pet.md) | 项目宠物明眸：形象设定、五种状态、十二种表情、资产清单与替换约定 |
 | [设计文档](docs/superpowers/specs/2026-12-21-ai-knowledge-platform-design.md) | 平台完整设计（数据模型、接口边界、既定决定） |
@@ -213,7 +215,8 @@ ai-knowledge/
 │   ├── src/api/v1/app/        # 平台用户 API：auth / orgs / models / kbs / documents / chunks / upload / retrieval
 │   ├── src/api/v1/            # 管理后台 API（模型管理 / 租户 / 平台用户 / 角色 / 菜单 / 任务 / 审计 / 配置 / 通知 等）
 │   ├── src/{auth,app_auth,crypto,hid,job_queue,llm_gate,retrieval,url_fetch,security_scan}.rs
-│   ├── src/jobs/              # 内置任务（含 kb_requeue_stuck 任务补偿入队）
+│   ├── src/jobs/              # 内置任务（备份 / 保留清理 / 调度 / kb_requeue_stuck 补偿入队）
+│   ├── src/backup/            # 数据库/上传备份、sha256 校验、镜像与备份校验任务
 │   ├── tests/                 # 平台与管理后台集成测试（限流 / 入库 / 检索 / 安全 / 隔离等）
 │   └── web/                   # React 19 + Ant Design 6 管理前端（Vite 8）
 ├── crates/

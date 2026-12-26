@@ -74,7 +74,7 @@ async fn v19_attachment_center() {
     .await;
     assert_eq!(st, 200, "第一片: {v}");
     assert!(v["data"]["attachment"].is_null(), "中间片不能出行: {v}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM attachment").fetch_one(&pool).await.unwrap();
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_attachment").fetch_one(&pool).await.unwrap();
     assert_eq!(n, 0, "没传完之前不动库");
 
     let (st, v) = post_form(
@@ -99,7 +99,7 @@ async fn v19_attachment_center() {
 
     // 库里的行 + 盘上的文件（路径三段式、内容一致）
     let (name, ext, saved, sha, uploader): (String, String, String, String, i64) = sqlx::query_as(
-        "SELECT name, ext, stored_path, sha256, admin_id FROM attachment WHERE id = ?",
+        "SELECT name, ext, stored_path, sha256, admin_id FROM erik_attachment WHERE id = ?",
     )
     .bind(common::dec_id(&aid))
     .fetch_one(&pool)
@@ -134,7 +134,7 @@ async fn v19_attachment_center() {
     // 路径穿越：id 是短串（解不出 → 400）；库里的路径被改成穿越形态 → 插件校验拦下 → 404
     let r = c.get(api("/attachments/..%2f..%2fetc%2fpasswd")).bearer_auth(&admin).send().await.unwrap();
     assert_eq!(r.status(), 400, "非法 id 是 400 不是 500");
-    sqlx::query("UPDATE attachment SET stored_path = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_attachment SET stored_path = ? WHERE id = ?")
         .bind("attach_202610_../../etc/passwd")
         .bind(common::dec_id(&aid))
         .execute(&pool)
@@ -142,7 +142,7 @@ async fn v19_attachment_center() {
         .unwrap();
     let (st, v) = call(&c, Method::GET, api(&format!("/attachments/{aid}")), Some(&admin), None).await;
     assert_eq!(st, 404, "穿越形态的 stored_path 读不出东西（插件按段校验）: {v}");
-    sqlx::query("UPDATE attachment SET stored_path = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_attachment SET stored_path = ? WHERE id = ?")
         .bind(&saved)
         .bind(common::dec_id(&aid))
         .execute(&pool)
@@ -366,7 +366,7 @@ async fn v19_attachment_center() {
     // ── 6. 删除 + 引用计数（同一份内容共用同一个文件）─────────────────
     let again = upload_attach(&c, &base, &admin, "logo-copy.png", &png, &[]).await;
     let copy_id = common::as_id(&again["attachment"]["id"]);
-    let copy_saved = sqlx::query_scalar::<_, String>("SELECT stored_path FROM attachment WHERE id = ?")
+    let copy_saved = sqlx::query_scalar::<_, String>("SELECT stored_path FROM erik_attachment WHERE id = ?")
         .bind(common::dec_id(&copy_id))
         .fetch_one(&pool)
         .await
@@ -463,7 +463,7 @@ async fn v19_attachment_center() {
     }
     assert_eq!(last_st, 400, "末片按实测 size 复查配额: {last_v}");
     assert_eq!(last_v["err"], "attach.quota_exceeded", "稳定码: {last_v}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM attachment WHERE name = 'sneaky.jpg'")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_attachment WHERE name = 'sneaky.jpg'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -472,13 +472,13 @@ async fn v19_attachment_center() {
     assert!(sneaky.exists(), "成品已组装落盘（没行引用，等孤儿清理兜）: {}", sneaky.display());
 
     // ── 8. 审计留痕（模块 attach）──────────────────────────────────
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM audit_log WHERE module = 'attach'")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_audit_log WHERE module = 'attach'")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert!(n > 0, "上传/删除都要进操作日志: {n}");
     for action in ["上传附件", "删除附件", "关联附件"] {
-        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM audit_log WHERE module = 'attach' AND action = ?")
+        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_audit_log WHERE module = 'attach' AND action = ?")
             .bind(action)
             .fetch_one(&pool)
             .await

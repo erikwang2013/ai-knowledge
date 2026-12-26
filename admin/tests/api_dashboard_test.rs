@@ -33,7 +33,7 @@ async fn call(
 async fn fake_login(pool: &sqlx::MySqlPool, days_ago: i64, status: i8) {
     let ts = (Local::now() - Duration::days(days_ago)).naive_local();
     sqlx::query(
-        "INSERT INTO login_log (id, admin_id, username, ip, user_agent, status, msg, created_at) \
+        "INSERT INTO erik_login_log (id, admin_id, username, ip, user_agent, status, msg, created_at) \
          VALUES (?, 0, 'ghost', '', '', ?, '', ?)",
     )
     .bind(new_row_id())

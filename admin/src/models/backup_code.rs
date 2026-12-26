@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// TOTP 备用码（F4-1）：每行一枚，只存 SHA-256 哈希 + 服务端 pepper（见 `crate::totp`）。
 /// `used_at` 非空 = 已消费；重新生成时旧行整批删除（不是标记作废，避免越攒越多）。
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "admin_backup_code")]
+#[bee(table = "erik_admin_backup_code")]
 pub struct AdminBackupCode {
     #[bee(pk)]
     pub id: i64,

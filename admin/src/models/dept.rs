@@ -3,7 +3,7 @@ use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "dept")]
+#[bee(table = "erik_dept")]
 pub struct Dept {
     #[bee(pk)]
     #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]

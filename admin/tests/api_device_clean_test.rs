@@ -50,7 +50,7 @@ async fn mk_device(
 ) -> i64 {
     let id = new_row_id();
     sqlx::query(
-        "INSERT INTO admin_login_device (id, admin_id, user_agent, ip, status, created_at, last_active_at) \
+        "INSERT INTO erik_admin_login_device (id, admin_id, user_agent, ip, status, created_at, last_active_at) \
          VALUES (?, ?, ?, '127.0.0.1', ?, ?, ?)",
     )
     .bind(id)
@@ -66,7 +66,7 @@ async fn mk_device(
 }
 
 async fn exists(pool: &MySqlPool, id: i64) -> bool {
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM admin_login_device WHERE id = ?")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_admin_login_device WHERE id = ?")
         .bind(id)
         .fetch_one(pool)
         .await
@@ -86,7 +86,7 @@ async fn device_clean_purges_only_old_kicked_rows() {
     let uid = dec_id(&my_id(&base, &admin).await);
     // 登录本身留下的那一行（status=1、刚活跃过）：趁假行还没造，先把它认出来 ——
     // 它也是「在用」，顺带当第 4 个样本（造完假行就分不清哪行是它了）
-    let login_dev: i64 = sqlx::query_scalar("SELECT id FROM admin_login_device ORDER BY id DESC LIMIT 1")
+    let login_dev: i64 = sqlx::query_scalar("SELECT id FROM erik_admin_login_device ORDER BY id DESC LIMIT 1")
         .fetch_one(&pool)
         .await
         .expect("登录应留下一条设备行");
@@ -121,7 +121,7 @@ async fn device_clean_purges_only_old_kicked_rows() {
     assert_eq!(msg2, format!("清理过期登录设备 0 条（已踢且 {KEEP_DAYS} 天没露面）"), "第二轮无事可做");
 
     // 手动触发这一路也走 job_log 留痕（与调度触发同一个执行体）
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM job_log WHERE job_code = 'device_clean'")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_job_log WHERE job_code = 'device_clean'")
         .fetch_one(&pool)
         .await
         .unwrap();

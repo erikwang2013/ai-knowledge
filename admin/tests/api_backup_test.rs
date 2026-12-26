@@ -118,5 +118,5 @@ async fn db_backup_dumps_and_prunes() {
     let head = String::from_utf8_lossy(&content[..content.len().min(300)]).to_string();
     assert!(head.contains("MySQL dump"), "头部应是 mysqldump 输出: {head}");
     let body = String::from_utf8_lossy(&content);
-    assert!(body.contains("CREATE TABLE `admin`"), "应含真实表结构（管理员表）");
+    assert!(body.contains("CREATE TABLE `erik_admin`"), "应含真实表结构（管理员表）");
 }

@@ -215,15 +215,16 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 <thead><tr><th>组件</th><th>用途</th><th>启用方式</th></tr></thead>
 <tbody>
 <tr><td>Elasticsearch / OpenSearch</td><td>全文检索（BM25）与高亮，补充 / 替代 Qdrant sparse 路径</td><td>全文检索驱动切换为 ES / OpenSearch，详见 <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a></td></tr>
-<tr><td>ClickHouse</td><td>用量明细与多维聚合（看板 / 计费 / 成本中心）</td><td><code>[analytics]</code> 启用，compose profile <code>analytics</code>；配额检查仍读 MySQL <code>usage_daily</code></td></tr>
+<tr><td>ClickHouse</td><td>用量明细与多维聚合（看板 / 计费 / 成本中心）</td><td><code>[analytics]</code> 启用，compose profile <code>analytics</code>；配额检查仍读 MySQL <code>erik_usage_daily</code></td></tr>
 <tr><td>NATS JetStream</td><td>事件总线（领域事件、异步解耦、跨模块通知）</td><td>切换 <code>ai_bus</code> 的 Redis Streams 默认实现为 NATS 适配</td></tr>
 </tbody>
 </table>
 
 <h2 id="ops">6. 备份、升级与安全</h2>
 <ul>
-  <li><strong>备份</strong>：MySQL 走 <code>db_backup</code> 定时任务；对象存储备份原件与解析产物；Qdrant 向量是派生数据，可从 MySQL <code>kb_chunk</code> 全量重建；Redis 开启 AOF，崩溃后由 <code>kb_job</code> 与 reclaim 恢复。</li>
-  <li><strong>升级</strong>：启动时只建表 / 加列，不删列不改类型；破坏性变更需要停服 + 备份 + 手工 SQL；升级后跑一次 <code>/api/v1/health</code>、<code>/api/v1/version</code> 与冒烟。</li>
+  <li><strong>备份</strong>：内置 <code>db_backup</code>（mysqldump + <code>.sha256</code>）、<code>uploads_backup</code>（上传目录 tar.gz + <code>.sha256</code>）与 <code>backup_verify</code>（校验存在/非空/摘要/时效与镜像，失败发 Webhook <code>backup.failed</code>）；compose 把备份目录与镜像目录拆成 <code>backups-data</code> / <code>backups-mirror-data</code> 两个独立卷（生产建议把镜像卷绑定到独立磁盘/异地存储）。MySQL 开启 ROW binlog（7 天）支持 PITR；<code>.env</code> / <code>app.conf</code>（含 <code>ENCRYPT_KEY</code>）需单独加密备份。对象存储备份原件与解析产物；Qdrant 向量是派生数据，可从 MySQL <code>erik_kb_chunk</code> 全量重建；Redis 开启 AOF，崩溃后由 <code>erik_kb_job</code> 与 reclaim 恢复。详细恢复演练与分库分表路线见仓库 <code>docs/operations.md</code>。</li>
+  <li><strong>升级</strong>：启动时只建表 / 加列，不删列不改类型；全部业务表使用 <code>erik_</code> 前缀，旧库启动时自动 RENAME 迁移并保留数据；破坏性变更需要停服 + 备份 + 手工 SQL；升级后跑一次 <code>/api/v1/health</code>、<code>/api/v1/version</code> 与冒烟。</li>
+  <li><strong>保留与增长监控</strong>：<code>usage_log_clean</code> 清理超过 <code>[usage] retain_days</code>（默认 180 天）的用量明细（<code>erik_usage_daily</code> 长期汇总）；<code>kb_job_clean</code> 只清终态任务（<code>[queue] job_retain_days</code> 默认 30 天）；<code>log_retention</code> 保留日志 90 天；<code>/metrics</code> 暴露 <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>，完整治理与分库分表路线见 <code>docs/operations.md</code>。</li>
   <li><strong>安全</strong>：只暴露 nginx；MySQL / Redis / Qdrant / oss 端口只绑 <code>127.0.0.1</code> 或内网；Redis 设置 <code>requirepass</code>；TLS 由前置反向代理或自备 nginx 配置提供；只信任 nginx 注入的 <code>X-Real-IP</code>；对象存储原件不公网暴露；各节点开启 NTP 时钟同步（雪花 ID 依赖时钟）。</li>
 </ul>
 
@@ -269,10 +270,10 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 <thead><tr><th>现象</th><th>排查</th></tr></thead>
 <tbody>
 <tr><td><code>/api/v1/health</code> 不通</td><td>检查 server 容器是否 healthy（<code>docker compose ps</code>）与 <code>docker compose logs server</code>；依赖连接在启动日志中报出</td></tr>
-<tr><td>提交的文档一直停在 pending</td><td>确认手动运行的 <code>ai_worker</code> 在线、<code>llm_provider</code> / <code>llm_model</code> 中有启用的 embedding 模型，并查看 worker 日志与 <code>kb_job</code> 表状态</td></tr>
+<tr><td>提交的文档一直停在 pending</td><td>确认手动运行的 <code>ai_worker</code> 在线、<code>erik_llm_provider</code> / <code>erik_llm_model</code> 中有启用的 embedding 模型，并查看 worker 日志与 <code>erik_kb_job</code> 表状态</td></tr>
 <tr><td>问答像是一次性返回</td><td>nginx 未关闭 <code>proxy_buffering</code> 或中间代理缓冲了 SSE；按第 4 节片段配置</td></tr>
 <tr><td>扫描件 PDF 一直失败</td><td>v1 不做 OCR；错误原因会写明「需要 OCR，v1 不支持」，可改用文字版 PDF 或笔记提交</td></tr>
-<tr><td>上传提示重复</td><td>同一知识库内已存在相同内容（MD5）→ 直接拒绝；不同 KB 可分别入库，同组织解析产物复用 <code>parse_cache</code></td></tr>
+<tr><td>上传提示重复</td><td>同一知识库内已存在相同内容（MD5）→ 直接拒绝；不同 KB 可分别入库，同组织解析产物复用 <code>erik_parse_cache</code></td></tr>
 <tr><td>启动被拒绝</td><td>检查 <code>jwt_secret</code> / <code>app_auth.jwt_secret</code> 是否占位符、过短或相同；<code>ENCRYPT_KEY</code> 是否 32 字节</td></tr>
 <tr><td>雪花 ID 异常或时间错乱</td><td>各节点开启 NTP 时钟同步；各 server / worker 进程的 <code>[app] snowflake_worker</code> / <code>snowflake_dc</code> 必须不同</td></tr>
 </tbody>

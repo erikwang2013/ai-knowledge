@@ -3,7 +3,7 @@ use chrono::NaiveDateTime;
 
 /// 平台异步任务（文档入库 / 重建索引 / 分块重嵌入 / 摘要）的持久化状态。
 #[derive(Model, Clone, Debug)]
-#[bee(table = "kb_job")]
+#[bee(table = "erik_kb_job")]
 pub struct KbJob {
     #[bee(pk)]
     pub id: i64,

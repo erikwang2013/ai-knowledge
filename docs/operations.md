@@ -1,0 +1,103 @@
+# 运维：备份、恢复与数据增长治理
+
+> 适用版本：v1.3.0+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
+
+## 1. 数据丢失防护与恢复
+
+### 1.1 先分清哪些是“真源”
+
+| 数据 | 位置 | 丢失影响 | 处理 |
+|---|---|---|---|
+| 账号 / 组织 / 知识库 / 文档元数据 / 分块正文 / 任务 / 模型配置 / 用量 | MySQL | 业务不可用 | **必须备份** |
+| 上传原件 / 解析产物 / 附件 / 头像 | `uploads`（对象存储本地目录） | 原文丢失、附件/头像不可下载、解析缓存失效 | **必须备份** |
+| `deploy/.env`、`app.conf`（尤其 `ENCRYPT_KEY` / `HASHIDS_SALT` / JWT 密钥） | 部署配置 | 加密字段（模型 API Key、邮箱、手机号）解不开、对外短 ID 全变 | **单独加密备份** |
+| Qdrant 向量 | Qdrant `emb_{model_id}` collection | 检索不可用 | 可重建；RTO 敏感时做快照 |
+| Redis 队列 / 缓存 / 限流 | Redis | 队列中任务丢失（`erik_kb_job` 仍在 MySQL） | 非真源；靠 `kb_requeue_stuck` 补偿 |
+
+### 1.2 项目内置的备份能力
+
+server 内置三个定时任务（管理后台「定时任务」可见、可手动触发）：
+
+- `db_backup`：`mysqldump --single-transaction --no-tablespaces` → `backup_<时间>.sql` + `.sha256`（0600，先写 `.part` 再改名，空 dump 视为失败）；
+- `uploads_backup`：`tar --create --gzip` 打包 `upload_dir`（排除 `backups/`、`exports/`、`*.part`）→ `uploads_<时间>.tar.gz` + `.sha256`；
+- `backup_verify`：校验最新数据库 / 上传备份存在、非空、sha256 一致、年龄未超过 `[backup] verify_max_age_hours`（默认 30 小时），配置镜像时同时校验镜像副本；失败写 `erik_job_log` 并发 Webhook `backup.failed`（需在「通知设置」配置 Webhook）。
+
+配置项（`admin/conf/app.conf.example` / `deploy/app.conf.template`）：
+
+```ini
+[backup]
+dir = /app/backups            # 留空 = {upload_dir}/backups；compose 默认独立卷 backups-data
+mirror_dir = /app/backups-mirror  # 第二份镜像（compose 默认 backups-mirror-data；生产改绑定到独立磁盘/异地存储）
+keep = 7                      # 保留份数；0/负数拒绝启动
+uploads = true                # 是否备份上传目录
+verify = true                 # 是否启用备份校验任务
+verify_max_age_hours = 30     # 备份最大允许年龄（小时）
+```
+
+### 1.3 建议的生产备份策略（3-2-1）
+
+> 默认 compose 已把备份目录与镜像目录拆成两个独立卷；把镜像卷绑定到另一块磁盘/异地存储后即可满足同机双副本 + 异地一份。
+
+1. **MySQL**：每日全量 dump + 保留 binlog（compose 已启用 `--log-bin=mysql-bin --binlog-format=ROW --binlog_expire_logs_seconds=604800`），支持 PITR；数据量大时改为 `xtrabackup` / 云数据库快照缩短锁与恢复时间；
+2. **uploads**：每日 tar.gz 归档；数据量大时可改用 `rsync`/`rclone` 增量同步到对象存储（开启版本控制或对象锁）；
+3. **配置与密钥**：`.env` 与 `app.conf` 单独打包并加密（如 `tar -czf - .env conf/app.conf | openssl enc -aes-256-cbc -pbkdf2 -salt -out config-enc.bin`），**不要**与数据库备份放在同一处；`ENCRYPT_KEY` 丢了等于模型 API Key / 邮箱 / 手机号密文全部失效；
+4. **异地副本**：把 `mirror_dir` 指向另一块磁盘或网络存储；进一步用 `rclone`/对象存储版本化防止误删与勒索；
+5. **监控**：`backup_verify` 失败会发 `backup.failed` Webhook；Prometheus 抓 `/metrics` 的 `db_table_size_bytes`、`db_table_rows_est` 观察增长；
+6. **恢复演练**：每季度至少一次在独立环境按第 1.4 节恢复并做检索测试。
+
+### 1.4 恢复流程（先停写入）
+
+1. 停 server / web 与手动运行的 `ai_worker`；
+2. 确认配置与密钥（`ENCRYPT_KEY`、`HASHIDS_SALT`、JWT 密钥）与原环境一致；
+3. 导入 MySQL 全量 dump；需要 PITR 时再回放 binlog：
+   ```bash
+   docker compose exec -T mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" < backup_xxx.sql
+   docker compose exec mysql sh -c "mysqlbinlog --start-datetime='2026-12-26 12:00:00' /var/lib/mysql/mysql-bin.0000xx | mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" \"\$MYSQL_DATABASE\""
+   ```
+4. 恢复上传目录：把 tar.gz 解压到 `uploads-data` 卷（`/app/uploads`）；
+5. Qdrant：有快照则恢复，否则从知识库重建索引（`POST /api/v1/app/kbs/{kb_id}/reindex` / 重新入库）重建 `emb_{model_id}`；
+6. Redis 可清空重启；启动 server 后 `kb_requeue_stuck` 会补偿 `erik_kb_job.status=0` 的任务；
+7. 启动 server + worker，抽查知识库、分块、检索测试、文档下载、模型连通性。
+
+## 2. 数据库增长与大表治理
+
+### 2.1 先量再拆
+
+```sql
+SELECT table_name, table_rows,
+       ROUND(data_length/1024/1024, 1) AS data_mb,
+       ROUND(index_length/1024/1024, 1) AS index_mb,
+       ROUND((data_length + index_length)/1024/1024, 1) AS total_mb
+FROM information_schema.tables
+WHERE table_schema = DATABASE()
+ORDER BY (data_length + index_length) DESC;
+```
+
+`/metrics` 已暴露 `db_table_size_bytes{table="..."}` 与 `db_table_rows_est{table="..."}`（60s 缓存），可用 Prometheus 跟踪增速。
+
+本项目最容易增长的：`erik_kb_chunk`（分块正文）、`erik_parse_cache`、`erik_usage_log`、`erik_kb_job`、`erik_audit_log` / `erik_login_log` / `erik_job_log`、`erik_attachment` / `erik_notice`。所有表统一使用 `erik_` 前缀（旧无前缀表启动时自动 RENAME 迁移）。
+
+### 2.2 已内置的保留/清理任务
+
+| 任务 code | 默认保留 | 说明 |
+|---|---|---|
+| `log_retention` | `[log] retain_days = 90` | `erik_login_log` / `erik_audit_log` / `erik_job_log` 分批清理；0 = 永久 |
+| `usage_log_clean` | `[usage] retain_days = 180` | `erik_usage_log` 明细分批清理；`erik_usage_daily` 日汇总长期保留；0 = 永久 |
+| `kb_job_clean` | `[queue] job_retain_days = 30` | 只清终态（status=2/3）旧 `erik_kb_job`；queued/running 不动；0 = 永久 |
+| `export_clean` | `[export] retain_days = 7` | 导出文件与记录 |
+| `attach_orphan_clean` / `avatar_orphan_clean` | 保护期 300s / 24h | 清理无引用文件 |
+| worker `sweep_orphans` | 宽限期 24h | 清理无引用的 raw/parsed/kb 对象（单轮最多 200 个） |
+
+`erik_parse_cache` 在删除文档 / 知识库时按引用计数清理；无引用对象由 worker 孤儿清扫兜底。
+
+### 2.3 演进顺序（不要一开始就分库分表）
+
+1. **保留 / 归档 / 汇总**（当前已落地基础）：按上表开启保留任务；`erik_usage_log` 只留明细窗口，`erik_usage_daily` 作为汇总；`erik_kb_job` 只留最近历史；`erik_parse_cache` / uploads 清理孤儿；导出/通知记录定期清理；
+2. **冷热分离与时间分区**：对 `erik_usage_log` / `erik_audit_log` / `erik_login_log` / `erik_app_login_log` / `erik_job_log` 等只追加日志表按 `created_at` 做 MySQL `RANGE` 月分区（注意 MySQL 分区要求主键/唯一键包含分区列，需迁移主键为 `(id, created_at)`），过期直接 `DROP PARTITION`；或迁移到独立归档库 / ClickHouse；
+3. **垂直拆库**：把业务库（账号/组织/知识库/文档/分块）与日志用量/运营库拆到不同实例；后台导出、审计、仪表盘走只读副本或分析库；
+4. **水平分片（按 `org_id`）**：
+   - 本项目主键已是雪花 ID（全局唯一），核心业务表带 `org_id`，Qdrant payload 带 `org_id`，对象存储路径按组织隔离，适合按租户路由；
+   - 全局表（`erik_user_account`、`erik_admin`、`erik_role`/`erik_menu`、`erik_notice` 等）留在控制库，业务库按 `org_id` 分片；
+   - 应用层或中间件（Vitess / ShardingSphere）按分片映射表路由；避免跨分片事务与 JOIN，后台跨租户列表/导出走 fan-out 聚合或分析库；
+   - 迁移按租户批次：备份 → 双写/CDC → 校验行数/哈希 → 切读 → 切写 → 回滚预案。
+5. **触发阈值（经验值）**：单实例磁盘持续 > 70%、单表数千万行/几十 GB 以上且增长不可控、核心写入 P99 明显变差、备份/恢复窗口不可接受——达到后再进入下一阶段。

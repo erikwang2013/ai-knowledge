@@ -59,7 +59,7 @@ async fn notify_webhook_events_and_smtp_test_mail() {
     assert_eq!(v["data"]["smtp_from"], "bee-admin@test.local", "{v}");
 
     // ── 3. 口令落库是密文、审计与日志里没有它 ──────────────────
-    let stored: String = sqlx::query_scalar("SELECT value FROM sys_config WHERE config_key = 'notify.smtp_password'")
+    let stored: String = sqlx::query_scalar("SELECT value FROM erik_sys_config WHERE config_key = 'notify.smtp_password'")
         .fetch_one(&pool)
         .await
         .expect("notify.smtp_password 键必须被种子写入");
@@ -67,14 +67,14 @@ async fn notify_webhook_events_and_smtp_test_mail() {
     assert!(!stored.contains(SMTP_PW), "落库不能含明文: {stored}");
     assert!(stored.len() > SMTP_PW.len(), "密文应长于明文: {stored}");
     // is_public 必须是 0：`/configs/public` 免登录，公开等于把内部地址全抖出去
-    let public: i8 = sqlx::query_scalar("SELECT is_public FROM sys_config WHERE config_key = 'notify.smtp_password'")
+    let public: i8 = sqlx::query_scalar("SELECT is_public FROM erik_sys_config WHERE config_key = 'notify.smtp_password'")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_eq!(public, 0, "通知配置一律私有");
 
     let leaked: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM audit_log WHERE changes LIKE ? OR msg LIKE ? OR path LIKE ?",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE changes LIKE ? OR msg LIKE ? OR path LIKE ?",
     )
     .bind(format!("%{SMTP_PW}%"))
     .bind(format!("%{SMTP_PW}%"))
@@ -85,7 +85,7 @@ async fn notify_webhook_events_and_smtp_test_mail() {
     assert_eq!(leaked, 0, "审计里不能出现 SMTP 口令");
     // 变更摘要只记「改过」，不记值（密文列的口径，见 audit::Diff::masked）
     let changes: String = sqlx::query_scalar(
-        "SELECT changes FROM audit_log WHERE path LIKE '%/notify/config' AND method = 'PUT' ORDER BY id DESC LIMIT 1",
+        "SELECT changes FROM erik_audit_log WHERE path LIKE '%/notify/config' AND method = 'PUT' ORDER BY id DESC LIMIT 1",
     )
     .fetch_one(&pool)
     .await
@@ -183,7 +183,7 @@ async fn notify_webhook_events_and_smtp_test_mail() {
         String,
     ) = sqlx::query_as(
         "SELECT status, attempts, msg, created_at, next_at, payload \
-         FROM notify_delivery ORDER BY id DESC LIMIT 1",
+         FROM erik_notify_delivery ORDER BY id DESC LIMIT 1",
     )
     .fetch_one(&pool)
     .await
@@ -200,7 +200,7 @@ async fn notify_webhook_events_and_smtp_test_mail() {
 
     // ── 7. 成功不落行：账本行数不变 ─────────────────────────────
     hook.fail_first(0);
-    let rows_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notify_delivery")
+    let rows_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_notify_delivery")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -210,7 +210,7 @@ async fn notify_webhook_events_and_smtp_test_mail() {
     wait_until("成功后投递", || hook.count() >= before + 1).await;
     settle().await;
     assert_eq!(hook.count(), before + 1, "成功只发一次: {:?}", hook.bodies());
-    let rows_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notify_delivery")
+    let rows_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_notify_delivery")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -297,7 +297,7 @@ async fn notify_webhook_events_and_smtp_test_mail() {
         "通用配置页不列任何 notify.*（整组由通知设置页维护）: {keys:?}"
     );
 
-    let pw_id: i64 = sqlx::query_scalar("SELECT id FROM sys_config WHERE config_key = 'notify.smtp_password'")
+    let pw_id: i64 = sqlx::query_scalar("SELECT id FROM erik_sys_config WHERE config_key = 'notify.smtp_password'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -315,7 +315,7 @@ async fn notify_webhook_events_and_smtp_test_mail() {
     assert_eq!(st, 400, "通用配置页删口令也要拒");
     // 被拒的那次不能把明文写进库。注意**不能**跟前面那次密文比字节：AEAD 是随机 nonce，
     // 同一条口令重存一次就是另一个串（上面第 10 步改端口时重存过），比的是「还是密文」。
-    let after: String = sqlx::query_scalar("SELECT value FROM sys_config WHERE config_key = 'notify.smtp_password'")
+    let after: String = sqlx::query_scalar("SELECT value FROM erik_sys_config WHERE config_key = 'notify.smtp_password'")
         .fetch_one(&pool)
         .await
         .unwrap();

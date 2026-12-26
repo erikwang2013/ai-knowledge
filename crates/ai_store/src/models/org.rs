@@ -2,7 +2,7 @@ use bee_orm::Model;
 use chrono::NaiveDateTime;
 
 #[derive(Model, Clone, Debug)]
-#[bee(table = "org")]
+#[bee(table = "erik_org")]
 pub struct Org {
     #[bee(pk)]
     pub id: i64,

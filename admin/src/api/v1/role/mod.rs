@@ -333,12 +333,12 @@ pub async fn remove(
     let id = hid::dec(&id)?;
     // 与管理员授权/换角色串行，避免「计数为 0」之后又插入一条授权。
     let _config = crate::config_lock::lock().await;
-    let used = state.db.count_refs("admin_role", "role_id", id).await.map_err(ApiError::from)?;
+    let used = state.db.count_refs("erik_admin_role", "role_id", id).await.map_err(ApiError::from)?;
     if used > 0 {
         return Err(ApiError::BadRequest("该角色已被管理员使用，不能删除".into()));
     }
-    state.db.del_relations("role_menu", "role_id", id).await.map_err(ApiError::from)?;
-    state.db.del_relations("role_dept", "role_id", id).await.map_err(ApiError::from)?;
+    state.db.del_relations("erik_role_menu", "role_id", id).await.map_err(ApiError::from)?;
+    state.db.del_relations("erik_role_dept", "role_id", id).await.map_err(ApiError::from)?;
     Role::query()
         .filter_eq("id", id)
         .map_err(ApiError::from)?
@@ -366,7 +366,7 @@ pub async fn get_menus(
     let id = hid::dec(&id)?;
     let ids = state
         .db
-        .get_relations("role_menu", ("role_id", id), "menu_id")
+        .get_relations("erik_role_menu", ("role_id", id), "menu_id")
         .await
         .map_err(ApiError::from)?;
     Ok(ok(hid::enc_vec(&ids))) // 前端契约：data 直接是 id 短串数组
@@ -404,7 +404,7 @@ pub async fn set_menus(
     datascope::ensure_menus_attachable(&auth, &state.db, &body.menu_ids).await?;
     state
         .db
-        .set_relations("role_menu", ("role_id", id), "menu_id", &dedup_ids(body.menu_ids))
+        .set_relations("erik_role_menu", ("role_id", id), "menu_id", &dedup_ids(body.menu_ids))
         .await
         .map_err(ApiError::from)?;
     Ok(ok(Value::Null))
@@ -428,7 +428,7 @@ pub async fn get_depts(
     let id = hid::dec(&id)?;
     let ids = state
         .db
-        .get_relations("role_dept", ("role_id", id), "dept_id")
+        .get_relations("erik_role_dept", ("role_id", id), "dept_id")
         .await
         .map_err(ApiError::from)?;
     Ok(ok(hid::enc_vec(&ids))) // 前端契约：data 直接是 id 短串数组
@@ -468,7 +468,7 @@ pub async fn set_depts(
     datascope::ensure_depts_attachable(&auth, &state.db, &body.dept_ids).await?;
     state
         .db
-        .set_relations("role_dept", ("role_id", id), "dept_id", &dedup_ids(body.dept_ids))
+        .set_relations("erik_role_dept", ("role_id", id), "dept_id", &dedup_ids(body.dept_ids))
         .await
         .map_err(ApiError::from)?;
     Ok(ok(Value::Null))

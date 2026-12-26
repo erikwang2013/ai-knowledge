@@ -95,7 +95,7 @@ async fn log_retention_cleans_orphan_relations() {
         let pool = pool.clone();
         let username = username.to_string();
         async move {
-            let id: i64 = sqlx::query_scalar("SELECT id FROM admin WHERE username = ?")
+            let id: i64 = sqlx::query_scalar("SELECT id FROM erik_admin WHERE username = ?")
                 .bind(username)
                 .fetch_one(&pool)
                 .await
@@ -110,37 +110,37 @@ async fn log_retention_cleans_orphan_relations() {
     let ghost = || common::new_row_id();
     let (ghost_role, ghost_menu, ghost_dept, ghost_role2, ghost_menu2, ghost_dept2) =
         (ghost(), ghost(), ghost(), ghost(), ghost(), ghost());
-    sqlx::query("INSERT INTO admin_role (admin_id, role_id) VALUES (?, ?)")
+    sqlx::query("INSERT INTO erik_admin_role (admin_id, role_id) VALUES (?, ?)")
         .bind(admin_a)
         .bind(ghost_role)
         .execute(&pool)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO role_menu (role_id, menu_id) VALUES (?, ?)")
+    sqlx::query("INSERT INTO erik_role_menu (role_id, menu_id) VALUES (?, ?)")
         .bind(ghost_role2)
         .bind(ghost_menu)
         .execute(&pool)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO role_menu (role_id, menu_id) VALUES (?, ?)")
+    sqlx::query("INSERT INTO erik_role_menu (role_id, menu_id) VALUES (?, ?)")
         .bind(role_num)
         .bind(ghost_menu2)
         .execute(&pool)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO role_dept (role_id, dept_id) VALUES (?, ?)")
+    sqlx::query("INSERT INTO erik_role_dept (role_id, dept_id) VALUES (?, ?)")
         .bind(ghost_role)
         .bind(ghost_dept)
         .execute(&pool)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO role_dept (role_id, dept_id) VALUES (?, ?)")
+    sqlx::query("INSERT INTO erik_role_dept (role_id, dept_id) VALUES (?, ?)")
         .bind(role_num)
         .bind(ghost_dept2)
         .execute(&pool)
         .await
         .unwrap();
-    sqlx::query("UPDATE admin SET dept_id = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_admin SET dept_id = ? WHERE id = ?")
         .bind(ghost())
         .bind(admin_b)
         .execute(&pool)
@@ -177,39 +177,39 @@ async fn log_retention_cleans_orphan_relations() {
         }
     };
     assert_eq!(
-        count("SELECT COUNT(*) FROM admin_role WHERE admin_id = ? AND role_id = ?", admin_a, ghost_role).await,
+        count("SELECT COUNT(*) FROM erik_admin_role WHERE admin_id = ? AND role_id = ?", admin_a, ghost_role).await,
         0,
         "指向已删角色的授权行要清"
     );
     assert_eq!(
-        count("SELECT COUNT(*) FROM admin_role WHERE admin_id = ? AND role_id = ?", admin_a, role_num).await,
+        count("SELECT COUNT(*) FROM erik_admin_role WHERE admin_id = ? AND role_id = ?", admin_a, role_num).await,
         1,
         "有效用户-角色关系不能动"
     );
     assert_eq!(
-        count("SELECT COUNT(*) FROM role_menu WHERE role_id = ? AND menu_id = ?", ghost_role2, ghost_menu).await,
+        count("SELECT COUNT(*) FROM erik_role_menu WHERE role_id = ? AND menu_id = ?", ghost_role2, ghost_menu).await,
         0,
         "指向已删角色的菜单关联要清"
     );
     assert_eq!(
-        count("SELECT COUNT(*) FROM role_menu WHERE role_id = ? AND menu_id = ?", role_num, common::dec_id(menu)).await,
+        count("SELECT COUNT(*) FROM erik_role_menu WHERE role_id = ? AND menu_id = ?", role_num, common::dec_id(menu)).await,
         1,
         "有效角色-菜单关系不能动"
     );
     assert_eq!(
-        count("SELECT COUNT(*) FROM role_dept WHERE role_id = ? AND dept_id = ?", ghost_role, ghost_dept).await,
+        count("SELECT COUNT(*) FROM erik_role_dept WHERE role_id = ? AND dept_id = ?", ghost_role, ghost_dept).await,
         0,
         "指向已删角色的部门关联要清"
     );
     assert_eq!(
-        count("SELECT COUNT(*) FROM role_dept WHERE role_id = ? AND dept_id = ?", role_num, dept_num).await,
+        count("SELECT COUNT(*) FROM erik_role_dept WHERE role_id = ? AND dept_id = ?", role_num, dept_num).await,
         1,
         "有效角色-部门关系不能动"
     );
     let dept_of = |id: i64| {
         let pool = pool.clone();
         async move {
-            sqlx::query_scalar::<_, i64>("SELECT dept_id FROM admin WHERE id = ?")
+            sqlx::query_scalar::<_, i64>("SELECT dept_id FROM erik_admin WHERE id = ?")
                 .bind(id)
                 .fetch_one(&pool)
                 .await

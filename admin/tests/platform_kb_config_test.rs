@@ -41,7 +41,7 @@ async fn kb_config_preview_confirm_and_reindex() {
     .await;
     assert_eq!(s, 200, "{v}");
     let d_cfg = dec_id(v["data"]["id"].as_str().unwrap());
-    sqlx::query("UPDATE kb_document SET status = 3, chunk_count = 2, token_count = 10 WHERE id = ?")
+    sqlx::query("UPDATE erik_kb_document SET status = 3, chunk_count = 2, token_count = 10 WHERE id = ?")
         .bind(d_cfg)
         .execute(&pool)
         .await
@@ -86,7 +86,7 @@ async fn kb_config_preview_confirm_and_reindex() {
     assert_eq!(serde_json::from_str::<Value>(&jpayload).unwrap(), json!({"doc_id": d_cfg, "version": 2}));
     assert!(xmember(&mut rconn, &jentry.expect("cfg reindex entry")).await);
     assert_eq!(xlen(&mut rconn).await, xlen_before + 1);
-    let (_, cfg_str): (i64, String) = sqlx::query_as("SELECT embedding_model_id, chunk_config FROM knowledge_base WHERE id = ?")
+    let (_, cfg_str): (i64, String) = sqlx::query_as("SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?")
         .bind(kb_cfg_num)
         .fetch_one(&pool)
         .await
@@ -98,7 +98,7 @@ async fn kb_config_preview_confirm_and_reindex() {
     assert_eq!(cfg_json["overlap_tokens"], 50);
 
     // KB reindex：重置 ready 后 queued=1，version+1
-    sqlx::query("UPDATE kb_document SET status = 3 WHERE id = ?").bind(d_cfg).execute(&pool).await.unwrap();
+    sqlx::query("UPDATE erik_kb_document SET status = 3 WHERE id = ?").bind(d_cfg).execute(&pool).await.unwrap();
     let (s, v) = call(&c, Method::POST, &api(&base, &format!("/kbs/{kb_cfg}/reindex")), Some(&tok_a), None).await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["data"]["queued"], 1, "{v}");
@@ -133,8 +133,8 @@ async fn kb_config_preview_confirm_and_reindex() {
     assert_eq!(v["err"], "org.role_denied", "{v}");
 
     // 9c. 未确认变更 → 409 kb.reindex_confirm_required，带预览且不改任何数据/队列/Qdrant
-    sqlx::query("UPDATE kb_document SET status = 3 WHERE id = ?").bind(d_cfg).execute(&pool).await.unwrap();
-    let kb_row_before: (i64, String) = sqlx::query_as("SELECT embedding_model_id, chunk_config FROM knowledge_base WHERE id = ?")
+    sqlx::query("UPDATE erik_kb_document SET status = 3 WHERE id = ?").bind(d_cfg).execute(&pool).await.unwrap();
+    let kb_row_before: (i64, String) = sqlx::query_as("SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?")
         .bind(kb_cfg_num)
         .fetch_one(&pool)
         .await
@@ -156,7 +156,7 @@ async fn kb_config_preview_confirm_and_reindex() {
     assert_eq!(v["data"]["embedding_model_changed"], true);
     assert_eq!(v["data"]["chunk_config_changed"], false);
     assert_eq!(
-        sqlx::query_as::<_, (i64, String)>("SELECT embedding_model_id, chunk_config FROM knowledge_base WHERE id = ?")
+        sqlx::query_as::<_, (i64, String)>("SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?")
             .bind(kb_cfg_num)
             .fetch_one(&pool)
             .await
@@ -201,7 +201,7 @@ async fn kb_config_preview_confirm_and_reindex() {
         assert_eq!(v["err"], "kb.invalid_chunk_config", "{v}");
     }
     assert_eq!(
-        sqlx::query_as::<_, (i64, String)>("SELECT embedding_model_id, chunk_config FROM knowledge_base WHERE id = ?")
+        sqlx::query_as::<_, (i64, String)>("SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?")
             .bind(kb_cfg_num)
             .fetch_one(&pool)
             .await
@@ -233,7 +233,7 @@ async fn kb_config_preview_confirm_and_reindex() {
     assert_eq!(v["data"]["name"], "配置库改");
     assert_eq!(v["data"]["description"], "新描述");
     assert_eq!(
-        sqlx::query_as::<_, (String, String)>("SELECT name, description FROM knowledge_base WHERE id = ?")
+        sqlx::query_as::<_, (String, String)>("SELECT name, description FROM erik_knowledge_base WHERE id = ?")
             .bind(kb_cfg_num)
             .fetch_one(&pool)
             .await
@@ -253,7 +253,7 @@ async fn kb_config_preview_confirm_and_reindex() {
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["data"]["queued"], 1, "{v}");
     assert_eq!(doc_state(&pool, d_cfg).await, (0, 4, String::new()));
-    let (model_db, _): (i64, String) = sqlx::query_as("SELECT embedding_model_id, chunk_config FROM knowledge_base WHERE id = ?")
+    let (model_db, _): (i64, String) = sqlx::query_as("SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?")
         .bind(kb_cfg_num)
         .fetch_one(&pool)
         .await

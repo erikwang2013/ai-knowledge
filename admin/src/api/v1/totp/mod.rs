@@ -81,7 +81,7 @@ pub async fn consume_step(state: &AppState, admin_id: i64, step: i64) -> Result<
     let n = state
         .db
         .execute(
-            "UPDATE admin SET totp_last_step = ? \
+            "UPDATE erik_admin SET totp_last_step = ? \
              WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)",
             &[bee_orm::Value::from(step), bee_orm::Value::from(admin_id), bee_orm::Value::from(step)],
         )
@@ -114,7 +114,7 @@ pub async fn setup(State(state): State<AppState>, auth: Auth) -> Result<Json<Val
     let affected = state
         .db
         .execute(
-            "UPDATE admin SET totp_secret = ?, updated_at = ? \
+            "UPDATE erik_admin SET totp_secret = ?, updated_at = ? \
              WHERE id = ? AND totp_enabled = 0",
             &[
                 bee_orm::Value::from(secret),
@@ -162,7 +162,7 @@ pub async fn enable(
     let affected = state
         .db
         .execute(
-            "UPDATE admin SET totp_enabled = 1, updated_at = ? \
+            "UPDATE erik_admin SET totp_enabled = 1, updated_at = ? \
              WHERE id = ? AND totp_enabled = 0 AND totp_secret = ?",
             &[
                 bee_orm::Value::from(now()),
@@ -210,13 +210,13 @@ pub async fn disable(
         // 一次性账本跟着密钥一起清（S1）：留着的话，重新绑定后旧步号的高水位还在，
         // 会把新密钥早期的码误判成重放
         conn.execute(
-            "UPDATE admin SET totp_enabled = 0, totp_secret = '', totp_last_step = NULL, \
+            "UPDATE erik_admin SET totp_enabled = 0, totp_secret = '', totp_last_step = NULL, \
              updated_at = ? WHERE id = ?",
             &[bee_orm::Value::from(now()), bee_orm::Value::from(auth.admin.id)],
         )
         .await?;
         conn.execute(
-            "DELETE FROM admin_backup_code WHERE admin_id = ?",
+            "DELETE FROM erik_admin_backup_code WHERE admin_id = ?",
             &[bee_orm::Value::from(auth.admin.id)],
         )
         .await?;
@@ -248,7 +248,7 @@ pub async fn verify_backup_code(
     let rows = state
         .db
         .query(
-            "SELECT id, code_hash FROM admin_backup_code WHERE admin_id = ? AND used_at IS NULL",
+            "SELECT id, code_hash FROM erik_admin_backup_code WHERE admin_id = ? AND used_at IS NULL",
             &[bee_orm::Value::from(admin_id)],
         )
         .await
@@ -267,7 +267,7 @@ pub async fn consume_backup_code(state: &AppState, id: i64) -> Result<bool, ApiE
     let n = state
         .db
         .execute(
-            "UPDATE admin_backup_code SET used_at = ? WHERE id = ? AND used_at IS NULL",
+            "UPDATE erik_admin_backup_code SET used_at = ? WHERE id = ? AND used_at IS NULL",
             &[bee_orm::Value::from(now()), bee_orm::Value::from(id)],
         )
         .await
@@ -280,7 +280,7 @@ pub async fn backup_codes_left(state: &AppState, admin_id: i64) -> Result<i64, A
     let rows = state
         .db
         .query(
-            "SELECT COUNT(*) AS n FROM admin_backup_code WHERE admin_id = ? AND used_at IS NULL",
+            "SELECT COUNT(*) AS n FROM erik_admin_backup_code WHERE admin_id = ? AND used_at IS NULL",
             &[bee_orm::Value::from(admin_id)],
         )
         .await
@@ -323,13 +323,13 @@ pub async fn backup_codes(
     conn.begin().await.map_err(ApiError::from)?;
     let result = async {
         conn.execute(
-            "DELETE FROM admin_backup_code WHERE admin_id = ?",
+            "DELETE FROM erik_admin_backup_code WHERE admin_id = ?",
             &[bee_orm::Value::from(auth.admin.id)],
         )
         .await?;
         for (id, code) in ids.iter().zip(&codes) {
             conn.execute(
-                "INSERT INTO admin_backup_code (id, admin_id, code_hash, used_at, created_at) \
+                "INSERT INTO erik_admin_backup_code (id, admin_id, code_hash, used_at, created_at) \
                  VALUES (?, ?, ?, NULL, ?)",
                 &[
                     bee_orm::Value::from(*id),

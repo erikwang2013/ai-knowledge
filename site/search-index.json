@@ -18,7 +18,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "核心能力（v1）",
-    "text": "账号与组织、知识提交、解析与分块、混合检索、问答与总结、模型接入、用量与配额、Flutter 客户端、部署与扩展。模型接入支持国内外主流大模型、管理后台 /kb/model 配置接口地址与 API Key、连通性测试。v1 验收口径：可 docker 部署、登录注册、提交知识、使用 AI 得到知识。"
+    "text": "账号与组织、知识提交、解析与分块、混合检索、问答与总结、模型接入、用量与配额、Flutter 客户端、部署与扩展。模型接入支持国内外主流大模型、管理后台 /kb/model 配置接口地址与 API Key、连通性测试。运维与数据治理：备份校验镜像、保留清理任务、/metrics 表大小监控、erik_ 表前缀自动迁移。v1 验收口径：可 docker 部署、登录注册、提交知识、使用 AI 得到知识。"
   },
   {
     "lang": "zh",
@@ -32,7 +32,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "功能迭代",
-    "text": "当前版本 v1.3.0：v1.1.0（M1 骨架与账号）、v1.1.1（锁文件不再入库）、v1.2.0（M2 知识提交与入库）、v1.3.0（M3 模型管理与安全加固）已发布；v1 四个里程碑 45 项；第一批迭代 130 项；v2 路线图 67 项；合计 242 项开发任务，14 个功能模块 A–N。"
+    "text": "当前版本 v1.3.0：v1.1.0（M1 骨架与账号）、v1.1.1（锁文件不再入库）、v1.2.0（M2 知识提交与入库）、v1.3.0（M3 模型管理与安全加固）已发布（含备份校验镜像、保留清理、/metrics 表大小指标与 erik_ 表前缀迁移）；v1 四个里程碑 45 项；第一批迭代 130 项；v2 路线图 67 项；合计 242 项开发任务，14 个功能模块 A–N。"
   },
   {
     "lang": "zh",
@@ -81,7 +81,7 @@
     "page": "项目介绍",
     "url": "intro.html",
     "title": "架构概览",
-    "text": "server（bee_admin，无状态多副本：账号组织、知识库 / 文档 / 分块 API、检索测试、模型供应商 / 模型管理与连通性测试 v1.3.0 已实现，问答与总结随 M3 剩余）、ai_worker（多副本，Redis Streams kb:jobs 消费组，XAUTOCLAIM 重试与死信，解析 / 分块 / 嵌入 / 索引写入 M2 已实现，长文总结 map-reduce 随 M3）、三个纯 Rust 领域库 ai_core / ai_llm / ai_index（ai_llm 支持 chat 流式 SSE、embedding 批量、rerank、Anthropic 与连通性测试）；MySQL 是业务与分块真源，Qdrant 存 dense + sparse 向量。"
+    "text": "server（bee_admin，无状态多副本：账号组织、知识库 / 文档 / 分块 API、检索测试、模型供应商 / 模型管理与连通性测试 v1.3.0 已实现，问答与总结随 M3 剩余）、ai_worker（多副本，Redis Streams kb:jobs 消费组，XAUTOCLAIM 重试与死信，解析 / 分块 / 嵌入 / 索引写入 M2 已实现，长文总结 map-reduce 随 M3）、三个纯 Rust 领域库 ai_core / ai_llm / ai_index（ai_llm 支持 chat 流式 SSE、embedding 批量、rerank、Anthropic 与连通性测试）；MySQL 是业务与分块真源，Qdrant 存 dense + sparse 向量。 数据表统一 erik_ 前缀；备份/上传备份/校验镜像、保留清理与 /metrics 表增长监控见 docs/operations.md。"
   },
   {
     "lang": "zh",
@@ -109,7 +109,7 @@
     "page": "功能迭代",
     "url": "features.html",
     "title": "v1 四个里程碑 45 项",
-    "text": "M1 骨架与账号 9 项（已完成 · v1.1.0）；M2 知识提交与入库 15 项（已完成 · v1.2.0：知识库 / 文档 / 分块 API、四种提交、纯 Rust 解析分块、Redis Streams + ai_worker 入库、分块管理、检索测试、Flutter 知识库页面）；M3 问答与总结 12 项（v1.3.0 已交付模型管理：国内外主流大模型支持、管理后台 /kb/model 与接口、连通性测试与安全加固；问答 / 总结 / 用量配额待续）；M4 上线打磨 9 项（计划中 · v1.4.0）。"
+    "text": "M1 骨架与账号 9 项（已完成 · v1.1.0）；M2 知识提交与入库 15 项（已完成 · v1.2.0：知识库 / 文档 / 分块 API、四种提交、纯 Rust 解析分块、Redis Streams + ai_worker 入库、分块管理、检索测试、Flutter 知识库页面）；M3 问答与总结 12 项（v1.3.0 已交付模型管理：国内外主流大模型支持、管理后台 /kb/model 与接口、连通性测试与安全可靠性加固；运维与数据治理加固（备份校验镜像、保留清理、/metrics、erik_ 表前缀）加固；问答 / 总结 / 用量配额待续）；M4 上线打磨 9 项（计划中 · v1.4.0）。"
   },
   {
     "lang": "zh",
@@ -221,7 +221,7 @@
     "page": "安装文档",
     "url": "install.html",
     "title": "初始化与验证",
-    "text": "curl http://127.0.0.1:8081/api/v1/health 返回 OK、/api/v1/version 返回版本号。首次启动自动建表并写入初始管理员、菜单与权限码。登录管理后台「模型管理」（/kb/model）配置供应商接口地址与 API Key（AES-256-GCM 加密、只回掩码）、模型（chat / embedding / rerank）并测试连通性；再手动启动 ai_worker。Flutter 注册 → 建知识库 → 上传文档到 ready → 检索测试看到命中片段与分数；问答与总结随 M3 剩余。"
+    "text": "curl http://127.0.0.1:8081/api/v1/health 返回 OK、/api/v1/version 返回版本号。首次启动自动建表并写入初始管理员、菜单与权限码；旧无前缀表自动 RENAME 迁移为 erik_*。内置 db_backup/uploads_backup/backup_verify（校验与镜像）与 usage_log_clean/kb_job_clean 等保留任务；/metrics 暴露 db_table_size_bytes / db_table_rows_est。在管理后台 /kb/model 配置模型并手动启动 ai_worker；Flutter 注册 → 建知识库 → 上传文档到 ready → 检索测试。"
   },
   {
     "lang": "zh",
@@ -242,7 +242,7 @@
     "page": "安装文档",
     "url": "install.html",
     "title": "备份、升级与安全",
-    "text": "MySQL 走 db_backup 定时任务；对象存储备份原件与解析产物；Qdrant 可从 MySQL kb_chunk 重建；Redis 开启 AOF；启动只建表 / 加列；只暴露 nginx，基础设施端口绑内网，Redis requirepass，TLS 示例，只信任 nginx 注入的 X-Real-IP，NTP 时钟同步。"
+    "text": "MySQL 走 db_backup 每日备份（mysqldump + .sha256）；上传目录 uploads_backup 归档、backup_verify 校验并支持 mirror_dir 镜像与 Webhook backup.failed 告警；compose 拆分 backups-data / backups-mirror-data，MySQL 开启 ROW binlog 支持 PITR；对象存储备份原件与解析产物；Qdrant 可从 MySQL erik_kb_chunk 重建；Redis 开启 AOF；全部表统一 erik_ 前缀并自动迁移旧表。"
   },
   {
     "lang": "zh",
@@ -256,7 +256,7 @@
     "page": "安装文档",
     "url": "install.html",
     "title": "常见问题",
-    "text": "/api/v1/health 不通检查 server 容器与日志；提交的文档一直 pending 检查手动运行的 ai_worker、llm_provider / llm_model 配置与 kb_job；问答一次性返回检查 proxy_buffering；扫描件 PDF 需要 OCR（v1 不支持）；上传重复（同 KB MD5）；启动被拒检查密钥占位符 / ENCRYPT_KEY；雪花 ID 依赖 NTP 与各进程独立的 [app] snowflake_worker / snowflake_dc。"
+    "text": "/api/v1/health 不通检查 server 容器与日志；提交的文档一直 pending 检查手动运行的 ai_worker、erik_llm_provider / erik_llm_model 配置与 erik_kb_job；问答一次性返回检查 proxy_buffering；扫描件 PDF 需要 OCR（v1 不支持）；上传重复（同 KB MD5）；启动被拒检查密钥占位符 / ENCRYPT_KEY；雪花 ID 依赖 NTP 与各进程独立的 [app] snowflake_worker / snowflake_dc。"
   },
   {
     "lang": "zh",
@@ -284,7 +284,7 @@
     "page": "使用说明",
     "url": "usage.html",
     "title": "提交知识（四种来源）",
-    "text": "文件（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV；aetherupload 2.0：kb-upload/preprocess → kb-upload/chunk 1 MB 分片 → POST /kbs/{kb_id}/documents；断点续传、MD5 秒传、扩展名白名单、50 MB 上限）；网页 URL（SSRF 防护，2 MB / 10 s）；问答对；笔记。M2 已实现；同组织 parse_cache 去重，同 KB 重复拒绝；状态 pending → parsing → indexing → ready / failed。"
+    "text": "文件（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV；aetherupload 2.0：kb-upload/preprocess → kb-upload/chunk 1 MB 分片 → POST /kbs/{kb_id}/documents；断点续传、MD5 秒传、扩展名白名单、50 MB 上限）；网页 URL（SSRF 防护，2 MB / 10 s）；问答对；笔记。M2 已实现；同组织 erik_parse_cache 去重，同 KB 重复拒绝；状态 pending → parsing → indexing → ready / failed。"
   },
   {
     "lang": "zh",
@@ -326,14 +326,14 @@
     "page": "使用说明",
     "url": "usage.html",
     "title": "组织、用量与配额（成员 / 邀请码 M1；用量配额 M3）",
-    "text": "成员与邀请码（M1 已实现，角色与有效期）；组织月度 token 配额与用量统计（M3）：每次问答、嵌入、rerank 记录 usage_daily / usage_log；超额在发起时即拒绝；Flutter 我的用量与管理后台用量页随 M3。"
+    "text": "成员与邀请码（M1 已实现，角色与有效期）；组织月度 token 配额与用量统计（M3）：每次问答、嵌入、rerank 记录 erik_usage_daily / erik_usage_log；超额在发起时即拒绝；Flutter 我的用量与管理后台用量页随 M3。"
   },
   {
     "lang": "zh",
     "page": "使用说明",
     "url": "usage.html",
     "title": "管理后台（平台运营；模型管理已交付，其余页面随后续）",
-    "text": "已交付：模型管理 /kb/model（供应商配置、模型列表、主流供应商预设、接口地址 / API Key、连通性测试、引用保护）。其余页面随后续里程碑：租户、用户、知识库、文档、分块、任务队列、用量、仪表盘；RBAC 菜单与按钮权限码、部门数据权限、操作审计；定时任务多副本互斥；hashids 短串 ID；统一信封 {code, msg, data}。"
+    "text": "已交付：模型管理 /kb/model（供应商配置、模型列表、主流供应商预设、接口地址 / API Key、连通性测试、引用保护）；运维任务：db_backup/uploads_backup/backup_verify、usage_log_clean/kb_job_clean/log_retention、/metrics 表大小指标；全部表 erik_ 前缀自动迁移。其余页面随后续里程碑：租户、用户、知识库、文档、分块、任务队列、用量、仪表盘。"
   },
   {
     "lang": "zh",
@@ -375,7 +375,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "Feature iterations",
-    "text": "Current release v1.3.0: v1.1.0 (M1 skeleton & accounts), v1.1.1 (lock files untracked), v1.2.0 (M2 submission & ingestion) and v1.3.0 (M3 model management & hardening) are released; v1 four milestones with 45 tasks; first iteration with 130 tasks; v2 roadmap with 67 tasks; 242 development tasks across 14 modules A–N."
+    "text": "Current release v1.3.0: v1.1.0 (M1 skeleton & accounts), v1.1.1 (lock files untracked), v1.2.0 (M2 submission & ingestion) and v1.3.0 (M3 model management & hardening) are released (including verified mirror backups, retention cleanup, /metrics table-size gauges and erik_ table prefix migration); v1 four milestones with 45 tasks; first iteration with 130 tasks; v2 roadmap with 67 tasks; 242 development tasks across 14 modules A–N."
   },
   {
     "lang": "en",
@@ -424,7 +424,7 @@
     "page": "Overview",
     "url": "en/intro.html",
     "title": "Architecture at a glance",
-    "text": "server (bee_admin, stateless replicas: accounts and orgs, KB / document / chunk APIs, retrieval test, model provider / model management and connectivity tests delivered in v1.3.0; chat and summaries with remaining M3), ai_worker (replicas, Redis Streams kb:jobs consumer group with XAUTOCLAIM retry and DLQ; parse / chunk / embed / index delivered in M2, map-reduce summaries with M3), three pure-Rust domain crates ai_core / ai_llm / ai_index (ai_llm: streaming chat SSE, batched embedding, rerank, Anthropic adapter, connectivity tests); MySQL is the source of truth for business data and chunks, Qdrant stores dense + sparse vectors."
+    "text": "server (bee_admin, stateless replicas: accounts and orgs, KB / document / chunk APIs, retrieval test, model provider / model management and connectivity tests delivered in v1.3.0; chat and summaries with remaining M3), ai_worker (replicas, Redis Streams kb:jobs consumer group with XAUTOCLAIM retry and DLQ; parse / chunk / embed / index delivered in M2, map-reduce summaries with M3), three pure-Rust domain crates ai_core / ai_llm / ai_index (ai_llm: streaming chat SSE, batched embedding, rerank, Anthropic adapter, connectivity tests); MySQL is the source of truth for business data and chunks, Qdrant stores dense + sparse vectors. All tables use the erik_ prefix; backups/uploads backup/verified mirror, retention cleanup and /metrics table growth metrics are documented in docs/operations.md."
   },
   {
     "lang": "en",
@@ -564,7 +564,7 @@
     "page": "Install",
     "url": "en/install.html",
     "title": "Initialization and verification",
-    "text": "curl http://127.0.0.1:8081/api/v1/health returns OK and /api/v1/version returns the version. First start creates tables and seeds the initial admin, menus and permission codes. Sign in to the admin console Model management (/kb/model) to configure provider base URLs and API keys (AES-256-GCM at rest, masked), models (chat / embedding / rerank) and connectivity tests; then start ai_worker manually. In Flutter: sign up → create a KB → upload a document until ready → see hits and scores in retrieval test; Q&A and summaries arrive with remaining M3."
+    "text": "curl http://127.0.0.1:8081/api/v1/health returns OK and /api/v1/version returns the version. First start creates tables and seeds the initial admin, menus and permission codes; legacy unprefixed tables are renamed to erik_* automatically. Built-in db_backup/uploads_backup/backup_verify (checks and mirror) and retention jobs usage_log_clean/kb_job_clean; /metrics exposes db_table_size_bytes / db_table_rows_est. Configure models at /kb/model and start ai_worker manually; Flutter: sign up → create a KB → upload a document until ready → retrieval test."
   },
   {
     "lang": "en",
@@ -585,7 +585,7 @@
     "page": "Install",
     "url": "en/install.html",
     "title": "Backup, upgrade and security",
-    "text": "MySQL via db_backup scheduled job; back up originals and parsed output in object storage; Qdrant can be rebuilt from MySQL kb_chunk; Redis AOF; startup only creates tables / adds columns; expose nginx only, bind infrastructure ports internally, Redis requirepass, TLS sample, trust only X-Real-IP from nginx, NTP sync."
+    "text": "MySQL via daily db_backup (mysqldump + .sha256); uploads_backup archives uploads, backup_verify checks freshness/digest/mirror and emits Webhook backup.failed; compose splits backups-data / backups-mirror-data; MySQL enables ROW binlog for PITR; object storage backs up originals and parsed output; Qdrant can be rebuilt from MySQL erik_kb_chunk; Redis AOF; all tables use erik_ prefix with automatic legacy rename."
   },
   {
     "lang": "en",
@@ -599,7 +599,7 @@
     "page": "Install",
     "url": "en/install.html",
     "title": "Troubleshooting",
-    "text": "/api/v1/health unreachable: check the server container and logs; documents stuck pending: check the manually started ai_worker, llm_provider / llm_model rows and kb_job; chat answers arriving at once: check proxy_buffering; scanned PDFs need OCR (not supported in v1); duplicate upload (same KB MD5); startup rejected: check secret placeholders / ENCRYPT_KEY; snowflake IDs depend on NTP and unique [app] snowflake_worker / snowflake_dc per process."
+    "text": "/api/v1/health unreachable: check the server container and logs; documents stuck pending: check the manually started ai_worker, erik_llm_provider / erik_llm_model rows and erik_kb_job; chat answers arriving at once: check proxy_buffering; scanned PDFs need OCR (not supported in v1); duplicate upload (same KB MD5); startup rejected: check secret placeholders / ENCRYPT_KEY; snowflake IDs depend on NTP and unique [app] snowflake_worker / snowflake_dc per process."
   },
   {
     "lang": "en",
@@ -627,7 +627,7 @@
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Submit knowledge (four sources)",
-    "text": "Files (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV; aetherupload 2.0: kb-upload/preprocess → kb-upload/chunk 1 MB chunks → POST /kbs/{kb_id}/documents; resume, MD5 instant upload, extension allowlist, 50 MB limit); web URL (SSRF guard, 2 MB / 10 s); Q&A pairs; notes. Delivered in M2; parse_cache dedupe per org, duplicates rejected inside one KB; status pending → parsing → indexing → ready / failed."
+    "text": "Files (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV; aetherupload 2.0: kb-upload/preprocess → kb-upload/chunk 1 MB chunks → POST /kbs/{kb_id}/documents; resume, MD5 instant upload, extension allowlist, 50 MB limit); web URL (SSRF guard, 2 MB / 10 s); Q&A pairs; notes. Delivered in M2; erik_parse_cache dedupe per org, duplicates rejected inside one KB; status pending → parsing → indexing → ready / failed."
   },
   {
     "lang": "en",
@@ -669,14 +669,14 @@
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Orgs, usage and quotas (members / invites M1; usage quotas M3)",
-    "text": "Members and invite codes (delivered in M1; role and expiry); org monthly token quota and usage analytics (M3): every chat, embedding and rerank call recorded in usage_daily / usage_log; over-quota rejected up front; Flutter My usage and admin usage page arrive with M3."
+    "text": "Members and invite codes (delivered in M1; role and expiry); org monthly token quota and usage analytics (M3): every chat, embedding and rerank call recorded in erik_usage_daily / erik_usage_log; over-quota rejected up front; Flutter My usage and admin usage page arrive with M3."
   },
   {
     "lang": "en",
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Admin console (platform operations; model management shipped, remaining pages follow)",
-    "text": "Shipped: Model management /kb/model (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection). Remaining pages in later milestones: tenants, users, knowledge bases, documents, chunks, job queue, usage, dashboards; RBAC menus and button permission codes, department data scope, operation audit; scheduled jobs mutually exclusive across replicas; hashids short IDs; unified envelope {code, msg, data}."
+    "text": "Shipped: model management /kb/model (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection); operations jobs: db_backup/uploads_backup/backup_verify, usage_log_clean/kb_job_clean/log_retention; /metrics table-size gauges; all tables use the erik_ prefix with automatic migration. Remaining pages: tenants, users, knowledge bases, documents, chunks, job queue, usage, dashboards."
   },
   {
     "lang": "en",

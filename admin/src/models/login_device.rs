@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// 登录设备（项 7）：一条 = 一个管理员的一台设备，token 里带它的 id（`Claims::dv`），
 /// 踢一台就把这一行置 0 —— 下一次请求 401，与 `token_version` 的**全局**失效是两回事。
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "admin_login_device")]
+#[bee(table = "erik_admin_login_device")]
 pub struct AdminLoginDevice {
     #[bee(pk)]
     #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]

@@ -282,7 +282,7 @@ impl Ctx {
             // 只取一列：admin 表可能有几万行，用户名做唯一性预检就够了
             ctx.usernames = state
                 .db
-                .query("SELECT username FROM admin", &[])
+                .query("SELECT username FROM erik_admin", &[])
                 .await
                 .map_err(ApiError::from)?
                 .iter()
@@ -299,7 +299,7 @@ impl Ctx {
                 .collect();
             ctx.dict_pairs = state
                 .db
-                .query("SELECT type_code, value FROM dict_item", &[])
+                .query("SELECT type_code, value FROM erik_dict_item", &[])
                 .await
                 .map_err(ApiError::from)?
                 .iter()

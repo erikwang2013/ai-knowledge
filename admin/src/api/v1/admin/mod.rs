@@ -207,7 +207,7 @@ async fn decorate(state: &AppState, rows: Vec<Admin>) -> Result<Vec<Value>, ApiE
     } else {
         let placeholders = vec!["?"; rows.len()].join(", ");
         let sql = format!(
-            "SELECT admin_id, role_id FROM admin_role WHERE admin_id IN ({placeholders}) \
+            "SELECT admin_id, role_id FROM erik_admin_role WHERE admin_id IN ({placeholders}) \
              ORDER BY admin_id, role_id"
         );
         let params: Vec<DbValue> = rows.iter().map(|a| DbValue::from(a.id)).collect();

@@ -54,9 +54,9 @@ pub async fn sweep_orphans_with_grace(
             .db
             .query(
                 if is_parsed {
-                    "SELECT COUNT(*) AS c FROM parse_cache WHERE parsed_object_key = ?"
+                    "SELECT COUNT(*) AS c FROM erik_parse_cache WHERE parsed_object_key = ?"
                 } else {
-                    "SELECT COUNT(*) AS c FROM kb_document WHERE source_key = ?"
+                    "SELECT COUNT(*) AS c FROM erik_kb_document WHERE source_key = ?"
                 },
                 &[Value::from(key.as_str())],
             )

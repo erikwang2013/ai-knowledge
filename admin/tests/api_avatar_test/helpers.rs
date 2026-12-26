@@ -101,7 +101,7 @@ pub(super) fn chunk_form(
 
 /// 库里这位管理员的 avatar 列（saved_path 或空串）。
 pub(super) async fn db_avatar(pool: &sqlx::MySqlPool, id: i64) -> String {
-    sqlx::query_scalar("SELECT avatar FROM admin WHERE id = ?")
+    sqlx::query_scalar("SELECT avatar FROM erik_admin WHERE id = ?")
         .bind(id)
         .fetch_one(pool)
         .await

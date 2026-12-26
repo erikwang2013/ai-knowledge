@@ -106,9 +106,9 @@ async fn profile(c: &reqwest::Client, base: &str, token: &str) -> Value {
 async fn plaintext_hits(pool: &sqlx::MySqlPool, secret_text: &str) -> i64 {
     let like = format!("%{secret_text}%");
     let cols: [(&str, &str); 3] = [
-        ("admin_backup_code", "code_hash"),
-        ("audit_log", "changes"),
-        ("login_log", "msg"),
+        ("erik_admin_backup_code", "code_hash"),
+        ("erik_audit_log", "changes"),
+        ("erik_login_log", "msg"),
     ];
     let mut total = 0;
     for (table, col) in cols {
@@ -121,7 +121,7 @@ async fn plaintext_hits(pool: &sqlx::MySqlPool, secret_text: &str) -> i64 {
     }
     // 其余可能承载文本的列也扫一遍
     let n: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM audit_log WHERE msg LIKE ? OR path LIKE ?",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE msg LIKE ? OR path LIKE ?",
     )
     .bind(&like)
     .bind(&like)
@@ -215,8 +215,8 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     assert_eq!(uniq.len(), 10, "一披里不能重复: {codes:?}");
 
     let hashes: Vec<String> = sqlx::query_scalar(
-        "SELECT code_hash FROM admin_backup_code \
-         WHERE admin_id = (SELECT id FROM admin WHERE username = 'admin')",
+        "SELECT code_hash FROM erik_admin_backup_code \
+         WHERE admin_id = (SELECT id FROM erik_admin WHERE username = 'admin')",
     )
     .fetch_all(&pool)
     .await
@@ -244,15 +244,15 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     assert_eq!(st, 400, "同一枚备用码不能复用: {v}");
     assert_eq!(v["err"], "auth.bad_totp", "{v}");
     let left: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM admin_backup_code \
-         WHERE admin_id = (SELECT id FROM admin WHERE username = 'admin') AND used_at IS NULL",
+        "SELECT COUNT(*) FROM erik_admin_backup_code \
+         WHERE admin_id = (SELECT id FROM erik_admin WHERE username = 'admin') AND used_at IS NULL",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
     assert_eq!(left, 9, "失败复用不能把码再销一次");
     // 已消费的码在「未使用」集合里查不到，与未知码同一分支：都记「备用码错误」
-    let replay_log: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login_log WHERE msg = '备用码错误'")
+    let replay_log: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_login_log WHERE msg = '备用码错误'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -262,7 +262,7 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     let (st, v) = login(&b, &base, "admin", "admin123", Some("ZZZZZZZZZZ")).await;
     assert_eq!(st, 400, "错备用码: {v}");
     assert_eq!(v["err"], "auth.bad_totp", "{v}");
-    let bad_log: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login_log WHERE msg = '备用码错误'")
+    let bad_log: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_login_log WHERE msg = '备用码错误'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -285,8 +285,8 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
         .map(|c| c.as_str().unwrap().to_string())
         .collect();
     let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM admin_backup_code \
-         WHERE admin_id = (SELECT id FROM admin WHERE username = 'admin')",
+        "SELECT COUNT(*) FROM erik_admin_backup_code \
+         WHERE admin_id = (SELECT id FROM erik_admin WHERE username = 'admin')",
     )
     .fetch_one(&pool)
     .await

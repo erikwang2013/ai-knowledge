@@ -32,7 +32,7 @@ pub struct JobUpdate {
 
 /// 编辑只写这三列。整行 update 会把读快照里的 last_run_at / last_status / last_msg
 /// 写回去，撤销并发执行刚落的执行结果（cron 与 status 之外都不是这个接口的职责）。
-const UPDATE_SQL: &str = "UPDATE job SET cron = ?, status = ?, updated_at = ? WHERE id = ?";
+const UPDATE_SQL: &str = "UPDATE erik_job SET cron = ?, status = ?, updated_at = ? WHERE id = ?";
 
 /// 间隔秒数校验：非数字 / 0 / 负数一律 400。
 /// 0 会让任务每个 tick 都跑，所以不接受（要停就置 status=0）。
@@ -242,7 +242,7 @@ mod tests {
     /// 编辑只写 cron / status / updated_at：整行 update 会撤销并发执行的结果。
     #[test]
     fn job_edit_writes_only_editable_columns() {
-        assert_eq!(UPDATE_SQL, "UPDATE job SET cron = ?, status = ?, updated_at = ? WHERE id = ?");
+        assert_eq!(UPDATE_SQL, "UPDATE erik_job SET cron = ?, status = ?, updated_at = ? WHERE id = ?");
         for col in ["last_run_at", "last_status", "last_msg"] {
             assert!(!UPDATE_SQL.contains(col), "编辑不能回写 {col}: {UPDATE_SQL}");
         }

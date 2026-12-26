@@ -112,7 +112,7 @@
 </tbody>
 </table>
 <ul>
-  <li><strong>Dedupe</strong>: same org + same content reuses parsed output (<code>parse_cache</code>); duplicate uploads inside one KB are rejected outright.</li>
+  <li><strong>Dedupe</strong>: same org + same content reuses parsed output (<code>erik_parse_cache</code>); duplicate uploads inside one KB are rejected outright.</li>
   <li><strong>Status</strong>: <code>pending → parsing → indexing → ready</code> (searchable, answerable) or <code>failed</code> (with a readable reason, retryable).</li>
 </ul>
 <figure class="diagram-frame">
@@ -125,7 +125,7 @@
   <li>Strategies: <strong>structure-aware chunking</strong> (heading levels / paragraphs, target tokens + overlap, min / max thresholds), <strong>QA chunking</strong>, and <strong>tables</strong> kept whole (or row-wise with header).</li>
   <li>Scanned PDFs are not OCR'd in v1 (planned for v2) and clearly report “OCR needed, not supported in v1”; per-document caps are <code>max_chunks_per_doc=2000</code> / <code>max_doc_tokens=2000000</code>, and PDFs default to 2000 pages.</li>
   <li>Chunks can be <strong>previewed, enabled / disabled, edited, added or deleted</strong>; text edits trigger <strong>single-chunk re-embedding</strong>; disabled chunks are excluded from retrieval.</li>
-  <li>Documents can be <strong>retried</strong> or <strong>reindexed</strong> (re-chunk + re-embed reusing <code>parse_cache</code>).</li>
+  <li>Documents can be <strong>retried</strong> or <strong>reindexed</strong> (re-chunk + re-embed reusing <code>erik_parse_cache</code>).</li>
 </ul>
 
 <h2 id="retrieval-test">5. Retrieval test (M2)</h2>
@@ -180,7 +180,7 @@
 <h2 id="org">9. Orgs, usage and quotas (members / invite codes in M1; usage quotas in M3)</h2>
 <ul>
   <li><strong>Members and invite codes</strong>: owner / admin generate invite codes (role and expiry optional); members join by entering the code in Flutter; roles can be changed and members removed.</li>
-  <li><strong>Monthly quota</strong>: each org has a monthly token quota; every chat, embedding (ingestion / re-embedding) and rerank call records usage in <code>usage_daily</code>; over-quota requests are rejected up front.</li>
+  <li><strong>Monthly quota</strong>: each org has a monthly token quota; every chat, embedding (ingestion / re-embedding) and rerank call records usage in <code>erik_usage_daily</code>; over-quota requests are rejected up front.</li>
   <li><strong>Usage views</strong>: Flutter “My usage” by org and month; the admin usage page aggregates by tenant / user / model.</li>
 </ul>
 
@@ -189,6 +189,7 @@
   <li>Shipped: model management <code>/kb/model</code> (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection).</li>
   <li>Remaining pages: tenants, users, knowledge bases, documents, chunks, job queue (status / retry), usage and dashboards follow in later milestones.</li>
   <li>Reuses bee-rust-admin: RBAC menus + button permission codes, department data scope, operation audit (POST / PUT / DELETE auto-logged); scheduled jobs (backup, log retention, notification retry, etc.) are mutually exclusive across replicas via Redis locks.</li>
+  <li><strong>Operations &amp; data governance</strong>: built-in <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> (verification + mirror + Webhook <code>backup.failed</code>), retention jobs <code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code>; <code>/metrics</code> exposes <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>; all tables use the <code>erik_</code> prefix with automatic legacy migration; see <code>docs/operations.md</code> for restore drills and sharding guidance.</li>
   <li>IDs in JSON are always hashids strings (invalid strings → 400); responses use the unified envelope <code>{code, msg, data}</code>, with stable business error codes <code>err</code> (+ <code>args</code>) on failure.</li>
 </ul>
 <figure class="diagram-frame">
@@ -200,7 +201,8 @@
 <ul>
   <li>Input limits: chat messages ≤ 8000 characters; retrieval test / summary questions ≤ 2000 characters; chat and summary APIs are rate-limited per user.</li>
   <li>After changing chunking or retrieval params, check hits in “Retrieval test” before rebuilding the index.</li>
-  <li>Secrets belong only in <code>app.conf</code> (mode 600) or <code>deploy/.env</code> — never commit them.</li>
+  <li>Secrets belong only in <code>app.conf</code> (mode 600) or <code>deploy/.env</code> — never commit them; keep <code>ENCRYPT_KEY</code> / <code>HASHIDS_SALT</code> encrypted separately from database backups.</li>
+  <li>Check <code>backup_verify</code> results in Jobs → Run history and <code>db_table_size_bytes</code> on <code>/metrics</code> regularly to confirm backup freshness and table growth.</li>
 </ul>
 
 </article></div>

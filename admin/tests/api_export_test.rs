@@ -56,7 +56,7 @@ async fn wait_task(pool: &sqlx::MySqlPool, id: i64) -> (i8, i64, String) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(180);
     loop {
         let row: (i8, i64, String) =
-            sqlx::query_as("SELECT status, row_count, msg FROM export_task WHERE id = ?")
+            sqlx::query_as("SELECT status, row_count, msg FROM erik_export_task WHERE id = ?")
                 .bind(id)
                 .fetch_one(pool)
                 .await
@@ -242,7 +242,7 @@ async fn export_tasks_run_download_and_expire() {
         "非超管：异步 == 同步（数据范围是同一条规则）");
 
     // 删除自己的：记录没了，文件也没了
-    let file_path: String = sqlx::query_scalar("SELECT file_path FROM export_task WHERE id = ?")
+    let file_path: String = sqlx::query_scalar("SELECT file_path FROM erik_export_task WHERE id = ?")
         .bind(common::dec_id(&mine_id))
         .fetch_one(&pool)
         .await
@@ -254,14 +254,14 @@ async fn export_tasks_run_download_and_expire() {
     assert!(!std::path::Path::new(&file_path).exists(), "删任务要连文件一起删: {file_path}");
 
     // ── 过期清理：改成已过期 → 跑清理任务 → 记录与文件都没了，未过期的还在 ──
-    let audit_path: String = sqlx::query_scalar("SELECT file_path FROM export_task WHERE id = ?")
+    let audit_path: String = sqlx::query_scalar("SELECT file_path FROM erik_export_task WHERE id = ?")
         .bind(common::dec_id(&audit_task))
         .fetch_one(&pool)
         .await
         .unwrap();
     // 时戳在 Rust 侧给定值（不依赖 MySQL NOW()：sqlx 会话时区是 UTC，本机库是 +8）
     let past = chrono::NaiveDateTime::parse_from_str("2020-01-01 00:00:00", "%Y-%m-%d %H:%M:%S").unwrap();
-    sqlx::query("UPDATE export_task SET expire_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET expire_at = ? WHERE id = ?")
         .bind(past)
         .bind(common::dec_id(&audit_task))
         .execute(&pool)
@@ -272,7 +272,7 @@ async fn export_tasks_run_download_and_expire() {
     common::trigger(&c, &base, &clean_id, &admin).await;
     let (status, msg, _ms) = common::wait_job_log(&pool, "export_clean", before).await;
     assert_eq!(status, 1, "清理任务必须成功: {msg}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM export_task WHERE id = ?")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(common::dec_id(&audit_task))
         .fetch_one(&pool)
         .await
@@ -304,7 +304,7 @@ async fn export_tasks_run_download_and_expire() {
     let claimed_at = chrono::Local::now().naive_local();
     // 认领一次会把 started_at 与 heartbeat_at 一起刷成现在（见 src 的 claim_sql），
     // 所以这里两列都给上：判活看心跳，缺了它这行就会被当成「进程崩过」
-    sqlx::query("UPDATE export_task SET status = 1, started_at = ?, heartbeat_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET status = 1, started_at = ?, heartbeat_at = ? WHERE id = ?")
         .bind(claimed_at)
         .bind(claimed_at)
         .bind(dup)
@@ -318,7 +318,7 @@ async fn export_tasks_run_download_and_expire() {
     assert_eq!(msg, "导出任务 0 个",
         "执行中（心跳还热）的任务第二次认领必须 0 行: {msg}");
     let (started, status, msg): (chrono::NaiveDateTime, i8, String) =
-        sqlx::query_as("SELECT started_at, status, msg FROM export_task WHERE id = ?")
+        sqlx::query_as("SELECT started_at, status, msg FROM erik_export_task WHERE id = ?")
             .bind(dup)
             .fetch_one(&pool)
             .await
@@ -342,7 +342,7 @@ async fn export_tasks_run_download_and_expire() {
     assert_eq!(st, 200, "{t_claim}");
     let cid = common::dec_id(&common::as_id(&t_claim["data"]["id"]));
     let t1 = chrono::Local::now().naive_local();
-    let claim_pending = "UPDATE export_task SET status = 1, started_at = ?, heartbeat_at = ?, progress_rows = 0 WHERE id = ? AND status = 0";
+    let claim_pending = "UPDATE erik_export_task SET status = 1, started_at = ?, heartbeat_at = ?, progress_rows = 0 WHERE id = ? AND status = 0";
     let n1: u64 = sqlx::query(claim_pending)
         .bind(t1).bind(t1).bind(cid).execute(&pool).await.unwrap().rows_affected();
     assert_eq!(n1, 1, "待处理 → 第一次认领命中");
@@ -352,9 +352,9 @@ async fn export_tasks_run_download_and_expire() {
     // 超时认领同理：第一次认领会刷新 started_at（心跳也一起刷），第二个执行者按老时戳再认领必须 0 行
     let old_at = chrono::Local::now().naive_local() - chrono::Duration::seconds(601);
     let stale_line = chrono::Local::now().naive_local() - chrono::Duration::seconds(600);
-    sqlx::query("UPDATE export_task SET started_at = ?, heartbeat_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET started_at = ?, heartbeat_at = ? WHERE id = ?")
         .bind(old_at).bind(old_at).bind(cid).execute(&pool).await.unwrap();
-    let claim_stale = "UPDATE export_task SET status = 1, started_at = ?, heartbeat_at = ?, progress_rows = 0 WHERE id = ? AND status = 1 AND started_at < ?";
+    let claim_stale = "UPDATE erik_export_task SET status = 1, started_at = ?, heartbeat_at = ?, progress_rows = 0 WHERE id = ? AND status = 1 AND started_at < ?";
     let s1: u64 = sqlx::query(claim_stale)
         .bind(t1).bind(t1).bind(cid).bind(stale_line).execute(&pool).await.unwrap().rows_affected();
     assert_eq!(s1, 1, "卡住的行第一次认领命中（恢复机制还在）");
@@ -367,7 +367,7 @@ async fn export_tasks_run_download_and_expire() {
     // 反面：认领**超时**（进程崩过留下的行）反而要能重跑，恢复机制不能被顺手改掉
     let long_ago = chrono::Local::now().naive_local() - chrono::Duration::seconds(601);
     // 两列一起弄旧：判活看心跳（`last_seen` = 心跳优先、没有才看认领时刻）
-    sqlx::query("UPDATE export_task SET started_at = ?, heartbeat_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET started_at = ?, heartbeat_at = ? WHERE id = ?")
         .bind(long_ago)
         .bind(long_ago)
         .bind(dup)
@@ -377,7 +377,7 @@ async fn export_tasks_run_download_and_expire() {
     common::trigger(&c, &base, &run_id, &admin).await;
     let (status, _, msg) = wait_task(&pool, dup).await;
     assert_eq!(status, 2, "超时的认领要能重跑: {msg}");
-    let path: String = sqlx::query_scalar("SELECT file_path FROM export_task WHERE id = ?")
+    let path: String = sqlx::query_scalar("SELECT file_path FROM erik_export_task WHERE id = ?")
         .bind(dup)
         .fetch_one(&pool)
         .await
@@ -399,7 +399,7 @@ async fn export_tasks_run_download_and_expire() {
     // upload_dir 是 cwd 相对的（`target/test-uploads`），与执行器拼路径的口径一致
     let exp_dir = std::path::Path::new("target/test-uploads/exports");
     let mut lock = pool.acquire().await.unwrap();
-    sqlx::raw_sql("LOCK TABLES login_log WRITE").execute(&mut *lock).await.expect("锁表");
+    sqlx::raw_sql("LOCK TABLES erik_login_log WRITE").execute(&mut *lock).await.expect("锁表");
     let before = common::last_log_id(&pool, "export_run").await;
     common::trigger(&c, &base, &run_id, &admin).await;
     let part = {
@@ -439,7 +439,7 @@ async fn export_tasks_run_download_and_expire() {
         Some(json!({"kind": "login-log"}))).await;
     assert_eq!(st, 200, "建待处理任务: {t_pend}");
     let pend_id = common::dec_id(&common::as_id(&t_pend["data"]["id"]));
-    sqlx::query("UPDATE export_task SET expire_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET expire_at = ? WHERE id = ?")
         .bind(past)
         .bind(pend_id)
         .execute(&pool)
@@ -449,7 +449,7 @@ async fn export_tasks_run_download_and_expire() {
     common::trigger(&c, &base, &clean_id, &admin).await;
     let (status, msg, _ms) = common::wait_job_log(&pool, "export_clean", before).await;
     assert_eq!(status, 1, "{msg}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM export_task WHERE id = ?")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(pend_id)
         .fetch_one(&pool)
         .await
@@ -467,12 +467,12 @@ async fn export_tasks_run_download_and_expire() {
     common::trigger(&c, &base, &run_id, &admin).await;
     let (status, _, msg) = wait_task(&pool, id5).await;
     assert_eq!(status, 2, "先正常跑完一份: {msg}");
-    let path5: String = sqlx::query_scalar("SELECT file_path FROM export_task WHERE id = ?")
+    let path5: String = sqlx::query_scalar("SELECT file_path FROM erik_export_task WHERE id = ?")
         .bind(id5).fetch_one(&pool).await.unwrap();
     assert!(std::path::Path::new(&path5).exists(), "文件按约定落下: {path5}");
     let old5 = exp_dir.join(format!("{id5}.csv"));
     std::fs::write(&old5, b"x").expect("旧命名成品");
-    sqlx::query("UPDATE export_task SET file_path = '', expire_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET file_path = '', expire_at = ? WHERE id = ?")
         .bind(past)
         .bind(id5)
         .execute(&pool)
@@ -484,7 +484,7 @@ async fn export_tasks_run_download_and_expire() {
     assert_eq!(status, 1, "{msg}");
     assert!(!std::path::Path::new(&path5).exists(), "路径空也要按名字约定兜底删掉: {path5}");
     assert!(!old5.exists(), "旧命名成品也要被收走: {}", old5.display());
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM export_task WHERE id = ?")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(id5)
         .fetch_one(&pool)
         .await

@@ -113,7 +113,7 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
     // 关闭分块并清 emb 缓存 → 重嵌入必须真正请求 mock
     env.ctx
         .db
-        .execute("UPDATE kb_chunk SET enabled = 0 WHERE id = ?", &[Value::from(chunk_id)])
+        .execute("UPDATE erik_kb_chunk SET enabled = 0 WHERE id = ?", &[Value::from(chunk_id)])
         .await
         .unwrap();
     let mut rconn = env.ctx.redis.clone();
@@ -148,7 +148,7 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
         .ctx
         .db
         .query(
-            "SELECT * FROM usage_log WHERE org_id = ? AND kind = 'embedding' AND ref_id = ?",
+            "SELECT * FROM erik_usage_log WHERE org_id = ? AND kind = 'embedding' AND ref_id = ?",
             &[Value::from(ORG_ID), Value::from(chunk_id)],
         )
         .await
@@ -162,7 +162,7 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
     // 守卫：处理期间 doc.version 变化 → 跳过回写，kb_job 仍标记 done
     env.ctx
         .db
-        .execute("UPDATE kb_chunk SET enabled = 1 WHERE id = ?", &[Value::from(chunk_id)])
+        .execute("UPDATE erik_kb_chunk SET enabled = 1 WHERE id = ?", &[Value::from(chunk_id)])
         .await
         .unwrap();
     let _: i64 = redis::cmd("DEL").arg(&cache_key).query_async(&mut rconn).await.unwrap();
@@ -181,7 +181,7 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
     env.mock.wait_requests(base_reqs + 1).await;
     env.ctx
         .db
-        .execute("UPDATE kb_document SET version = version + 1 WHERE id = ?", &[Value::from(doc_id)])
+        .execute("UPDATE erik_kb_document SET version = version + 1 WHERE id = ?", &[Value::from(doc_id)])
         .await
         .unwrap();
     task.await.expect("join").expect("版本变化应安静跳过并 Ok");
@@ -200,7 +200,7 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
         .ctx
         .db
         .query(
-            "SELECT id FROM usage_log WHERE org_id = ? AND kind = 'embedding' AND ref_id = ?",
+            "SELECT id FROM erik_usage_log WHERE org_id = ? AND kind = 'embedding' AND ref_id = ?",
             &[Value::from(ORG_ID), Value::from(chunk_id)],
         )
         .await
@@ -223,7 +223,7 @@ async fn embedding_batches_and_truncates_to_context_length() {
     env.ctx
         .db
         .execute(
-            "UPDATE knowledge_base SET chunk_config = ? WHERE id = ?",
+            "UPDATE erik_knowledge_base SET chunk_config = ? WHERE id = ?",
             &[
                 Value::from(r#"{"target_tokens":20,"overlap_tokens":0,"min_tokens":5,"max_tokens":40,"strategy":"structural"}"#),
                 Value::from(KB_ID),
@@ -269,7 +269,7 @@ async fn embedding_batches_and_truncates_to_context_length() {
         .ctx
         .db
         .query(
-            "SELECT * FROM usage_log WHERE org_id = ? AND kind = 'embedding' AND ref_id = ?",
+            "SELECT * FROM erik_usage_log WHERE org_id = ? AND kind = 'embedding' AND ref_id = ?",
             &[Value::from(ORG_ID), Value::from(doc_id)],
         )
         .await

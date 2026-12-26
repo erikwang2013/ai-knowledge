@@ -47,7 +47,7 @@
   <text class="t-sub" x="24" y="52">知识文档状态机 + 异步任务生命周期（M2 已实现：Redis Streams · 锁 · 退避 · 回收 · 死信 · 版本守卫）</text>
 
   <rect class="band" x="24" y="68" width="932" height="250" rx="8"/>
-  <text class="band-label" x="40" y="90">① 文档生命周期（kb_document.status 0–4）</text>
+  <text class="band-label" x="40" y="90">① 文档生命周期（erik_kb_document.status 0–4）</text>
 
   <rect class="box-doc" x="40" y="112" width="160" height="58" rx="7"/>
   <text class="t-name" x="120" y="136" text-anchor="middle">0 · pending</text>
@@ -86,12 +86,12 @@
   <rect class="box-card" x="494" y="232" width="418" height="66" rx="7"/>
   <text class="t-card" x="508" y="252">并发守卫与清理</text>
   <text class="t-li" x="508" y="270">阶段 1 / 5 / 9 / 10 校验 version 未变；条件回写 WHERE id=? AND version=?</text>
-  <text class="t-li" x="508" y="287">删除 / 版本变化 → 清理本次插入的 chunk 与 Qdrant 点；无引用时清 parse_cache</text>
+  <text class="t-li" x="508" y="287">删除 / 版本变化 → 清理本次插入的 chunk 与 Qdrant 点；无引用时清 erik_parse_cache</text>
 
   <text class="t-small" x="40" y="310">上限：PDF ≤2000 页 · 解析超时 120s · 单文档 ≤2000 块 / ≤2,000,000 token（超限 → fatal → failed）</text>
 
   <rect class="band" x="24" y="330" width="932" height="318" rx="8"/>
-  <text class="band-label" x="40" y="352">② 异步任务生命周期（kb_job.status 0–3 + 锁 / 退避 / 回收 / 死信）</text>
+  <text class="band-label" x="40" y="352">② 异步任务生命周期（erik_kb_job.status 0–3 + 锁 / 退避 / 回收 / 死信）</text>
 
   <rect class="box-job" x="40" y="374" width="150" height="56" rx="7"/>
   <text class="t-name" x="115" y="397" text-anchor="middle">0 · queued</text>
@@ -136,7 +136,7 @@
 
   <rect class="box-card" x="336" y="536" width="300" height="96" rx="7"/>
   <text class="t-card" x="350" y="556">重试与回收</text>
-  <text class="t-li" x="350" y="574">Fatal → kb_job=3 + 文档 failed（可读原因）</text>
+  <text class="t-li" x="350" y="574">Fatal → erik_kb_job=3 + 文档 failed（可读原因）</text>
   <text class="t-li" x="350" y="591">Retry → 退避 5s / 30s / 120s（DB 时钟）</text>
   <text class="t-li" x="350" y="608">超过 max_retries → 死信 + 文档 failed</text>
   <text class="t-li" x="350" y="625">队列定期安全裁剪（默认 24h，仅非 pending）</text>

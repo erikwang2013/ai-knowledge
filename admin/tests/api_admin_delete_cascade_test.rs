@@ -30,7 +30,7 @@ async fn insert_attachment(
 ) {
     let now = chrono::Local::now().naive_local().format("%Y-%m-%d %H:%M:%S").to_string();
     sqlx::query(
-        "INSERT INTO attachment \
+        "INSERT INTO erik_attachment \
          (id, name, ext, mime, size, sha256, stored_path, admin_id, entity_type, entity_id, sort, created_at, updated_at) \
          VALUES (?, ?, 'png', 'image/png', 6, ?, ?, ?, ?, ?, 0, ?, ?)",
     )
@@ -91,7 +91,7 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
     insert_attachment(&pool, admin_id, "attach_gatedel_admin.png", "", 0).await;
     let now = chrono::Local::now().naive_local().format("%Y-%m-%d %H:%M:%S").to_string();
     for aid in [target, admin_id] {
-        sqlx::query("INSERT INTO notice_read (notice_id, admin_id, read_at) VALUES (?, ?, ?)")
+        sqlx::query("INSERT INTO erik_notice_read (notice_id, admin_id, read_at) VALUES (?, ?, ?)")
             .bind(notice)
             .bind(aid)
             .bind(&now)
@@ -101,9 +101,9 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
     }
 
     // 删除前状态不是空的（否则后面的 0 是假绿）
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM notice_read WHERE admin_id = ?", target).await, 1);
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_notice_read WHERE admin_id = ?", target).await, 1);
     assert_eq!(
-        count(&pool, "SELECT COUNT(*) FROM attachment WHERE admin_id = ?", target).await,
+        count(&pool, "SELECT COUNT(*) FROM erik_attachment WHERE admin_id = ?", target).await,
         2
     );
 
@@ -118,16 +118,16 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
     assert_eq!(st, 200, "删管理员: {v}");
 
     // 管理员行、其已读记录、其未绑定附件都清掉
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM admin WHERE id = ?", target).await, 0);
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_admin WHERE id = ?", target).await, 0);
     assert_eq!(
-        count(&pool, "SELECT COUNT(*) FROM notice_read WHERE admin_id = ?", target).await,
+        count(&pool, "SELECT COUNT(*) FROM erik_notice_read WHERE admin_id = ?", target).await,
         0,
         "删管理员要一并清 notice_read，否则 notice_read 永远拦着公告删除"
     );
     assert_eq!(
         count(
             &pool,
-            "SELECT COUNT(*) FROM attachment WHERE admin_id = ? AND (entity_type = '' OR entity_id = 0)",
+            "SELECT COUNT(*) FROM erik_attachment WHERE admin_id = ? AND (entity_type = '' OR entity_id = 0)",
             target,
         )
         .await,
@@ -136,11 +136,11 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
     );
 
     // 负控：公告及其配图、其他人的未绑定附件、其他人的已读记录都不动
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM notice WHERE id = ?", notice).await, 1);
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM erik_notice WHERE id = ?", notice).await, 1);
     assert_eq!(
         count(
             &pool,
-            "SELECT COUNT(*) FROM attachment WHERE admin_id = ? AND entity_type = 'notice'",
+            "SELECT COUNT(*) FROM erik_attachment WHERE admin_id = ? AND entity_type = 'notice'",
             target,
         )
         .await,
@@ -150,7 +150,7 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
     assert_eq!(
         count(
             &pool,
-            "SELECT COUNT(*) FROM attachment WHERE admin_id = ? AND entity_type = ''",
+            "SELECT COUNT(*) FROM erik_attachment WHERE admin_id = ? AND entity_type = ''",
             admin_id,
         )
         .await,
@@ -158,7 +158,7 @@ async fn admin_delete_cleans_notice_reads_and_loose_attachments() {
         "别人的附件不能误删"
     );
     assert_eq!(
-        count(&pool, "SELECT COUNT(*) FROM notice_read WHERE admin_id = ?", admin_id).await,
+        count(&pool, "SELECT COUNT(*) FROM erik_notice_read WHERE admin_id = ?", admin_id).await,
         1,
         "别人的已读记录不能误删"
     );

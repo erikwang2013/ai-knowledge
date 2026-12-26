@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 680" width="980" height="680" role="img" aria-label="ai-knowledge 注册登录与鉴权请求周期时序图">
   <title>ai-knowledge — 请求周期 · 注册 / 登录 / 鉴权</title>
-  <desc>Flutter 客户端 → nginx → bee_router → poster-rust 验证码 / security-rust 限流 → MySQL user_account → jwt-rust 签发 token → 后续请求鉴权</desc>
+  <desc>Flutter 客户端 → nginx → bee_router → poster-rust 验证码 / security-rust 限流 → MySQL erik_user_account → jwt-rust 签发 token → 后续请求鉴权</desc>
   <style>
     .bg { fill: #ffffff; }
     .head-frontend { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.5; }
@@ -83,7 +83,7 @@
   <text class="t-msg" x="396" y="314">⑥ 验证码校验 + 限流（Redis 共享；登录锁定 / 业务 rate_*）</text>
 
   <path class="msg" d="M390,358 L690,358" marker-end="url(#m)"/>
-  <text class="t-msg" x="396" y="352">⑦ 查 user_account（用户名唯一；失败计数 / 锁定）</text>
+  <text class="t-msg" x="396" y="352">⑦ 查 erik_user_account（用户名唯一；失败计数 / 锁定）</text>
 
   <path class="msg-hot" d="M390,396 L690,396" marker-end="url(#m-hot)"/>
   <text class="t-msg" x="396" y="390">⑧ 注册：argon2id 哈希 + 建个人组织（事务）· 登录：argon2 校验</text>

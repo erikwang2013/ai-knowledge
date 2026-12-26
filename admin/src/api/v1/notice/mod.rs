@@ -263,7 +263,7 @@ pub async fn set_status(
     state
         .db
         .execute(
-            "UPDATE notice SET status = ?, published_at = ?, updated_at = ? WHERE id = ?",
+            "UPDATE erik_notice SET status = ?, published_at = ?, updated_at = ? WHERE id = ?",
             &[
                 DbValue::from(body.status),
                 DbValue::from(published_at),
@@ -316,14 +316,14 @@ pub async fn remove(
     let mut conn = state.db.get().await.map_err(ApiError::from)?;
     conn.begin().await.map_err(ApiError::from)?;
     let result = async {
-        conn.execute("DELETE FROM notice_read WHERE notice_id = ?", &[DbValue::from(id)]).await?;
+        conn.execute("DELETE FROM erik_notice_read WHERE notice_id = ?", &[DbValue::from(id)]).await?;
         // 配图附件行跟着走；文件留在盘上，由 attach_orphan_clean 按「无行引用」回收
         conn.execute(
-            "DELETE FROM attachment WHERE entity_type = 'notice' AND entity_id = ?",
+            "DELETE FROM erik_attachment WHERE entity_type = 'notice' AND entity_id = ?",
             &[DbValue::from(id)],
         )
         .await?;
-        conn.execute("DELETE FROM notice WHERE id = ?", &[DbValue::from(id)]).await?;
+        conn.execute("DELETE FROM erik_notice WHERE id = ?", &[DbValue::from(id)]).await?;
         Ok::<(), OrmError>(())
     }
     .await;
@@ -401,8 +401,8 @@ pub async fn unread(State(state): State<AppState>, auth: Auth) -> Result<Json<Va
     let total: i64 = state
         .db
         .query(
-            "SELECT COUNT(*) AS n FROM notice n \
-             LEFT JOIN notice_read r ON r.notice_id = n.id AND r.admin_id = ? \
+            "SELECT COUNT(*) AS n FROM erik_notice n \
+             LEFT JOIN erik_notice_read r ON r.notice_id = n.id AND r.admin_id = ? \
              WHERE n.status = 1 AND r.notice_id IS NULL",
             &[DbValue::from(auth.admin.id)],
         )
@@ -416,8 +416,8 @@ pub async fn unread(State(state): State<AppState>, auth: Auth) -> Result<Json<Va
     let rows = state
         .db
         .query(
-            "SELECT n.id, n.title, n.status, n.published_at, n.created_at, n.updated_at FROM notice n \
-             LEFT JOIN notice_read r ON r.notice_id = n.id AND r.admin_id = ? \
+            "SELECT n.id, n.title, n.status, n.published_at, n.created_at, n.updated_at FROM erik_notice n \
+             LEFT JOIN erik_notice_read r ON r.notice_id = n.id AND r.admin_id = ? \
              WHERE n.status = 1 AND r.notice_id IS NULL \
              ORDER BY n.id DESC LIMIT ?",
             &[DbValue::from(auth.admin.id), DbValue::from(UNREAD_LIMIT)],
@@ -467,7 +467,7 @@ pub async fn read(
     state
         .db
         .execute(
-            "INSERT IGNORE INTO notice_read (notice_id, admin_id, read_at) VALUES (?, ?, ?)",
+            "INSERT IGNORE INTO erik_notice_read (notice_id, admin_id, read_at) VALUES (?, ?, ?)",
             &[DbValue::from(id), DbValue::from(auth.admin.id), DbValue::from(now())],
         )
         .await

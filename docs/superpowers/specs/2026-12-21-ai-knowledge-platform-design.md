@@ -27,12 +27,12 @@ ai-knowledge 是一个开源的 AI 知识库平台：企业和个人把自己的
 两类身份彻底分离：
 
 1. **平台管理员**：沿用 bee-rust-admin 的 `admin` 身份、角色/菜单/按钮权限、部门数据范围、审计日志；登录 React 管理后台（平台运营方使用）。
-2. **平台用户**（企业和个人）：在 Flutter 客户端注册登录；数据落在新的 `user_account` 表。用户不登录管理后台。
+2. **平台用户**（企业和个人）：在 Flutter 客户端注册登录；数据落在新的 `erik_user_account` 表。用户不登录管理后台。
 
 租户模型：
 
-- `org`：kind = `personal` | `enterprise`。用户注册即自动拥有一个个人组织；可再创建企业组织（成为 owner），或凭邀请码加入企业组织。
-- `org_member`：org_id + user_id + role（`owner` / `admin` / `member`）。`owner`/`admin` 可管理成员、邀请码、组织内知识库与默认模型。
+- `erik_org`：kind = `personal` | `enterprise`。用户注册即自动拥有一个个人组织；可再创建企业组织（成为 owner），或凭邀请码加入企业组织。
+- `erik_org_member`：org_id + user_id + role（`owner` / `admin` / `member`）。`owner`/`admin` 可管理成员、邀请码、组织内知识库与默认模型。
 - 知识库属于组织；同一组织成员按角色可见/可写；**个人之间、企业之间、个人与企业之间的知识严格隔离**。
 - 所有知识相关的表都带 `org_id`，所有查询强制按 org 过滤；Qdrant 检索用 payload 的 `org_id`/`kb_id` 过滤；管理后台只能通过平台管理员 API 越权查看。
 - 企业成员的进入方式（v1）：owner/admin 生成邀请码 → 成员在 Flutter 注册/登录后凭邀请码加入。邮件邀请、SSO 属路线图。
@@ -62,7 +62,7 @@ v1 四种提交方式：
 
 上传完成 / 提交 → 解析成规范化 Markdown/结构块 → 分块 → 嵌入（批量）→ 写 Qdrant（dense + sparse + payload）→ 文档状态 ready。
 
-去重语义：同组织内按内容 MD5 缓存**解析产物**（`parse_cache`，同内容只解析一次）；分块与向量不跨 KB 共享（各 KB 的嵌入模型/分块配置可能不同）。同一份文件上传到不同 KB，各自一条 `kb_document`、各自切块向量化；同一 KB 内重复上传直接拒绝。删除文档时删它自己的分块与向量，解析产物与原件在没有其他文档引用时一并清理。
+去重语义：同组织内按内容 MD5 缓存**解析产物**（`erik_parse_cache`，同内容只解析一次）；分块与向量不跨 KB 共享（各 KB 的嵌入模型/分块配置可能不同）。同一份文件上传到不同 KB，各自一条 `erik_kb_document`、各自切块向量化；同一 KB 内重复上传直接拒绝。删除文档时删它自己的分块与向量，解析产物与原件在没有其他文档引用时一并清理。
 
 - 文档状态：pending → parsing → indexing → ready / failed（记录可读错误原因）；支持重试与重建索引。
 - v1 解析用纯 Rust 解析器库；扫描件 PDF（无文本层）解析不到文本 → 明确失败原因「需要 OCR，v1 不支持」；OCR/复杂版面（RAGFlow deepdoc 级别）作为可选解析服务放路线图。
@@ -87,7 +87,7 @@ v1 四种提交方式：
 
 ### 4.4 模型接入（供应商网关）
 
-- 管理后台维护：供应商（`llm_provider`：OpenAI 兼容 base_url + api_key、Anthropic、Ollama；api_key 用 encryptable-rust 加密落库、接口只回掩码）与模型（`llm_model`：模型名、用途 chat/embedding/rerank、维度、上下文长度、是否默认、启用）。
+- 管理后台维护：供应商（`erik_llm_provider`：OpenAI 兼容 base_url + api_key、Anthropic、Ollama；api_key 用 encryptable-rust 加密落库、接口只回掩码）与模型（`erik_llm_model`：模型名、用途 chat/embedding/rerank、维度、上下文长度、是否默认、启用）。
 - 模型可用性 v1 只做平台级全局启用/停用（启用即所有组织可用），不做按组织白名单；组织管理员为本组织选默认问答模型（`org.default_chat_model_id`）。
 - 网关能力：chat 流式（SSE 透传/转发）、embedding（批量）、rerank；超时、重试退避、按供应商并发上限与全局限流（多副本用 Redis 令牌桶协调）、取消。
 - 协议：以 OpenAI 兼容为主（覆盖绝大多数国内模型与 Ollama），Anthropic 单独适配；LLM 调用集中在 `ai_llm` crate。
@@ -149,22 +149,22 @@ v1 四种提交方式：
 
 ### 5.3 数据模型（新增表，主键 i64 雪花）
 
-- `user_account`：用户名（唯一）、密码哈希、昵称、状态、最近登录等
-- `org`：kind（personal/enterprise）、名称、owner_user_id、状态、月度 token 配额、default_chat_model_id、default_retrieval_config(JSON)
-- `org_member`：org_id + user_id + role，唯一键 (org_id, user_id)
-- `org_invite`：org_id、邀请码、角色、过期时间、使用记录
-- `knowledge_base`：org_id、名称、描述、embedding_model_id、chunk_config(JSON)、状态
-- `kb_document`：org_id、kb_id、标题、来源类型（file/url/qa/note）、对象存储 key/url、content_md5、mime、大小、状态、错误原因、chunk_count、token_count、创建人
-- `kb_chunk`：org_id、kb_id、doc_id、ordinal、content、token_count、heading_path、enabled、content_hash
-- `parse_cache`：org_id、content_md5、parsed_object_key、状态、解析器版本，唯一键 (org_id, content_md5)——同组织同内容只解析一次
+- `erik_user_account`：用户名（唯一）、密码哈希、昵称、状态、最近登录等
+- `erik_org`：kind（personal/enterprise）、名称、owner_user_id、状态、月度 token 配额、default_chat_model_id、default_retrieval_config(JSON)
+- `erik_org_member`：org_id + user_id + role，唯一键 (org_id, user_id)
+- `erik_org_invite`：org_id、邀请码、角色、过期时间、使用记录
+- `erik_knowledge_base`：org_id、名称、描述、embedding_model_id、chunk_config(JSON)、状态
+- `erik_kb_document`：org_id、kb_id、标题、来源类型（file/url/qa/note）、对象存储 key/url、content_md5、mime、大小、状态、错误原因、chunk_count、token_count、创建人
+- `erik_kb_chunk`：org_id、kb_id、doc_id、ordinal、content、token_count、heading_path、enabled、content_hash
+- `erik_parse_cache`：org_id、content_md5、parsed_object_key、状态、解析器版本，唯一键 (org_id, content_md5)——同组织同内容只解析一次
 - `chat_session`：org_id、user_id、标题、kb_ids(JSON)、时间
 - `chat_message`：session_id、role、content、citations(JSON)、model_id、prompt_tokens、completion_tokens、status、时间
 - `summary_task`：org_id、user_id、范围（doc_ids/kb_ids JSON）、模式、状态、进度、result_content、citations(JSON)、model_id、错误、时间
-- `llm_provider`：名称、类型（openai_compatible/anthropic/ollama）、base_url、api_key（加密）、启用、配置(JSON)
-- `llm_model`：provider_id、模型名、用途（chat/embedding/rerank）、维度、上下文长度、最大输出、启用、默认标记
-- `usage_daily`：org_id、日期、model_id、用途、请求数、prompt_tokens、completion_tokens（配额与趋势读取）
-- `usage_log`：逐次调用明细（可采样/滚动保留）
-- 管理端继续用现有表；平台审计/日志分表或复用按实现取舍
+- `erik_llm_provider`：名称、类型（openai_compatible/anthropic/ollama）、base_url、api_key（加密）、启用、配置(JSON)
+- `erik_llm_model`：provider_id、模型名、用途（chat/embedding/rerank）、维度、上下文长度、最大输出、启用、默认标记
+- `erik_usage_daily`：org_id、日期、model_id、用途、请求数、prompt_tokens、completion_tokens（配额与趋势读取）
+- `erik_usage_log`：逐次调用明细（可采样/滚动保留）
+- 管理端继续用现有表（全部统一 `erik_` 前缀：`erik_admin` / `erik_role` / `erik_menu` / `erik_dept` / `erik_job` / `erik_notice` / `erik_attachment` 等；旧库启动时自动改名迁移）；平台审计/日志分表或复用按实现取舍
 
 约束：表结构用 bee_orm 模型 + `seed/schema.rs` 裸 DDL 建唯一键和索引（沿用 admin 的迁移方式：启动只建表/加列，不删列改类型）。
 
@@ -175,7 +175,7 @@ v1 四种提交方式：
 - 重活全异步：解析/嵌入/索引/长文总结进 Redis Streams（消费组、pending 重试、死信、幂等键=文档版本），worker 水平扩容。
 - 嵌入批量 + 内容哈希缓存（同一 model_id + content_hash 不重复请求上游）。
 - 上游保护：按供应商的并发信号量与 Redis 令牌桶（跨副本）；超时/重试退避/熔断；失败明确报错不计费。
-- 配额：问答前检查 org 配额；用量按次累加 Redis 计数并落库 `usage_daily`。
+- 配额：问答前检查 org 配额；用量按次累加 Redis 计数并落库 `erik_usage_daily`。
 - 千万级口径（按此解释，待用户纠正）：支撑千万级注册用户 / 亿级文档与分块存量，服务可水平扩展；瓶颈在模型推理与嵌入的吞吐，用队列、批量、限流、缓存和配额兜住；不承诺同时千万对话连接。
 - 扩展路径：MySQL 索引与按 org_id 分片/读写分离就绪；Qdrant 分布式分片；文档与解析产物走对象存储；静态资源 CDN。
 
@@ -240,7 +240,7 @@ v1 四种提交方式：
 - 多 KB 联合查询按嵌入模型分组检索 + RRF 合并；检索参数为组织级默认 + 请求覆盖，不放 KB 级
 - 组织管理员的管理功能（KB 创建/配置、文档详情与分块启停、检索测试、总结记录）在 Flutter；管理后台只做平台运营
 - 大总结异步任务结果落 `summary_task`，客户端轮询，不做跨实例推送
-- 去重只复用解析产物（`parse_cache`），分块与向量按 KB 独立
+- 去重只复用解析产物（`erik_parse_cache`），分块与向量按 KB 独立
 - 模型可用性 v1 为全局启用/停用，不做按组织白名单
 
 ## 10. 留给实现计划决定的细节
@@ -259,7 +259,7 @@ v1 四种提交方式：
 对照三家产品与生产实践复核后的 v1 补充决定（完整清单与依据见 `plan/gap-review.md`，任务落点见 `plan/`）：
 
 - **身份与令牌**：平台用户 JWT 使用独立密钥 `[app_auth] jwt_secret`（≥32 字符、不得与 admin `[jwt] secret` 相同、缺失/占位符拒绝启动），claims 带 `typ:"app"` 并由 `AppAuth` 校验；admin 令牌不能访问 `/api/v1/app/*`。
-- **平台用户登录日志**：新增 `app_login_log`（成功/失败原因/退出/IP/UA）；管理后台可重置平台用户密码（`PUT /api/v1/app-users/{id}/password`，`token_version+1`，审计）。
+- **平台用户登录日志**：新增 `erik_app_login_log`（成功/失败原因/退出/IP/UA）；管理后台可重置平台用户密码（`PUT /api/v1/app-users/{id}/password`，`token_version+1`，审计）。
 - **多轮对话**：问答把最近对话历史（按 token 预算截断）作为模型消息；查询改写输入带对话历史（多轮指代消解）；SSE 每 15s 发注释心跳 `: ping`。
 - **知识库配置变更**：`PUT /api/v1/app/kbs/{id}/config` 可改嵌入模型 / 分块配置，任一变化触发全库重建索引（换嵌入模型先清旧 collection 该 KB 的点，ready 文档版本 +1 重新入队）；`POST /kbs/{id}/reindex` 明确对全部 ready 文档重建。
 - **向量库**：collection 创建时建 payload 索引（`org_id / kb_id / doc_id / chunk_id / enabled`）。
@@ -270,7 +270,7 @@ v1 四种提交方式：
 - **部署安全**：仅 nginx 对外发布端口，server/worker 不发布，MySQL/Redis/Qdrant 只绑 127.0.0.1 或内网；Redis `requirepass`；nginx 安全响应头与 TLS 示例；只信任 nginx 注入的 `X-Real-IP`；新增 `/api/v1/ready` 就绪探针；CI 流水线（fmt / clippy / test / cargo audit / web build / flutter test / docker build）。
 - **接受的风险**：JWT 7 天无 refresh、无工具调用下的 prompt injection 影响面、管理员配置 provider 可探测内网（可信 + 审计）、无第三方内容审核、Redis 为平台侧单点（详见 gap-review §3.4）。
 - **对象存储**：S3 兼容对象存储统一使用自研 oss（erikwang2013/oss，替代 MinIO），v1 的 M4-4 落地；v1.1 的 V11-M-08 做生产化部署样例（多节点 / 纠删码 / 版本控制 / 生命周期 / 最小权限）。
-- **可选规模组件（v1.1，默认关闭，profile / 配置启用）**：全文检索后端 Elasticsearch / OpenSearch（v1 用 Qdrant sparse + MySQL 关键词，`keyword_backend = es` 可切，优先复用 `bee_search`）；分析型存储 ClickHouse（用量明细 / 看板 / 计费聚合；配额检查仍读 MySQL `usage_daily`）；事件总线 NATS JetStream（领域事件扇出 / 回放 / DLQ，默认仍 Redis Streams）。均不进 v1 必选栈，详见 `plan/scale-infrastructure.md`。
+- **可选规模组件（v1.1，默认关闭，profile / 配置启用）**：全文检索后端 Elasticsearch / OpenSearch（v1 用 Qdrant sparse + MySQL 关键词，`keyword_backend = es` 可切，优先复用 `bee_search`）；分析型存储 ClickHouse（用量明细 / 看板 / 计费聚合；配额检查仍读 MySQL `erik_usage_daily`）；事件总线 NATS JetStream（领域事件扇出 / 回放 / DLQ，默认仍 Redis Streams）。均不进 v1 必选栈，详见 `plan/scale-infrastructure.md`。
 
 ## 12. 防呆设计补充（2026-12-22）
 

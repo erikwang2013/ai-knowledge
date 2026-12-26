@@ -57,8 +57,8 @@ pub async fn unread(State(state): State<AppState>, auth: Auth) -> Result<Json<Va
     let total: i64 = state
         .db
         .query(
-            "SELECT COUNT(*) AS n FROM notice n \
-             LEFT JOIN notice_read r ON r.notice_id = n.id AND r.admin_id = ? \
+            "SELECT COUNT(*) AS n FROM erik_notice n \
+             LEFT JOIN erik_notice_read r ON r.notice_id = n.id AND r.admin_id = ? \
              WHERE n.status = 1 AND r.notice_id IS NULL",
             &[DbValue::from(auth.admin.id)],
         )
@@ -72,8 +72,8 @@ pub async fn unread(State(state): State<AppState>, auth: Auth) -> Result<Json<Va
     let rows = state
         .db
         .query(
-            "SELECT n.* FROM notice n \
-             LEFT JOIN notice_read r ON r.notice_id = n.id AND r.admin_id = ? \
+            "SELECT n.* FROM erik_notice n \
+             LEFT JOIN erik_notice_read r ON r.notice_id = n.id AND r.admin_id = ? \
              WHERE n.status = 1 AND r.notice_id IS NULL \
              ORDER BY n.id DESC LIMIT ?",
             &[DbValue::from(auth.admin.id), DbValue::from(UNREAD_LIMIT)],

@@ -29,7 +29,7 @@ RUN cargo build --release -p bee_admin -p ai_worker
 # ── 运行阶段 ───────────────────────────────────────────────
 FROM ${RUNTIME_IMAGE}
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates tzdata curl \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata curl tar \
     && rm -rf /var/lib/apt/lists/*
 
 # 非 root 运行（uid/gid 10001）；/app/conf 与 /app/uploads 由 compose 挂载

@@ -47,7 +47,7 @@
   <circle class="dot" cx="362" cy="211" r="2.2"/><text class="t-li" x="372" y="215">dense 向量 + sparse BM25 → RRF 融合</text>
   <circle class="dot" cx="362" cy="236" r="2.2"/><text class="t-li" x="372" y="240">rerank 模型（可选）→ top-k / token 预算</text>
   <circle class="dot" cx="362" cy="261" r="2.2"/><text class="t-li" x="372" y="265">对象存储：本地卷 / oss / 云 S3</text>
-  <circle class="dot" cx="362" cy="286" r="2.2"/><text class="t-li" x="372" y="290">解析产物缓存 parse_cache（内容 MD5）</text>
+  <circle class="dot" cx="362" cy="286" r="2.2"/><text class="t-li" x="372" y="290">解析产物缓存 erik_parse_cache（内容 MD5）</text>
   <circle class="dot" cx="362" cy="311" r="2.2"/><text class="t-li" x="372" y="315">payload：org / kb / doc / chunk / enabled</text>
   <circle class="dot" cx="362" cy="336" r="2.2"/><text class="t-li" x="372" y="340">队列：Redis Streams 消费组 + 重试</text>
 

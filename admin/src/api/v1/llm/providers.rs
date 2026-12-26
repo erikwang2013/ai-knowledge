@@ -148,7 +148,7 @@ async fn count_models_of_provider(state: &AppState, provider_id: i64) -> Result<
     let rows = state
         .db
         .query(
-            "SELECT COUNT(*) AS cnt FROM llm_model WHERE provider_id = ?",
+            "SELECT COUNT(*) AS cnt FROM erik_llm_model WHERE provider_id = ?",
             &[DbValue::from(provider_id)],
         )
         .await
@@ -161,8 +161,8 @@ async fn provider_in_use_count(state: &AppState, provider_id: i64) -> Result<i64
         .db
         .query(
             "SELECT \
-               (SELECT COUNT(*) FROM knowledge_base k JOIN llm_model m ON m.id = k.embedding_model_id WHERE m.provider_id = ?) + \
-               (SELECT COUNT(*) FROM org o JOIN llm_model m ON m.id = o.default_chat_model_id WHERE m.provider_id = ?) AS cnt",
+               (SELECT COUNT(*) FROM erik_knowledge_base k JOIN erik_llm_model m ON m.id = k.embedding_model_id WHERE m.provider_id = ?) + \
+               (SELECT COUNT(*) FROM erik_org o JOIN erik_llm_model m ON m.id = o.default_chat_model_id WHERE m.provider_id = ?) AS cnt",
             &[DbValue::from(provider_id), DbValue::from(provider_id)],
         )
         .await
@@ -236,7 +236,7 @@ pub async fn create_provider(
     state
         .db
         .execute(
-            "INSERT INTO llm_provider (id, name, kind, base_url, api_key_enc, enabled, config, created_at, updated_at) \
+            "INSERT INTO erik_llm_provider (id, name, kind, base_url, api_key_enc, enabled, config, created_at, updated_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             &[
                 DbValue::from(id),
@@ -290,7 +290,7 @@ pub async fn update_provider(
         let rows = state
             .db
             .query(
-                "SELECT COUNT(*) AS cnt FROM llm_model WHERE provider_id = ? AND kind <> 'chat'",
+                "SELECT COUNT(*) AS cnt FROM erik_llm_model WHERE provider_id = ? AND kind <> 'chat'",
                 &[DbValue::from(id)],
             )
             .await
@@ -334,7 +334,7 @@ pub async fn update_provider(
     state
         .db
         .execute(
-            "UPDATE llm_provider SET name = ?, kind = ?, base_url = ?, api_key_enc = ?, enabled = ?, config = ?, updated_at = ? WHERE id = ?",
+            "UPDATE erik_llm_provider SET name = ?, kind = ?, base_url = ?, api_key_enc = ?, enabled = ?, config = ?, updated_at = ? WHERE id = ?",
             &[
                 DbValue::from(input.name.clone()),
                 DbValue::from(input.kind.clone()),
@@ -392,7 +392,7 @@ pub async fn remove_provider(
     }
     state
         .db
-        .execute("DELETE FROM llm_provider WHERE id = ?", &[DbValue::from(id)])
+        .execute("DELETE FROM erik_llm_provider WHERE id = ?", &[DbValue::from(id)])
         .await
         .map_err(ApiError::from)?;
     let changes = Diff::default().field("name", old.name, Value::Null).done();
@@ -432,7 +432,7 @@ pub async fn test_provider(
         let rows = state
             .db
             .query(
-                "SELECT id FROM llm_model WHERE provider_id = ? ORDER BY enabled DESC, is_default DESC, id ASC LIMIT 1",
+                "SELECT id FROM erik_llm_model WHERE provider_id = ? ORDER BY enabled DESC, is_default DESC, id ASC LIMIT 1",
                 &[DbValue::from(id)],
             )
             .await

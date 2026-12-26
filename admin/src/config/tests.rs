@@ -115,17 +115,34 @@ fn backup_keep_defaults_and_rejects_nonpositive() {
     let cfg = AppConfig::from_ini(&parse()).unwrap();
     assert_eq!(cfg.backup_keep, 7, "缺 [backup] = 保留 7 份");
     assert_eq!(cfg.backup_dir, "", "缺省 = 空串（落到 upload_dir/backups）");
+    assert_eq!(cfg.backup_mirror_dir, "", "缺省不镜像");
+    assert!(cfg.backup_uploads, "缺省备份上传目录");
+    assert!(cfg.backup_verify, "缺省启用备份校验");
+    assert_eq!(cfg.backup_verify_max_age_hours, 30);
+    assert_eq!(cfg.usage_log_retain_days, 180);
+    assert_eq!(cfg.kb_job_retain_days, 30);
 
     let mut map = parse();
     map.insert(
         "backup".into(),
-        [("keep".to_string(), "3".to_string()), ("dir".to_string(), "/data/bak".to_string())]
-            .into_iter()
-            .collect(),
+        [
+            ("keep".to_string(), "3".to_string()),
+            ("dir".to_string(), "/data/bak".to_string()),
+            ("mirror_dir".to_string(), "/mnt/offsite".to_string()),
+            ("uploads".to_string(), "false".to_string()),
+            ("verify".to_string(), "false".to_string()),
+            ("verify_max_age_hours".to_string(), "12".to_string()),
+        ]
+        .into_iter()
+        .collect(),
     );
     let cfg = AppConfig::from_ini(&map).unwrap();
     assert_eq!(cfg.backup_keep, 3);
     assert_eq!(cfg.backup_dir, "/data/bak");
+    assert_eq!(cfg.backup_mirror_dir, "/mnt/offsite");
+    assert!(!cfg.backup_uploads);
+    assert!(!cfg.backup_verify);
+    assert_eq!(cfg.backup_verify_max_age_hours, 12);
 
     for bad in ["0", "-1"] {
         let mut map = parse();
@@ -135,6 +152,27 @@ fn backup_keep_defaults_and_rejects_nonpositive() {
         );
         let err = AppConfig::from_ini(&map).unwrap_err();
         assert!(format!("{err}").contains("[backup] keep"), "应点名 [backup] keep: {err}");
+    }
+}
+
+/// 保留与校验配置：usage/queue 默认值、0=永久、负数/非法校验拒绝启动。
+#[test]
+fn retention_and_backup_verify_config_validates() {
+    let mut map = parse();
+    map.insert("usage".into(), [("retain_days".to_string(), "0".to_string())].into_iter().collect());
+    map.insert("queue".into(), [("job_retain_days".to_string(), "0".to_string())].into_iter().collect());
+    let cfg = AppConfig::from_ini(&map).unwrap();
+    assert_eq!(cfg.usage_log_retain_days, 0);
+    assert_eq!(cfg.kb_job_retain_days, 0);
+    for (section, key, bad, needle) in [
+        ("usage", "retain_days", "-1", "[usage] retain_days"),
+        ("queue", "job_retain_days", "-5", "[queue] job_retain_days"),
+        ("backup", "verify_max_age_hours", "0", "[backup] verify_max_age_hours"),
+    ] {
+        let mut map = parse();
+        map.insert(section.into(), [(key.to_string(), bad.to_string())].into_iter().collect());
+        let err = AppConfig::from_ini(&map).unwrap_err();
+        assert!(format!("{err}").contains(needle), "应点名 {needle}: {err}");
     }
 }
 

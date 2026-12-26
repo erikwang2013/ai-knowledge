@@ -59,7 +59,7 @@ async fn anonymous_logs_are_budgeted_per_ip() {
     }
     let n = count(
         &pool,
-        "SELECT COUNT(*) FROM audit_log WHERE path = '/api/v1/gate-probe' AND ip = ?",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE path = '/api/v1/gate-probe' AND ip = ?",
         "203.0.113.20",
     )
     .await;
@@ -69,7 +69,7 @@ async fn anonymous_logs_are_budgeted_per_ip() {
     call(&c, Method::POST, api("/gate-probe"), None, Some("203.0.113.21"), None).await;
     let other = count(
         &pool,
-        "SELECT COUNT(*) FROM audit_log WHERE path = '/api/v1/gate-probe' AND ip = ?",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE path = '/api/v1/gate-probe' AND ip = ?",
         "203.0.113.21",
     )
     .await;
@@ -90,7 +90,7 @@ async fn anonymous_logs_are_budgeted_per_ip() {
     }
     let auth_n = count(
         &pool,
-        "SELECT COUNT(*) FROM audit_log WHERE path = '/api/v1/gate-auth-probe' AND ip = ?",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE path = '/api/v1/gate-auth-probe' AND ip = ?",
         "203.0.113.22",
     )
     .await;
@@ -111,7 +111,7 @@ async fn anonymous_logs_are_budgeted_per_ip() {
     }
     let fails = count(
         &pool,
-        "SELECT COUNT(*) FROM login_log WHERE ip = ? AND status = 0",
+        "SELECT COUNT(*) FROM erik_login_log WHERE ip = ? AND status = 0",
         "203.0.113.30",
     )
     .await;
@@ -131,7 +131,7 @@ async fn anonymous_logs_are_budgeted_per_ip() {
     }
     let ok = count(
         &pool,
-        "SELECT COUNT(*) FROM login_log WHERE ip = ? AND status = 1",
+        "SELECT COUNT(*) FROM erik_login_log WHERE ip = ? AND status = 1",
         "203.0.113.31",
     )
     .await;
@@ -152,7 +152,7 @@ async fn anonymous_logs_are_budgeted_per_ip() {
     }
     let scan_n = count(
         &pool,
-        "SELECT COUNT(*) FROM audit_log WHERE action = '安全扫描命中' AND ip = ?",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE action = '安全扫描命中' AND ip = ?",
         "203.0.113.40",
     )
     .await;
@@ -169,7 +169,7 @@ async fn anonymous_logs_are_budgeted_per_ip() {
     .await;
     let scan_other = count(
         &pool,
-        "SELECT COUNT(*) FROM audit_log WHERE action = '安全扫描命中' AND ip = ?",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE action = '安全扫描命中' AND ip = ?",
         "203.0.113.41",
     )
     .await;

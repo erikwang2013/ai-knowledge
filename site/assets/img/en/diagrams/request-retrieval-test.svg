@@ -54,7 +54,7 @@
 
   <rect class="row" x="24" y="318" width="684" height="64" rx="7"/>
   <text class="t-step" x="38" y="340">④ Fetch text (MySQL)</text>
-  <text class="t-desc" x="38" y="358">Batch fetch kb_chunk text and doc title by chunk_id (enabled only)</text>
+  <text class="t-desc" x="38" y="358">Batch fetch erik_kb_chunk text and doc title by chunk_id (enabled only)</text>
   <text class="t-desc" x="38" y="374">MySQL is the source of truth for text; Qdrant stores vectors and filter metadata only</text>
   <path class="a" d="M366,382 L366,394" marker-end="url(#ar)"/>
 

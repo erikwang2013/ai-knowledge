@@ -47,7 +47,7 @@
   <text class="t-sub" x="24" y="52">Document state machine + async job lifecycle (M2: Redis Streams · locks · backoff · reclaim · DLQ · version guards)</text>
 
   <rect class="band" x="24" y="68" width="932" height="250" rx="8"/>
-  <text class="band-label" x="40" y="90">① Document lifecycle (kb_document.status 0–4)</text>
+  <text class="band-label" x="40" y="90">① Document lifecycle (erik_kb_document.status 0–4)</text>
 
   <rect class="box-doc" x="40" y="112" width="160" height="58" rx="7"/>
   <text class="t-name" x="120" y="136" text-anchor="middle">0 · pending</text>
@@ -86,12 +86,12 @@
   <rect class="box-card" x="494" y="232" width="418" height="66" rx="7"/>
   <text class="t-card" x="508" y="252">Guards &amp; cleanup</text>
   <text class="t-li" x="508" y="270">Stages 1 / 5 / 9 / 10 check version; conditional writes WHERE id=? AND version=?</text>
-  <text class="t-li" x="508" y="287">Delete / version change → drop this attempt's chunks and Qdrant points; drop parse_cache when unreferenced</text>
+  <text class="t-li" x="508" y="287">Delete / version change → drop this attempt's chunks and Qdrant points; drop erik_parse_cache when unreferenced</text>
 
   <text class="t-small" x="40" y="310">Limits: PDF ≤2000 pages · parse timeout 120s · ≤2000 chunks / ≤2,000,000 tokens per document (exceeded → fatal → failed)</text>
 
   <rect class="band" x="24" y="330" width="932" height="318" rx="8"/>
-  <text class="band-label" x="40" y="352">② Async job lifecycle (kb_job.status 0–3 + locks / backoff / reclaim / DLQ)</text>
+  <text class="band-label" x="40" y="352">② Async job lifecycle (erik_kb_job.status 0–3 + locks / backoff / reclaim / DLQ)</text>
 
   <rect class="box-job" x="40" y="374" width="150" height="56" rx="7"/>
   <text class="t-name" x="115" y="397" text-anchor="middle">0 · queued</text>
@@ -136,7 +136,7 @@
 
   <rect class="box-card" x="336" y="536" width="300" height="96" rx="7"/>
   <text class="t-card" x="350" y="556">Retry &amp; reclaim</text>
-  <text class="t-li" x="350" y="574">Fatal → kb_job=3 + doc failed (readable reason)</text>
+  <text class="t-li" x="350" y="574">Fatal → erik_kb_job=3 + doc failed (readable reason)</text>
   <text class="t-li" x="350" y="591">Retry → backoff 5s / 30s / 120s (DB clock)</text>
   <text class="t-li" x="350" y="608">Past max_retries → DLQ + doc failed</text>
   <text class="t-li" x="350" y="625">Periodic safe trim (24h, non-pending only)</text>

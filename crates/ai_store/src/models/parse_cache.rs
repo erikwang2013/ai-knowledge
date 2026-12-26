@@ -3,7 +3,7 @@ use chrono::NaiveDateTime;
 
 /// 文档解析缓存（唯一键 `(org_id, content_md5)`）。
 #[derive(Model, Clone, Debug)]
-#[bee(table = "parse_cache")]
+#[bee(table = "erik_parse_cache")]
 pub struct ParseCache {
     #[bee(pk)]
     pub id: i64,

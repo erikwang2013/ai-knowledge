@@ -126,7 +126,7 @@ pub async fn clear(
         let rows = qs.all(&state.db).await.map_err(ApiError::from)?;
         let Some(last_row) = rows.last() else { break };
         let ids: Vec<i64> = rows.iter().map(|r| r.id).collect();
-        deleted += crate::api::delete_by_ids(&state, "audit_log", &ids).await?;
+        deleted += crate::api::delete_by_ids(&state, "erik_audit_log", &ids).await?;
         // 不足一批说明已经到底；满批则用本批最小 id 继续往前翻
         if rows.len() < CLEAR_BATCH {
             break;

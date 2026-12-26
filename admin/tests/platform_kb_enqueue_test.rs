@@ -42,7 +42,7 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "错误信封应有 err: {v}");
     assert!(v["msg"].as_str().is_some_and(|m| !m.is_empty()), "{v}");
     let (doc_br, st_br, err_br): (i64, i8, String) = sqlx::query_as(
-        "SELECT id, status, error FROM kb_document WHERE kb_id = ? AND content_md5 = ?",
+        "SELECT id, status, error FROM erik_kb_document WHERE kb_id = ? AND content_md5 = ?",
     )
     .bind(kb_a_num)
     .bind(&md5_br)
@@ -58,7 +58,7 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
         "对象必须被 kb_document 引用"
     );
     let (jbr_status, jbr_err): (i8, String) = sqlx::query_as(
-        "SELECT status, error FROM kb_job WHERE ref_id = ? ORDER BY id DESC LIMIT 1",
+        "SELECT status, error FROM erik_kb_job WHERE ref_id = ? ORDER BY id DESC LIMIT 1",
     )
     .bind(doc_br)
     .fetch_one(&pool)
@@ -81,7 +81,7 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     assert_eq!(s, 500, "{v}");
     assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "{v}");
     let (doc_qbr, st_qbr, err_qbr): (i64, i8, String) = sqlx::query_as(
-        "SELECT id, status, error FROM kb_document WHERE kb_id = ? AND content_md5 = ?",
+        "SELECT id, status, error FROM erik_kb_document WHERE kb_id = ? AND content_md5 = ?",
     )
     .bind(kb_a_num)
     .bind(&md5_qbr)
@@ -93,7 +93,7 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     let key_qbr = format!("raw/{org_a_num}/{md5_qbr}.json");
     assert!(object_path(&key_qbr).exists(), "QA 对象应保留");
     let (jqbr_status, jqbr_err): (i8, String) = sqlx::query_as(
-        "SELECT status, error FROM kb_job WHERE ref_id = ? ORDER BY id DESC LIMIT 1",
+        "SELECT status, error FROM erik_kb_job WHERE ref_id = ? ORDER BY id DESC LIMIT 1",
     )
     .bind(doc_qbr)
     .fetch_one(&pool)
@@ -109,12 +109,12 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
         assert_eq!(s, 200, "retry {h_id}: {v}");
         assert_eq!(doc_state(&pool, doc_id).await, (0, 1, String::new()));
         assert_eq!(
-            db_count(&pool, "SELECT COUNT(*) FROM kb_job WHERE ref_id = ? AND status = 3", &[doc_id]).await,
+            db_count(&pool, "SELECT COUNT(*) FROM erik_kb_job WHERE ref_id = ? AND status = 3", &[doc_id]).await,
             0,
             "旧失败 kb_job 应清除"
         );
         let (js, jkind, jkey, jentry): (i8, String, String, Option<String>) = sqlx::query_as(
-            "SELECT status, kind, idempotency_key, stream_entry_id FROM kb_job WHERE ref_id = ? ORDER BY id DESC LIMIT 1",
+            "SELECT status, kind, idempotency_key, stream_entry_id FROM erik_kb_job WHERE ref_id = ? ORDER BY id DESC LIMIT 1",
         )
         .bind(doc_id)
         .fetch_one(&pool)
@@ -137,7 +137,7 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     .await;
     assert_eq!(s, 200, "提交分块测试文档: {v}");
     let chunk_doc = dec_id(v["data"]["id"].as_str().unwrap());
-    sqlx::query("UPDATE kb_document SET status = 3 WHERE id = ?")
+    sqlx::query("UPDATE erik_kb_document SET status = 3 WHERE id = ?")
         .bind(chunk_doc)
         .execute(&pool)
         .await
@@ -154,7 +154,7 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     assert_eq!(s, 500, "新增分块入队失败应 500: {v}");
     assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "{v}");
     assert_eq!(
-        db_count(&pool, "SELECT COUNT(*) FROM kb_chunk WHERE doc_id = ?", &[chunk_doc]).await,
+        db_count(&pool, "SELECT COUNT(*) FROM erik_kb_chunk WHERE doc_id = ?", &[chunk_doc]).await,
         0,
         "入队失败应回滚刚插入的分块行"
     );
@@ -173,7 +173,7 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     let chunk_id = dec_id(v["data"]["id"].as_str().unwrap());
     let old_hash = md5_hex("原始分块内容");
     let (old_content, old_hash_db, old_tokens, old_updated_at): (String, String, i32, chrono::NaiveDateTime) =
-        sqlx::query_as("SELECT content, content_hash, token_count, updated_at FROM kb_chunk WHERE id = ?")
+        sqlx::query_as("SELECT content, content_hash, token_count, updated_at FROM erik_kb_chunk WHERE id = ?")
             .bind(chunk_id)
             .fetch_one(&pool)
             .await
@@ -192,7 +192,7 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     assert_eq!(s, 500, "编辑分块入队失败应 500: {v}");
     assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "{v}");
     let (content_after, hash_after, tokens_after, updated_after): (String, String, i32, chrono::NaiveDateTime) =
-        sqlx::query_as("SELECT content, content_hash, token_count, updated_at FROM kb_chunk WHERE id = ?")
+        sqlx::query_as("SELECT content, content_hash, token_count, updated_at FROM erik_kb_chunk WHERE id = ?")
             .bind(chunk_id)
             .fetch_one(&pool)
             .await

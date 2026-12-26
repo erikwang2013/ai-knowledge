@@ -32,8 +32,8 @@
 
 **去重语义**：
 
-- 同组织内按内容 MD5 缓存**解析产物**（`parse_cache`，同内容只解析一次）。
-- 分块与向量不跨 KB 共享（各 KB 嵌入模型 / 分块配置可能不同）：同一份文件上传到不同 KB，各自一条 `kb_document`、各自切块向量化。
+- 同组织内按内容 MD5 缓存**解析产物**（`erik_parse_cache`，同内容只解析一次）。
+- 分块与向量不跨 KB 共享（各 KB 嵌入模型 / 分块配置可能不同）：同一份文件上传到不同 KB，各自一条 `erik_kb_document`、各自切块向量化。
 - 同一 KB 内重复上传直接拒绝。
 - 删除文档时删除它的分块与向量；解析产物与原件在没有其他文档引用时一并清理。
 
@@ -47,7 +47,7 @@
   - QA 模式：一问一答一块；
   - 表格整表保留，超长表格按行切分并在每片重复表头。
 - **文档上限**：单文档分块数 ≤ `[rag] max_chunks_per_doc`（默认 2000）、估算 token 总数 ≤ `[rag] max_doc_tokens`（默认 2,000,000）；解析超时 `[rag] parse_timeout_secs`（默认 120s）。
-- **分块管理**：以 MySQL `kb_chunk` 为真源；可预览、启停、**编辑 / 新增 / 删除**（文字改动后该块重嵌入；编辑带 `expected_content_hash` 并发保护）；可对文档重试或重建索引（复用 `parse_cache` 重切块 + 重嵌入）；提供**检索测试**（输入 query 看 top 片段与分数）。
+- **分块管理**：以 MySQL `erik_kb_chunk` 为真源；可预览、启停、**编辑 / 新增 / 删除**（文字改动后该块重嵌入；编辑带 `expected_content_hash` 并发保护）；可对文档重试或重建索引（复用 `erik_parse_cache` 重切块 + 重嵌入）；提供**检索测试**（输入 query 看 top 片段与分数）。
 - **管理入口**：组织成员在 Flutter 操作（知识库页 → 文档详情；写操作要求 owner / admin）；平台管理后台的跨租户知识库页面随 M3 剩余部分提供。
 
 ## 4. 检索（检索测试 M2 已实现；rerank / 查询改写 / 多 KB 联合检索随 M3）
@@ -76,16 +76,16 @@
 
 ## 6. 模型接入（供应商网关）
 
-- **管理后台维护**（v1.3.0 已实现）：**供应商**（`llm_provider`：OpenAI 兼容 base_url + api_key、Anthropic、Ollama；api_key 用 AES-256-GCM 加密落库、接口只回末四位掩码，预留 `rate_limit_rps` / `max_concurrency` 配置）与**模型**（`llm_model`：模型名、用途 chat / embedding / rerank、维度、上下文长度、最大输出、是否默认、启用）。管理后台 `/kb/model` 与 `/api/v1/llm-providers`、`/api/v1/llm-models` 提供 CRUD、国内外主流供应商预设（OpenAI、Anthropic、Gemini、OpenRouter、Groq、Mistral、xAI、DeepSeek、通义千问、智谱 GLM、Kimi、豆包、MiniMax、百度千帆、腾讯混元、硅基流动、百川、零一万物、Ollama、vLLM）与连通性测试；被知识库 / 组织引用的模型不可停用、删除或修改关键字段（改维度前检查旧向量集合点数）；`GET /api/v1/app/models` 返回已启用模型。
+- **管理后台维护**（v1.3.0 已实现）：**供应商**（`erik_llm_provider`：OpenAI 兼容 base_url + api_key、Anthropic、Ollama；api_key 用 AES-256-GCM 加密落库、接口只回末四位掩码，预留 `rate_limit_rps` / `max_concurrency` 配置）与**模型**（`erik_llm_model`：模型名、用途 chat / embedding / rerank、维度、上下文长度、最大输出、是否默认、启用）。管理后台 `/kb/model` 与 `/api/v1/llm-providers`、`/api/v1/llm-models` 提供 CRUD、国内外主流供应商预设（OpenAI、Anthropic、Gemini、OpenRouter、Groq、Mistral、xAI、DeepSeek、通义千问、智谱 GLM、Kimi、豆包、MiniMax、百度千帆、腾讯混元、硅基流动、百川、零一万物、Ollama、vLLM）与连通性测试；被知识库 / 组织引用的模型不可停用、删除或修改关键字段（改维度前检查旧向量集合点数）；`GET /api/v1/app/models` 返回已启用模型。
 - **可用性**：v1 只做平台级全局启用 / 停用（启用即所有组织可用），不做按组织白名单；组织管理员为本组织选默认问答模型（`org.default_chat_model_id`）。
-- **网关能力**（v1.3.0 已实现）：chat 流式（SSE 事件解析：OpenAI 兼容 delta / usage、Anthropic Messages 事件流）、embedding（批量 32 条，内容哈希缓存 TTL 7 天 ±10% 抖动 + 单飞锁，记录 `usage_daily` / `usage_log`）、rerank（OpenAI 兼容 `/rerank` 按索引对齐分数）；超时 60s、瞬时错误重试退避（默认 2 次）、按供应商进程内并发信号量与 Redis RPS 限流、连通性测试（chat 取首个流事件 / embedding 探针 / rerank 探针）。管理后台配置即时生效。
+- **网关能力**（v1.3.0 已实现）：chat 流式（SSE 事件解析：OpenAI 兼容 delta / usage、Anthropic Messages 事件流）、embedding（批量 32 条，内容哈希缓存 TTL 7 天 ±10% 抖动 + 单飞锁，记录 `erik_usage_daily` / `erik_usage_log`）、rerank（OpenAI 兼容 `/rerank` 按索引对齐分数）；超时 60s、瞬时错误重试退避（默认 2 次）、按供应商进程内并发信号量与 Redis RPS 限流、连通性测试（chat 取首个流事件 / embedding 探针 / rerank 探针）。管理后台配置即时生效。
 - **协议**：以 OpenAI 兼容为主（覆盖国内外主流模型与 Ollama），Anthropic Messages 单独适配（`x-api-key` + `anthropic-version: 2023-06-01`）；流式 SSE 采用字节缓冲解析（跨 chunk 的 UTF-8 安全），LLM 调用集中在 `ai_llm` crate。
 
 ## 7. 用量与配额（M3 规划）
 
 - 每次模型调用记录 org / user / model / 用途 / prompt_tokens / completion_tokens。
 - 组织有月度 token 配额；问答前检查配额，超额拒绝并返回明确错误。
-- 用量按次累加 Redis 计数并落库 `usage_daily`；管理后台可调配额、看用量趋势与明细。
+- 用量按次累加 Redis 计数并落库 `erik_usage_daily`；管理后台可调配额、看用量趋势与明细。
 
 ## 8. 管理后台（bee-rust-admin 扩展）
 
@@ -99,6 +99,17 @@
 - 用量统计（按租户 / 模型 / 时间的 token 用量与问答量）
 - 仪表盘计数扩展（租户、用户、知识库、文档、今日问答、用量趋势）
 - 复用现有：统一 `{code, msg, data}` 信封与错误码 `err`、`hid.rs` 的 hashids 短 ID、RBAC 菜单 + 按钮权限、部门数据权限、审计日志、系统配置、定时任务、附件中心、导出中心
+
+### 8.1 运维与数据治理（v1.3.0+ 加固）
+
+| 能力 | 说明 |
+|---|---|
+| 数据备份 | `db_backup`（`mysqldump --single-transaction` → `.sql` + `.sha256`，0600）、`uploads_backup`（`tar.gz` 打包上传目录，排除 `backups/`、`exports/`、`*.part` → `.tar.gz` + `.sha256`）；均按 `[backup] keep` 清理旧份 |
+| 备份校验与镜像 | `backup_verify` 校验最新备份存在、非空、sha256 一致、年龄未超过 `[backup] verify_max_age_hours`（默认 30）及镜像副本一致；失败写 `job_log` 并触发 Webhook `backup.failed`；`[backup] mirror_dir` 复制独立第二份（默认 compose 拆分 `backups-data` / `backups-mirror-data` 卷） |
+| PITR | compose 的 MySQL 开启 ROW binlog（保留 7 天），配合全量 dump 可做时间点恢复；`.env` / `app.conf`（含 `ENCRYPT_KEY`）单独加密备份 |
+| 表增长治理 | `log_retention`（90 天）、`usage_log_clean`（`[usage] retain_days` 默认 180 天，`erik_usage_daily` 长期汇总）、`kb_job_clean`（`[queue] job_retain_days` 默认 30 天，仅清终态）、`export_clean`、附件/头像孤儿清理；`parse_cache` / 对象孤儿由删除补偿与 worker 清扫兜底 |
+| 监控 | `/metrics` 除 HTTP 指标外输出 `db_table_size_bytes` / `db_table_rows_est`（Prometheus，60s 缓存）；运维文档见 [operations.md](operations.md) |
+| 表前缀 | 全部数据库表统一 `erik_` 前缀；启动迁移自动把旧无前缀表 RENAME 为 `erik_*` 并保留数据 |
 
 ## 9. Flutter 客户端
 

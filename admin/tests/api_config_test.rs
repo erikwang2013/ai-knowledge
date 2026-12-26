@@ -100,7 +100,7 @@ async fn sys_config_and_public() {
     // 绕开 notify:edit 改 SMTP / Webhook。
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
     let hook_row_id: i64 =
-        sqlx::query_scalar("SELECT id FROM sys_config WHERE config_key = 'notify.webhook_url'")
+        sqlx::query_scalar("SELECT id FROM erik_sys_config WHERE config_key = 'notify.webhook_url'")
             .fetch_one(&pool)
             .await
             .unwrap();
@@ -120,13 +120,13 @@ async fn sys_config_and_public() {
     assert_eq!(st, 400, "通用配置接口不能新建 notify.*: {v}");
 
     // 读侧兜底：直改库把 is_public 置 1（绕开接口），免登录口依然不能吐出来
-    sqlx::query("UPDATE sys_config SET is_public = 1 WHERE config_key = 'notify.webhook_url'")
+    sqlx::query("UPDATE erik_sys_config SET is_public = 1 WHERE config_key = 'notify.webhook_url'")
         .execute(&pool)
         .await
         .unwrap();
     let (_, v) = call(&c, Method::GET, format!("{base}{CONFIGS}/public"), None, None).await;
     assert!(v["data"]["notify.webhook_url"].is_null(), "免登录口不能吐 notify 配置: {v}");
-    sqlx::query("UPDATE sys_config SET is_public = 0 WHERE config_key = 'notify.webhook_url'")
+    sqlx::query("UPDATE erik_sys_config SET is_public = 0 WHERE config_key = 'notify.webhook_url'")
         .execute(&pool)
         .await
         .unwrap();

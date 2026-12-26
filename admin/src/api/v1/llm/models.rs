@@ -166,8 +166,8 @@ async fn model_refs(state: &AppState, model_id: i64) -> Result<ModelRefs, ApiErr
         .db
         .query(
             "SELECT \
-               (SELECT COUNT(*) FROM knowledge_base WHERE embedding_model_id = ?) AS kb_count, \
-               (SELECT COUNT(*) FROM org WHERE default_chat_model_id = ?) AS org_count",
+               (SELECT COUNT(*) FROM erik_knowledge_base WHERE embedding_model_id = ?) AS kb_count, \
+               (SELECT COUNT(*) FROM erik_org WHERE default_chat_model_id = ?) AS org_count",
             &[DbValue::from(model_id), DbValue::from(model_id)],
         )
         .await
@@ -236,9 +236,9 @@ pub async fn list_models(
     let mut sql = String::from(
         "SELECT m.id, m.provider_id, p.name AS provider_name, m.model_name, m.kind, m.dimension, \
          m.context_length, m.max_output, m.is_default, m.enabled, m.created_at, m.updated_at, \
-         (SELECT COUNT(*) FROM knowledge_base k WHERE k.embedding_model_id = m.id) AS kb_count, \
-         (SELECT COUNT(*) FROM org o WHERE o.default_chat_model_id = m.id) AS org_count \
-         FROM llm_model m LEFT JOIN llm_provider p ON p.id = m.provider_id WHERE 1 = 1",
+         (SELECT COUNT(*) FROM erik_knowledge_base k WHERE k.embedding_model_id = m.id) AS kb_count, \
+         (SELECT COUNT(*) FROM erik_org o WHERE o.default_chat_model_id = m.id) AS org_count \
+         FROM erik_llm_model m LEFT JOIN erik_llm_provider p ON p.id = m.provider_id WHERE 1 = 1",
     );
     let mut params: Vec<DbValue> = Vec::new();
     if let Some(pid) = q.provider_id {
@@ -293,7 +293,7 @@ pub async fn create_model(
     state
         .db
         .execute(
-            "INSERT INTO llm_model (id, provider_id, model_name, kind, dimension, context_length, max_output, is_default, enabled, created_at, updated_at) \
+            "INSERT INTO erik_llm_model (id, provider_id, model_name, kind, dimension, context_length, max_output, is_default, enabled, created_at, updated_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             &[
                 DbValue::from(id),
@@ -315,7 +315,7 @@ pub async fn create_model(
         state
             .db
             .execute(
-                "UPDATE llm_model SET is_default = 0 WHERE kind = ? AND id <> ?",
+                "UPDATE erik_llm_model SET is_default = 0 WHERE kind = ? AND id <> ?",
                 &[DbValue::from(input.kind.clone()), DbValue::from(id)],
             )
             .await
@@ -398,7 +398,7 @@ pub async fn update_model(
     state
         .db
         .execute(
-            "UPDATE llm_model SET provider_id = ?, model_name = ?, kind = ?, dimension = ?, \
+            "UPDATE erik_llm_model SET provider_id = ?, model_name = ?, kind = ?, dimension = ?, \
              context_length = ?, max_output = ?, is_default = ?, enabled = ?, updated_at = ? WHERE id = ?",
             &[
                 DbValue::from(input.provider_id),
@@ -419,7 +419,7 @@ pub async fn update_model(
         state
             .db
             .execute(
-                "UPDATE llm_model SET is_default = 0 WHERE kind = ? AND id <> ?",
+                "UPDATE erik_llm_model SET is_default = 0 WHERE kind = ? AND id <> ?",
                 &[DbValue::from(input.kind.clone()), DbValue::from(id)],
             )
             .await
@@ -469,7 +469,7 @@ pub async fn remove_model(
     }
     state
         .db
-        .execute("DELETE FROM llm_model WHERE id = ?", &[DbValue::from(id)])
+        .execute("DELETE FROM erik_llm_model WHERE id = ?", &[DbValue::from(id)])
         .await
         .map_err(ApiError::from)?;
     let changes = Diff::default()

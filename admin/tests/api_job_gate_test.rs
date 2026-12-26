@@ -4,7 +4,7 @@
 //! 用户看到「已触发」却什么都没执行。现在接口在 spawn **之前**拿 permit，
 //! 拿不到当场 409，permit 随任务走到结束。
 //!
-//! 执行窗口做成**确定性**的：`LOCK TABLES login_log WRITE` 冻住 db_backup 的 mysqldump
+//! 执行窗口做成**确定性**的：`LOCK TABLES erik_login_log WRITE` 冻住 db_backup 的 mysqldump
 //! （读 login_log 时阻塞），锁没放就说明执行期没结束。在其间同时发 16 个触发：
 //! 必须恰好 1 个 200、15 个 409；请求收齐时 job_log 还没多（受理性与执行期重叠）。
 //! 解锁后受理的那次跑完，这一轮只多一条 job_log。
@@ -15,7 +15,7 @@ use serde_json::Value;
 
 /// 某任务的执行记录条数（重置库后从 0 起算）。
 async fn job_log_count(pool: &sqlx::MySqlPool, code: &str) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM job_log WHERE job_code = ?")
+    sqlx::query_scalar("SELECT COUNT(*) FROM erik_job_log WHERE job_code = ?")
         .bind(code)
         .fetch_one(pool)
         .await
@@ -55,7 +55,7 @@ async fn concurrent_triggers_accept_exactly_one() {
         // 冻住 dump：db_backup 读到 login_log 会阻塞，permit 一直被受理者持有，
         // 16 个请求全部落在执行期内（不再靠「db_backup 大约 134ms」赌时序）。
         let mut lock = pool.acquire().await.unwrap();
-        sqlx::raw_sql("LOCK TABLES login_log WRITE")
+        sqlx::raw_sql("LOCK TABLES erik_login_log WRITE")
             .execute(&mut *lock)
             .await
             .expect("锁表");

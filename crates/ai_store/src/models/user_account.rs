@@ -3,7 +3,7 @@ use chrono::NaiveDateTime;
 
 /// 平台账号（与后台管理员 `admin` 是两套体系）。
 #[derive(Model, Clone, Debug)]
-#[bee(table = "user_account")]
+#[bee(table = "erik_user_account")]
 pub struct UserAccount {
     #[bee(pk)]
     pub id: i64,

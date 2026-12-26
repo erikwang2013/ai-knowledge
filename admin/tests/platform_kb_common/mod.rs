@@ -219,7 +219,7 @@ pub fn write_object(key: &str, bytes: &[u8]) {
 
 pub async fn insert_chunk(pool: &sqlx::MySqlPool, org: i64, kb: i64, doc: i64, ordinal: i32, hash: &str) {
     sqlx::query(
-        "INSERT INTO kb_chunk (id, org_id, kb_id, doc_id, ordinal, content, token_count, \
+        "INSERT INTO erik_kb_chunk (id, org_id, kb_id, doc_id, ordinal, content, token_count, \
          heading_path, enabled, content_hash, created_at, updated_at) \
          VALUES (?, ?, ?, ?, ?, 'chunk', 1, '', 1, ?, NOW(), NOW())",
     )
@@ -236,7 +236,7 @@ pub async fn insert_chunk(pool: &sqlx::MySqlPool, org: i64, kb: i64, doc: i64, o
 
 pub async fn insert_parse_cache(pool: &sqlx::MySqlPool, org: i64, md5: &str, parsed_key: &str) {
     sqlx::query(
-        "INSERT INTO parse_cache (id, org_id, content_md5, parsed_object_key, status, \
+        "INSERT INTO erik_parse_cache (id, org_id, content_md5, parsed_object_key, status, \
          parser_version, error, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1, '', NOW(), NOW())",
     )
     .bind(new_row_id())
@@ -249,7 +249,7 @@ pub async fn insert_parse_cache(pool: &sqlx::MySqlPool, org: i64, md5: &str, par
 }
 
 pub async fn doc_state(pool: &sqlx::MySqlPool, id: i64) -> (i8, i64, String) {
-    sqlx::query_as("SELECT status, version, error FROM kb_document WHERE id = ?")
+    sqlx::query_as("SELECT status, version, error FROM erik_kb_document WHERE id = ?")
         .bind(id)
         .fetch_one(pool)
         .await
@@ -258,7 +258,7 @@ pub async fn doc_state(pool: &sqlx::MySqlPool, id: i64) -> (i8, i64, String) {
 
 pub async fn latest_job(pool: &sqlx::MySqlPool, ref_id: i64, kind: &str) -> (i8, String, String, Option<String>) {
     sqlx::query_as(
-        "SELECT status, idempotency_key, payload, stream_entry_id FROM kb_job \
+        "SELECT status, idempotency_key, payload, stream_entry_id FROM erik_kb_job \
          WHERE ref_id = ? AND kind = ? ORDER BY id DESC LIMIT 1",
     )
     .bind(ref_id)
@@ -269,7 +269,7 @@ pub async fn latest_job(pool: &sqlx::MySqlPool, ref_id: i64, kind: &str) -> (i8,
 }
 
 pub async fn total_jobs(pool: &sqlx::MySqlPool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM kb_job").fetch_one(pool).await.unwrap()
+    sqlx::query_scalar("SELECT COUNT(*) FROM erik_kb_job").fetch_one(pool).await.unwrap()
 }
 
 pub async fn db_count(pool: &sqlx::MySqlPool, sql: &str, binds: &[i64]) -> i64 {
@@ -281,7 +281,7 @@ pub async fn db_count(pool: &sqlx::MySqlPool, sql: &str, binds: &[i64]) -> i64 {
 }
 
 pub async fn parse_cache_count(pool: &sqlx::MySqlPool, org_id: i64, md5: &str) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM parse_cache WHERE org_id = ? AND content_md5 = ?")
+    sqlx::query_scalar("SELECT COUNT(*) FROM erik_parse_cache WHERE org_id = ? AND content_md5 = ?")
         .bind(org_id)
         .bind(md5)
         .fetch_one(pool)
@@ -290,7 +290,7 @@ pub async fn parse_cache_count(pool: &sqlx::MySqlPool, org_id: i64, md5: &str) -
 }
 
 pub async fn source_key_refs(pool: &sqlx::MySqlPool, org_id: i64, key: &str) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM kb_document WHERE org_id = ? AND source_key = ?")
+    sqlx::query_scalar("SELECT COUNT(*) FROM erik_kb_document WHERE org_id = ? AND source_key = ?")
         .bind(org_id)
         .bind(key)
         .fetch_one(pool)
@@ -339,7 +339,7 @@ pub async fn setup() -> Option<(Env, Server, String)> {
 
     let provider = new_row_id();
     sqlx::query(
-        "INSERT INTO llm_provider (id, name, kind, base_url, api_key_enc, enabled, config, \
+        "INSERT INTO erik_llm_provider (id, name, kind, base_url, api_key_enc, enabled, config, \
          created_at, updated_at) VALUES (?, 'test-p', 'openai', '', '', 1, '{}', NOW(), NOW())",
     )
     .bind(provider)
@@ -353,7 +353,7 @@ pub async fn setup() -> Option<(Env, Server, String)> {
         (EMB_OFF, "emb-off", "embedding", 4, 0, 0),
     ] {
         sqlx::query(
-            "INSERT INTO llm_model (id, provider_id, model_name, kind, dimension, context_length, \
+            "INSERT INTO erik_llm_model (id, provider_id, model_name, kind, dimension, context_length, \
              max_output, is_default, enabled, created_at, updated_at) \
              VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?, NOW(), NOW())",
         )

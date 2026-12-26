@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 680" width="980" height="680" role="img" aria-label="ai-knowledge sign-up / login / auth sequence diagram">
   <title>ai-knowledge — Request cycle · Sign up / in / auth</title>
-  <desc>Flutter app → nginx → bee_router → poster-rust captcha / security-rust throttle → MySQL user_account → jwt-rust token → request auth</desc>
+  <desc>Flutter app → nginx → bee_router → poster-rust captcha / security-rust throttle → MySQL erik_user_account → jwt-rust token → request auth</desc>
   <style>
     .bg { fill: #ffffff; }
     .head-frontend { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.5; }
@@ -93,7 +93,7 @@
   <text class="t-msg" x="396" y="314">⑥ Captcha check + throttle (Redis-shared; login lockout / API rate_*)</text>
 
   <path class="msg" d="M390,358 L690,358" marker-end="url(#m)"/>
-  <text class="t-msg" x="396" y="352">⑦ Query user_account (unique username; fail count / lockout)</text>
+  <text class="t-msg" x="396" y="352">⑦ Query erik_user_account (unique username; fail count / lockout)</text>
 
   <path class="msg-hot" d="M390,396 L690,396" marker-end="url(#m-hot)"/>
   <text class="t-msg" x="396" y="390">⑧ Signup: argon2id hash + personal org (tx) · Login: argon2 verify</text>
