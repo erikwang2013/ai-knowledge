@@ -79,10 +79,11 @@ pub fn parse_pptx(bytes: &[u8]) -> Result<ParsedDoc, ParseError> {
                     }
                 }
                 Event::GeneralRef(r) => {
-                    if in_para > 0 && in_text > 0 {
-                        if let Some(c) = resolve_ref(&r)? {
-                            cur.push(c);
-                        }
+                    if in_para > 0
+                        && in_text > 0
+                        && let Some(c) = resolve_ref(&r)?
+                    {
+                        cur.push(c);
                     }
                 }
                 _ => {}
@@ -208,28 +209,30 @@ impl DocxBuilder {
             Event::Empty(e) => self.on_empty(&e),
             Event::End(e) => self.on_end(e.local_name().into_inner()),
             Event::Text(e) => {
-                if self.drawing_depth == 0 && self.in_text > 0 {
-                    if let Some((text, _)) = self.paras.last_mut() {
-                        text.push_str(&e.xml10_content());
-                    }
+                if self.drawing_depth == 0
+                    && self.in_text > 0
+                    && let Some((text, _)) = self.paras.last_mut()
+                {
+                    text.push_str(&e.xml10_content());
                 }
                 Ok(())
             }
             Event::CData(e) => {
-                if self.drawing_depth == 0 && self.in_text > 0 {
-                    if let Some((text, _)) = self.paras.last_mut() {
-                        text.push_str(&e.into_inner());
-                    }
+                if self.drawing_depth == 0
+                    && self.in_text > 0
+                    && let Some((text, _)) = self.paras.last_mut()
+                {
+                    text.push_str(&e.into_inner());
                 }
                 Ok(())
             }
             Event::GeneralRef(r) => {
-                if self.drawing_depth == 0 && self.in_text > 0 {
-                    if let Some(c) = resolve_ref(&r)? {
-                        if let Some((text, _)) = self.paras.last_mut() {
-                            text.push(c);
-                        }
-                    }
+                if self.drawing_depth == 0
+                    && self.in_text > 0
+                    && let Some(c) = resolve_ref(&r)?
+                    && let Some((text, _)) = self.paras.last_mut()
+                {
+                    text.push(c);
                 }
                 Ok(())
             }
@@ -300,10 +303,10 @@ impl DocxBuilder {
             }
             "t" => self.in_text = self.in_text.saturating_sub(1),
             "tc" => {
-                if let Some(t) = self.tables.last_mut() {
-                    if let Some(cell) = t.cell.take() {
-                        t.row.push(cell.trim().to_string());
-                    }
+                if let Some(t) = self.tables.last_mut()
+                    && let Some(cell) = t.cell.take()
+                {
+                    t.row.push(cell.trim().to_string());
                 }
             }
             "tr" => {
@@ -322,14 +325,14 @@ impl DocxBuilder {
                 if md.is_empty() {
                     return Ok(());
                 }
-                if let Some(parent) = self.tables.last_mut() {
-                    if let Some(cell) = parent.cell.as_mut() {
-                        if !cell.is_empty() {
-                            cell.push(' ');
-                        }
-                        cell.push_str(&md.replace('\n', " "));
-                        return Ok(());
+                if let Some(parent) = self.tables.last_mut()
+                    && let Some(cell) = parent.cell.as_mut()
+                {
+                    if !cell.is_empty() {
+                        cell.push(' ');
                     }
+                    cell.push_str(&md.replace('\n', " "));
+                    return Ok(());
                 }
                 self.blocks.push(md);
             }
@@ -346,10 +349,10 @@ impl DocxBuilder {
     }
 
     fn set_style(&mut self, e: &BytesStart<'_>) -> Result<(), ParseError> {
-        if let Some(style) = attr_val(e, "val")? {
-            if let Some((_, current)) = self.paras.last_mut() {
-                *current = Some(style);
-            }
+        if let Some(style) = attr_val(e, "val")?
+            && let Some((_, current)) = self.paras.last_mut()
+        {
+            *current = Some(style);
         }
         Ok(())
     }
@@ -359,14 +362,14 @@ impl DocxBuilder {
         if text.is_empty() {
             return;
         }
-        if let Some(table) = self.tables.last_mut() {
-            if let Some(cell) = table.cell.as_mut() {
-                if !cell.is_empty() {
-                    cell.push(' ');
-                }
-                cell.push_str(text);
-                return;
+        if let Some(table) = self.tables.last_mut()
+            && let Some(cell) = table.cell.as_mut()
+        {
+            if !cell.is_empty() {
+                cell.push(' ');
             }
+            cell.push_str(text);
+            return;
         }
         if let Some(level) = style.and_then(heading_level) {
             if self.title.is_none() {

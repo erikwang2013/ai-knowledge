@@ -124,7 +124,10 @@ mod tests {
     /// 这里把 SQL 钉死（回归时改回 `job.update()` 会立刻在这里红）。
     #[test]
     fn job_execution_writes_only_its_own_columns() {
-        assert_eq!(CLAIM_SQL, "UPDATE erik_job SET last_run_at = ? WHERE id = ?");
+        assert_eq!(
+            CLAIM_SQL,
+            "UPDATE erik_job SET last_run_at = ? WHERE id = ?"
+        );
         assert_eq!(
             FINISH_SQL,
             "UPDATE erik_job SET last_status = ?, last_msg = ?, updated_at = ? WHERE id = ?"

@@ -1,9 +1,10 @@
 use crate::auth::{Auth, expire_secs, sign_token};
 use crate::config::AppConfig;
 use crate::crypto;
-use crate::hid;
 use crate::error::{ApiError, AppJson, CAPTCHA_FAILED, ok};
+use crate::hid;
 use crate::models::{Admin, AdminLoginDevice, LoginLog, Menu};
+use crate::relations::RelationsExt;
 use crate::state::AppState;
 use crate::util::{now, now_unix};
 use axum::Json;
@@ -18,7 +19,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
-use crate::relations::RelationsExt;
 
 mod guard;
 mod login;
@@ -85,8 +85,7 @@ mod tests {
         let mut config = poster::PosterConfig::default();
         config.captcha.rate_limit.window_secs = 3600;
         config.captcha.trajectory.enabled = trajectory_enabled;
-        let manager =
-            CaptchaManager::with_config_and_storage(Arc::new(config), mem.clone());
+        let manager = CaptchaManager::with_config_and_storage(Arc::new(config), mem.clone());
         (poster::Guard::new(Arc::new(manager)), mem)
     }
 
@@ -114,14 +113,18 @@ mod tests {
         verify_captcha(&guard, Some(KEY), Some(Answer::Slider(103.0)), "1.2.3.4")
             .expect("容差内应通过");
         // 一次性：同一 key 再来一次必失败（校验通过时载荷已被删掉）
-        let err = verify_captcha(&guard, Some(KEY), Some(Answer::Slider(100.0)), "1.2.3.4")
-            .unwrap_err();
-        assert_eq!(err.into_response().status(), StatusCode::BAD_REQUEST, "重放要 400");
+        let err =
+            verify_captcha(&guard, Some(KEY), Some(Answer::Slider(100.0)), "1.2.3.4").unwrap_err();
+        assert_eq!(
+            err.into_response().status(),
+            StatusCode::BAD_REQUEST,
+            "重放要 400"
+        );
 
         // 答错
         let (guard, _mem) = test_guard(r#"{"type":"slider","x":100.0}"#);
-        let err = verify_captcha(&guard, Some(KEY), Some(Answer::Slider(200.0)), "1.2.3.4")
-            .unwrap_err();
+        let err =
+            verify_captcha(&guard, Some(KEY), Some(Answer::Slider(200.0)), "1.2.3.4").unwrap_err();
         assert_eq!(err.into_response().status(), StatusCode::BAD_REQUEST);
 
         // 没带凭据 / key 不存在：与本项目「登录失败」的 401 分开，统一 400
@@ -131,12 +134,24 @@ mod tests {
             (Some(KEY_ABSENT), Some(Answer::Slider(100.0))),
         ] {
             let err = verify_captcha(&guard, key, answer, "1.2.3.4").unwrap_err();
-            assert_eq!(err.into_response().status(), StatusCode::BAD_REQUEST, "{key:?}");
+            assert_eq!(
+                err.into_response().status(),
+                StatusCode::BAD_REQUEST,
+                "{key:?}"
+            );
         }
 
         // 类型不符（载荷是 slider，答案按 click 交）也只是一次普通失败
         let (guard, _mem) = test_guard(r#"{"type":"slider","x":100.0}"#);
-        assert!(verify_captcha(&guard, Some(KEY), Some(Answer::Click(vec![(1.0, 1.0)])), "1.2.3.4").is_err());
+        assert!(
+            verify_captcha(
+                &guard,
+                Some(KEY),
+                Some(Answer::Click(vec![(1.0, 1.0)])),
+                "1.2.3.4"
+            )
+            .is_err()
+        );
     }
 
     /// 轨迹校验（`[auth] captcha_trajectory = true` → 插件的 `captcha.trajectory.enabled`）。
@@ -146,12 +161,19 @@ mod tests {
     fn captcha_trajectory_gate() {
         const PAYLOAD: &str = r#"{"type":"slider","x":100.0}"#;
         // 人手轨迹，照插件自己的用例（先停一下再冲过去，线性度约 0.77 < 阈值 0.99）
-        let human = || vec![(0.0, 0.0, 0.0), (5.0, 0.0, 150.0), (6.0, 1.0, 300.0), (30.0, 0.0, 450.0)];
+        let human = || {
+            vec![
+                (0.0, 0.0, 0.0),
+                (5.0, 0.0, 150.0),
+                (6.0, 1.0, 300.0),
+                (30.0, 0.0, 450.0),
+            ]
+        };
 
         // a) 只交裸数值（老前端 / 脚本）：开关打开后必须失败
         let (guard, _mem) = test_guard_opts(PAYLOAD, true);
-        let err = verify_captcha(&guard, Some(KEY), Some(Answer::Slider(100.0)), "1.2.3.4")
-            .unwrap_err();
+        let err =
+            verify_captcha(&guard, Some(KEY), Some(Answer::Slider(100.0)), "1.2.3.4").unwrap_err();
         assert_eq!(
             err.into_response().status(),
             StatusCode::BAD_REQUEST,
@@ -170,18 +192,30 @@ mod tests {
 
         // c) 点太少 / 太快 → 失败（x 仍是对的，判定的只能是轨迹）
         for (trail, duration_ms, why) in [
-            (vec![(0.0, 0.0, 0.0), (10.0, 0.0, 200.0), (30.0, 0.0, 400.0)], 400u64, "只有 3 点"),
+            (
+                vec![(0.0, 0.0, 0.0), (10.0, 0.0, 200.0), (30.0, 0.0, 400.0)],
+                400u64,
+                "只有 3 点",
+            ),
             (human(), 100u64, "100ms 甩过去的"),
         ] {
             let (guard, _mem) = test_guard_opts(PAYLOAD, true);
             let err = verify_captcha(
                 &guard,
                 Some(KEY),
-                Some(Answer::SliderWithTrail { x: 100.0, trail, duration_ms }),
+                Some(Answer::SliderWithTrail {
+                    x: 100.0,
+                    trail,
+                    duration_ms,
+                }),
                 "1.2.3.4",
             )
             .unwrap_err();
-            assert_eq!(err.into_response().status(), StatusCode::BAD_REQUEST, "{why}");
+            assert_eq!(
+                err.into_response().status(),
+                StatusCode::BAD_REQUEST,
+                "{why}"
+            );
         }
     }
 
@@ -212,10 +246,14 @@ mod tests {
     #[test]
     fn captcha_global_throttle_caps_the_process() {
         let t = captcha_global_throttle();
-        assert!(Arc::ptr_eq(t, captcha_global_throttle()), "必须是同一个 static 桶");
+        assert!(
+            Arc::ptr_eq(t, captcha_global_throttle()),
+            "必须是同一个 static 桶"
+        );
         let now = now_unix();
         for _ in 0..CAPTCHA_GLOBAL_MAX {
-            t.record_failure(CAPTCHA_GLOBAL_KEY, now).expect("内存存储计数不会失败");
+            t.record_failure(CAPTCHA_GLOBAL_KEY, now)
+                .expect("内存存储计数不会失败");
         }
         assert_eq!(
             t.check(CAPTCHA_GLOBAL_KEY, now),
@@ -225,7 +263,9 @@ mod tests {
         // 额度按 key 计：全局性来自「对 `/captcha/new` 永远只用一个 key」
         assert_eq!(
             t.check("captcha:1.2.3.4", now),
-            ThrottleDecision::Allow { remaining: CAPTCHA_GLOBAL_MAX },
+            ThrottleDecision::Allow {
+                remaining: CAPTCHA_GLOBAL_MAX
+            },
             "别的 key 不受全局桶影响"
         );
     }
@@ -238,14 +278,19 @@ mod tests {
         use poster::captcha::CaptchaManager;
         use poster::storage::MemoryStorage;
         let mem = Arc::new(MemoryStorage::new());
-        let manager =
-            CaptchaManager::with_config_and_storage(Arc::new(poster::PosterConfig::default()), mem.clone());
+        let manager = CaptchaManager::with_config_and_storage(
+            Arc::new(poster::PosterConfig::default()),
+            mem.clone(),
+        );
         let guard = poster::Guard::from_manager(Arc::new(manager)).expect("构造守卫");
         for i in 1..=3 {
             let v = guard.create_json(None).expect("生成验证码");
             let len = serde_json::to_string(&v).unwrap().len();
             assert_eq!(mem.len(), i * 2, "一张验证码 = 载荷 + 图两条记录");
-            assert!(len < 64 * 1024, "第 {i} 张 {len} 字节，超出额度算式用的上限");
+            assert!(
+                len < 64 * 1024,
+                "第 {i} 张 {len} 字节，超出额度算式用的上限"
+            );
         }
     }
 
@@ -257,7 +302,10 @@ mod tests {
             .expect("占位哈希必须是合法 argon2id PHC 串");
         assert_eq!(h.algorithm.as_str(), "argon2id");
         // 且真的会跑一遍校验（不 panic、不提前返回）
-        assert!(!crate::util::verify_password("not-the-dummy-plaintext", DUMMY_PASSWORD_HASH));
+        assert!(!crate::util::verify_password(
+            "not-the-dummy-plaintext",
+            DUMMY_PASSWORD_HASH
+        ));
     }
 
     #[test]

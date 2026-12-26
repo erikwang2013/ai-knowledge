@@ -3,15 +3,42 @@ use crate::util::verify_password_async;
 use bee_orm::Value as DbValue;
 
 #[apidoc::title("登录")]
-#[apidoc::desc("用户名 + 密码登录，返回 JWT 与当前用户信息。受失败锁定（[auth] max_fail / lock_minutes）与图形验证码（[auth] captcha）保护：过不去就不比密码，响应不泄露密码是否正确")]
+#[apidoc::desc(
+    "用户名 + 密码登录，返回 JWT 与当前用户信息。受失败锁定（[auth] max_fail / lock_minutes）与图形验证码（[auth] captcha）保护：过不去就不比密码，响应不泄露密码是否正确"
+)]
 #[apidoc::url("/api/v1/auth/login")]
 #[apidoc::method("POST")]
 #[apidoc::tag("认证")]
-#[apidoc::param(name = "username", ty = "string", required, desc = "用户名", mock = "admin")]
-#[apidoc::param(name = "password", ty = "string", required, desc = "密码（明文提交，务必走 HTTPS）", mock = "admin123")]
-#[apidoc::param(name = "captcha_key", ty = "string", desc = "[auth] captcha = true 时必填：/api/v1/captcha/new 返回的 key")]
-#[apidoc::param(name = "captcha_answer", ty = "object", desc = "验证码答案，形状同 poster-rust Answer（Slider 滑动 / Rotate 旋转 / Click 点选）")]
-#[apidoc::param(name = "code", ty = "string", desc = "动态验证码或备用码（该账号绑定 TOTP 后必填；6 位纯数字按 TOTP 校验，其余按备用码校验；缺了回 err = auth.totp_required）", mock = "123456")]
+#[apidoc::param(
+    name = "username",
+    ty = "string",
+    required,
+    desc = "用户名",
+    mock = "admin"
+)]
+#[apidoc::param(
+    name = "password",
+    ty = "string",
+    required,
+    desc = "密码（明文提交，务必走 HTTPS）",
+    mock = "admin123"
+)]
+#[apidoc::param(
+    name = "captcha_key",
+    ty = "string",
+    desc = "[auth] captcha = true 时必填：/api/v1/captcha/new 返回的 key"
+)]
+#[apidoc::param(
+    name = "captcha_answer",
+    ty = "object",
+    desc = "验证码答案，形状同 poster-rust Answer（Slider 滑动 / Rotate 旋转 / Click 点选）"
+)]
+#[apidoc::param(
+    name = "code",
+    ty = "string",
+    desc = "动态验证码或备用码（该账号绑定 TOTP 后必填；6 位纯数字按 TOTP 校验，其余按备用码校验；缺了回 err = auth.totp_required）",
+    mock = "123456"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::response_status("429")]
@@ -36,7 +63,10 @@ pub async fn login(
     headers: HeaderMap,
     AppJson(body): AppJson<LoginBody>,
 ) -> Result<Json<Value>, ApiError> {
-    crate::feature::ensure(state.cfg.features.admin_login_enabled, "admin_login_enabled")?;
+    crate::feature::ensure(
+        state.cfg.features.admin_login_enabled,
+        "admin_login_enabled",
+    )?;
     if body.username.trim().is_empty() || body.password.is_empty() {
         return Err(ApiError::BadRequest("用户名和密码不能为空".into()));
     }
@@ -121,7 +151,15 @@ pub async fn login(
         return Err(ApiError::BadRequest("用户名或密码错误".into()));
     }
     if admin.is_super != 1 && !state.cfg.features.admin_non_super_enabled {
-        write_login_log(&state, admin.id, &admin.username, &headers, 0, "非超级管理员登录已关闭").await;
+        write_login_log(
+            &state,
+            admin.id,
+            &admin.username,
+            &headers,
+            0,
+            "非超级管理员登录已关闭",
+        )
+        .await;
         return Err(crate::feature::disabled("admin_non_super_enabled"));
     }
     if admin.status != 1 {
@@ -138,14 +176,30 @@ pub async fn login(
         if code.trim().is_empty() {
             // 客户端没带码（老前端/脚本）是协议没对齐，不是有人在猜密码：
             // 留档但**不计数** —— 否则一个没升级的前端能把用户刷进封禁。
-            write_login_log(&state, admin.id, &admin.username, &headers, 0, "需要动态验证码").await;
+            write_login_log(
+                &state,
+                admin.id,
+                &admin.username,
+                &headers,
+                0,
+                "需要动态验证码",
+            )
+            .await;
             return Err(ApiError::BadRequest(crate::error::TOTP_REQUIRED.into()));
         }
         // 分流（F4-1）：6 位纯数字 = TOTP；其余一律按备用码（10 位）验。
         if crate::totp::is_totp_code(code) {
             match crate::api::totp::verify_code_step(&state, &admin, code)? {
                 None => {
-                    write_login_log(&state, admin.id, &admin.username, &headers, 0, "动态验证码错误").await;
+                    write_login_log(
+                        &state,
+                        admin.id,
+                        &admin.username,
+                        &headers,
+                        0,
+                        "动态验证码错误",
+                    )
+                    .await;
                     record_login_failure(&state, username, &ip);
                     return Err(ApiError::BadRequest(crate::error::BAD_TOTP.into()));
                 }
@@ -153,7 +207,15 @@ pub async fn login(
                     // 记账与放行是同一条 UPDATE（`步号 > last_step` 才成立），并发登录只有一个
                     // 赢家。被拒的重放不许碰 last_login_at，也不许落设备行/发 token。
                     if !crate::api::totp::consume_step(&state, admin.id, step).await? {
-                        write_login_log(&state, admin.id, &admin.username, &headers, 0, "动态验证码已使用").await;
+                        write_login_log(
+                            &state,
+                            admin.id,
+                            &admin.username,
+                            &headers,
+                            0,
+                            "动态验证码已使用",
+                        )
+                        .await;
                         record_login_failure(&state, username, &ip);
                         return Err(ApiError::BadRequest(crate::error::TOTP_REPLAYED.into()));
                     }
@@ -165,7 +227,11 @@ pub async fn login(
             match hit {
                 Some(id) if crate::api::totp::consume_backup_code(&state, id).await? => {}
                 _ => {
-                    let msg = if hit.is_some() { "备用码已使用" } else { "备用码错误" };
+                    let msg = if hit.is_some() {
+                        "备用码已使用"
+                    } else {
+                        "备用码错误"
+                    };
                     write_login_log(&state, admin.id, &admin.username, &headers, 0, msg).await;
                     record_login_failure(&state, username, &ip);
                     return Err(ApiError::BadRequest(crate::error::BAD_TOTP.into()));
@@ -212,7 +278,15 @@ pub async fn login(
             > 0;
         if !still_valid {
             // 快照期间状态/版本变了：不发 token（静默返回会让人以为是自己密码错了）
-            write_login_log(&state, admin.id, &admin.username, &headers, 0, "账号状态已变更").await;
+            write_login_log(
+                &state,
+                admin.id,
+                &admin.username,
+                &headers,
+                0,
+                "账号状态已变更",
+            )
+            .await;
             return Err(ApiError::Unauthorized);
         }
     }
@@ -230,10 +304,10 @@ pub async fn login(
     // 成功即清掉该账号的失败计数（修复①：4 次失败 + 1 次成功 + 1 次失败不该锁死）。
     // IP 桶**不清**：桶是共享的，攻击者拿自己账号登录一次就能替爆破者洗掉计数，
     // 封禁也会被顺手解除 —— 库的 record_success 只清计数不清封禁，正是为此。
-    if let Some(throttle) = &state.throttle {
-        if let Err(e) = throttle.record_success(&user_key(username)) {
-            tracing::error!("登录成功后清零限流计数失败: {e}");
-        }
+    if let Some(throttle) = &state.throttle
+        && let Err(e) = throttle.record_success(&user_key(username))
+    {
+        tracing::error!("登录成功后清零限流计数失败: {e}");
     }
 
     write_login_log(&state, admin.id, &admin.username, &headers, 1, "登录成功").await;

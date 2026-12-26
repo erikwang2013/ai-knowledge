@@ -38,8 +38,14 @@ impl Hook {
     }
 }
 
-async fn hook_handler(State(h): State<Hook>, body: Option<axum::Json<Value>>) -> (StatusCode, &'static str) {
-    h.hits.lock().unwrap().push(body.map(|axum::Json(v)| v).unwrap_or(Value::Null));
+async fn hook_handler(
+    State(h): State<Hook>,
+    body: Option<axum::Json<Value>>,
+) -> (StatusCode, &'static str) {
+    h.hits
+        .lock()
+        .unwrap()
+        .push(body.map(|axum::Json(v)| v).unwrap_or(Value::Null));
     let failed = h
         .fail_first
         .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
@@ -53,7 +59,9 @@ async fn hook_handler(State(h): State<Hook>, body: Option<axum::Json<Value>>) ->
 /// 起一个只认 `POST /hook` 的假 webhook，返回 (状态, 端口)。
 pub async fn fake_webhook() -> (Hook, u16) {
     let h = Hook::default();
-    let app = Router::new().route("/hook", post(hook_handler)).with_state(h.clone());
+    let app = Router::new()
+        .route("/hook", post(hook_handler))
+        .with_state(h.clone());
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = l.local_addr().unwrap().port();
     tokio::spawn(async move {
@@ -182,7 +190,13 @@ pub async fn settle() {
 }
 
 /// 发一条公告（`status = 1` 才是发布）。
-pub async fn publish(c: &reqwest::Client, base: &str, token: &str, title: &str, status: i8) -> (u16, Value) {
+pub async fn publish(
+    c: &reqwest::Client,
+    base: &str,
+    token: &str,
+    title: &str,
+    status: i8,
+) -> (u16, Value) {
     call(
         c,
         Method::POST,
@@ -195,11 +209,14 @@ pub async fn publish(c: &reqwest::Client, base: &str, token: &str, title: &str, 
 
 /// 明文口令在假 SMTP 的哪一行里出现过（AUTH PLAIN 的 base64 载荷）。
 pub fn auth_has_password(lines: &[String]) -> bool {
-    lines.iter().filter(|l| l.to_uppercase().starts_with("AUTH")).any(|l| {
-        l.split_whitespace()
-            .skip(2)
-            .any(|tok| String::from_utf8_lossy(&B64.decode(tok).unwrap_or_default()).contains(SMTP_PW))
-    })
+    lines
+        .iter()
+        .filter(|l| l.to_uppercase().starts_with("AUTH"))
+        .any(|l| {
+            l.split_whitespace().skip(2).any(|tok| {
+                String::from_utf8_lossy(&B64.decode(tok).unwrap_or_default()).contains(SMTP_PW)
+            })
+        })
 }
 
 pub fn collect_perms(nodes: &Value, out: &mut Vec<String>) {

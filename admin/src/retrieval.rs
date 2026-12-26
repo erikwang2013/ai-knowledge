@@ -65,7 +65,10 @@ fn col_i64(row: &Row, key: &str) -> i64 {
 }
 
 fn col_str(row: &Row, key: &str) -> String {
-    row.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string()
+    row.get(key)
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string()
 }
 
 fn to_scored(hits: Vec<QdrantHit>) -> Vec<Scored> {

@@ -6,6 +6,7 @@
 //! 权限口径（两条闸都要过）：
 //! - `system:export:list`：能用导出中心（菜单入口码）；
 //! - 该 kind 的 `system:<模块>:list`：看得到那类数据（复用各模块的码，不新增）。
+//!
 //! 且**只碰自己发起的任务**（导出中心是个人工作台）：别人的记录看不见、下不了、删不掉。
 use crate::api::{PagingExt, csv, page_size};
 use crate::auth::Auth;
@@ -49,7 +50,11 @@ pub struct CreateBody {
 #[apidoc::query(name = "page", ty = "int", desc = "页码，从 1 开始，默认 1")]
 #[apidoc::query(name = "size", ty = "int", desc = "每页条数，默认 10，上限 100")]
 #[apidoc::query(name = "kind", ty = "string", desc = "导出类型：audit-log / login-log")]
-#[apidoc::query(name = "status", ty = "int", desc = "0 待处理 / 1 执行中 / 2 已完成 / 3 失败 / 4 已取消")]
+#[apidoc::query(
+    name = "status",
+    ty = "int",
+    desc = "0 待处理 / 1 执行中 / 2 已完成 / 3 失败 / 4 已取消"
+)]
 #[apidoc::response_status("200")]
 pub async fn list(
     State(state): State<AppState>,
@@ -81,10 +86,23 @@ pub async fn list(
 #[apidoc::method("POST")]
 #[apidoc::tag("导出")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "kind", ty = "string", required, desc = "导出类型：audit-log / login-log")]
-#[apidoc::param(name = "params", ty = "object", desc = "筛选条件，字段与同步导出的 query 一致（省略 = 全量）")]
+#[apidoc::param(
+    name = "kind",
+    ty = "string",
+    required,
+    desc = "导出类型：audit-log / login-log"
+)]
+#[apidoc::param(
+    name = "params",
+    ty = "object",
+    desc = "筛选条件，字段与同步导出的 query 一致（省略 = 全量）"
+)]
 #[apidoc::response_status("200")]
-#[apidoc::returned(name = "data", ty = "object", desc = "新建的任务（id / kind / status）")]
+#[apidoc::returned(
+    name = "data",
+    ty = "object",
+    desc = "新建的任务（id / kind / status）"
+)]
 pub async fn create(
     State(state): State<AppState>,
     auth: Auth,
@@ -126,7 +144,9 @@ pub async fn create(
         expire_at: now() + chrono::Duration::days(state.cfg.export_retain_days),
     };
     row.insert(&state.db).await.map_err(ApiError::from)?;
-    Ok(ok(json!({ "id": hid::enc(row.id), "kind": row.kind, "status": row.status })))
+    Ok(ok(
+        json!({ "id": hid::enc(row.id), "kind": row.kind, "status": row.status }),
+    ))
 }
 
 /// 取回成品。路径不对外当链接发（下载要带 Bearer）：行里存的是绝对路径，
@@ -137,7 +157,12 @@ pub async fn create(
 #[apidoc::method("GET")]
 #[apidoc::tag("导出")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "任务对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "任务对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::not_debug]
 pub async fn download(
@@ -153,9 +178,18 @@ pub async fn download(
     auth.require(kind.perm)?;
     match task.status {
         2 => {}
-        3 => return Err(ApiError::BadRequest(format!("导出失败，没有文件：{}", task.msg))),
+        3 => {
+            return Err(ApiError::BadRequest(format!(
+                "导出失败，没有文件：{}",
+                task.msg
+            )));
+        }
         4 => return Err(ApiError::BadRequest("任务已取消，没有文件".into())),
-        _ => return Err(ApiError::BadRequest("导出还没跑完，稍后刷新列表再看".into())),
+        _ => {
+            return Err(ApiError::BadRequest(
+                "导出还没跑完，稍后刷新列表再看".into(),
+            ));
+        }
     }
     // 流式回文件：不再把整份导出读进内存（几十万行就是几十 MB，并发下载会把内存顶上去）
     let file = tokio::fs::File::open(&task.file_path)
@@ -174,11 +208,20 @@ pub async fn download(
 #[apidoc::method("POST")]
 #[apidoc::tag("导出")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "任务对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "任务对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("403")]
 #[apidoc::response_status("409")]
-#[apidoc::returned(name = "data", ty = "object", desc = "canceled：实际改动的条数（0 = 刚好被跑完）")]
+#[apidoc::returned(
+    name = "data",
+    ty = "object",
+    desc = "canceled：实际改动的条数（0 = 刚好被跑完）"
+)]
 pub async fn cancel(
     State(state): State<AppState>,
     auth: Auth,
@@ -231,7 +274,12 @@ fn not_cancelable() -> ApiError {
 #[apidoc::method("DELETE")]
 #[apidoc::tag("导出")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "任务对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "任务对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::returned(name = "data", ty = "object", desc = "deleted：实际删除条数")]
 pub async fn remove(
@@ -255,13 +303,16 @@ pub async fn remove(
                 return Err(ApiError::internal(format!(
                     "删除导出文件失败（{}），记录已保留，稍后可重试",
                     e
-                )))
+                )));
             }
         }
     }
     let deleted = state
         .db
-        .execute("DELETE FROM erik_export_task WHERE id = ?", &[bee_orm::Value::from(task.id)])
+        .execute(
+            "DELETE FROM erik_export_task WHERE id = ?",
+            &[bee_orm::Value::from(task.id)],
+        )
         .await
         .map_err(ApiError::from)?;
     Ok(ok(json!({ "deleted": deleted })))

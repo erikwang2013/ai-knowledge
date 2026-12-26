@@ -105,8 +105,7 @@ pub async fn gateway_for_with_options(
     provider: &ProviderConfig,
     options: GatewayOptions,
 ) -> ai_llm::Gateway {
-    let mut gateway =
-        ai_llm::Gateway::with_options(reqwest::Client::new(), options);
+    let mut gateway = ai_llm::Gateway::with_options(reqwest::Client::new(), options);
     if provider.rate_limit_rps == 0 {
         return gateway;
     }

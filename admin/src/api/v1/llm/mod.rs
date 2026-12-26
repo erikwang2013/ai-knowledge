@@ -176,7 +176,10 @@ pub(super) async fn model_counts(
 ) -> Result<std::collections::HashMap<i64, i64>, ApiError> {
     let rows = state
         .db
-        .query("SELECT provider_id, COUNT(*) AS cnt FROM erik_llm_model GROUP BY provider_id", &[])
+        .query(
+            "SELECT provider_id, COUNT(*) AS cnt FROM erik_llm_model GROUP BY provider_id",
+            &[],
+        )
         .await
         .map_err(ApiError::from)?;
     Ok(rows
@@ -192,7 +195,13 @@ pub(super) async fn load_provider(state: &AppState, id: i64) -> Result<LlmProvid
         .one(&state.db)
         .await
         .map_err(ApiError::from)?
-        .ok_or_else(|| coded(StatusCode::NOT_FOUND, "llm.provider_not_found", "模型供应商不存在"))
+        .ok_or_else(|| {
+            coded(
+                StatusCode::NOT_FOUND,
+                "llm.provider_not_found",
+                "模型供应商不存在",
+            )
+        })
 }
 
 pub(super) async fn load_model(state: &AppState, id: i64) -> Result<LlmModel, ApiError> {
@@ -214,7 +223,9 @@ pub(super) async fn run_connectivity(
     let kind = parse_model_kind(&model.kind)?;
     let gateway = llm_gate::gateway_for_test(state, &cfg).await;
     let started = std::time::Instant::now();
-    let res = gateway.test_connectivity(&cfg, &model.model_name, kind).await;
+    let res = gateway
+        .test_connectivity(&cfg, &model.model_name, kind)
+        .await;
     let latency_ms = started.elapsed().as_millis().min(i64::MAX as u128) as i64;
     Ok(match res {
         Ok(()) => (true, latency_ms, "连接成功".into()),

@@ -39,7 +39,11 @@ async fn login_profile_menus_logout() {
     assert_eq!(body["data"]["user"]["is_super"], true);
 
     // 未带 token → 401
-    let r = client.get(format!("{base}/api/v1/auth/profile")).send().await.unwrap();
+    let r = client
+        .get(format!("{base}/api/v1/auth/profile"))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(r.status(), 401);
 
     // profile
@@ -92,9 +96,10 @@ async fn login_profile_menus_logout() {
         .await
         .unwrap();
     assert_eq!(n, 3, "失败 / 成功 / 退出各一条");
-    let (msg,): (String,) = sqlx::query_as("SELECT msg FROM erik_login_log ORDER BY id DESC LIMIT 1")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let (msg,): (String,) =
+        sqlx::query_as("SELECT msg FROM erik_login_log ORDER BY id DESC LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(msg, "退出登录", "最后一条是退出登录");
 }

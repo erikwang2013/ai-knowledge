@@ -1,7 +1,12 @@
-use ai_core::parse::{parse_bytes, parse_bytes_with_limits, ParseError, SourceKind};
+use ai_core::parse::{ParseError, SourceKind, parse_bytes, parse_bytes_with_limits};
 
 fn fixture(name: &str) -> Vec<u8> {
-    std::fs::read(format!("{}/tests/fixtures/{}", env!("CARGO_MANIFEST_DIR"), name)).unwrap()
+    std::fs::read(format!(
+        "{}/tests/fixtures/{}",
+        env!("CARGO_MANIFEST_DIR"),
+        name
+    ))
+    .unwrap()
 }
 
 #[test]
@@ -13,7 +18,10 @@ fn text_pdf_extracts_content() {
 #[test]
 fn scanned_pdf_without_text_layer_needs_ocr() {
     let r = parse_bytes(SourceKind::Pdf, &fixture("scanned.pdf"));
-    assert!(matches!(r, Err(ParseError::NeedsOcr)), "无文本层应返回 NeedsOcr，实际 {r:?}");
+    assert!(
+        matches!(r, Err(ParseError::NeedsOcr)),
+        "无文本层应返回 NeedsOcr，实际 {r:?}"
+    );
 }
 
 #[test]
@@ -41,7 +49,10 @@ fn pdf_page_limit_is_configurable() {
     );
     // 上限放宽到 2 页后过页数检查；空白页无文本 → NeedsOcr
     let r = parse_bytes_with_limits(SourceKind::Pdf, &bytes, 2);
-    assert!(matches!(r, Err(ParseError::NeedsOcr)), "limit=2 不应报 TooLarge，实际 {r:?}");
+    assert!(
+        matches!(r, Err(ParseError::NeedsOcr)),
+        "limit=2 不应报 TooLarge，实际 {r:?}"
+    );
 }
 
 /// 生成 `count` 个空白页的最小合法 PDF。

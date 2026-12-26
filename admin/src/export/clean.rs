@@ -10,7 +10,10 @@ pub async fn clean(state: AppState) -> Result<String, String> {
     let expired = ExportTask::query()
         .filter_lt("expire_at", now())
         .map_err(|e| e.to_string())?
-        .filter_in("status", &[Value::from(2i8), Value::from(3i8), Value::from(4i8)])
+        .filter_in(
+            "status",
+            &[Value::from(2i8), Value::from(3i8), Value::from(4i8)],
+        )
         .map_err(|e| e.to_string())?
         .all(&state.db)
         .await
@@ -23,7 +26,8 @@ pub async fn clean(state: AppState) -> Result<String, String> {
         // 升级前留下的旧代次成品都按名字约定扫。行里没有路径也要扫 —— 改名成功、
         // 回写 file_path 之前进程死掉的话，只信行里的 path 会把孤儿永久留在磁盘上（N5）。
         // 清单与接口「删任务连文件」共用 [`artifact_paths`]，两处不各写一遍。
-        let paths = artifact_paths(&export_dir, &task).map_err(|e| format!("读导出目录失败: {e}"))?;
+        let paths =
+            artifact_paths(&export_dir, &task).map_err(|e| format!("读导出目录失败: {e}"))?;
         let mut failed = false;
         for path in &paths {
             match std::fs::remove_file(path) {
@@ -42,7 +46,10 @@ pub async fn clean(state: AppState) -> Result<String, String> {
         }
         state
             .db
-            .execute("DELETE FROM erik_export_task WHERE id = ?", &[Value::from(task.id)])
+            .execute(
+                "DELETE FROM erik_export_task WHERE id = ?",
+                &[Value::from(task.id)],
+            )
             .await
             .map_err(|e| format!("删过期导出 {} 失败: {e}", task.id))?;
         rows += 1;
@@ -70,7 +77,9 @@ pub async fn clean(state: AppState) -> Result<String, String> {
             Err(e) => tracing::warn!("删残留半份文件 {} 失败: {e}", path.display()),
         }
     }
-    Ok(format!("清理过期导出 {rows} 个（删文件 {files} 个），收走残留 .part {parts} 个"))
+    Ok(format!(
+        "清理过期导出 {rows} 个（删文件 {files} 个），收走残留 .part {parts} 个"
+    ))
 }
 
 /// 残留 `.part` 收不收：按**行的现状**判 —— 行没了（运行中被删）/ 行已有结局
@@ -78,16 +87,20 @@ pub async fn clean(state: AppState) -> Result<String, String> {
 /// 「进程崩过」的行，与 `export_run` 挑重跑行是同一套 `last_seen` 口径）才收；
 /// 待处理与心跳还热的活任务一律不碰 —— 碰了就是把手上的活拆了。
 /// 单独成函数是为了能被**无库单测**钉住（理由同 `claim_sql`）。
-pub(super) fn collectable(row: Option<&ExportTask>, now_: chrono::NaiveDateTime, stale: chrono::NaiveDateTime) -> bool {
+pub(super) fn collectable(
+    row: Option<&ExportTask>,
+    now_: chrono::NaiveDateTime,
+    stale: chrono::NaiveDateTime,
+) -> bool {
     match row {
         None => true,
         Some(t) => match t.status {
             // 0 待处理：马上要跑，它自己会 truncate 重写这份文件
             0 => false,
             // 执行中：过期 + 久无心跳
-            1 => t.expire_at < now_ && t.last_seen().map_or(true, |s| s < stale),
+            1 => t.expire_at < now_ && t.last_seen().is_none_or(|s| s < stale),
             // 2 / 3 / 4：不会有执行者再动这份文件了（终态的分支，取消的就落这里）
-            2 | 3 | 4 => true,
+            2..=4 => true,
             _ => false, // 认不出的状态：宁可不收（交给人工），也不赌它在跑
         },
     }
@@ -109,11 +122,14 @@ pub(super) fn final_files(dir: &Path, id: i64) -> std::io::Result<Vec<PathBuf>> 
         // 目录项读取失败要向上报：把「读不到」当成「没有文件」会让调用方删掉行，
         // 而那份没扫到的文件从此再没人负责清。
         let path = entry?.path();
-        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
         let ok = name == old
-            || name.strip_prefix(&prefix).and_then(|s| s.strip_suffix(".csv")).is_some_and(|g| {
-                g.len() == 20 && g.bytes().all(|b| b.is_ascii_digit())
-            });
+            || name
+                .strip_prefix(&prefix)
+                .and_then(|s| s.strip_suffix(".csv"))
+                .is_some_and(|g| g.len() == 20 && g.bytes().all(|b| b.is_ascii_digit()));
         if ok {
             out.push(path);
         }
@@ -135,16 +151,22 @@ pub(super) fn part_files(dir: &Path) -> std::io::Result<Vec<(i64, PathBuf)>> {
     for entry in entries {
         // 同 `final_files`：读不到的目录项不能悄悄跳过
         let path = entry?.path();
-        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
-        let Some(stem) = name.strip_suffix(".csv.part") else { continue };
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let Some(stem) = name.strip_suffix(".csv.part") else {
+            continue;
+        };
         let mut segs = stem.split('.');
-        let Some(id) = segs.next().and_then(|s| s.parse::<i64>().ok()) else { continue };
+        let Some(id) = segs.next().and_then(|s| s.parse::<i64>().ok()) else {
+            continue;
+        };
         // 代次段可有可无；有就必须是 part_path() 产出的 20 位数字，多一段都不认
         let ok = match segs.next() {
             None => true,
-            Some(g) => g.len() == 20
-                && g.bytes().all(|b| b.is_ascii_digit())
-                && segs.next().is_none(),
+            Some(g) => {
+                g.len() == 20 && g.bytes().all(|b| b.is_ascii_digit()) && segs.next().is_none()
+            }
         };
         if ok {
             out.push((id, path));

@@ -26,8 +26,11 @@ pub(super) fn notice_filter(q: &NoticeQuery) -> (String, Vec<DbValue>) {
         conds.push("status = ?");
         params.push(s.into());
     }
-    let where_sql =
-        if conds.is_empty() { String::new() } else { format!(" WHERE {}", conds.join(" AND ")) };
+    let where_sql = if conds.is_empty() {
+        String::new()
+    } else {
+        format!(" WHERE {}", conds.join(" AND "))
+    };
     (where_sql, params)
 }
 
@@ -42,7 +45,10 @@ pub(crate) async fn fetch_notice_page(
     let (where_sql, mut params) = notice_filter(q);
     let total = state
         .db
-        .query(&format!("SELECT COUNT(*) AS n FROM erik_notice{where_sql}"), &params)
+        .query(
+            &format!("SELECT COUNT(*) AS n FROM erik_notice{where_sql}"),
+            &params,
+        )
         .await
         .map_err(ApiError::from)?
         .first()
@@ -53,8 +59,13 @@ pub(crate) async fn fetch_notice_page(
     let offset = page.saturating_sub(1).saturating_mul(size);
     params.push(DbValue::from(size as i64));
     params.push(DbValue::from(offset as i64));
-    let sql = format!("SELECT {columns} FROM erik_notice{where_sql} ORDER BY id DESC LIMIT ? OFFSET ?");
-    let rows = state.db.query(&sql, &params).await.map_err(ApiError::from)?;
+    let sql =
+        format!("SELECT {columns} FROM erik_notice{where_sql} ORDER BY id DESC LIMIT ? OFFSET ?");
+    let rows = state
+        .db
+        .query(&sql, &params)
+        .await
+        .map_err(ApiError::from)?;
     Ok((rows, total))
 }
 
@@ -73,9 +84,16 @@ mod tests {
         };
         let (sql, params) = notice_filter(&q);
         assert_eq!(sql, " WHERE title LIKE ? AND status = ?");
-        assert_eq!(params, vec![DbValue::Text("%维护%".into()), DbValue::Int(0)]);
+        assert_eq!(
+            params,
+            vec![DbValue::Text("%维护%".into()), DbValue::Int(0)]
+        );
 
-        let q = NoticeQuery { title: Some("   ".into()), status: None, ..q };
+        let q = NoticeQuery {
+            title: Some("   ".into()),
+            status: None,
+            ..q
+        };
         let (sql, params) = notice_filter(&q);
         assert_eq!(sql, "", "空白标题不该变成 LIKE '%%'");
         assert!(params.is_empty());

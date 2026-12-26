@@ -35,7 +35,9 @@ fn filtered(
 ) -> Result<bee_orm::QuerySet<AuditLog>, ApiError> {
     let mut qs = AuditLog::query();
     if let Some(u) = q.username.as_deref().filter(|s| !s.trim().is_empty()) {
-        qs = qs.filter_contains("username", u.trim()).map_err(ApiError::from)?;
+        qs = qs
+            .filter_contains("username", u.trim())
+            .map_err(ApiError::from)?;
     }
     if let Some(m) = q.module.as_deref().filter(|s| !s.trim().is_empty()) {
         qs = qs.filter_eq("module", m.trim()).map_err(ApiError::from)?;
@@ -48,10 +50,14 @@ fn filtered(
     }
     // 区间端点是闭区间：上游只有 `>` / `<`，`dt_ge`/`dt_le` 把端点挪 1 秒换等价
     if let Some(s) = q.start.as_deref().filter(|s| !s.is_empty()) {
-        qs = qs.filter_gt("created_at", dt_ge(s)).map_err(ApiError::from)?;
+        qs = qs
+            .filter_gt("created_at", dt_ge(s))
+            .map_err(ApiError::from)?;
     }
     if let Some(e) = q.end.as_deref().filter(|s| !s.is_empty()) {
-        qs = qs.filter_lt("created_at", dt_le(e)).map_err(ApiError::from)?;
+        qs = qs
+            .filter_lt("created_at", dt_le(e))
+            .map_err(ApiError::from)?;
     }
     // 与登录记录同规则：非超管按数据权限看（部门 / 仅本人，条件是内联整数，无注入面）
     qs = datascope::apply_admin_scope(qs, scope);
@@ -137,9 +143,22 @@ pub async fn clear(
 }
 
 pub(crate) fn headers() -> Vec<String> {
-    ["ID", "时间", "用户", "模块", "动作", "方法", "路径", "结果", "详情", "变更", "耗时(ms)", "IP"]
-        .map(String::from)
-        .to_vec()
+    [
+        "ID",
+        "时间",
+        "用户",
+        "模块",
+        "动作",
+        "方法",
+        "路径",
+        "结果",
+        "详情",
+        "变更",
+        "耗时(ms)",
+        "IP",
+    ]
+    .map(String::from)
+    .to_vec()
 }
 
 #[cfg(test)]
@@ -166,7 +185,14 @@ mod tests {
             start: Some("2026-01-02 03:04:05".into()),
             end: Some("2026-01-02 09:00:00".into()),
         };
-        let qs = filtered(&q, &DataScope { all: true, ..Default::default() }).unwrap();
+        let qs = filtered(
+            &q,
+            &DataScope {
+                all: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
         let sql = qs.to_sql();
         assert!(sql.contains("module = ?"), "{sql}");
         assert!(sql.contains("created_at > ?"), "{sql}");
@@ -195,19 +221,30 @@ mod tests {
             start: None,
             end: None,
         };
-        let scope = DataScope { all: true, ..Default::default() };
+        let scope = DataScope {
+            all: true,
+            ..Default::default()
+        };
 
         let mut q = base();
         q.action = Some("  新增管理员 ".into());
         let qs = filtered(&q, &scope).unwrap();
         assert!(qs.to_sql().contains("action = ?"), "{}", qs.to_sql());
-        assert_eq!(qs.params(), &[Value::from("新增管理员")], "trim 后按等号匹配");
+        assert_eq!(
+            qs.params(),
+            &[Value::from("新增管理员")],
+            "trim 后按等号匹配"
+        );
 
         for empty in ["", "   "] {
             let mut q = base();
             q.action = Some(empty.into());
             let qs = filtered(&q, &scope).unwrap();
-            assert!(!qs.to_sql().contains("action"), "{empty:?} 不过滤: {}", qs.to_sql());
+            assert!(
+                !qs.to_sql().contains("action"),
+                "{empty:?} 不过滤: {}",
+                qs.to_sql()
+            );
         }
     }
 }
@@ -239,7 +276,11 @@ pub(crate) async fn export_batch(
                     r.action,
                     r.method,
                     r.path,
-                    if r.status == 1 { "成功".into() } else { "失败".into() },
+                    if r.status == 1 {
+                        "成功".into()
+                    } else {
+                        "失败".into()
+                    },
                     r.msg,
                     r.changes,
                     r.duration_ms.to_string(),
@@ -273,11 +314,15 @@ pub async fn export(
 ) -> Result<Response, ApiError> {
     auth.require("system:auditlog:list")?;
     let scope = datascope::resolve(&auth, &state.db).await?;
-    csv::streamed(format!("audit-logs-{}.csv", csv::today()), headers(), move |last| {
-        let state = state.clone();
-        let q = q.clone();
-        let scope = scope.clone();
-        async move { export_batch(&state, &q, &scope, last).await }
-    })
+    csv::streamed(
+        format!("audit-logs-{}.csv", csv::today()),
+        headers(),
+        move |last| {
+            let state = state.clone();
+            let q = q.clone();
+            let scope = scope.clone();
+            async move { export_batch(&state, &q, &scope, last).await }
+        },
+    )
     .await
 }

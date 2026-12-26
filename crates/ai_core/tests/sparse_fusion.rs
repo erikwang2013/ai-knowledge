@@ -1,4 +1,4 @@
-use ai_core::fusion::{rrf_merge, Scored};
+use ai_core::fusion::{Scored, rrf_merge};
 use ai_core::retrieval::{NoHitMode, RetrievalConfig};
 use ai_core::sparse::sparse_encode;
 
@@ -16,8 +16,26 @@ fn sparse_encode_is_deterministic_and_sorted() {
 
 #[test]
 fn rrf_merge_sums_ranks_with_weights() {
-    let dense = vec![Scored { chunk_id: 1, score: 0.9 }, Scored { chunk_id: 2, score: 0.5 }];
-    let sparse = vec![Scored { chunk_id: 2, score: 3.0 }, Scored { chunk_id: 3, score: 1.0 }];
+    let dense = vec![
+        Scored {
+            chunk_id: 1,
+            score: 0.9,
+        },
+        Scored {
+            chunk_id: 2,
+            score: 0.5,
+        },
+    ];
+    let sparse = vec![
+        Scored {
+            chunk_id: 2,
+            score: 3.0,
+        },
+        Scored {
+            chunk_id: 3,
+            score: 1.0,
+        },
+    ];
     let out = rrf_merge(&[dense, sparse], 60.0, &[1.0, 1.0]);
     // 1: 1/61 ; 2: 1/62 + 1/61 ; 3: 1/62
     assert_eq!(out[0].chunk_id, 2);
@@ -29,8 +47,14 @@ fn rrf_merge_sums_ranks_with_weights() {
 
 #[test]
 fn rrf_weights_change_order() {
-    let dense = vec![Scored { chunk_id: 1, score: 0.9 }];
-    let sparse = vec![Scored { chunk_id: 2, score: 3.0 }];
+    let dense = vec![Scored {
+        chunk_id: 1,
+        score: 0.9,
+    }];
+    let sparse = vec![Scored {
+        chunk_id: 2,
+        score: 3.0,
+    }];
     let out = rrf_merge(&[dense, sparse], 60.0, &[0.1, 1.0]);
     assert_eq!(out[0].chunk_id, 2);
 }

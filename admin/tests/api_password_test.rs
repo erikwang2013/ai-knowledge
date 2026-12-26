@@ -42,35 +42,57 @@ async fn password_policy_requires_8_chars_and_two_classes() {
     let c = reqwest::Client::new();
     let api = |p: &str| format!("{base}/api/v1{p}");
 
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录失败");
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录失败");
 
     // ── 1. 建管理员：7 位 → 400（长度不够）
     let (st, v) = call(
-        &c, Method::POST, api("/admins"), Some(&admin), Some(create_body("pw_len", "short7x")),
+        &c,
+        Method::POST,
+        api("/admins"),
+        Some(&admin),
+        Some(create_body("pw_len", "short7x")),
     )
     .await;
     assert_eq!(st, 400, "7 位密码必须拒: {v}");
     assert_eq!(v["err"], "admin.weak_password", "长度不足要带稳定码: {v}");
-    assert!(v["msg"].as_str().unwrap_or("").contains("至少 8 位"), "msg: {v}");
+    assert!(
+        v["msg"].as_str().unwrap_or("").contains("至少 8 位"),
+        "msg: {v}"
+    );
 
     // ── 2. 建管理员：8 位但只有一类 → 400（类数不够，msg 与长度不足是**同一条**）
     let (st, v) = call(
-        &c, Method::POST, api("/admins"), Some(&admin), Some(create_body("pw_cls", "aaaaaaaa")),
+        &c,
+        Method::POST,
+        api("/admins"),
+        Some(&admin),
+        Some(create_body("pw_cls", "aaaaaaaa")),
     )
     .await;
     assert_eq!(st, 400, "8 位单类必须拒: {v}");
-    assert_eq!(v["err"], "admin.weak_password", "类数不足也要带同一个码: {v}");
+    assert_eq!(
+        v["err"], "admin.weak_password",
+        "类数不足也要带同一个码: {v}"
+    );
     assert!(v["msg"].as_str().unwrap_or("").contains("两类"), "msg: {v}");
 
     // ── 3. 建管理员：8 位两类 → 200
     let (st, v) = call(
-        &c, Method::POST, api("/admins"), Some(&admin), Some(create_body("pw_ok", "Aa123456")),
+        &c,
+        Method::POST,
+        api("/admins"),
+        Some(&admin),
+        Some(create_body("pw_ok", "Aa123456")),
     )
     .await;
     assert_eq!(st, 200, "8 位两类必须过: {v}");
 
     // ── 4. 新账号登录，拿自己的 token（个人改密只认自己）
-    let tk = common::login(&base, "pw_ok", "Aa123456").await.expect("新账号必须能登录");
+    let tk = common::login(&base, "pw_ok", "Aa123456")
+        .await
+        .expect("新账号必须能登录");
 
     // ── 5. 个人改密：8 位单类 → 400（同一个码，message 里叫「新密码」）
     let (st, v) = call(
@@ -82,7 +104,10 @@ async fn password_policy_requires_8_chars_and_two_classes() {
     )
     .await;
     assert_eq!(st, 400, "改密 8 位单类必须拒: {v}");
-    assert_eq!(v["err"], "auth.weak_new_password", "改密要带新密码的码: {v}");
+    assert_eq!(
+        v["err"], "auth.weak_new_password",
+        "改密要带新密码的码: {v}"
+    );
 
     // ── 6. 个人改密：8 位两类 → 200，且**新密码真的生效**（改密踢下线，重新登录）
     let (st, v) = call(

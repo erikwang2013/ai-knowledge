@@ -8,9 +8,15 @@ use serde::{Deserialize, Serialize};
 #[bee(table = "erik_admin_login_device")]
 pub struct AdminLoginDevice {
     #[bee(pk)]
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub id: i64,
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub admin_id: i64,
     /// 设备指纹就是 UA 原串（登录那次的，截到 255）：同账号下同 UA 视为同一台设备。
     /// 不引入指纹库 —— 用户换浏览器/升级版本本来就会变成「一台新设备」，正好借机

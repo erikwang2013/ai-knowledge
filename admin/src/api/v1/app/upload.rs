@@ -66,7 +66,10 @@ pub fn build_kb_runtime(cfg: &AppConfig) -> Result<Arc<Runtime>, String> {
         ..UploadConfig::default()
     };
     let runtime = Runtime::new(config, "").map_err(|e| {
-        format!("初始化知识库上传运行时失败（[storage] dir = {}）: {e}", cfg.storage_dir())
+        format!(
+            "初始化知识库上传运行时失败（[storage] dir = {}）: {e}",
+            cfg.storage_dir()
+        )
     })?;
     for dir in [
         runtime.upload_root().join(KB_GROUP),
@@ -80,7 +83,9 @@ pub fn build_kb_runtime(cfg: &AppConfig) -> Result<Arc<Runtime>, String> {
             )
         })?;
     }
-    Ok(Arc::new(runtime.with_instant(Arc::new(MemoryInstantStore::new()))))
+    Ok(Arc::new(
+        runtime.with_instant(Arc::new(MemoryInstantStore::new())),
+    ))
 }
 
 /// `POST /api/v1/app/kb-upload/preprocess` —— 校验参数、判秒传、建临时文件。
@@ -89,7 +94,10 @@ pub async fn preprocess(
     auth: AppAuth,
     AppMultipart(mut multipart): AppMultipart,
 ) -> Result<Json<Value>, ApiError> {
-    crate::feature::ensure(state.cfg.features.platform_file_upload_enabled, "platform_file_upload_enabled")?;
+    crate::feature::ensure(
+        state.cfg.features.platform_file_upload_enabled,
+        "platform_file_upload_enabled",
+    )?;
     state.app_rates.check_upload(auth.user_id).await?;
     let form = read_form(&mut multipart).await?;
     authorize(&state, &auth.0, &form).await?;
@@ -99,9 +107,10 @@ pub async fn preprocess(
         return Err(shared::unsupported_type());
     }
     let request = form.to_preprocess_request();
-    let result =
-        run_kernel(&state, move |runtime| UploadController::new(runtime).preprocess(&request))
-            .await?;
+    let result = run_kernel(&state, move |runtime| {
+        UploadController::new(runtime).preprocess(&request)
+    })
+    .await?;
     match result {
         Ok(parsed) => Ok(ok(plugin_json(&upload_ok_to_json(&parsed))?)),
         Err(problem) => Err(crate::api::v1::avatar::problem_to_api_error(problem)),
@@ -114,7 +123,10 @@ pub async fn chunk(
     auth: AppAuth,
     AppMultipart(mut multipart): AppMultipart,
 ) -> Result<Json<Value>, ApiError> {
-    crate::feature::ensure(state.cfg.features.platform_file_upload_enabled, "platform_file_upload_enabled")?;
+    crate::feature::ensure(
+        state.cfg.features.platform_file_upload_enabled,
+        "platform_file_upload_enabled",
+    )?;
     state.app_rates.check_upload(auth.user_id).await?;
     let form = read_form(&mut multipart).await?;
     authorize(&state, &auth.0, &form).await?;
@@ -126,9 +138,10 @@ pub async fn chunk(
         }
     }
     let request = form.to_save_chunk_request();
-    let result =
-        run_kernel(&state, move |runtime| UploadController::new(runtime).save_chunk(&request))
-            .await?;
+    let result = run_kernel(&state, move |runtime| {
+        UploadController::new(runtime).save_chunk(&request)
+    })
+    .await?;
     match result {
         Ok(parsed) => Ok(ok(plugin_json(&save_chunk_ok_to_json(&parsed))?)),
         Err(problem) => Err(crate::api::v1::avatar::problem_to_api_error(problem)),
@@ -184,12 +197,11 @@ async fn read_form(multipart: &mut Multipart) -> Result<FormData, ApiError> {
             form.push_file(name, ChunkBody::Bytes(bytes.to_vec()));
         } else {
             let text = field.text().await.map_err(form_error)?;
-            if name == "resource_size" {
-                if let Ok(n) = text.trim().parse::<u64>() {
-                    if n > KB_MAX_BYTES {
-                        return Err(ApiError::BadRequest("文件不能超过 50 MB".into()));
-                    }
-                }
+            if name == "resource_size"
+                && let Ok(n) = text.trim().parse::<u64>()
+                && n > KB_MAX_BYTES
+            {
+                return Err(ApiError::BadRequest("文件不能超过 50 MB".into()));
             }
             form.push_text(name, text);
         }

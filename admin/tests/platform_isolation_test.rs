@@ -49,7 +49,12 @@ async fn register(c: &reqwest::Client, base: &str, username: &str) -> (String, S
     )
 }
 
-async fn app_login(c: &reqwest::Client, base: &str, username: &str, password: &str) -> (u16, Value) {
+async fn app_login(
+    c: &reqwest::Client,
+    base: &str,
+    username: &str,
+    password: &str,
+) -> (u16, Value) {
     call(
         c,
         Method::POST,
@@ -66,7 +71,14 @@ async fn app_login(c: &reqwest::Client, base: &str, username: &str, password: &s
 }
 
 async fn app_me(c: &reqwest::Client, base: &str, token: &str) -> (u16, Value) {
-    call(c, Method::GET, format!("{base}/api/v1/app/me"), Some(token), None).await
+    call(
+        c,
+        Method::GET,
+        format!("{base}/api/v1/app/me"),
+        Some(token),
+        None,
+    )
+    .await
 }
 
 #[tokio::test]
@@ -135,7 +147,14 @@ async fn platform_isolation_and_negative_checks() {
         assert_eq!(v["err"], "common.not_found", "{v}");
     }
     // 自有组织仍可用（排除「一律 404」的假通过）
-    let (st, v) = call(&c, Method::GET, api(&format!("/orgs/{org2}/members")), Some(&tok_b), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/orgs/{org2}/members")),
+        Some(&tok_b),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
 
     // 5. 非法 id → 400
@@ -150,7 +169,9 @@ async fn platform_isolation_and_negative_checks() {
     assert_eq!(st, 400, "{v}");
 
     // 2. 禁用用户：超管封禁 → 既有 token 立即 401；重新启用 → 恢复
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录失败");
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录失败");
     let status_path = admin_api(&format!("/app-users/{uid_a}/status"));
     let (st, v) = call(
         &c,

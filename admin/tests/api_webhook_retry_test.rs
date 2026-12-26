@@ -18,7 +18,11 @@ use std::time::Duration;
 async fn webhook_signs_failures_persist_and_retry() {
     // 派单要求「测试侧独立 HMAC 验签（含已知向量）」。这条向量与 python hmac 算的一致。
     assert_eq!(
-        sign("secret-key", 1_700_000_000, br#"{"event":"notice.published"}"#),
+        sign(
+            "secret-key",
+            1_700_000_000,
+            br#"{"event":"notice.published"}"#
+        ),
         "sha256=1e5c6eb66be401446bb836769daae2d22a1d2e73cfbfdff272fc7b7e2a159082"
     );
 
@@ -28,7 +32,9 @@ async fn webhook_signs_failures_persist_and_retry() {
     let api = |p: &str| format!("{base}/api/v1{p}");
     let c = reqwest::Client::new();
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
-    let token = common::login(&base, "admin", "admin123").await.expect("登录失败");
+    let token = common::login(&base, "admin", "admin123")
+        .await
+        .expect("登录失败");
     let (hook, hook_port) = fake_webhook().await;
 
     // 先把调度器启动后的首趟 notify_retry 让过去（否则它可能在用例中途抢跑/占闸）
@@ -51,17 +57,21 @@ async fn webhook_signs_failures_persist_and_retry() {
     let v: Value = serde_json::from_str(&raw).unwrap();
     assert_eq!(v["data"]["webhook_secret_set"], true, "只回已设置标记: {v}");
 
-    let stored: String = sqlx::query_scalar("SELECT value FROM erik_sys_config WHERE config_key = 'notify.webhook_secret'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let stored: String = sqlx::query_scalar(
+        "SELECT value FROM erik_sys_config WHERE config_key = 'notify.webhook_secret'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert_ne!(stored, SECRET, "落库不能是明文");
     assert!(!stored.contains(SECRET), "密文不能含明文: {stored}");
     assert!(stored.len() > SECRET.len(), "密文应长于明文");
-    let public: i8 = sqlx::query_scalar("SELECT is_public FROM erik_sys_config WHERE config_key = 'notify.webhook_secret'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let public: i8 = sqlx::query_scalar(
+        "SELECT is_public FROM erik_sys_config WHERE config_key = 'notify.webhook_secret'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert_eq!(public, 0, "密钥键必须私有");
 
     // 审计只记「改过」，且全文无密钥（看的是上面那次带密钥的保存）
@@ -73,7 +83,11 @@ async fn webhook_signs_failures_persist_and_retry() {
     .unwrap();
     let changes: Value = serde_json::from_str(&changes).unwrap();
     assert_eq!(changes["webhook_secret"]["changed"], true, "{changes}");
-    assert_eq!(changes["webhook_secret"]["old"], Value::Null, "不能记旧值: {changes}");
+    assert_eq!(
+        changes["webhook_secret"]["old"],
+        Value::Null,
+        "不能记旧值: {changes}"
+    );
     let leaked: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM erik_audit_log WHERE changes LIKE ? OR msg LIKE ? OR path LIKE ?",
     )
@@ -89,12 +103,15 @@ async fn webhook_signs_failures_persist_and_retry() {
     let (st, _) = save_cfg(&c, &base, &token, cfg_json(hook_port, None)).await;
     assert_eq!(st, 200);
     let (_, raw) = call(&c, Method::GET, api("/notify/config"), Some(&token), None).await;
-    assert!(raw.contains("\"webhook_secret_set\":true"), "缺省不能清掉密钥: {raw}");
+    assert!(
+        raw.contains("\"webhook_secret_set\":true"),
+        "缺省不能清掉密钥: {raw}"
+    );
 
     // ── 2. 正常投递：测试侧独立验签 ──────────────────────────
     let before = hook.count();
     publish(&c, &base, &token, "签名验收公告").await;
-    wait_until("签名投递", || hook.count() >= before + 1).await;
+    wait_until("签名投递", || hook.count() > before).await;
     let hit = hook.hit(before);
     verify_signed(&hit, SECRET);
     let body: Value = serde_json::from_slice(&hit.body).unwrap();
@@ -105,16 +122,21 @@ async fn webhook_signs_failures_persist_and_retry() {
     let (st, _) = save_cfg(&c, &base, &token, cfg_json(hook_port, Some(""))).await;
     assert_eq!(st, 200);
     let (_, raw) = call(&c, Method::GET, api("/notify/config"), Some(&token), None).await;
-    assert!(raw.contains("\"webhook_secret_set\":false"), "空串要清空: {raw}");
-    let empty: String = sqlx::query_scalar("SELECT value FROM erik_sys_config WHERE config_key = 'notify.webhook_secret'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    assert!(
+        raw.contains("\"webhook_secret_set\":false"),
+        "空串要清空: {raw}"
+    );
+    let empty: String = sqlx::query_scalar(
+        "SELECT value FROM erik_sys_config WHERE config_key = 'notify.webhook_secret'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert!(empty.is_empty(), "清空后库里是空串: {empty:?}");
 
     let before = hook.count();
     publish(&c, &base, &token, "未签名验收公告").await;
-    wait_until("未签名投递", || hook.count() >= before + 1).await;
+    wait_until("未签名投递", || hook.count() > before).await;
     let hit = hook.hit(before);
     assert!(hit.ts.is_none(), "未配置密钥就不该有 X-BRA-Timestamp");
     assert!(hit.sig.is_none(), "未配置密钥就不该有 X-BRA-Signature");
@@ -127,10 +149,13 @@ async fn webhook_signs_failures_persist_and_retry() {
     hook.fail_first(1);
     let before = hook.count();
     publish(&c, &base, &token, "重投验收-失败首发").await;
-    wait_until("失败首发", || hook.count() >= before + 1).await;
+    wait_until("失败首发", || hook.count() > before).await;
     wait_row(&pool, "重投验收-失败首发").await; // 落库发生在请求返回之后
     let msg = run_retry(&c, &base, &pool, &token).await;
-    assert!(msg.contains("重投 0 条"), "首发刚失败（+1 分钟后才到期），这一趟不该重投: {msg}");
+    assert!(
+        msg.contains("重投 0 条"),
+        "首发刚失败（+1 分钟后才到期），这一趟不该重投: {msg}"
+    );
 
     let (id, status, attempts, next_at, err) = delivery(&pool, "重投验收-失败首发").await;
     assert_eq!(status, "pending", "普通失败进 pending: {err}");
@@ -141,8 +166,11 @@ async fn webhook_signs_failures_persist_and_retry() {
     make_due(&pool, id).await;
     let before = hook.count();
     let msg = run_retry(&c, &base, &pool, &token).await;
-    assert!(msg.contains("重投 1 条：成功 1"), "这一趟应成功重投 1 条: {msg}");
-    wait_until("重投到达", || hook.count() >= before + 1).await;
+    assert!(
+        msg.contains("重投 1 条：成功 1"),
+        "这一趟应成功重投 1 条: {msg}"
+    );
+    wait_until("重投到达", || hook.count() > before).await;
     verify_signed(&hook.hit(before), SECRET);
     let (_, status, attempts, next_at, err) = delivery(&pool, "重投验收-失败首发").await;
     assert_eq!(status, "delivered", "{err}");
@@ -153,14 +181,19 @@ async fn webhook_signs_failures_persist_and_retry() {
     hook.fail_first(1_000_000);
     let before = hook.count();
     publish(&c, &base, &token, "重投验收-耗尽").await;
-    wait_until("耗尽首发", || hook.count() >= before + 1).await;
+    wait_until("耗尽首发", || hook.count() > before).await;
     wait_row(&pool, "重投验收-耗尽").await;
     let (id, _, _, _, _) = delivery(&pool, "重投验收-耗尽").await;
     for round in 0..3 {
         make_due(&pool, id).await;
         let msg = run_retry(&c, &base, &pool, &token).await;
         let (_, status, attempts, _, _) = delivery(&pool, "重投验收-耗尽").await;
-        assert_eq!(attempts, round + 2, "第 {} 次重投后的 attempts: {msg}", round + 1);
+        assert_eq!(
+            attempts,
+            round + 2,
+            "第 {} 次重投后的 attempts: {msg}",
+            round + 1
+        );
         if round < 2 {
             assert_eq!(status, "pending", "还没到上限应继续排期: {msg}");
         }
@@ -170,7 +203,12 @@ async fn webhook_signs_failures_persist_and_retry() {
     assert_eq!(attempts, 4, "最多 4 次尝试");
     assert!(next_at.is_none(), "终态不再重投");
     assert!(err.contains("HTTP 500"), "{err}");
-    assert_eq!(hook.count(), before + 4, "首发 + 3 次重投 = 4 个请求: {}", hook.count());
+    assert_eq!(
+        hook.count(),
+        before + 4,
+        "首发 + 3 次重投 = 4 个请求: {}",
+        hook.count()
+    );
 
     // 任务注册：种子里的间隔是 300 秒（每 5 分钟）
     let cron: String = sqlx::query_scalar("SELECT cron FROM erik_job WHERE code = 'notify_retry'")
@@ -192,12 +230,16 @@ async fn webhook_signs_failures_persist_and_retry() {
     .await
     .unwrap();
     let msg = run_retry(&c, &base, &pool, &token).await;
-    assert!(msg.contains("清理过期记录 1 条"), "30 天前的账本要清掉: {msg}");
-    let old_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_notify_delivery WHERE id = ?")
-        .bind(old_id)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    assert!(
+        msg.contains("清理过期记录 1 条"),
+        "30 天前的账本要清掉: {msg}"
+    );
+    let old_left: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM erik_notify_delivery WHERE id = ?")
+            .bind(old_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(old_left, 0);
 
     // ── 7. 发送时 DNS 封禁：链路本地 = 终态失败，不投递、不重投 ──
@@ -263,7 +305,7 @@ async fn webhook_signs_failures_persist_and_retry() {
         .unwrap();
     let last = common::last_log_id(&pool, "notify_retry").await;
     common::trigger(&c, &base, &common::enc_id(job_id as u64), &token).await;
-    wait_until("A 先到达", || hook.count() >= before + 1).await;
+    wait_until("A 先到达", || hook.count() > before).await;
     let other_claim = (chrono::Local::now() + chrono::Duration::minutes(10)).naive_local();
     sqlx::query("UPDATE erik_notify_delivery SET next_at = ? WHERE id = ?")
         .bind(other_claim)
@@ -281,7 +323,11 @@ async fn webhook_signs_failures_persist_and_retry() {
     let (_, st_a, at_a, _, _) = delivery(&pool, "领取竞争A").await;
     assert_eq!((st_a.as_str(), at_a), ("delivered", 2), "A 应正常投递");
     let (_, st_b, at_b, next_b, _) = delivery(&pool, "领取竞争B").await;
-    assert_eq!((st_b.as_str(), at_b), ("pending", 1), "B 被跳过，尝试次数不动");
+    assert_eq!(
+        (st_b.as_str(), at_b),
+        ("pending", 1),
+        "B 被跳过，尝试次数不动"
+    );
     assert_eq!(
         next_b.map(|t| t.and_utc().timestamp()),
         Some(other_claim.and_utc().timestamp()),
@@ -297,13 +343,17 @@ async fn webhook_signs_failures_persist_and_retry() {
         hook.redirect(code, "http://169.254.169.254/latest/meta-data");
         let before = hook.count();
         publish(&c, &base, &token, label).await;
-        wait_until(label, || hook.count() >= before + 1).await;
+        wait_until(label, || hook.count() > before).await;
         wait_row(&pool, label).await;
         let (_, status, attempts, next_at, err) = delivery(&pool, label).await;
         assert_eq!(status, "pending", "3xx 是普通失败，进重试: {err}");
         assert_eq!(attempts, 1, "首发算一次");
         assert!(next_at.is_some(), "普通失败要有重投排期");
-        assert_eq!(err, format!("HTTP {}", code.as_u16()), "要如实记 3xx 状态码");
+        assert_eq!(
+            err,
+            format!("HTTP {}", code.as_u16()),
+            "要如实记 3xx 状态码"
+        );
         assert_eq!(
             hook.count(),
             before + 1,

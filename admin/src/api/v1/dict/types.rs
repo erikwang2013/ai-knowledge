@@ -27,7 +27,9 @@ pub(crate) fn value_taken(e: OrmError) -> ApiError {
 pub(crate) fn valid_code(code: &str) -> bool {
     let n = code.chars().count();
     (2..=64).contains(&n)
-        && code.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        && code
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
 pub(crate) fn check_name(name: &str) -> Result<(), ApiError> {
@@ -77,7 +79,9 @@ pub struct DictTypeUpdate {
 pub(crate) fn filtered_types(q: &DictTypeQuery) -> Result<bee_orm::QuerySet<DictType>, ApiError> {
     let mut qs = DictType::query();
     if let Some(n) = q.name.as_deref().filter(|s| !s.trim().is_empty()) {
-        qs = qs.filter_contains("name", n.trim()).map_err(ApiError::from)?;
+        qs = qs
+            .filter_contains("name", n.trim())
+            .map_err(ApiError::from)?;
     }
     if let Some(s) = q.status {
         qs = qs.filter_eq("status", s).map_err(ApiError::from)?;
@@ -117,7 +121,12 @@ pub async fn type_list(
 #[apidoc::method("POST")]
 #[apidoc::tag("字典")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "code", ty = "string", required, desc = "字典标识（唯一，关联字典项）")]
+#[apidoc::param(
+    name = "code",
+    ty = "string",
+    required,
+    desc = "字典标识（唯一，关联字典项）"
+)]
 #[apidoc::param(name = "name", ty = "string", required, desc = "字典名")]
 #[apidoc::param(name = "status", ty = "int", desc = "状态：1 启用 / 0 禁用，默认 1")]
 #[apidoc::param(name = "remark", ty = "string", desc = "备注")]
@@ -158,7 +167,12 @@ pub async fn type_create(
 #[apidoc::method("PUT")]
 #[apidoc::tag("字典")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "字典类型对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "字典类型对外 id（hashids 短串）"
+)]
 #[apidoc::param(name = "name", ty = "string", required, desc = "字典名")]
 #[apidoc::param(name = "status", ty = "int", desc = "状态：1 启用 / 0 禁用")]
 #[apidoc::param(name = "remark", ty = "string", desc = "备注")]
@@ -206,7 +220,12 @@ pub async fn type_update(
 #[apidoc::method("DELETE")]
 #[apidoc::tag("字典")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "字典类型对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "字典类型对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 pub async fn type_remove(
@@ -229,9 +248,16 @@ pub async fn type_remove(
     conn.begin().await.map_err(ApiError::from)?;
     let result = async {
         let items_deleted = conn
-            .execute("DELETE FROM erik_dict_item WHERE type_code = ?", &[DbValue::from(t.code.as_str())])
+            .execute(
+                "DELETE FROM erik_dict_item WHERE type_code = ?",
+                &[DbValue::from(t.code.as_str())],
+            )
             .await?;
-        conn.execute("DELETE FROM erik_dict_type WHERE id = ?", &[DbValue::from(t.id)]).await?;
+        conn.execute(
+            "DELETE FROM erik_dict_type WHERE id = ?",
+            &[DbValue::from(t.id)],
+        )
+        .await?;
         Ok::<u64, OrmError>(items_deleted)
     }
     .await;
@@ -266,7 +292,9 @@ pub(crate) async fn type_exists(state: &AppState, code: &str) -> Result<bool, Ap
 /// 类型不存在回 404（拼错 code 的人该看到「类型不存在」而不是一个空下拉，
 /// 分不清「没配数据」和「写错了」）；类型在但没启用项回 200 + `[]`——那是合法状态。
 #[apidoc::title("按 code 取字典项下拉数据")]
-#[apidoc::desc("登录即可（不挂权限码）。类型不存在回 404（拼错 code 该看到「类型不存在」，而不是一个空下拉）；类型在但没启用项回 200 + 空数组")]
+#[apidoc::desc(
+    "登录即可（不挂权限码）。类型不存在回 404（拼错 code 该看到「类型不存在」，而不是一个空下拉）；类型在但没启用项回 200 + 空数组"
+)]
 #[apidoc::url("/api/v1/dicts/{code}/items")]
 #[apidoc::method("GET")]
 #[apidoc::tag("字典")]
@@ -274,7 +302,11 @@ pub(crate) async fn type_exists(state: &AppState, code: &str) -> Result<bool, Ap
 #[apidoc::route_param(name = "code", ty = "string", required, desc = "字典标识 code")]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
-#[apidoc::returned(name = "data", ty = "array", desc = "启用中的字典项 [{ value, label }, …]")]
+#[apidoc::returned(
+    name = "data",
+    ty = "array",
+    desc = "启用中的字典项 [{ value, label }, …]"
+)]
 pub async fn type_items(
     State(state): State<AppState>,
     _auth: Auth,

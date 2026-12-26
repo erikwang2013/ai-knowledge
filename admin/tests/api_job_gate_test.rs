@@ -27,10 +27,13 @@ async fn concurrent_triggers_accept_exactly_one() {
     let Some(dsn) = common::dsn() else { return };
     common::reset_db(&dsn).await;
     // 关调度：本轮只测手动触发这一路，避免 tick 的自动执行撞上闸
-    let (_server, base) = common::start_server_conf(|c| format!("{c}\n[job]\nenabled = false\n")).await;
+    let (_server, base) =
+        common::start_server_conf(|c| format!("{c}\n[job]\nenabled = false\n")).await;
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
     let c = reqwest::Client::new();
-    let token = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let token = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
 
     let v: Value = c
         .get(format!("{base}/api/v1/jobs?size=100"))
@@ -82,8 +85,14 @@ async fn concurrent_triggers_accept_exactly_one() {
         }
         let ok = statuses.iter().filter(|s| **s == 200).count();
         let busy = statuses.iter().filter(|s| **s == 409).count();
-        assert_eq!(ok, 1, "第 {round} 轮：并发触发只能有一者受理，实际 {statuses:?}");
-        assert_eq!(busy, 15, "第 {round} 轮：其余 15 个必须 409，实际 {statuses:?}");
+        assert_eq!(
+            ok, 1,
+            "第 {round} 轮：并发触发只能有一者受理，实际 {statuses:?}"
+        );
+        assert_eq!(
+            busy, 15,
+            "第 {round} 轮：其余 15 个必须 409，实际 {statuses:?}"
+        );
 
         // 请求收齐时锁还没放：受理者仍被冻在执行期里（job_log 尚未落）
         assert_eq!(
@@ -91,7 +100,10 @@ async fn concurrent_triggers_accept_exactly_one() {
             before_logs,
             "第 {round} 轮：请求窗口必须落在执行期内"
         );
-        sqlx::raw_sql("UNLOCK TABLES").execute(&mut *lock).await.unwrap();
+        sqlx::raw_sql("UNLOCK TABLES")
+            .execute(&mut *lock)
+            .await
+            .unwrap();
         drop(lock);
 
         // 被拒的请求不执行、不留 job_log；等受理的那一次跑完，恰好 +1 条

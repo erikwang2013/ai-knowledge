@@ -11,7 +11,8 @@ pub(crate) fn parse_int(s: &str, label: &str) -> Result<i32, ApiError> {
     if t.is_empty() {
         return Ok(0);
     }
-    t.parse().map_err(|_| ApiError::BadRequest(format!("{label}必须是整数，收到 {t:?}")))
+    t.parse()
+        .map_err(|_| ApiError::BadRequest(format!("{label}必须是整数，收到 {t:?}")))
 }
 
 /// 状态列：空 / 1 / 启用 → 1，0 / 禁用 → 0（与页面上那套中文下拉对齐）。
@@ -19,9 +20,9 @@ pub(crate) fn parse_status(s: &str) -> Result<i8, ApiError> {
     match s.trim() {
         "" | "1" | "启用" => Ok(1),
         "0" | "禁用" => Ok(0),
-        other => {
-            Err(ApiError::BadRequest(format!("状态只认 1/0 或「启用」「禁用」，收到 {other:?}")))
-        }
+        other => Err(ApiError::BadRequest(format!(
+            "状态只认 1/0 或「启用」「禁用」，收到 {other:?}"
+        ))),
     }
 }
 
@@ -32,9 +33,15 @@ pub(crate) fn pick_dept(depts: &[Dept], name: &str, field: &str) -> Result<i64, 
         return Ok(0);
     }
     match depts.iter().filter(|d| d.name == n).count() {
-        1 => Ok(depts.iter().find(|d| d.name == n).map(|d| d.id).unwrap_or(0)),
+        1 => Ok(depts
+            .iter()
+            .find(|d| d.name == n)
+            .map(|d| d.id)
+            .unwrap_or(0)),
         0 => Err(ApiError::BadRequest(format!("{field}「{n}」不存在"))),
-        _ => Err(ApiError::BadRequest(format!("{field}「{n}」不唯一，请先把重名的部门改名"))),
+        _ => Err(ApiError::BadRequest(format!(
+            "{field}「{n}」不唯一，请先把重名的部门改名"
+        ))),
     }
 }
 
@@ -45,7 +52,11 @@ pub(crate) fn pick_roles(roles: &[Role], names: &str) -> Result<Vec<i64>, ApiErr
         match roles.iter().filter(|r| r.name == name).count() {
             1 => ids.extend(roles.iter().find(|r| r.name == name).map(|r| r.id)),
             0 => return Err(ApiError::BadRequest(format!("角色「{name}」不存在"))),
-            _ => return Err(ApiError::BadRequest(format!("角色「{name}」不唯一，请先改名"))),
+            _ => {
+                return Err(ApiError::BadRequest(format!(
+                    "角色「{name}」不唯一，请先改名"
+                )));
+            }
         }
     }
     Ok(dedup_ids(ids))
@@ -193,7 +204,10 @@ pub(crate) async fn write_all<'a>(
         HashMap::new()
     } else {
         tokio::task::spawn_blocking(move || {
-            plain.into_iter().map(|(id, p)| (id, hash_password(&p))).collect()
+            plain
+                .into_iter()
+                .map(|(id, p)| (id, hash_password(&p)))
+                .collect()
         })
         .await
         .map_err(|e| ApiError::internal(format!("管理员密码批量哈希失败: {e}")))?
@@ -210,7 +224,9 @@ pub(crate) async fn write_all<'a>(
                 })?;
                 let mut row = row.clone();
                 row.password = password;
-                insert_tx(&mut conn, &row).await.map_err(|e| conflict(e, "用户名已存在"))?;
+                insert_tx(&mut conn, &row)
+                    .await
+                    .map_err(|e| conflict(e, "用户名已存在"))?;
                 for rid in role_ids {
                     conn.execute(
                         "INSERT INTO erik_admin_role (admin_id, role_id) VALUES (?, ?)",
@@ -222,9 +238,9 @@ pub(crate) async fn write_all<'a>(
                 Ok(())
             }
             Item::Dept(d) => insert_tx(&mut conn, d).await,
-            Item::Dict(d) => {
-                insert_tx(&mut conn, d).await.map_err(|e| conflict(e, "该类型下字典值已存在"))
-            }
+            Item::Dict(d) => insert_tx(&mut conn, d)
+                .await
+                .map_err(|e| conflict(e, "该类型下字典值已存在")),
         };
         if let Err(e) = r {
             // 回滚失败只记日志：原始错误更有用（回滚失败本身会让连接弃用）
@@ -259,12 +275,18 @@ pub(crate) async fn insert_tx<M: Model>(conn: &mut CheckedConn, row: &M) -> Resu
     }
     let values = row.insert_values();
     if values.is_empty() {
-        return Err(ApiError::internal(format!("{} 没有任何列可写", M::table_name())));
+        return Err(ApiError::internal(format!(
+            "{} 没有任何列可写",
+            M::table_name()
+        )));
     }
     let columns: Vec<&str> = values.iter().map(|(c, _)| *c).collect();
     let placeholders = vec!["?"; values.len()].join(", ");
-    let sql =
-        format!("INSERT INTO {} ({}) VALUES ({placeholders})", M::table_name(), columns.join(", "));
+    let sql = format!(
+        "INSERT INTO {} ({}) VALUES ({placeholders})",
+        M::table_name(),
+        columns.join(", ")
+    );
     let params: Vec<Value> = values.into_iter().map(|(_, v)| v).collect();
     conn.execute(&sql, &params).await.map_err(ApiError::from)?;
     Ok(())

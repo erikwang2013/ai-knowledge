@@ -143,7 +143,10 @@ pub async fn chat_stream(
     if let Some(max) = params.max_tokens {
         body["max_tokens"] = json!(max);
     }
-    let url = format!("{}/chat/completions", provider.base_url.trim_end_matches('/'));
+    let url = format!(
+        "{}/chat/completions",
+        provider.base_url.trim_end_matches('/')
+    );
     let mut req = client.post(url).timeout(timeout).json(&body);
     if !provider.api_key.is_empty() {
         req = req.bearer_auth(&provider.api_key);
@@ -180,17 +183,17 @@ impl SseHandler for OpenAiSse {
             Err(e) => {
                 return vec![Err(LlmError::Upstream(format!(
                     "invalid stream chunk: {e}"
-                )))]
+                )))];
             }
         };
         let mut out = Vec::new();
-        if let Some(text) = v["choices"][0]["delta"]["content"].as_str() {
-            if !text.is_empty() {
-                out.push(Ok(ChatDelta {
-                    delta: text.to_string(),
-                    usage: None,
-                }));
-            }
+        if let Some(text) = v["choices"][0]["delta"]["content"].as_str()
+            && !text.is_empty()
+        {
+            out.push(Ok(ChatDelta {
+                delta: text.to_string(),
+                usage: None,
+            }));
         }
         if let Some(usage) = parse_usage(&v["usage"]) {
             out.push(Ok(ChatDelta {

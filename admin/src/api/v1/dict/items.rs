@@ -47,10 +47,14 @@ pub(crate) fn check_label(label: &str) -> Result<(), ApiError> {
 pub(crate) fn filtered_items(q: &DictItemQuery) -> Result<bee_orm::QuerySet<DictItem>, ApiError> {
     let mut qs = DictItem::query();
     if let Some(c) = q.type_code.as_deref().filter(|s| !s.trim().is_empty()) {
-        qs = qs.filter_eq("type_code", c.trim()).map_err(ApiError::from)?;
+        qs = qs
+            .filter_eq("type_code", c.trim())
+            .map_err(ApiError::from)?;
     }
     if let Some(l) = q.label.as_deref().filter(|s| !s.trim().is_empty()) {
-        qs = qs.filter_contains("label", l.trim()).map_err(ApiError::from)?;
+        qs = qs
+            .filter_contains("label", l.trim())
+            .map_err(ApiError::from)?;
     }
     if let Some(s) = q.status {
         qs = qs.filter_eq("status", s).map_err(ApiError::from)?;
@@ -92,9 +96,19 @@ pub async fn item_list(
 #[apidoc::method("POST")]
 #[apidoc::tag("字典")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "type_code", ty = "string", required, desc = "所属字典标识 code（必须已存在）")]
+#[apidoc::param(
+    name = "type_code",
+    ty = "string",
+    required,
+    desc = "所属字典标识 code（必须已存在）"
+)]
 #[apidoc::param(name = "label", ty = "string", required, desc = "展示文案")]
-#[apidoc::param(name = "value", ty = "string", required, desc = "实际值（同类型下唯一）")]
+#[apidoc::param(
+    name = "value",
+    ty = "string",
+    required,
+    desc = "实际值（同类型下唯一）"
+)]
 #[apidoc::param(name = "sort", ty = "int", desc = "排序，默认 0")]
 #[apidoc::param(name = "status", ty = "int", desc = "状态：1 启用 / 0 禁用，默认 1")]
 #[apidoc::param(name = "remark", ty = "string", desc = "备注")]
@@ -136,9 +150,19 @@ pub async fn item_create(
 #[apidoc::method("PUT")]
 #[apidoc::tag("字典")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "字典项对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "字典项对外 id（hashids 短串）"
+)]
 #[apidoc::param(name = "label", ty = "string", required, desc = "展示文案")]
-#[apidoc::param(name = "value", ty = "string", required, desc = "实际值（同类型下唯一）")]
+#[apidoc::param(
+    name = "value",
+    ty = "string",
+    required,
+    desc = "实际值（同类型下唯一）"
+)]
 #[apidoc::param(name = "sort", ty = "int", desc = "排序")]
 #[apidoc::param(name = "status", ty = "int", desc = "状态：1 启用 / 0 禁用")]
 #[apidoc::param(name = "remark", ty = "string", desc = "备注")]
@@ -189,7 +213,12 @@ pub async fn item_update(
 #[apidoc::method("DELETE")]
 #[apidoc::tag("字典")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "字典项对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "字典项对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 pub async fn item_remove(
@@ -234,7 +263,11 @@ pub(crate) async fn export_batch(
                     r.label,
                     r.value,
                     r.sort.to_string(),
-                    if r.status == 1 { "启用".into() } else { "停用".into() },
+                    if r.status == 1 {
+                        "启用".into()
+                    } else {
+                        "停用".into()
+                    },
                     r.remark,
                     r.created_at.format("%Y-%m-%d %H:%M:%S").to_string(),
                 ]),
@@ -274,7 +307,16 @@ pub async fn item_export(
 }
 
 pub(crate) fn header_cells() -> Vec<String> {
-    ["ID", "类型编码", "标签", "值", "排序", "状态", "备注", "创建时间"]
-        .map(String::from)
-        .to_vec()
+    [
+        "ID",
+        "类型编码",
+        "标签",
+        "值",
+        "排序",
+        "状态",
+        "备注",
+        "创建时间",
+    ]
+    .map(String::from)
+    .to_vec()
 }

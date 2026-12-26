@@ -31,13 +31,18 @@ async fn usage_kb_job_cleanup_backup_checksum_and_db_metrics() {
     let backup_dir = "target/test-uploads/backup-ops";
     let _ = std::fs::remove_dir_all(backup_dir);
     let (_server, base) = common::start_server_conf(|c| {
-        c.replace("uploads = false", &format!("uploads = false\ndir = {backup_dir}"))
+        c.replace(
+            "uploads = false",
+            &format!("uploads = false\ndir = {backup_dir}"),
+        )
     })
     .await;
     let c = reqwest::Client::new();
     let api = |p: &str| format!("{base}/api/v1{p}");
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
 
     // ── 新任务已注册并通过 jobs 接口可见 ──
     let (st, v) = call(&c, Method::GET, api("/jobs?size=100"), Some(&admin), None).await;
@@ -73,15 +78,28 @@ async fn usage_kb_job_cleanup_backup_checksum_and_db_metrics() {
         .unwrap();
     }
     let mark = common::last_log_id(&pool, "usage_log_clean").await;
-    let (st, v) = call(&c, Method::POST, api(&format!("/jobs/{usage_job}/run")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::POST,
+        api(&format!("/jobs/{usage_job}/run")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let (status, msg, _) = common::wait_job_log(&pool, "usage_log_clean", mark).await;
     assert_eq!(status, 1, "{msg}");
     assert!(msg.contains("用量明细"), "{msg}");
     let old_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_usage_log WHERE id = ?")
-        .bind(old_usage).fetch_one(&pool).await.unwrap();
+        .bind(old_usage)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
     let fresh_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_usage_log WHERE id = ?")
-        .bind(fresh_usage).fetch_one(&pool).await.unwrap();
+        .bind(fresh_usage)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
     assert_eq!((old_left, fresh_left), (0, 1), "只清超期用量明细");
 
     // ── 任务历史保留：只清终态（done/failed）旧行，queued 与新行保留 ──
@@ -104,7 +122,14 @@ async fn usage_kb_job_cleanup_backup_checksum_and_db_metrics() {
         .unwrap();
     }
     let mark = common::last_log_id(&pool, "kb_job_clean").await;
-    let (st, v) = call(&c, Method::POST, api(&format!("/jobs/{kb_job}/run")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::POST,
+        api(&format!("/jobs/{kb_job}/run")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let (status, msg, _) = common::wait_job_log(&pool, "kb_job_clean", mark).await;
     assert_eq!(status, 1, "{msg}");
@@ -112,7 +137,10 @@ async fn usage_kb_job_cleanup_backup_checksum_and_db_metrics() {
     let mut left = Vec::new();
     for id in ids {
         let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_kb_job WHERE id = ?")
-            .bind(id).fetch_one(&pool).await.unwrap();
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
         left.push(n);
     }
     assert_eq!(left, vec![0, 0, 1, 1], "旧终态删除，queued 与新终态保留");
@@ -120,7 +148,14 @@ async fn usage_kb_job_cleanup_backup_checksum_and_db_metrics() {
     // ── 数据库备份产出 .sql + .sha256 ──
     let mark = common::last_log_id(&pool, "db_backup").await;
     // 若启动 tick 已跑过，手动再触发一次也走同一个执行体
-    let (st, v) = call(&c, Method::POST, api(&format!("/jobs/{db_job}/run")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::POST,
+        api(&format!("/jobs/{db_job}/run")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let (status, msg, _) = common::wait_job_log(&pool, "db_backup", mark).await;
     assert_eq!(status, 1, "{msg}");
@@ -144,7 +179,20 @@ async fn usage_kb_job_cleanup_backup_checksum_and_db_metrics() {
     // ── /metrics 暴露数据库表大小 / 行数估计 ──
     let (st, _) = call(&c, Method::GET, format!("{base}/metrics"), None, None).await;
     assert_eq!(st, 200);
-    let text = c.get(format!("{base}/metrics")).send().await.unwrap().text().await.unwrap();
-    assert!(text.contains("db_table_size_bytes{table=\"erik_kb_chunk\"}"), "{text}");
-    assert!(text.contains("db_table_rows_est{table=\"erik_usage_log\"}"), "{text}");
+    let text = c
+        .get(format!("{base}/metrics"))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(
+        text.contains("db_table_size_bytes{table=\"erik_kb_chunk\"}"),
+        "{text}"
+    );
+    assert!(
+        text.contains("db_table_rows_est{table=\"erik_usage_log\"}"),
+        "{text}"
+    );
 }

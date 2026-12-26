@@ -9,7 +9,9 @@ use serde_json::{Value, json};
 
 #[tokio::test]
 async fn kb_crud_acl_submit_retry_reindex() {
-    let Some((env, server, base)) = setup().await else { return };
+    let Some((env, server, base)) = setup().await else {
+        return;
+    };
     let Env {
         c,
         pool,
@@ -27,15 +29,31 @@ async fn kb_crud_acl_submit_retry_reindex() {
     } = env;
 
     // 1. /models + 创建 KB + 列表/详情
-    let (s, v) = call(&c, Method::GET, &api(&base, &format!("/models?org_id={org_a}")), Some(&tok_a), None).await;
+    let (s, v) = call(
+        &c,
+        Method::GET,
+        &api(&base, &format!("/models?org_id={org_a}")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
     assert_eq!(s, 200, "{v}");
     let models = v["data"].as_array().unwrap();
     assert_eq!(models.len(), 3, "enabled=1 模型应 3 个: {v}");
     assert!(models.iter().any(|m| m["id"] == emb1_id.as_str()
-        && m["model_name"] == "emb-1" && m["kind"] == "embedding"
-        && m["dimension"] == 4 && m["is_default"] == 1));
-    assert!(models.iter().any(|m| m["id"] == emb2_id.as_str() && m["kind"] == "embedding"));
-    assert!(!models.iter().any(|m| m["id"] == emb_off_id.as_str()), "disabled 不应返回");
+        && m["model_name"] == "emb-1"
+        && m["kind"] == "embedding"
+        && m["dimension"] == 4
+        && m["is_default"] == 1));
+    assert!(
+        models
+            .iter()
+            .any(|m| m["id"] == emb2_id.as_str() && m["kind"] == "embedding")
+    );
+    assert!(
+        !models.iter().any(|m| m["id"] == emb_off_id.as_str()),
+        "disabled 不应返回"
+    );
 
     let (s, v) = call(
         &c,
@@ -58,17 +76,35 @@ async fn kb_crud_acl_submit_retry_reindex() {
     assert_eq!(v["data"]["chunk_config"]["max_tokens"], 1000);
     assert_eq!(v["data"]["chunk_config"]["strategy"], "structural");
     assert_eq!(v["data"]["status"], 1);
-    let (s, v) = call(&c, Method::GET, &api(&base, &format!("/kbs?org_id={org_a}")), Some(&tok_a), None).await;
+    let (s, v) = call(
+        &c,
+        Method::GET,
+        &api(&base, &format!("/kbs?org_id={org_a}")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["data"].as_array().unwrap().len(), 1, "{v}");
-    let (s, v) = call(&c, Method::GET, &api(&base, &format!("/kbs/{kb_a}")), Some(&tok_a), None).await;
+    let (s, v) = call(
+        &c,
+        Method::GET,
+        &api(&base, &format!("/kbs/{kb_a}")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["data"]["id"], kb_a.as_str());
 
     // 2. 非法嵌入模型 / 非法 chunk_config / 空名称 / 缺 org_id → 400 且不落库
     let kb_before = db_count(&pool, "SELECT COUNT(*) FROM erik_knowledge_base", &[]).await;
     let missing_model = enc_id(999_999_999u64);
-    for bad_model in [chat_id.as_str(), missing_model.as_str(), emb_off_id.as_str()] {
+    for bad_model in [
+        chat_id.as_str(),
+        missing_model.as_str(),
+        emb_off_id.as_str(),
+    ] {
         let (s, v) = call(
             &c,
             Method::POST,
@@ -85,7 +121,14 @@ async fn kb_crud_acl_submit_retry_reindex() {
         json!({"org_id": org_a, "name": "坏配置库", "embedding_model_id": emb1_id, "chunk_config": {"min_tokens": 900}}),
         json!({"org_id": org_a, "name": "   ", "embedding_model_id": emb1_id}),
     ] {
-        let (s, v) = call(&c, Method::POST, &api(&base, "/kbs"), Some(&tok_a), Some(body)).await;
+        let (s, v) = call(
+            &c,
+            Method::POST,
+            &api(&base, "/kbs"),
+            Some(&tok_a),
+            Some(body),
+        )
+        .await;
         assert_eq!(s, 400, "{v}");
         assert_eq!(v["err"], "kb.invalid_chunk_config", "{v}");
     }
@@ -93,10 +136,20 @@ async fn kb_crud_acl_submit_retry_reindex() {
         json!({"name": "缺组织库", "embedding_model_id": emb1_id}),
         json!({"org_id": "", "name": "空组织库", "embedding_model_id": emb1_id}),
     ] {
-        let (s, v) = call(&c, Method::POST, &api(&base, "/kbs"), Some(&tok_a), Some(body)).await;
+        let (s, v) = call(
+            &c,
+            Method::POST,
+            &api(&base, "/kbs"),
+            Some(&tok_a),
+            Some(body),
+        )
+        .await;
         assert_eq!(s, 400, "{v}");
     }
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_knowledge_base", &[]).await, kb_before);
+    assert_eq!(
+        db_count(&pool, "SELECT COUNT(*) FROM erik_knowledge_base", &[]).await,
+        kb_before
+    );
 
     // 3. 非成员 B 访问 → 404；未知 kb/doc → 404 kb.not_found / doc.not_found
     for (method, path, body) in [
@@ -104,17 +157,35 @@ async fn kb_crud_acl_submit_retry_reindex() {
         (Method::GET, format!("/kbs?org_id={org_a}"), None),
         (Method::GET, format!("/kbs/{kb_a}/documents"), None),
         (Method::GET, format!("/models?org_id={org_a}"), None),
-        (Method::POST, format!("/kbs/{kb_a}/documents"), Some(json!({"source_type": "note", "content": "越权"}))),
+        (
+            Method::POST,
+            format!("/kbs/{kb_a}/documents"),
+            Some(json!({"source_type": "note", "content": "越权"})),
+        ),
     ] {
         let (s, v) = call(&c, method, &api(&base, &path), Some(&tok_b), body).await;
         assert_eq!(s, 404, "非成员 {path}: {v}");
     }
     let missing_kb = enc_id(987_654_321_123);
-    let (s, v) = call(&c, Method::GET, &api(&base, &format!("/kbs/{missing_kb}")), Some(&tok_a), None).await;
+    let (s, v) = call(
+        &c,
+        Method::GET,
+        &api(&base, &format!("/kbs/{missing_kb}")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
     assert_eq!(s, 404, "{v}");
     assert_eq!(v["err"], "kb.not_found", "{v}");
     let missing_doc = enc_id(987_654_321_124);
-    let (s, v) = call(&c, Method::GET, &api(&base, &format!("/documents/{missing_doc}")), Some(&tok_a), None).await;
+    let (s, v) = call(
+        &c,
+        Method::GET,
+        &api(&base, &format!("/documents/{missing_doc}")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
     assert_eq!(s, 404, "{v}");
     assert_eq!(v["err"], "doc.not_found", "{v}");
 
@@ -148,7 +219,10 @@ async fn kb_crud_acl_submit_retry_reindex() {
     let note_num = dec_id(&note_id);
     assert_eq!(v["data"]["title"], "第一行标题");
     assert_eq!(v["data"]["source_type"], "note");
-    assert_eq!(v["data"]["source_key"].as_str().unwrap(), format!("raw/{org_a_num}/{note_md5}.txt"));
+    assert_eq!(
+        v["data"]["source_key"].as_str().unwrap(),
+        format!("raw/{org_a_num}/{note_md5}.txt")
+    );
     assert_eq!(v["data"]["content_md5"], note_md5.as_str());
     assert_eq!(v["data"]["size"], note_content.len() as i64);
     assert_eq!(v["data"]["status"], 0);
@@ -156,22 +230,40 @@ async fn kb_crud_acl_submit_retry_reindex() {
     assert_eq!(v["data"]["kb_id"], kb_a.as_str());
     let raw_note = object_path(&format!("raw/{org_a_num}/{note_md5}.txt"));
     assert_eq!(std::fs::read_to_string(&raw_note).unwrap(), note_content);
-    assert_eq!(xlen(&mut rconn).await, xlen0 + 1, "入队应新增 1 条 stream 消息");
-    let (jstatus, jkind, jkey, jpayload, jentry): (i8, String, String, String, Option<String>) = sqlx::query_as(
-        "SELECT status, kind, idempotency_key, payload, stream_entry_id FROM erik_kb_job \
+    assert_eq!(
+        xlen(&mut rconn).await,
+        xlen0 + 1,
+        "入队应新增 1 条 stream 消息"
+    );
+    let (jstatus, jkind, jkey, jpayload, jentry): (i8, String, String, String, Option<String>) =
+        sqlx::query_as(
+            "SELECT status, kind, idempotency_key, payload, stream_entry_id FROM erik_kb_job \
          WHERE ref_id = ? ORDER BY id DESC LIMIT 1",
-    )
-    .bind(note_num)
-    .fetch_one(&pool)
-    .await
-    .unwrap();
+        )
+        .bind(note_num)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
     assert_eq!(jstatus, 0);
     assert_eq!(jkind, "ingest");
     assert_eq!(jkey, format!("doc:{note_num}:v1"));
-    assert_eq!(serde_json::from_str::<Value>(&jpayload).unwrap(), json!({"doc_id": note_num}));
+    assert_eq!(
+        serde_json::from_str::<Value>(&jpayload).unwrap(),
+        json!({"doc_id": note_num})
+    );
     let entry = jentry.expect("stream_entry_id 应回写");
-    assert!(xmember(&mut rconn, &entry).await, "entry {entry} 应在 stream 中");
-    let (s, v) = call(&c, Method::GET, &api(&base, &format!("/documents/{note_id}")), Some(&tok_a), None).await;
+    assert!(
+        xmember(&mut rconn, &entry).await,
+        "entry {entry} 应在 stream 中"
+    );
+    let (s, v) = call(
+        &c,
+        Method::GET,
+        &api(&base, &format!("/documents/{note_id}")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["data"]["status"], 0);
     assert_eq!(v["data"]["title"], "第一行标题");
@@ -215,7 +307,10 @@ async fn kb_crud_acl_submit_retry_reindex() {
     let title128: String = question.chars().take(128).collect();
     assert_eq!(v["data"]["title"].as_str().unwrap(), title128);
     assert_eq!(v["data"]["title"].as_str().unwrap().chars().count(), 128);
-    assert_eq!(v["data"]["source_key"].as_str().unwrap(), format!("raw/{org_a_num}/{qa_md5}.json"));
+    assert_eq!(
+        v["data"]["source_key"].as_str().unwrap(),
+        format!("raw/{org_a_num}/{qa_md5}.json")
+    );
     assert_eq!(v["data"]["content_md5"], qa_md5.as_str());
     let raw_qa = object_path(&format!("raw/{org_a_num}/{qa_md5}.json"));
     let qa_obj: Value = serde_json::from_slice(&std::fs::read(&raw_qa).unwrap()).unwrap();
@@ -261,7 +356,12 @@ async fn kb_crud_acl_submit_retry_reindex() {
 
     // 6. 同 KB 同内容重复提交 → 409 kb.duplicate_document，不新增文档/任务，不动对象
     let jobs_before = total_jobs(&pool).await;
-    let docs_before = db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document WHERE kb_id = ?", &[kb_a_num]).await;
+    let docs_before = db_count(
+        &pool,
+        "SELECT COUNT(*) FROM erik_kb_document WHERE kb_id = ?",
+        &[kb_a_num],
+    )
+    .await;
     let (s, v) = call(
         &c,
         Method::POST,
@@ -273,18 +373,47 @@ async fn kb_crud_acl_submit_retry_reindex() {
     assert_eq!(s, 409, "{v}");
     assert_eq!(v["err"], "kb.duplicate_document", "{v}");
     assert_eq!(total_jobs(&pool).await, jobs_before);
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document WHERE kb_id = ?", &[kb_a_num]).await, docs_before);
+    assert_eq!(
+        db_count(
+            &pool,
+            "SELECT COUNT(*) FROM erik_kb_document WHERE kb_id = ?",
+            &[kb_a_num]
+        )
+        .await,
+        docs_before
+    );
     assert!(raw_note.exists(), "重复提交不应删掉已有对象");
 
     // 7. retry 非 failed → 400 doc.not_ready；成员无 reindex 权限；admin reindex 版本 +1 并新增任务
-    let (s, v) = call(&c, Method::POST, &api(&base, &format!("/documents/{note_id}/retry")), Some(&tok_a), None).await;
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &api(&base, &format!("/documents/{note_id}/retry")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
     assert_eq!(s, 400, "{v}");
     assert_eq!(v["err"], "doc.not_ready", "{v}");
-    let (s, v) = call(&c, Method::POST, &api(&base, &format!("/documents/{note_id}/reindex")), Some(&tok_b), None).await;
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &api(&base, &format!("/documents/{note_id}/reindex")),
+        Some(&tok_b),
+        None,
+    )
+    .await;
     assert_eq!(s, 403, "{v}");
     assert_eq!(v["err"], "org.role_denied", "{v}");
     let xlen_before = xlen(&mut rconn).await;
-    let (s, v) = call(&c, Method::POST, &api(&base, &format!("/documents/{note_id}/reindex")), Some(&tok_a), None).await;
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &api(&base, &format!("/documents/{note_id}/reindex")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["data"]["version"], 2);
     assert_eq!(v["data"]["status"], 0);
@@ -292,18 +421,29 @@ async fn kb_crud_acl_submit_retry_reindex() {
     let (js, jkey, jpayload, jentry) = latest_job(&pool, note_num, "reindex").await;
     assert_eq!(js, 0);
     assert_eq!(jkey, format!("doc:{note_num}:v2"));
-    assert_eq!(serde_json::from_str::<Value>(&jpayload).unwrap(), json!({"doc_id": note_num, "version": 2}));
+    assert_eq!(
+        serde_json::from_str::<Value>(&jpayload).unwrap(),
+        json!({"doc_id": note_num, "version": 2})
+    );
     assert!(xmember(&mut rconn, &jentry.expect("reindex entry")).await);
     assert_eq!(xlen(&mut rconn).await, xlen_before + 1);
 
     // 8. 非法 hashid → 400
     for (method, path, body) in [
         (Method::GET, "/kbs/!!!".to_string(), None),
-        (Method::GET, format!("/kbs?org_id=!!!"), None),
-        (Method::GET, format!("/models?org_id=!!!"), None),
+        (Method::GET, "/kbs?org_id=!!!".to_string(), None),
+        (Method::GET, "/models?org_id=!!!".to_string(), None),
         (Method::GET, "/documents/!!!".to_string(), None),
-        (Method::POST, "/kbs/!!!/documents".to_string(), Some(json!({"source_type": "note", "content": "x"}))),
-        (Method::PUT, "/kbs/!!!/config".to_string(), Some(json!({"chunk_config": {}}))),
+        (
+            Method::POST,
+            "/kbs/!!!/documents".to_string(),
+            Some(json!({"source_type": "note", "content": "x"})),
+        ),
+        (
+            Method::PUT,
+            "/kbs/!!!/config".to_string(),
+            Some(json!({"chunk_config": {}})),
+        ),
         (Method::DELETE, "/documents/!!!".to_string(), None),
     ] {
         let (s, v) = call(&c, method, &api(&base, &path), Some(&tok_a), body).await;

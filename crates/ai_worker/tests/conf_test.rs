@@ -58,7 +58,10 @@ fn parse_err(text: &str) -> String {
 #[test]
 fn parses_complete_test_ini_with_defaults() {
     let c = WorkerConf::from_ini(TEST_INI).expect("解析测试配置");
-    assert_eq!(c.db_dsn, "mysql://root:placeholder@127.0.0.1:3306/bee_admin_test");
+    assert_eq!(
+        c.db_dsn,
+        "mysql://root:placeholder@127.0.0.1:3306/bee_admin_test"
+    );
     assert_eq!(c.redis_url, "redis://127.0.0.1:6379/15");
     assert_eq!(c.redis_key_prefix, "ak:");
     assert_eq!(c.qdrant_url, "http://127.0.0.1:6333");
@@ -80,7 +83,10 @@ fn parses_complete_test_ini_with_defaults() {
     assert_eq!(c.pdf_max_pages, 2000);
     assert_eq!(c.snowflake_worker, 1);
     assert_eq!(c.snowflake_dc, 1);
-    assert_eq!(c.encrypt_key, "base64:YmVlLWFkbWluLXRlc3Qta2V5LTMyLWJ5dGVzLW9rISE=");
+    assert_eq!(
+        c.encrypt_key,
+        "base64:YmVlLWFkbWluLXRlc3Qta2V5LTMyLWJ5dGVzLW9rISE="
+    );
     assert!(!c.encrypt_key.is_empty());
 }
 

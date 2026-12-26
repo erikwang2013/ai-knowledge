@@ -14,16 +14,24 @@ pub async fn run(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
         .get("chunk_id")
         .and_then(|v| v.as_i64())
         .ok_or_else(|| JobError::Fatal("任务 payload 缺少 chunk_id".into()))?;
-    let Some(chunk) = common::load_chunk(ctx, chunk_id).await? else { return Ok(()) };
-    let Some(doc) = common::load_doc(ctx, chunk.doc_id).await? else { return Ok(()) };
+    let Some(chunk) = common::load_chunk(ctx, chunk_id).await? else {
+        return Ok(());
+    };
+    let Some(doc) = common::load_doc(ctx, chunk.doc_id).await? else {
+        return Ok(());
+    };
     let initial_version = doc.version;
     let Some(kb) = common::load_kb(ctx, chunk.kb_id).await? else {
         return Err(JobError::Fatal("知识库不存在".into()));
     };
     let embed = common::load_embed_config(ctx, kb.embedding_model_id).await?;
 
-    let text = if embed.context_length > 0 && estimate_tokens(&chunk.content) > embed.context_length {
-        tracing::warn!("分块 {chunk_id} 超出模型上下文长度 {}，已截断", embed.context_length);
+    let text = if embed.context_length > 0 && estimate_tokens(&chunk.content) > embed.context_length
+    {
+        tracing::warn!(
+            "分块 {chunk_id} 超出模型上下文长度 {}，已截断",
+            embed.context_length
+        );
         common::truncate_to_tokens(&chunk.content, embed.context_length)
     } else {
         chunk.content.clone()
@@ -46,13 +54,21 @@ pub async fn run(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
     .map_err(|e| JobError::Retry(format!("记录嵌入用量失败: {e}")))?;
 
     // 写入前守卫：分块可能已删除，或文档已被新版本取代
-    let Some(fresh) = common::load_chunk(ctx, chunk_id).await? else { return Ok(()) };
-    let Some(fresh_doc) = common::load_doc(ctx, chunk.doc_id).await? else { return Ok(()) };
+    let Some(fresh) = common::load_chunk(ctx, chunk_id).await? else {
+        return Ok(());
+    };
+    let Some(fresh_doc) = common::load_doc(ctx, chunk.doc_id).await? else {
+        return Ok(());
+    };
     if fresh_doc.version != initial_version {
         return Ok(());
     }
 
-    match ctx.index.ensure_collection(embed.model_id, embed.dimension).await {
+    match ctx
+        .index
+        .ensure_collection(embed.model_id, embed.dimension)
+        .await
+    {
         Ok(()) => {}
         Err(IndexError::DimensionMismatch(msg)) => {
             return Err(JobError::Fatal(format!("向量集合维度不匹配: {msg}")));

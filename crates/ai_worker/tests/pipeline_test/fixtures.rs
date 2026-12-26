@@ -8,7 +8,7 @@ use bee_orm::{Row, Value};
 use chrono::NaiveDateTime;
 use serde_json::{Value as JsonValue, json};
 
-use super::{KB_ID, ORG_ID, USER_ID, TestEnv};
+use super::{KB_ID, ORG_ID, TestEnv, USER_ID};
 
 // ── 行/时间/摘要辅助 ─────────────────────────────────────────
 
@@ -39,7 +39,10 @@ pub fn fixture(name: &str) -> Vec<u8> {
 }
 
 pub fn set_mtime(path: &std::path::Path, time: SystemTime) {
-    let f = std::fs::File::options().write(true).open(path).expect("打开文件设置 mtime");
+    let f = std::fs::File::options()
+        .write(true)
+        .open(path)
+        .expect("打开文件设置 mtime");
     f.set_modified(time).expect("设置 mtime");
 }
 
@@ -74,7 +77,10 @@ pub fn panicking_pdf() -> Vec<u8> {
 pub fn blank_pdf(pages: usize) -> Vec<u8> {
     let mut bodies = vec!["<< /Type /Catalog /Pages 2 0 R >>".to_string()];
     let kids: Vec<String> = (0..pages).map(|i| format!("{} 0 R", i + 3)).collect();
-    bodies.push(format!("<< /Type /Pages /Kids [{}] /Count {pages} >>", kids.join(" ")));
+    bodies.push(format!(
+        "<< /Type /Pages /Kids [{}] /Count {pages} >>",
+        kids.join(" ")
+    ));
     for _ in 0..pages {
         bodies.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>".to_string());
     }
@@ -98,6 +104,7 @@ pub fn blank_pdf(pages: usize) -> Vec<u8> {
 
 // ── 数据种子 ─────────────────────────────────────────────────
 
+#[allow(clippy::too_many_arguments)]
 pub async fn insert_doc(
     env: &TestEnv,
     id: i64,
@@ -136,10 +143,24 @@ pub async fn insert_doc(
 pub async fn insert_note(env: &TestEnv, content: &str) -> (i64, String) {
     let md5 = md5_hex(content.as_bytes());
     let key = format!("raw/{ORG_ID}/{md5}.txt");
-    env.ctx.store.put(&key, content.as_bytes()).await.expect("写入 raw 笔记");
+    env.ctx
+        .store
+        .put(&key, content.as_bytes())
+        .await
+        .expect("写入 raw 笔记");
     let id = ai_store::snowflake::next_id().expect("snowflake");
-    insert_doc(env, id, "测试笔记", "note", &key, "", &md5, "text/plain; charset=utf-8", content.len() as i64)
-        .await;
+    insert_doc(
+        env,
+        id,
+        "测试笔记",
+        "note",
+        &key,
+        "",
+        &md5,
+        "text/plain; charset=utf-8",
+        content.len() as i64,
+    )
+    .await;
     (id, md5)
 }
 
@@ -149,7 +170,18 @@ pub async fn insert_file(env: &TestEnv, filename: &str, mime: &str, bytes: &[u8]
     let key = format!("raw/{ORG_ID}/{md5}.{ext}");
     env.ctx.store.put(&key, bytes).await.expect("写入 raw 文件");
     let id = ai_store::snowflake::next_id().expect("snowflake");
-    insert_doc(env, id, filename, "file", &key, "", &md5, mime, bytes.len() as i64).await;
+    insert_doc(
+        env,
+        id,
+        filename,
+        "file",
+        &key,
+        "",
+        &md5,
+        mime,
+        bytes.len() as i64,
+    )
+    .await;
     (id, md5)
 }
 
@@ -159,7 +191,18 @@ pub async fn insert_qa(env: &TestEnv, question: &str, answer: &str) -> i64 {
     let bytes = serde_json::to_vec(&json!({"question": question, "answer": answer})).unwrap();
     env.ctx.store.put(&key, &bytes).await.expect("写入 raw QA");
     let id = ai_store::snowflake::next_id().expect("snowflake");
-    insert_doc(env, id, question, "qa", &key, "", &md5, "application/json", bytes.len() as i64).await;
+    insert_doc(
+        env,
+        id,
+        question,
+        "qa",
+        &key,
+        "",
+        &md5,
+        "application/json",
+        bytes.len() as i64,
+    )
+    .await;
     id
 }
 
@@ -188,7 +231,11 @@ pub async fn insert_url_doc(env: &TestEnv, markdown: &str, ready: bool) -> i64 {
     let md5 = md5_hex(markdown.as_bytes());
     let parsed_key = format!("parsed/{ORG_ID}/{md5}.md");
     if ready {
-        env.ctx.store.put(&parsed_key, markdown.as_bytes()).await.expect("写入 parsed");
+        env.ctx
+            .store
+            .put(&parsed_key, markdown.as_bytes())
+            .await
+            .expect("写入 parsed");
         insert_parse_cache(env, &md5, &parsed_key, 1).await;
     }
     let id = ai_store::snowflake::next_id().expect("snowflake");
@@ -211,7 +258,11 @@ pub async fn insert_url_doc(env: &TestEnv, markdown: &str, ready: bool) -> i64 {
 pub async fn rewrite_doc_source(env: &TestEnv, doc_id: i64, content: &str) -> String {
     let md5 = md5_hex(content.as_bytes());
     let key = format!("raw/{ORG_ID}/{md5}.txt");
-    env.ctx.store.put(&key, content.as_bytes()).await.expect("写入新 raw");
+    env.ctx
+        .store
+        .put(&key, content.as_bytes())
+        .await
+        .expect("写入新 raw");
     env.ctx
         .db
         .execute(
@@ -279,8 +330,16 @@ pub fn next_job_id() -> i64 {
 
 pub async fn insert_job_row(env: &TestEnv, job: &Job) {
     let ref_id = match job.kind {
-        JobKind::ChunkReembed => job.payload.get("chunk_id").and_then(JsonValue::as_i64).unwrap_or(0),
-        _ => job.payload.get("doc_id").and_then(JsonValue::as_i64).unwrap_or(0),
+        JobKind::ChunkReembed => job
+            .payload
+            .get("chunk_id")
+            .and_then(JsonValue::as_i64)
+            .unwrap_or(0),
+        _ => job
+            .payload
+            .get("doc_id")
+            .and_then(JsonValue::as_i64)
+            .unwrap_or(0),
     };
     env.ctx
         .db
@@ -314,7 +373,9 @@ pub async fn run_handle(env: &TestEnv, job: &Job) -> Result<(), ai_worker::pipel
 pub async fn enqueue_job(env: &TestEnv, job: &Job) -> String {
     insert_job_row(env, job).await;
     let mut conn = env.ctx.redis.clone();
-    let entry_id = queue::enqueue(&mut conn, &env.stream, job).await.expect("XADD");
+    let entry_id = queue::enqueue(&mut conn, &env.stream, job)
+        .await
+        .expect("XADD");
     env.ctx
         .db
         .execute(
@@ -343,7 +404,10 @@ pub async fn scroll_points(env: &TestEnv, model_id: i64, doc_id: Option<i64>) ->
     }
     let body = json!({"filter": {"must": must}, "limit": 1000, "with_payload": true, "with_vector": false});
     let resp = reqwest::Client::new()
-        .post(format!("{}/collections/emb_{model_id}/points/scroll", env.qdrant_url))
+        .post(format!(
+            "{}/collections/emb_{model_id}/points/scroll",
+            env.qdrant_url
+        ))
         .json(&body)
         .send()
         .await
@@ -352,5 +416,8 @@ pub async fn scroll_points(env: &TestEnv, model_id: i64, doc_id: Option<i64>) ->
         return Vec::new();
     }
     let v: JsonValue = resp.json().await.expect("scroll JSON");
-    v["result"]["points"].as_array().cloned().unwrap_or_default()
+    v["result"]["points"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
 }

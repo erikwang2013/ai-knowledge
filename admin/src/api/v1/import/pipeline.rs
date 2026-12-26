@@ -59,9 +59,17 @@ impl Kind {
     /// 表头 = 解析时逐字比对的列名（模板、前端提示、usage 文档都按这份走）。
     pub(crate) fn headers(self) -> &'static [&'static str] {
         match self {
-            Kind::Admin => {
-                &["用户名", "密码", "昵称", "邮箱", "手机号", "部门", "角色", "状态", "备注"]
-            }
+            Kind::Admin => &[
+                "用户名",
+                "密码",
+                "昵称",
+                "邮箱",
+                "手机号",
+                "部门",
+                "角色",
+                "状态",
+                "备注",
+            ],
             Kind::Dept => &["部门名称", "上级部门", "负责人", "联系电话", "排序", "状态"],
             Kind::DictItem => &["类型编码", "标签", "值", "排序", "状态", "备注"],
         }
@@ -99,7 +107,11 @@ pub(crate) struct Checked {
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::response_status("403")]
-#[apidoc::returned(name = "data", ty = "file", desc = "CSV 附件（text/csv; charset=utf-8）")]
+#[apidoc::returned(
+    name = "data",
+    ty = "file",
+    desc = "CSV 附件（text/csv; charset=utf-8）"
+)]
 pub async fn template(auth: Auth, Query(q): Query<KindQuery>) -> Result<Response, ApiError> {
     let kind = Kind::parse(&q.kind)?;
     auth.require(kind.perm())?;
@@ -164,13 +176,17 @@ pub async fn import(
         .iter()
         .map(|c| json!({ "line": c.line, "ok": c.item.is_some(), "msg": c.msg }))
         .collect();
-    Ok(ok(json!({ "kind": kind.name(), "total": total, "created": created, "rows": rows })))
+    Ok(ok(
+        json!({ "kind": kind.name(), "total": total, "created": created, "rows": rows }),
+    ))
 }
 
 /// 取表单里的 `file` 字段（字段名与前端逐字一致）。
 pub(crate) async fn read_file(mp: &mut Multipart) -> Result<Vec<u8>, ApiError> {
-    while let Some(field) =
-        mp.next_field().await.map_err(|e| ApiError::BadRequest(format!("上传表单解析失败: {e}")))?
+    while let Some(field) = mp
+        .next_field()
+        .await
+        .map_err(|e| ApiError::BadRequest(format!("上传表单解析失败: {e}")))?
     {
         if field.name() == Some("file") {
             return field
@@ -199,14 +215,24 @@ pub(crate) async fn check_all(
     text: &str,
 ) -> Result<Vec<Checked>, ApiError> {
     // flexible：列数不对的行也读得出来，好在报告里点名（而不是整份文件解析失败）
-    let mut rdr = csv::ReaderBuilder::new().flexible(true).from_reader(text.as_bytes());
-    let head =
-        rdr.headers().map_err(|e| ApiError::BadRequest(format!("解析表头失败: {e}")))?.clone();
+    let mut rdr = csv::ReaderBuilder::new()
+        .flexible(true)
+        .from_reader(text.as_bytes());
+    let head = rdr
+        .headers()
+        .map_err(|e| ApiError::BadRequest(format!("解析表头失败: {e}")))?
+        .clone();
     let want = kind.headers();
     let same = head.len() == want.len()
-        && want.iter().zip(head.iter()).all(|(w, got)| w.trim() == got.trim());
+        && want
+            .iter()
+            .zip(head.iter())
+            .all(|(w, got)| w.trim() == got.trim());
     if !same {
-        return Err(ApiError::BadRequest(format!("表头与模板不一致，应为: {}", want.join(","))));
+        return Err(ApiError::BadRequest(format!(
+            "表头与模板不一致，应为: {}",
+            want.join(",")
+        )));
     }
 
     let max_rows = kind.max_rows();
@@ -230,10 +256,18 @@ pub(crate) async fn check_all(
             Kind::DictItem => dict_item(state, &mut ctx, &rec),
         };
         match r {
-            Ok(item) => out.push(Checked { line, item: Some(item), msg: String::new() }),
+            Ok(item) => out.push(Checked {
+                line,
+                item: Some(item),
+                msg: String::new(),
+            }),
             // 内部错误不是这一行的问题：整份冒出去（别伪装成「你的文件写错了」）
             Err(e @ ApiError::Internal(_)) => return Err(e),
-            Err(e) => out.push(Checked { line, item: None, msg: reason(&e) }),
+            Err(e) => out.push(Checked {
+                line,
+                item: None,
+                msg: reason(&e),
+            }),
         }
     }
     Ok(out)
@@ -286,7 +320,11 @@ impl Ctx {
                 .await
                 .map_err(ApiError::from)?
                 .iter()
-                .filter_map(|r| r.get("username").and_then(|v| v.as_str()).map(str::to_string))
+                .filter_map(|r| {
+                    r.get("username")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_string)
+                })
                 .collect();
         }
         if kind == Kind::DictItem {

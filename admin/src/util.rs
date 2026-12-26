@@ -49,7 +49,9 @@ pub fn hash_password(plain: &str) -> String {
 
 pub fn verify_password(plain: &str, hashed: &str) -> bool {
     match PasswordHash::new(hashed) {
-        Ok(h) => Argon2::default().verify_password(plain.as_bytes(), &h).is_ok(),
+        Ok(h) => Argon2::default()
+            .verify_password(plain.as_bytes(), &h)
+            .is_ok(),
         Err(_) => false,
     }
 }
@@ -102,7 +104,9 @@ mod tests {
 
     #[tokio::test]
     async fn async_hash_roundtrip() {
-        let h = hash_password_async("admin123".into()).await.expect("异步哈希失败");
+        let h = hash_password_async("admin123".into())
+            .await
+            .expect("异步哈希失败");
         assert!(h.starts_with("$argon2"), "unexpected hash: {h}");
         assert!(verify_password_async("admin123".into(), h.clone()).await);
         assert!(!verify_password_async("wrong".into(), h).await);

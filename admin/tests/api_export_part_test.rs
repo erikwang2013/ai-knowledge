@@ -59,8 +59,11 @@ async fn export_clean_collects_orphaned_part_files_only() {
     let Some(dsn) = common::dsn() else { return };
     common::reset_db(&dsn).await;
     // 关调度：export_run 的 tick 会把「卡住的」行重跑掉，.part 的布置就白做了
-    let (_srv, base) = common::start_server_conf(|c| format!("{c}\n[job]\nenabled = false\n")).await;
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let (_srv, base) =
+        common::start_server_conf(|c| format!("{c}\n[job]\nenabled = false\n")).await;
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
     let c = reqwest::Client::new();
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
 
@@ -112,7 +115,10 @@ async fn export_clean_collects_orphaned_part_files_only() {
     common::trigger(&c, &base, &job_id, &admin).await;
     let (status, msg, _) = common::wait_job_log(&pool, "export_clean", mark).await;
     assert_eq!(status, 1, "清理任务执行成功: {msg}");
-    assert!(msg.contains("收走残留 .part 4 个"), "四个该收的都收了: {msg}");
+    assert!(
+        msg.contains("收走残留 .part 4 个"),
+        "四个该收的都收了: {msg}"
+    );
 
     // ── 该收的：没了 ──
     for (id, why) in [
@@ -123,7 +129,10 @@ async fn export_clean_collects_orphaned_part_files_only() {
     ] {
         assert!(!part(id).exists(), "{why} → .part 收走 [{id}]: {msg}");
     }
-    assert!(!done_csv.exists(), "过期已完成行的 .csv 照旧删（老口径不变）: {msg}");
+    assert!(
+        !done_csv.exists(),
+        "过期已完成行的 .csv 照旧删（老口径不变）: {msg}"
+    );
     let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(ID_DONE)
         .fetch_one(&pool)
@@ -132,15 +141,25 @@ async fn export_clean_collects_orphaned_part_files_only() {
     assert_eq!(n, 0, "过期已完成的行照旧删: {msg}");
 
     // ── 不该碰的：还在 ──
-    assert!(part(ID_LIVE).exists(), "正在跑的行，半份文件是它手上的活: {msg}");
-    assert!(part(ID_PENDING).exists(), "待处理的行，别抢在它开跑前拆文件: {msg}");
-    assert!(dir.join("abc.csv.part").exists(), "名字不是 {{id}}.csv.part 的一律不碰: {msg}");
+    assert!(
+        part(ID_LIVE).exists(),
+        "正在跑的行，半份文件是它手上的活: {msg}"
+    );
+    assert!(
+        part(ID_PENDING).exists(),
+        "待处理的行，别抢在它开跑前拆文件: {msg}"
+    );
+    assert!(
+        dir.join("abc.csv.part").exists(),
+        "名字不是 {{id}}.csv.part 的一律不碰: {msg}"
+    );
     assert!(dir.join("readme.txt").exists(), "非导出文件一律不碰: {msg}");
-    let stale_row: (i8, String) = sqlx::query_as("SELECT status, msg FROM erik_export_task WHERE id = ?")
-        .bind(ID_STALE)
-        .fetch_one(&pool)
-        .await
-        .expect("卡住的行清理时不动它（等 export_run 重跑）");
+    let stale_row: (i8, String) =
+        sqlx::query_as("SELECT status, msg FROM erik_export_task WHERE id = ?")
+            .bind(ID_STALE)
+            .fetch_one(&pool)
+            .await
+            .expect("卡住的行清理时不动它（等 export_run 重跑）");
     assert_eq!(stale_row.0, 1, "行的状态不被清理任务改: {stale_row:?}");
 
     // ── 再跑一趟：全都收完了，收尾幂等（第二次 0 个）──
@@ -148,6 +167,9 @@ async fn export_clean_collects_orphaned_part_files_only() {
     common::trigger(&c, &base, &job_id, &admin).await;
     let (status, msg, _) = common::wait_job_log(&pool, "export_clean", mark).await;
     assert_eq!(status, 1, "第二轮清理: {msg}");
-    assert!(msg.contains("收走残留 .part 0 个"), "第二轮没有可收的了: {msg}");
+    assert!(
+        msg.contains("收走残留 .part 0 个"),
+        "第二轮没有可收的了: {msg}"
+    );
     let _ = std::fs::remove_dir_all(dir);
 }

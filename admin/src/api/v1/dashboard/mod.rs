@@ -25,7 +25,9 @@ fn fill_days(found: &HashMap<String, (i64, i64)>, today: NaiveDate) -> (Vec<Valu
     let mut days = Vec::with_capacity(WINDOW_DAYS as usize);
     let (mut ok_total, mut fail_total) = (0i64, 0i64);
     for back in (0..WINDOW_DAYS).rev() {
-        let key = (today - Duration::days(back)).format("%Y-%m-%d").to_string();
+        let key = (today - Duration::days(back))
+            .format("%Y-%m-%d")
+            .to_string();
         let (success, fail) = found.get(&key).copied().unwrap_or((0, 0));
         ok_total += success;
         fail_total += fail;
@@ -36,7 +38,9 @@ fn fill_days(found: &HashMap<String, (i64, i64)>, today: NaiveDate) -> (Vec<Valu
 
 /// 仪表盘统计。免权限码（登录即可）；`counts` 是四类基础计数，`logins` 是近 7 天序列 + 窗口内总数。
 #[apidoc::title("仪表盘统计")]
-#[apidoc::desc("登录即可（不挂权限码）。四类基础计数 + 近 7 天登录次数（按天，旧→新）与失败登录数；无数据的日期补 0")]
+#[apidoc::desc(
+    "登录即可（不挂权限码）。四类基础计数 + 近 7 天登录次数（按天，旧→新）与失败登录数；无数据的日期补 0"
+)]
 #[apidoc::url("/api/v1/dashboard/stats")]
 #[apidoc::method("GET")]
 #[apidoc::tag("系统")]
@@ -48,10 +52,22 @@ fn fill_days(found: &HashMap<String, (i64, i64)>, today: NaiveDate) -> (Vec<Valu
     desc = "{ counts: {admins, roles, depts, notices}, logins: {success_total, fail_total, days: [{date, success, fail} ×7]} }"
 )]
 pub async fn stats(State(state): State<AppState>, _auth: Auth) -> Result<Json<Value>, ApiError> {
-    let admins = Admin::query().count(&state.db).await.map_err(ApiError::from)?;
-    let roles = Role::query().count(&state.db).await.map_err(ApiError::from)?;
-    let depts = Dept::query().count(&state.db).await.map_err(ApiError::from)?;
-    let notices = Notice::query().count(&state.db).await.map_err(ApiError::from)?;
+    let admins = Admin::query()
+        .count(&state.db)
+        .await
+        .map_err(ApiError::from)?;
+    let roles = Role::query()
+        .count(&state.db)
+        .await
+        .map_err(ApiError::from)?;
+    let depts = Dept::query()
+        .count(&state.db)
+        .await
+        .map_err(ApiError::from)?;
+    let notices = Notice::query()
+        .count(&state.db)
+        .await
+        .map_err(ApiError::from)?;
 
     let today = chrono::Local::now().date_naive();
     let start = (today - Duration::days(WINDOW_DAYS - 1))
@@ -73,7 +89,9 @@ pub async fn stats(State(state): State<AppState>, _auth: Auth) -> Result<Json<Va
 
     let mut found: HashMap<String, (i64, i64)> = HashMap::new();
     for r in &rows {
-        let Some(d) = r.get("d").and_then(|v| v.as_str()) else { continue };
+        let Some(d) = r.get("d").and_then(|v| v.as_str()) else {
+            continue;
+        };
         let ok_n = r.get("ok").and_then(|v| v.as_i64()).unwrap_or(0);
         let fail_n = r.get("fail").and_then(|v| v.as_i64()).unwrap_or(0);
         found.insert(d.to_string(), (ok_n, fail_n));
@@ -109,7 +127,11 @@ mod tests {
         assert_eq!(days[5]["success"], 1, "昨天有数");
         assert_eq!(days[0]["success"], 0, "空日期补 0");
         assert_eq!(days[0]["fail"], 0);
-        assert_eq!((ok_total, fail_total), (3, 1), "总数 = 窗口内之和（10-01 的 9/9 不算）");
+        assert_eq!(
+            (ok_total, fail_total),
+            (3, 1),
+            "总数 = 窗口内之和（10-01 的 9/9 不算）"
+        );
     }
 
     /// 全空也要产出 7 条 0（前端空态的输入）。

@@ -136,20 +136,56 @@ pub async fn tree(State(state): State<AppState>, auth: Auth) -> Result<Json<Valu
 }
 
 #[apidoc::title("新建菜单")]
-#[apidoc::desc("父节点必须存在；类型/名称校验不通过回 400。非超管写的权限码必须是自己已有的（防就地造码提权）")]
+#[apidoc::desc(
+    "父节点必须存在；类型/名称校验不通过回 400。非超管写的权限码必须是自己已有的（防就地造码提权）"
+)]
 #[apidoc::url("/api/v1/menus")]
 #[apidoc::method("POST")]
 #[apidoc::tag("菜单")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "parent_id", ty = "string", desc = "上级菜单短串（也认裸数字）；空串 / null / 缺省 = 顶层（0）")]
-#[apidoc::param(name = "name", ty = "string", required, desc = "菜单名，最长 64 字符（落库前 trim）")]
-#[apidoc::param(name = "type", ty = "string", required, desc = "类型：M 目录 / C 菜单 / F 按钮（其它值回 400）")]
-#[apidoc::param(name = "perm", ty = "string", desc = "权限码，最长 128 字符（M 目录留空）")]
-#[apidoc::param(name = "path", ty = "string", desc = "前端路由路径，最长 128 字符（M / C 用）")]
-#[apidoc::param(name = "component", ty = "string", desc = "前端组件路径，最长 128 字符（C 用）")]
-#[apidoc::param(name = "icon", ty = "string", desc = "图标名，最长 64 字符（M / C 用）")]
+#[apidoc::param(
+    name = "parent_id",
+    ty = "string",
+    desc = "上级菜单短串（也认裸数字）；空串 / null / 缺省 = 顶层（0）"
+)]
+#[apidoc::param(
+    name = "name",
+    ty = "string",
+    required,
+    desc = "菜单名，最长 64 字符（落库前 trim）"
+)]
+#[apidoc::param(
+    name = "type",
+    ty = "string",
+    required,
+    desc = "类型：M 目录 / C 菜单 / F 按钮（其它值回 400）"
+)]
+#[apidoc::param(
+    name = "perm",
+    ty = "string",
+    desc = "权限码，最长 128 字符（M 目录留空）"
+)]
+#[apidoc::param(
+    name = "path",
+    ty = "string",
+    desc = "前端路由路径，最长 128 字符（M / C 用）"
+)]
+#[apidoc::param(
+    name = "component",
+    ty = "string",
+    desc = "前端组件路径，最长 128 字符（C 用）"
+)]
+#[apidoc::param(
+    name = "icon",
+    ty = "string",
+    desc = "图标名，最长 64 字符（M / C 用）"
+)]
 #[apidoc::param(name = "sort", ty = "int", desc = "排序（升序），默认 0")]
-#[apidoc::param(name = "visible", ty = "int", desc = "是否显示：1 显示 / 0 隐藏，默认 1")]
+#[apidoc::param(
+    name = "visible",
+    ty = "int",
+    desc = "是否显示：1 显示 / 0 隐藏，默认 1"
+)]
 #[apidoc::param(name = "status", ty = "int", desc = "状态：1 启用 / 0 禁用，默认 1")]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
@@ -191,21 +227,62 @@ pub async fn create(
 }
 
 #[apidoc::title("编辑菜单")]
-#[apidoc::desc("父节点必须存在，且不能挂到自己的后代下（防环）。非超管写入的权限码必须是自己已有的")]
+#[apidoc::desc(
+    "父节点必须存在，且不能挂到自己的后代下（防环）。非超管写入的权限码必须是自己已有的"
+)]
 #[apidoc::url("/api/v1/menus/{id}")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("菜单")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "菜单对外 id（hashids 短串）")]
-#[apidoc::param(name = "parent_id", ty = "string", desc = "上级菜单短串（也认裸数字）；空串 / null / 缺省 = 顶层（0）")]
-#[apidoc::param(name = "name", ty = "string", required, desc = "菜单名，最长 64 字符（落库前 trim）")]
-#[apidoc::param(name = "type", ty = "string", required, desc = "类型：M 目录 / C 菜单 / F 按钮（其它值回 400）")]
-#[apidoc::param(name = "perm", ty = "string", desc = "权限码，最长 128 字符（M 目录留空）")]
-#[apidoc::param(name = "path", ty = "string", desc = "前端路由路径，最长 128 字符（M / C 用）")]
-#[apidoc::param(name = "component", ty = "string", desc = "前端组件路径，最长 128 字符（C 用）")]
-#[apidoc::param(name = "icon", ty = "string", desc = "图标名，最长 64 字符（M / C 用）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "菜单对外 id（hashids 短串）"
+)]
+#[apidoc::param(
+    name = "parent_id",
+    ty = "string",
+    desc = "上级菜单短串（也认裸数字）；空串 / null / 缺省 = 顶层（0）"
+)]
+#[apidoc::param(
+    name = "name",
+    ty = "string",
+    required,
+    desc = "菜单名，最长 64 字符（落库前 trim）"
+)]
+#[apidoc::param(
+    name = "type",
+    ty = "string",
+    required,
+    desc = "类型：M 目录 / C 菜单 / F 按钮（其它值回 400）"
+)]
+#[apidoc::param(
+    name = "perm",
+    ty = "string",
+    desc = "权限码，最长 128 字符（M 目录留空）"
+)]
+#[apidoc::param(
+    name = "path",
+    ty = "string",
+    desc = "前端路由路径，最长 128 字符（M / C 用）"
+)]
+#[apidoc::param(
+    name = "component",
+    ty = "string",
+    desc = "前端组件路径，最长 128 字符（C 用）"
+)]
+#[apidoc::param(
+    name = "icon",
+    ty = "string",
+    desc = "图标名，最长 64 字符（M / C 用）"
+)]
 #[apidoc::param(name = "sort", ty = "int", desc = "排序（升序），默认 0")]
-#[apidoc::param(name = "visible", ty = "int", desc = "是否显示：1 显示 / 0 隐藏，默认 1")]
+#[apidoc::param(
+    name = "visible",
+    ty = "int",
+    desc = "是否显示：1 显示 / 0 隐藏，默认 1"
+)]
 #[apidoc::param(name = "status", ty = "int", desc = "状态：1 启用 / 0 禁用，默认 1")]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
@@ -262,7 +339,12 @@ pub async fn update(
 #[apidoc::method("DELETE")]
 #[apidoc::tag("菜单")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "菜单对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "菜单对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 // 400 是真实会返回的那两个（有子菜单 / 被角色引用）；**没有 404** ——
 // 删一个不存在的 id 也回 200（delete 影响 0 行不报错）。这里原本写的是 404。
@@ -286,7 +368,11 @@ pub async fn remove(
     if children > 0 {
         return Err(ApiError::BadRequest("请先删除子菜单".into()));
     }
-    let used = state.db.count_refs("erik_role_menu", "menu_id", id).await.map_err(ApiError::from)?;
+    let used = state
+        .db
+        .count_refs("erik_role_menu", "menu_id", id)
+        .await
+        .map_err(ApiError::from)?;
     if used > 0 {
         return Err(ApiError::BadRequest("该菜单已被角色引用".into()));
     }

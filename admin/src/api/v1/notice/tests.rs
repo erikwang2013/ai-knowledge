@@ -45,7 +45,10 @@ fn status_must_be_draft_or_published() {
 #[test]
 fn content_byte_limit_rejects_multibyte_overflow() {
     let emoji = "😀".repeat(CONTENT_MAX_BYTES / 4 + 1);
-    assert!(emoji.chars().count() < CONTENT_MAX, "字符数本身没超，超的是字节数");
+    assert!(
+        emoji.chars().count() < CONTENT_MAX,
+        "字符数本身没超，超的是字节数"
+    );
     match check_content(&emoji) {
         Err(ApiError::BadRequest(msg)) => assert!(msg.contains("字节"), "{msg}"),
         other => panic!("应返回 400 字节超限，实际: {other:?}"),

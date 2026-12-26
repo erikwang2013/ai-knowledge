@@ -9,7 +9,9 @@ pub(super) const PNG_B64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
 
 /// 1x1 PNG 的字节（68 字节，够切成两片）。
 pub(super) fn png_bytes() -> Vec<u8> {
-    base64::engine::general_purpose::STANDARD.decode(PNG_B64).unwrap()
+    base64::engine::general_purpose::STANDARD
+        .decode(PNG_B64)
+        .unwrap()
 }
 
 /// 一份「够真」的 JPEG：插件按魔数认类型，前三个字节对就过（64 字节，与 PNG 内容不同）。

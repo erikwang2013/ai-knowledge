@@ -11,8 +11,8 @@
 //!
 //! 删除比下载更严：**公开规则不适用**（配图是公告的一部分，删附件得看数据权限），
 //! 且要求 `system:attach:remove`。
-use crate::api::{PagingExt, page_size};
 use crate::api::avatar::{problem_to_api_error, run_kernel};
+use crate::api::{PagingExt, page_size};
 use crate::auth::Auth;
 use crate::datascope;
 use crate::error::{ApiError, AppJson, AppMultipart, AppPath, AppQuery, ok};
@@ -33,11 +33,11 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::path::Path;
 
-mod upload;
 mod manage;
+mod upload;
 
-pub use self::upload::*;
 pub use self::manage::*;
+pub use self::upload::*;
 
 #[cfg(test)]
 mod tests {
@@ -50,7 +50,10 @@ mod tests {
         assert!(ATTACH_GROUP.len() <= 20);
         // 白名单里不能有可执行扩展名（黑名单那道只在白名单为空时才生效）
         for ext in ATTACH_EXTS {
-            assert!(!matches!(ext, "php" | "exe" | "sh" | "js" | "jar" | "html" | "svg"), "{ext}");
+            assert!(
+                !matches!(ext, "php" | "exe" | "sh" | "js" | "jar" | "html" | "svg"),
+                "{ext}"
+            );
         }
         // 内容反查用的扩展名（同族）也要在名单里，否则末片的内容校验过不去
         for ext in ["png", "jpg", "txt", "zip"] {
@@ -76,12 +79,23 @@ mod tests {
     fn sanitize_name_strips_paths_and_controls() {
         assert_eq!(sanitize_name("logo.png", "attach_x_y.png"), "logo.png");
         // 路径分隔符 / 控制字符 / 引号都换成空格（防「../」与引号破坏响应头）
-        assert_eq!(sanitize_name("../../etc/passwd", "attach_x_y.png"), ".. .. etc passwd");
+        assert_eq!(
+            sanitize_name("../../etc/passwd", "attach_x_y.png"),
+            ".. .. etc passwd"
+        );
         assert_eq!(sanitize_name("a\"b\nc.png", "attach_x_y.png"), "a b c.png");
         // 空 / 全清掉的 → 退回落盘文件名（别给一个空名字）
-        assert_eq!(sanitize_name("   ", "attach_202610_deadbeef.png"), "deadbeef.png");
+        assert_eq!(
+            sanitize_name("   ", "attach_202610_deadbeef.png"),
+            "deadbeef.png"
+        );
         assert_eq!(sanitize_name("中文名.pdf", "attach_x_y.pdf"), "中文名.pdf");
         // 限长到列宽
-        assert_eq!(sanitize_name(&"x".repeat(300), "attach_x_y.png").chars().count(), NAME_MAX);
+        assert_eq!(
+            sanitize_name(&"x".repeat(300), "attach_x_y.png")
+                .chars()
+                .count(),
+            NAME_MAX
+        );
     }
 }

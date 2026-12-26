@@ -52,9 +52,11 @@ pub async fn submit_file(
     }
     // 插件落盘路径 `{storage_dir}/{group}/{subdir}/{name}`；对象存储键是相对 storage_dir 的 `kb/{subdir}/{name}`
     let storage_key = format!("kb/{}/{}", sp.group_sub_dir, sp.resource_name);
-    let bytes = state.storage.get(&storage_key).await.map_err(|_| {
-        ApiError::BadRequest("上传的文件不存在或已失效，请重新上传".into())
-    })?;
+    let bytes = state
+        .storage
+        .get(&storage_key)
+        .await
+        .map_err(|_| ApiError::BadRequest("上传的文件不存在或已失效，请重新上传".into()))?;
     if bytes.is_empty() {
         return Err(ApiError::BadRequest("上传的文件为空".into()));
     }
@@ -65,7 +67,11 @@ pub async fn submit_file(
         return Err(shared::duplicate_document());
     }
     let mime_raw = upload.mime.trim();
-    let mime = if mime_raw.is_empty() { "application/octet-stream" } else { mime_raw };
+    let mime = if mime_raw.is_empty() {
+        "application/octet-stream"
+    } else {
+        mime_raw
+    };
     crate::api::check_len("mime", mime, 128)?;
 
     let doc_id = state.next_id()?;
@@ -236,12 +242,16 @@ fn url_fetch_error(e: UrlFetchError) -> ApiError {
         UrlFetchError::FetchFailed(m) => {
             shared::coded(StatusCode::BAD_REQUEST, "doc.url_fetch_failed", &m)
         }
-        UrlFetchError::TooLarge => {
-            shared::coded(StatusCode::BAD_REQUEST, "doc.unsupported_type", "网页内容过大")
-        }
-        UrlFetchError::UnsupportedType => {
-            shared::coded(StatusCode::BAD_REQUEST, "doc.unsupported_type", "不支持的网页内容类型")
-        }
+        UrlFetchError::TooLarge => shared::coded(
+            StatusCode::BAD_REQUEST,
+            "doc.unsupported_type",
+            "网页内容过大",
+        ),
+        UrlFetchError::UnsupportedType => shared::coded(
+            StatusCode::BAD_REQUEST,
+            "doc.unsupported_type",
+            "不支持的网页内容类型",
+        ),
     }
 }
 

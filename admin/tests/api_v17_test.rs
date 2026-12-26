@@ -28,7 +28,13 @@ async fn call(
 }
 
 /// 登录并指定 `X-Real-IP`：限流按 IP 分桶，换个 IP 就是换个桶。
-async fn login_from(c: &reqwest::Client, url: &str, ip: &str, user: &str, pass: &str) -> (u16, Value) {
+async fn login_from(
+    c: &reqwest::Client,
+    url: &str,
+    ip: &str,
+    user: &str,
+    pass: &str,
+) -> (u16, Value) {
     let r = c
         .post(url)
         .header("X-Real-IP", ip)
@@ -44,7 +50,10 @@ async fn login_from(c: &reqwest::Client, url: &str, ip: &str, user: &str, pass: 
 /// 静态码（表里 args 列为空的）：`err` 逐字命中、`msg` 中文原文仍在、**整个不带** `args` 键。
 fn assert_static_err(v: &Value, err: &str) {
     assert_eq!(v["err"], err, "err 必须逐字等于契约里的键: {v}");
-    assert!(!v["msg"].as_str().unwrap_or("").is_empty(), "msg 中文原文仍要保留: {v}");
+    assert!(
+        !v["msg"].as_str().unwrap_or("").is_empty(),
+        "msg 中文原文仍要保留: {v}"
+    );
     assert!(v.get("args").is_none(), "静态码不带 args 键: {v}");
 }
 
@@ -74,7 +83,10 @@ async fn v17_err_envelope_contract() {
     )
     .await;
     assert_eq!(st, 200, "{v}");
-    assert!(v.get("err").is_none() && v.get("args").is_none(), "成功信封不带 err/args: {v}");
+    assert!(
+        v.get("err").is_none() && v.get("args").is_none(),
+        "成功信封不带 err/args: {v}"
+    );
     let admin = v["data"]["token"].as_str().expect("登录 token").to_string();
 
     // ── auth.* 静态码 ──
@@ -123,13 +135,22 @@ async fn v17_err_envelope_contract() {
     )
     .await;
     assert_eq!(st, 200, "{v}");
-    let plain = v["data"]["token"].as_str().expect("普通管理员 token").to_string();
+    let plain = v["data"]["token"]
+        .as_str()
+        .expect("普通管理员 token")
+        .to_string();
 
     let (st, v) = call(&c, Method::GET, api("/dicts"), Some(&plain), None).await;
     assert_eq!(st, 403, "{v}");
     let args = assert_args_err(&v, "auth.forbidden");
-    assert_eq!(args["code"], "system:dict:list", "args.code 是缺的那个权限码原始值: {v}");
-    assert!(v["msg"].as_str().unwrap_or("").starts_with("缺少权限"), "msg 仍是中文原文: {v}");
+    assert_eq!(
+        args["code"], "system:dict:list",
+        "args.code 是缺的那个权限码原始值: {v}"
+    );
+    assert!(
+        v["msg"].as_str().unwrap_or("").starts_with("缺少权限"),
+        "msg 仍是中文原文: {v}"
+    );
 
     // ── 带参：common.too_long（check_len 收字段键，args 是给前端拼文案的原始值）──
     let (st, v) = call(
@@ -142,9 +163,15 @@ async fn v17_err_envelope_contract() {
     .await;
     assert_eq!(st, 400, "{v}");
     assert_eq!(v["err"], "common.too_long", "{v}");
-    assert_eq!(v["args"]["field"], "nickname", "args.field 传字段键，不是中文标签: {v}");
+    assert_eq!(
+        v["args"]["field"], "nickname",
+        "args.field 传字段键，不是中文标签: {v}"
+    );
     assert_eq!(v["args"]["max"], 64, "{v}");
-    assert_eq!(v["msg"], "昵称 长度不能超过 64 个字符", "msg 仍拼中文（日志/curl 读得懂）: {v}");
+    assert_eq!(
+        v["msg"], "昵称 长度不能超过 64 个字符",
+        "msg 仍拼中文（日志/curl 读得懂）: {v}"
+    );
 
     // 同一个码、不同字段键：args 跟着字段走
     let (st, v) = call(
@@ -168,10 +195,20 @@ async fn v17_err_envelope_contract() {
 
     let (st, v) = call(&c, Method::DELETE, api("/health"), None, None).await;
     assert_eq!(st, 405, "{v}");
-    assert!(v.get("err").is_none(), "没有稳定码就整个不带 err 键（不是 null）: {v}");
+    assert!(
+        v.get("err").is_none(),
+        "没有稳定码就整个不带 err 键（不是 null）: {v}"
+    );
 
     // ── 404 + 自定义提示：字典类型不存在（NotFoundMsg 也查表挂码）──
-    let (st, v) = call(&c, Method::GET, api("/dicts/no_such_type/items"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/dicts/no_such_type/items"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 404, "{v}");
     assert_static_err(&v, "dict.type_missing");
 
@@ -186,10 +223,20 @@ async fn v17_err_envelope_contract() {
     .await
     .unwrap();
     // 库里的 id 是数字，URL 收 hashid：测试侧 encode（后端回的串才直接透传）
-    let (st, v) = call(&c, Method::POST, api(&format!("/jobs/{}/run", common::enc_id(ghost as u64))), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::POST,
+        api(&format!("/jobs/{}/run", common::enc_id(ghost as u64))),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 409, "{v}");
     let args = assert_args_err(&v, "job.not_registered");
-    assert_eq!(args["code"], "v17_ghost", "args.code 是任务的 code 原始值: {v}");
+    assert_eq!(
+        args["code"], "v17_ghost",
+        "args.code 是任务的 code 原始值: {v}"
+    );
 
     // ── 429 + args.minutes：独立 IP 桶，不打扰别的用例 ──
     let login_url = api("/auth/login");
@@ -201,6 +248,12 @@ async fn v17_err_envelope_contract() {
     let (st, v) = login_from(&c, &login_url, "7.7.7.7", "v17_lockme", "wrong").await;
     assert_eq!(st, 429, "第 6 发吃限流: {v}");
     let args = assert_args_err(&v, "auth.throttled");
-    assert_eq!(args["minutes"], 10, "lock_minutes 要作为原始值给前端拼「请 N 分钟后再试」: {v}");
-    assert!(v["msg"].as_str().unwrap_or("").contains("频繁"), "msg 仍是中文原文: {v}");
+    assert_eq!(
+        args["minutes"], 10,
+        "lock_minutes 要作为原始值给前端拼「请 N 分钟后再试」: {v}"
+    );
+    assert!(
+        v["msg"].as_str().unwrap_or("").contains("频繁"),
+        "msg 仍是中文原文: {v}"
+    );
 }

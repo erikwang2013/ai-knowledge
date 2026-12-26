@@ -22,7 +22,9 @@ pub const INVALID_ID: &str = "无效的 id";
 static GUARD: OnceLock<Guard> = OnceLock::new();
 
 fn guard() -> &'static Guard {
-    GUARD.get().expect("hid::init 未调用（main 启动时必须先调）")
+    GUARD
+        .get()
+        .expect("hid::init 未调用（main 启动时必须先调）")
 }
 
 /// 启动时调一次：盐与最小长度来自 `[app] hashids_salt` / `hashids_min_len`。
@@ -109,7 +111,11 @@ pub fn de_opt_id<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Erro
 pub fn de_vec_id<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<i64>, D::Error> {
     let v = Value::deserialize(d)?;
     match v {
-        Value::Array(a) => a.iter().map(parse_one).collect::<Result<Vec<i64>, String>>().map_err(de_err::<D::Error>),
+        Value::Array(a) => a
+            .iter()
+            .map(parse_one)
+            .collect::<Result<Vec<i64>, String>>()
+            .map_err(de_err::<D::Error>),
         Value::Null => Ok(Vec::new()),
         Value::String(s) => {
             let nums = guard().decode(s.trim());
@@ -143,7 +149,10 @@ mod tests {
         assert_eq!(dec(&enc(0)).unwrap(), 0);
         // 批量串解回的是整批，不是单个 id：`dec`（单个 id 的入口）必须拒
         //（数组字段走 de_vec_id，那才收批量串）
-        assert!(dec(&guard().encode(&[id as u64, 1, 2])).is_err(), "批量串不该被当成单个 id");
+        assert!(
+            dec(&guard().encode(&[id as u64, 1, 2])).is_err(),
+            "批量串不该被当成单个 id"
+        );
         assert_eq!(enc_vec(&[1, 2]).len(), 2);
     }
 
@@ -152,7 +161,9 @@ mod tests {
         setup();
         for bad in ["", "   ", "!!!", "a", "не-utf8"] {
             let e = dec(bad).unwrap_err();
-            let ApiError::BadRequest(msg) = e else { panic!("应是 400") };
+            let ApiError::BadRequest(msg) = e else {
+                panic!("应是 400")
+            };
             assert_eq!(msg, INVALID_ID);
         }
         // 空 Vec 是「解码失败」的形状，与「解出 0」不是一回事
@@ -174,9 +185,24 @@ mod tests {
         assert!(v["id"].is_string(), "id 必须是字符串: {v}");
         assert_eq!(serde_json::from_value::<One>(v).unwrap().id, id);
         // 数字（0 哨兵 / 迁移期客户端）也认
-        assert_eq!(serde_json::from_value::<One>(serde_json::json!({"id": 0})).unwrap().id, 0);
-        assert_eq!(serde_json::from_value::<One>(serde_json::json!({"id": null})).unwrap().id, 0);
-        assert_eq!(serde_json::from_value::<One>(serde_json::json!({"id": ""})).unwrap().id, 0);
+        assert_eq!(
+            serde_json::from_value::<One>(serde_json::json!({"id": 0}))
+                .unwrap()
+                .id,
+            0
+        );
+        assert_eq!(
+            serde_json::from_value::<One>(serde_json::json!({"id": null}))
+                .unwrap()
+                .id,
+            0
+        );
+        assert_eq!(
+            serde_json::from_value::<One>(serde_json::json!({"id": ""}))
+                .unwrap()
+                .id,
+            0
+        );
         assert!(serde_json::from_value::<One>(serde_json::json!({"id": "!!!"})).is_err());
 
         #[derive(serde::Deserialize)]
@@ -193,14 +219,18 @@ mod tests {
             "短串数组往返"
         );
         assert_eq!(
-            serde_json::from_value::<Many>(serde_json::json!({"ids": [1, 2]})).unwrap().ids,
+            serde_json::from_value::<Many>(serde_json::json!({"ids": [1, 2]}))
+                .unwrap()
+                .ids,
             vec![1, 2],
             "数字数组也认"
         );
         assert_eq!(
-            serde_json::from_value::<Many>(serde_json::json!({"ids": guard().encode(&[id as u64, 1])}))
-                .unwrap()
-                .ids,
+            serde_json::from_value::<Many>(
+                serde_json::json!({"ids": guard().encode(&[id as u64, 1])})
+            )
+            .unwrap()
+            .ids,
             vec![id, 1],
             "单个批量串也认"
         );
@@ -210,8 +240,23 @@ mod tests {
             #[serde(deserialize_with = "de_opt_id", default)]
             dept_id: Option<i64>,
         }
-        assert_eq!(serde_json::from_value::<Opt>(serde_json::json!({"dept_id": enc(id)})).unwrap().dept_id, Some(id));
-        assert_eq!(serde_json::from_value::<Opt>(serde_json::json!({"dept_id": null})).unwrap().dept_id, None);
-        assert_eq!(serde_json::from_value::<Opt>(serde_json::json!({"dept_id": ""})).unwrap().dept_id, None);
+        assert_eq!(
+            serde_json::from_value::<Opt>(serde_json::json!({"dept_id": enc(id)}))
+                .unwrap()
+                .dept_id,
+            Some(id)
+        );
+        assert_eq!(
+            serde_json::from_value::<Opt>(serde_json::json!({"dept_id": null}))
+                .unwrap()
+                .dept_id,
+            None
+        );
+        assert_eq!(
+            serde_json::from_value::<Opt>(serde_json::json!({"dept_id": ""}))
+                .unwrap()
+                .dept_id,
+            None
+        );
     }
 }

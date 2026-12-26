@@ -37,7 +37,11 @@ const CONTENT_MAX_BYTES: usize = 65_535;
 
 /// 发布语义：置 1 时**只在还是 NULL 时**写 `published_at`；从 1 改回 0 不清空（留痕：曾发布过）。
 fn publish_at(status: i8, current: Option<NaiveDateTime>) -> Option<NaiveDateTime> {
-    if status == 1 && current.is_none() { Some(now()) } else { current }
+    if status == 1 && current.is_none() {
+        Some(now())
+    } else {
+        current
+    }
 }
 
 /// 状态唯一取值：0 草稿 / 1 已发布。create / update / set_status 共用一条口径，
@@ -180,7 +184,12 @@ pub async fn create(
 #[apidoc::method("PUT")]
 #[apidoc::tag("公告")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "公告对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "公告对外 id（hashids 短串）"
+)]
 #[apidoc::param(name = "title", ty = "string", required, desc = "标题")]
 #[apidoc::param(name = "content", ty = "string", required, desc = "正文")]
 #[apidoc::param(name = "status", ty = "int", desc = "状态：1 发布 / 0 草稿")]
@@ -234,7 +243,12 @@ pub async fn update(
 #[apidoc::method("PUT")]
 #[apidoc::tag("公告")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "公告对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "公告对外 id（hashids 短串）"
+)]
 #[apidoc::param(name = "status", ty = "int", required, desc = "状态：1 发布 / 0 草稿")]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
@@ -293,7 +307,12 @@ pub async fn set_status(
 #[apidoc::method("DELETE")]
 #[apidoc::tag("公告")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "公告对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "公告对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 pub async fn remove(
@@ -316,14 +335,19 @@ pub async fn remove(
     let mut conn = state.db.get().await.map_err(ApiError::from)?;
     conn.begin().await.map_err(ApiError::from)?;
     let result = async {
-        conn.execute("DELETE FROM erik_notice_read WHERE notice_id = ?", &[DbValue::from(id)]).await?;
+        conn.execute(
+            "DELETE FROM erik_notice_read WHERE notice_id = ?",
+            &[DbValue::from(id)],
+        )
+        .await?;
         // 配图附件行跟着走；文件留在盘上，由 attach_orphan_clean 按「无行引用」回收
         conn.execute(
             "DELETE FROM erik_attachment WHERE entity_type = 'notice' AND entity_id = ?",
             &[DbValue::from(id)],
         )
         .await?;
-        conn.execute("DELETE FROM erik_notice WHERE id = ?", &[DbValue::from(id)]).await?;
+        conn.execute("DELETE FROM erik_notice WHERE id = ?", &[DbValue::from(id)])
+            .await?;
         Ok::<(), OrmError>(())
     }
     .await;
@@ -347,7 +371,12 @@ pub async fn remove(
 #[apidoc::method("GET")]
 #[apidoc::tag("公告")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "公告对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "公告对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 #[apidoc::returned(name = "data", ty = "object", desc = "公告完整对象（含正文）", children = [
@@ -442,7 +471,12 @@ pub async fn unread(State(state): State<AppState>, auth: Auth) -> Result<Json<Va
 #[apidoc::method("POST")]
 #[apidoc::tag("公告")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "公告对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "公告对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]
@@ -468,7 +502,11 @@ pub async fn read(
         .db
         .execute(
             "INSERT IGNORE INTO erik_notice_read (notice_id, admin_id, read_at) VALUES (?, ?, ?)",
-            &[DbValue::from(id), DbValue::from(auth.admin.id), DbValue::from(now())],
+            &[
+                DbValue::from(id),
+                DbValue::from(auth.admin.id),
+                DbValue::from(now()),
+            ],
         )
         .await
         .map_err(ApiError::from)?;

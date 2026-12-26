@@ -6,15 +6,15 @@ use crate::auth::verify_token;
 use crate::log_gate;
 use crate::models::{Admin, AuditLog};
 use crate::state::AppState;
-use ai_store::models::UserAccount;
-use bee_orm::Model;
 use crate::util::now;
+use ai_store::models::UserAccount;
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::Response;
 use axum::response::{IntoResponseParts, ResponseParts};
+use bee_orm::Model;
 use serde_json::{Value, json};
 use std::convert::Infallible;
 use std::time::Instant;
@@ -42,10 +42,16 @@ impl IntoResponseParts for AuditDetail {
 pub struct Diff(serde_json::Map<String, Value>);
 
 impl Diff {
-    pub fn field(mut self, name: &'static str, old: impl Into<Value>, new: impl Into<Value>) -> Self {
+    pub fn field(
+        mut self,
+        name: &'static str,
+        old: impl Into<Value>,
+        new: impl Into<Value>,
+    ) -> Self {
         let (old, new): (Value, Value) = (old.into(), new.into());
         if old != new {
-            self.0.insert(name.into(), json!({ "old": old, "new": new }));
+            self.0
+                .insert(name.into(), json!({ "old": old, "new": new }));
         }
         self
     }
@@ -66,8 +72,14 @@ impl Diff {
 
 /// 密文列改动判定：比对**明文**（新值来自请求体，旧值在库里是密文，先解出来）。
 /// 解不开（存量脏数据）当改过 —— 宁可多记一次「已变更」。
-pub fn masked_changed(guard: &encryptable::guard::Guard, old_cipher: &str, new_plain: &str) -> bool {
-    crate::crypto::plain(guard, old_cipher).map(|p| p != new_plain).unwrap_or(true)
+pub fn masked_changed(
+    guard: &encryptable::guard::Guard,
+    old_cipher: &str,
+    new_plain: &str,
+) -> bool {
+    crate::crypto::plain(guard, old_cipher)
+        .map(|p| p != new_plain)
+        .unwrap_or(true)
 }
 
 pub async fn audit_mw(State(state): State<AppState>, req: Request, next: Next) -> Response {
@@ -206,8 +218,10 @@ pub(crate) async fn actor(state: &AppState, headers: &axum::http::HeaderMap) -> 
 /// path + method →（模块, 动作）。只列会改数据的接口（中间件也只记 POST/PUT/DELETE）；
 /// 未列出的路径归 `other`，动作用 `METHOD /path`，方便事后发现可疑探测。
 fn module_action(method: &Method, path: &str) -> (String, String) {
-    let rest =
-        path.strip_prefix("/api/v1/").or_else(|| path.strip_prefix("/api/v2/")).unwrap_or(path);
+    let rest = path
+        .strip_prefix("/api/v1/")
+        .or_else(|| path.strip_prefix("/api/v2/"))
+        .unwrap_or(path);
     let seg: Vec<&str> = rest.split('/').filter(|s| !s.is_empty()).collect();
     let (module, action) = match (method.as_str(), seg.as_slice()) {
         ("POST", ["admins"]) => ("admin", "新增管理员"),
@@ -309,7 +323,10 @@ mod tests {
 
     #[test]
     fn maps_known_paths_to_module_and_action() {
-        assert_eq!(module_action(&Method::POST, "/api/v1/admins"), ("admin".into(), "新增管理员".into()));
+        assert_eq!(
+            module_action(&Method::POST, "/api/v1/admins"),
+            ("admin".into(), "新增管理员".into())
+        );
         assert_eq!(
             module_action(&Method::PUT, "/api/v1/admins/7/status"),
             ("admin".into(), "修改管理员状态".into())
@@ -409,13 +426,24 @@ mod tests {
     #[test]
     fn masked_changed_compares_plaintext_not_ciphertext() {
         // 与 conf/app.conf.test 同源的固定密钥（32 字节）
-        let g = crate::crypto::build_guard("base64:YmVlLWFkbWluLXRlc3Qta2V5LTMyLWJ5dGVzLW9rISE=").unwrap();
+        let g = crate::crypto::build_guard("base64:YmVlLWFkbWluLXRlc3Qta2V5LTMyLWJ5dGVzLW9rISE=")
+            .unwrap();
         let cipher = crate::crypto::write(&g, "a@b.c").unwrap();
         // 随机 nonce：同一明文两次加密密文不同 —— 所以判定只能比明文
-        assert_ne!(cipher, crate::crypto::write(&g, "a@b.c").unwrap(), "密文每次都不一样");
+        assert_ne!(
+            cipher,
+            crate::crypto::write(&g, "a@b.c").unwrap(),
+            "密文每次都不一样"
+        );
         assert!(!masked_changed(&g, &cipher, "a@b.c"), "明文没变就不算改过");
-        assert!(masked_changed(&g, &cipher, "c@d.e"), "明文变了要记「已变更」");
-        assert!(masked_changed(&g, "不是密文", "x"), "解不开当改过（宁可多记）");
+        assert!(
+            masked_changed(&g, &cipher, "c@d.e"),
+            "明文变了要记「已变更」"
+        );
+        assert!(
+            masked_changed(&g, "不是密文", "x"),
+            "解不开当改过（宁可多记）"
+        );
     }
 
     #[test]

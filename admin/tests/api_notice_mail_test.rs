@@ -35,7 +35,13 @@ fn rcpts(st: &Smtp) -> Vec<String> {
     st.lines()
         .into_iter()
         .filter(|l| l.to_uppercase().starts_with("RCPT TO:"))
-        .map(|l| l.split('<').nth(1).unwrap_or("").trim_end_matches('>').to_string())
+        .map(|l| {
+            l.split('<')
+                .nth(1)
+                .unwrap_or("")
+                .trim_end_matches('>')
+                .to_string()
+        })
         .collect()
 }
 
@@ -153,7 +159,9 @@ async fn notice_published_mail_fanout_excludes_publisher_and_respects_switch() {
     let (_server, base) = common::start_server().await;
     let api = |p: &str| format!("{base}/api/v1{p}");
     let c = reqwest::Client::new();
-    let token = common::login(&base, "admin", "admin123").await.expect("登录失败");
+    let token = common::login(&base, "admin", "admin123")
+        .await
+        .expect("登录失败");
     let (smtp, smtp_port) = fake_smtp().await;
 
     // ── 1. 造收件人：发布者本人也填邮箱（排除逻辑必须靠身份，不是靠「发布者没邮箱」）
@@ -167,10 +175,10 @@ async fn notice_published_mail_fanout_excludes_publisher_and_respects_switch() {
     .await;
     assert_eq!(st, 200, "给发布者填邮箱: {v}");
     for (u, e, status) in [
-        ("mailok1", "ok1@test.local", 1),  // 收
-        ("mailok2", "ok2@test.local", 1),  // 收
-        ("mailoff", "off@test.local", 0),  // 禁用 → 不收
-        ("mailnone", "", 1),               // 没填邮箱 → 不收
+        ("mailok1", "ok1@test.local", 1), // 收
+        ("mailok2", "ok2@test.local", 1), // 收
+        ("mailoff", "off@test.local", 0), // 禁用 → 不收
+        ("mailnone", "", 1),              // 没填邮箱 → 不收
     ] {
         let (st, v) = call(
             &c,
@@ -188,7 +196,10 @@ async fn notice_published_mail_fanout_excludes_publisher_and_respects_switch() {
 
     // ── 2. 默认关：GET 回包必须带上这个字段（少一个 = 保存一次就静默重置）
     let cfg = get_config(&c, &api("/notify/config"), &token).await;
-    assert_eq!(cfg["email_notice_enabled"], false, "默认关（sys_config 默认 0）: {cfg}");
+    assert_eq!(
+        cfg["email_notice_enabled"], false,
+        "默认关（sys_config 默认 0）: {cfg}"
+    );
 
     // ── 3. 配好 SMTP + 打开公告邮件
     let mut cfg = json!({
@@ -203,7 +214,14 @@ async fn notice_published_mail_fanout_excludes_publisher_and_respects_switch() {
         "smtp_encryption": "none",
         "email_notice_enabled": true,
     });
-    let (st, v) = call(&c, Method::PUT, api("/notify/config"), Some(&token), Some(cfg.clone())).await;
+    let (st, v) = call(
+        &c,
+        Method::PUT,
+        api("/notify/config"),
+        Some(&token),
+        Some(cfg.clone()),
+    )
+    .await;
     assert_eq!(st, 200, "存通知配置: {v}");
     let got = get_config(&c, &api("/notify/config"), &token).await;
     assert_eq!(got["email_notice_enabled"], true, "GET 要回开关: {got}");
@@ -223,7 +241,14 @@ async fn notice_published_mail_fanout_excludes_publisher_and_respects_switch() {
 
     // ── 5. 关掉开关 → 不发（负控：不是「有公告就发」）
     cfg["email_notice_enabled"] = json!(false);
-    let (st, v) = call(&c, Method::PUT, api("/notify/config"), Some(&token), Some(cfg.clone())).await;
+    let (st, v) = call(
+        &c,
+        Method::PUT,
+        api("/notify/config"),
+        Some(&token),
+        Some(cfg.clone()),
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let (st, v) = publish(&c, &base, &token, "关掉后不发").await;
     assert_eq!(st, 200, "{v}");
@@ -233,23 +258,52 @@ async fn notice_published_mail_fanout_excludes_publisher_and_respects_switch() {
     // ── 6. SMTP 总开关也关着 → 不发（公告邮件寄生在 SMTP 上）
     cfg["email_notice_enabled"] = json!(true);
     cfg["smtp_enabled"] = json!(false);
-    let (st, v) = call(&c, Method::PUT, api("/notify/config"), Some(&token), Some(cfg.clone())).await;
+    let (st, v) = call(
+        &c,
+        Method::PUT,
+        api("/notify/config"),
+        Some(&token),
+        Some(cfg.clone()),
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let (st, v) = publish(&c, &base, &token, "SMTP 关着不发").await;
     assert_eq!(st, 200, "{v}");
     settle().await;
-    assert_eq!(rcpts(&smtp).len(), 2, "SMTP 没启用时不发: {:?}", rcpts(&smtp));
+    assert_eq!(
+        rcpts(&smtp).len(),
+        2,
+        "SMTP 没启用时不发: {:?}",
+        rcpts(&smtp)
+    );
 
     // ── 7. 清空口令（前端「清空口令」= 拿 GET 回包整体回填、只把口令置空）→ 开关保持
     cfg["smtp_enabled"] = json!(true);
-    let (st, v) = call(&c, Method::PUT, api("/notify/config"), Some(&token), Some(cfg.clone())).await;
+    let (st, v) = call(
+        &c,
+        Method::PUT,
+        api("/notify/config"),
+        Some(&token),
+        Some(cfg.clone()),
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let mut body = get_config(&c, &api("/notify/config"), &token).await;
     body.as_object_mut().unwrap().remove("smtp_password_set");
     body["smtp_password"] = json!(""); // 空串 = 清空
-    let (st, v) = call(&c, Method::PUT, api("/notify/config"), Some(&token), Some(body)).await;
+    let (st, v) = call(
+        &c,
+        Method::PUT,
+        api("/notify/config"),
+        Some(&token),
+        Some(body),
+    )
+    .await;
     assert_eq!(st, 200, "清空口令: {v}");
     let got = get_config(&c, &api("/notify/config"), &token).await;
     assert_eq!(got["smtp_password_set"], false, "口令已清空: {got}");
-    assert_eq!(got["email_notice_enabled"], true, "清空口令不能把公告邮件开关一起重置: {got}");
+    assert_eq!(
+        got["email_notice_enabled"], true,
+        "清空口令不能把公告邮件开关一起重置: {got}"
+    );
 }

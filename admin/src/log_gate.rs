@@ -57,11 +57,20 @@ fn allow_at(key: String, now: Instant, window: Duration, max: u32) -> bool {
             true
         }
         Some(w) => {
-            *w = Window { start: now, count: 1 };
+            *w = Window {
+                start: now,
+                count: 1,
+            };
             true
         }
         None => {
-            map.insert(key, Window { start: now, count: 1 });
+            map.insert(
+                key,
+                Window {
+                    start: now,
+                    count: 1,
+                },
+            );
             true
         }
     }
@@ -76,10 +85,18 @@ mod tests {
         let key = format!("unit:{}", std::process::id());
         let t0 = Instant::now();
         for i in 0..MAX_PER_WINDOW {
-            assert!(allow_at(key.clone(), t0, WINDOW, MAX_PER_WINDOW), "第 {i} 条应放行");
+            assert!(
+                allow_at(key.clone(), t0, WINDOW, MAX_PER_WINDOW),
+                "第 {i} 条应放行"
+            );
         }
         assert!(
-            !allow_at(key.clone(), t0 + Duration::from_secs(1), WINDOW, MAX_PER_WINDOW),
+            !allow_at(
+                key.clone(),
+                t0 + Duration::from_secs(1),
+                WINDOW,
+                MAX_PER_WINDOW
+            ),
             "额度用完后窗口内要丢弃"
         );
         assert!(
@@ -93,11 +110,24 @@ mod tests {
         let base = format!("unit-diff:{}", std::process::id());
         let t0 = Instant::now();
         for i in 0..MAX_PER_WINDOW {
-            assert!(allow_at(format!("audit:{base}"), t0, WINDOW, MAX_PER_WINDOW), "{i}");
+            assert!(
+                allow_at(format!("audit:{base}"), t0, WINDOW, MAX_PER_WINDOW),
+                "{i}"
+            );
         }
-        assert!(!allow_at(format!("audit:{base}"), t0, WINDOW, MAX_PER_WINDOW));
+        assert!(!allow_at(
+            format!("audit:{base}"),
+            t0,
+            WINDOW,
+            MAX_PER_WINDOW
+        ));
         // 同一来源的另一类事件有自己的额度
         assert!(allow_at(format!("scan:{base}"), t0, WINDOW, MAX_PER_WINDOW));
-        assert!(allow_at(format!("login-fail:{base}"), t0, WINDOW, MAX_PER_WINDOW));
+        assert!(allow_at(
+            format!("login-fail:{base}"),
+            t0,
+            WINDOW,
+            MAX_PER_WINDOW
+        ));
     }
 }

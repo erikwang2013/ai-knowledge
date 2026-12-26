@@ -62,7 +62,12 @@ pub fn kind_from_filename(name: &str, mime: &str) -> Option<SourceKind> {
             return kind;
         }
     }
-    let mime = mime.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    let mime = mime
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
     match mime.as_str() {
         "application/pdf" => Some(SourceKind::Pdf),
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => {

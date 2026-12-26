@@ -3,10 +3,10 @@
 
 use std::time::{Duration, SystemTime};
 
+use crate::helpers::*;
 use ai_worker::pipeline;
 use ai_worker::queue::QueueConsumer;
 use bee_orm::Value;
-use crate::helpers::*;
 
 #[tokio::test]
 async fn sweep_orphans_respects_grace_and_references() {
@@ -23,7 +23,11 @@ async fn sweep_orphans_respects_grace_and_references() {
     let parsed_old = format!("parsed/{ORG_ID}/orphan-old.md");
     let kb_old = "kb/202501/0123456789abcdef0123456789abcdef.pdf".to_string();
     for key in [&raw_old, &parsed_old, &kb_old] {
-        env.ctx.store.put(key, b"orphan").await.expect("写入孤儿对象");
+        env.ctx
+            .store
+            .put(key, b"orphan")
+            .await
+            .expect("写入孤儿对象");
         set_mtime(&env.uploads_path(key), old);
     }
 
@@ -80,16 +84,32 @@ async fn sweep_orphans_respects_grace_and_references() {
     .await;
     insert_parse_cache(&env, "33333333333333333333333333333333", &parsed_ref, 1).await;
 
-    let deleted = pipeline::sweep_orphans_with_grace(&env.ctx, 60).await.expect("孤儿清扫");
+    let deleted = pipeline::sweep_orphans_with_grace(&env.ctx, 60)
+        .await
+        .expect("孤儿清扫");
     assert_eq!(deleted, 3, "只应删除 3 个旧且无引用的最终对象");
     for key in [&raw_old, &parsed_old, &kb_old] {
         assert!(!env.uploads_path(key).exists(), "应删除 {key}");
     }
-    for key in [&raw_fresh, &kb_part, &kb_nonfinal, &header, &raw_ref, &kb_ref, &parsed_ref] {
+    for key in [
+        &raw_fresh,
+        &kb_part,
+        &kb_nonfinal,
+        &header,
+        &raw_ref,
+        &kb_ref,
+        &parsed_ref,
+    ] {
         assert!(env.uploads_path(key).exists(), "应保留 {key}");
     }
-    assert_eq!(r_i64(&env.doc(doc_ref_raw).await, "status"), 0, "引用文档不应受影响");
-    let again = pipeline::sweep_orphans_with_grace(&env.ctx, 60).await.expect("再次清扫");
+    assert_eq!(
+        r_i64(&env.doc(doc_ref_raw).await, "status"),
+        0,
+        "引用文档不应受影响"
+    );
+    let again = pipeline::sweep_orphans_with_grace(&env.ctx, 60)
+        .await
+        .expect("再次清扫");
     assert_eq!(again, 0, "重复清扫应返回 0");
 
     env.finish().await;
@@ -102,7 +122,9 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
     let env = TestEnv::setup().await;
 
     let (doc_id, _) = insert_note(&env, "分块重嵌入测试内容，包含足够文字构成一个完整分块。").await;
-    run_handle(&env, &ingest_job(doc_id, next_job_id())).await.expect("ingest");
+    run_handle(&env, &ingest_job(doc_id, next_job_id()))
+        .await
+        .expect("ingest");
     let chunks = env.doc_chunks(doc_id).await;
     assert_eq!(chunks.len(), 1);
     let chunk_id = r_i64(&chunks[0], "id");
@@ -113,19 +135,30 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
     // 关闭分块并清 emb 缓存 → 重嵌入必须真正请求 mock
     env.ctx
         .db
-        .execute("UPDATE erik_kb_chunk SET enabled = 0 WHERE id = ?", &[Value::from(chunk_id)])
+        .execute(
+            "UPDATE erik_kb_chunk SET enabled = 0 WHERE id = ?",
+            &[Value::from(chunk_id)],
+        )
         .await
         .unwrap();
     let mut rconn = env.ctx.redis.clone();
     let cache_key = format!("{}emb:{MODEL_ID}:{content_hash}", env.prefix);
-    let _: i64 = redis::cmd("DEL").arg(&cache_key).query_async(&mut rconn).await.unwrap();
+    let _: i64 = redis::cmd("DEL")
+        .arg(&cache_key)
+        .query_async(&mut rconn)
+        .await
+        .unwrap();
 
     let job1 = chunk_reembed_job(chunk_id, next_job_id());
     let entry1 = enqueue_job(&env, &job1).await;
     let mut c1 = QueueConsumer::new(env.ctx.redis.clone(), &env.stream, &env.group, "reemb-c1")
         .await
         .expect("建消费组");
-    let (got_entry1, got1) = c1.read_next(1000).await.expect("读重嵌入").expect("重嵌入消息");
+    let (got_entry1, got1) = c1
+        .read_next(1000)
+        .await
+        .expect("读重嵌入")
+        .expect("重嵌入消息");
     assert_eq!(got_entry1, entry1);
     pipeline::execute_job(&env.ctx, &mut c1, &entry1, &got1)
         .await
@@ -138,12 +171,18 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
         .iter()
         .find(|p| p["id"].as_i64() == Some(chunk_id))
         .expect("分块点应存在");
-    assert_eq!(point["payload"]["enabled"], false, "payload.enabled 应同步为 0");
+    assert_eq!(
+        point["payload"]["enabled"], false,
+        "payload.enabled 应同步为 0"
+    );
     assert_eq!(point["payload"]["org_id"], ORG_ID);
     assert_eq!(point["payload"]["kb_id"], KB_ID);
     assert_eq!(point["payload"]["doc_id"], doc_id);
     assert_eq!(point["payload"]["chunk_id"], chunk_id);
-    assert_eq!(point["payload"]["content_hash"].as_str(), Some(content_hash.as_str()));
+    assert_eq!(
+        point["payload"]["content_hash"].as_str(),
+        Some(content_hash.as_str())
+    );
     let logs = env
         .ctx
         .db
@@ -162,17 +201,28 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
     // 守卫：处理期间 doc.version 变化 → 跳过回写，kb_job 仍标记 done
     env.ctx
         .db
-        .execute("UPDATE erik_kb_chunk SET enabled = 1 WHERE id = ?", &[Value::from(chunk_id)])
+        .execute(
+            "UPDATE erik_kb_chunk SET enabled = 1 WHERE id = ?",
+            &[Value::from(chunk_id)],
+        )
         .await
         .unwrap();
-    let _: i64 = redis::cmd("DEL").arg(&cache_key).query_async(&mut rconn).await.unwrap();
+    let _: i64 = redis::cmd("DEL")
+        .arg(&cache_key)
+        .query_async(&mut rconn)
+        .await
+        .unwrap();
     env.mock.set_delay_ms(300);
     let job2 = chunk_reembed_job(chunk_id, next_job_id());
     let entry2 = enqueue_job(&env, &job2).await;
     let mut c2 = QueueConsumer::new(env.ctx.redis.clone(), &env.stream, &env.group, "reemb-c2")
         .await
         .expect("建消费组2");
-    let (got_entry2, got2) = c2.read_next(1000).await.expect("读重嵌入2").expect("重嵌入消息2");
+    let (got_entry2, got2) = c2
+        .read_next(1000)
+        .await
+        .expect("读重嵌入2")
+        .expect("重嵌入消息2");
     assert_eq!(got_entry2, entry2);
     let ctx2 = env.ctx.clone();
     let e2 = entry2.clone();
@@ -181,18 +231,28 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
     env.mock.wait_requests(base_reqs + 1).await;
     env.ctx
         .db
-        .execute("UPDATE erik_kb_document SET version = version + 1 WHERE id = ?", &[Value::from(doc_id)])
+        .execute(
+            "UPDATE erik_kb_document SET version = version + 1 WHERE id = ?",
+            &[Value::from(doc_id)],
+        )
         .await
         .unwrap();
     task.await.expect("join").expect("版本变化应安静跳过并 Ok");
-    assert_eq!(r_i64(&env.job(job2.id).await.unwrap(), "status"), 2, "守卫跳过应标记 done");
+    assert_eq!(
+        r_i64(&env.job(job2.id).await.unwrap(), "status"),
+        2,
+        "守卫跳过应标记 done"
+    );
     assert_eq!(env.mock.requests(), 3);
     let point_after = scroll_points(&env, MODEL_ID, Some(doc_id))
         .await
         .into_iter()
         .find(|p| p["id"].as_i64() == Some(chunk_id))
         .expect("分块点仍在");
-    assert_eq!(point_after["payload"]["enabled"], false, "版本变化后不应回写 enabled=true");
+    assert_eq!(
+        point_after["payload"]["enabled"], false,
+        "版本变化后不应回写 enabled=true"
+    );
     let doc = env.doc(doc_id).await;
     assert_eq!(r_i64(&doc, "version"), 2);
     assert_eq!(r_i64(&doc, "status"), 3);
@@ -236,7 +296,9 @@ async fn embedding_batches_and_truncates_to_context_length() {
         .collect::<Vec<_>>()
         .join("\n\n");
     let (doc_id, _) = insert_note(&env, &text).await;
-    run_handle(&env, &ingest_job(doc_id, next_job_id())).await.expect("ingest");
+    run_handle(&env, &ingest_job(doc_id, next_job_id()))
+        .await
+        .expect("ingest");
 
     let doc = env.doc(doc_id).await;
     assert_eq!(r_i64(&doc, "status"), 3);
@@ -260,7 +322,10 @@ async fn embedding_batches_and_truncates_to_context_length() {
     let mut truncated_total = 0i64;
     for input in &inputs {
         let est = ai_core::chunk::estimate_tokens(input) as i64;
-        assert!(est <= 5 && est > 0, "截断后输入 token 应 <=5 且非空，实际 {est}: {input:?}");
+        assert!(
+            est <= 5 && est > 0,
+            "截断后输入 token 应 <=5 且非空，实际 {est}: {input:?}"
+        );
         truncated_total += est;
     }
     assert_eq!(scroll_points(&env, MODEL_ID, Some(doc_id)).await.len(), 40);
@@ -281,7 +346,10 @@ async fn embedding_batches_and_truncates_to_context_length() {
         "usage 应记录截断后的估算 token 之和"
     );
     assert_eq!(r_i64(&logs[0], "completion_tokens"), 0);
-    assert!(truncated_total < orig_tokens_total, "截断后 token 应小于原文总量");
+    assert!(
+        truncated_total < orig_tokens_total,
+        "截断后 token 应小于原文总量"
+    );
 
     env.finish().await;
 }

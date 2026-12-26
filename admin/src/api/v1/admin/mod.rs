@@ -95,7 +95,9 @@ pub(crate) fn validate_username(u: &str) -> Result<(), ApiError> {
         return Err(ApiError::BadRequest("用户名长度需 3-64 个字符".into()));
     }
     if !u.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-        return Err(ApiError::BadRequest("用户名只能包含字母、数字、下划线".into()));
+        return Err(ApiError::BadRequest(
+            "用户名只能包含字母、数字、下划线".into(),
+        ));
     }
     Ok(())
 }
@@ -115,7 +117,11 @@ pub(crate) const PASSWORD_MAX: usize = 1024;
 /// 静默消失、前端译不了；超长走 [`ApiError::too_long`]（自带稳定码与 args）。
 pub(crate) fn validate_password(p: &str, label: &str) -> Result<(), ApiError> {
     // 字段键给前端查 `field.<键>`：改密叫「新密码」，建号 / 重置叫「密码」
-    let field = if label == "新密码" { "new_password" } else { "password" };
+    let field = if label == "新密码" {
+        "new_password"
+    } else {
+        "password"
+    };
     // 上限先判：超长输入连分类统计都不该做，更不该进 argon2
     if p.chars().count() > PASSWORD_MAX {
         return Err(ApiError::too_long(field, PASSWORD_MAX));
@@ -161,7 +167,9 @@ pub(crate) fn sealed(guard: &encryptable::guard::Guard, plain: &str) -> Result<S
 fn filtered_query(q: &AdminListQuery) -> Result<QuerySet<Admin>, ApiError> {
     let mut qs = Admin::query();
     if let Some(u) = q.username.as_deref().filter(|s| !s.trim().is_empty()) {
-        qs = qs.filter_contains("username", u.trim()).map_err(ApiError::from)?;
+        qs = qs
+            .filter_contains("username", u.trim())
+            .map_err(ApiError::from)?;
     }
     if let Some(s) = q.status {
         qs = qs.filter_eq("status", s).map_err(ApiError::from)?;
@@ -179,7 +187,12 @@ async fn filtered(
     state: &AppState,
 ) -> Result<QuerySet<Admin>, ApiError> {
     let scope = datascope::resolve(auth, &state.db).await?;
-    Ok(datascope::apply(filtered_query(q)?, &scope, "dept_id", "id"))
+    Ok(datascope::apply(
+        filtered_query(q)?,
+        &scope,
+        "dept_id",
+        "id",
+    ))
 }
 
 /// 补 dept_name / role_names / role_ids / is_super（列表与导出共用）。
@@ -212,7 +225,12 @@ async fn decorate(state: &AppState, rows: Vec<Admin>) -> Result<Vec<Value>, ApiE
         );
         let params: Vec<DbValue> = rows.iter().map(|a| DbValue::from(a.id)).collect();
         let mut map: HashMap<i64, Vec<i64>> = HashMap::new();
-        for row in state.db.query(&sql, &params).await.map_err(ApiError::from)? {
+        for row in state
+            .db
+            .query(&sql, &params)
+            .await
+            .map_err(ApiError::from)?
+        {
             if let (Some(admin_id), Some(role_id)) = (
                 row.get("admin_id").and_then(|v| v.as_i64()),
                 row.get("role_id").and_then(|v| v.as_i64()),
@@ -226,7 +244,10 @@ async fn decorate(state: &AppState, rows: Vec<Admin>) -> Result<Vec<Value>, ApiE
     let mut list = Vec::with_capacity(rows.len());
     for a in rows {
         let ids = ids_by_admin.get(&a.id).cloned().unwrap_or_default();
-        let names: Vec<String> = ids.iter().filter_map(|i| role_names.get(i).cloned()).collect();
+        let names: Vec<String> = ids
+            .iter()
+            .filter_map(|i| role_names.get(i).cloned())
+            .collect();
         let mut v =
             serde_json::to_value(&a).map_err(|e| ApiError::internal(format!("序列化失败: {e}")))?;
         // email / phone 落库是密文，对外一律明文（列表 / 导出共用这条路径）
@@ -251,8 +272,18 @@ async fn decorate(state: &AppState, rows: Vec<Admin>) -> Result<Vec<Value>, ApiE
 #[apidoc::method("GET")]
 #[apidoc::tag("管理员")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::query(name = "page", ty = "int", desc = "页码，从 1 开始，默认 1", mock = "1")]
-#[apidoc::query(name = "size", ty = "int", desc = "每页条数，默认 10，上限 100", mock = "10")]
+#[apidoc::query(
+    name = "page",
+    ty = "int",
+    desc = "页码，从 1 开始，默认 1",
+    mock = "1"
+)]
+#[apidoc::query(
+    name = "size",
+    ty = "int",
+    desc = "每页条数，默认 10，上限 100",
+    mock = "10"
+)]
 #[apidoc::query(name = "username", ty = "string", desc = "用户名模糊匹配")]
 #[apidoc::query(name = "status", ty = "int", desc = "状态：1 启用 / 0 禁用")]
 #[apidoc::query(
@@ -302,9 +333,20 @@ pub async fn list(
 }
 
 fn export_header() -> Vec<String> {
-    ["ID", "用户名", "昵称", "部门", "角色", "邮箱", "手机号", "状态", "最后登录", "创建时间"]
-        .map(String::from)
-        .to_vec()
+    [
+        "ID",
+        "用户名",
+        "昵称",
+        "部门",
+        "角色",
+        "邮箱",
+        "手机号",
+        "状态",
+        "最后登录",
+        "创建时间",
+    ]
+    .map(String::from)
+    .to_vec()
 }
 
 /// 取一批导出数据（keyset：`id < last`，首页不带该条件），补字段/渲染与旧的一次性实现一致。
@@ -338,7 +380,11 @@ async fn export_batch(
                     csv::jcell(&v["role_names"]),
                     csv::jcell(&v["email"]),
                     csv::jcell(&v["phone"]),
-                    if v["status"].as_i64() == Some(1) { "启用".into() } else { "禁用".into() },
+                    if v["status"].as_i64() == Some(1) {
+                        "启用".into()
+                    } else {
+                        "禁用".into()
+                    },
                     csv::jcell(&v["last_login_at"]),
                     csv::jcell(&v["created_at"]),
                 ]),
@@ -368,12 +414,16 @@ pub async fn export(
 ) -> Result<Response, ApiError> {
     auth.require("system:admin:list")?;
     let scope = datascope::resolve(&auth, &state.db).await?;
-    csv::streamed(format!("admins-{}.csv", csv::today()), export_header(), move |last| {
-        let state = state.clone();
-        let q = q.clone();
-        let scope = scope.clone();
-        async move { export_batch(&state, &q, &scope, last).await }
-    })
+    csv::streamed(
+        format!("admins-{}.csv", csv::today()),
+        export_header(),
+        move |last| {
+            let state = state.clone();
+            let q = q.clone();
+            let scope = scope.clone();
+            async move { export_batch(&state, &q, &scope, last).await }
+        },
+    )
     .await
 }
 
@@ -391,7 +441,9 @@ mod tests {
 
         let too_long = format!("{max}x");
         let e = validate_password(&too_long, "密码").unwrap_err();
-        let ApiError::Coded { err, msg, args, .. } = &e else { panic!("应是 Coded: {e:?}") };
+        let ApiError::Coded { err, msg, args, .. } = &e else {
+            panic!("应是 Coded: {e:?}")
+        };
         assert_eq!(*err, "common.too_long");
         assert_eq!(args["field"], "password", "建号 / 重置路径的字段键");
         assert_eq!(args["max"], PASSWORD_MAX);
@@ -399,7 +451,9 @@ mod tests {
 
         // 改密路径用 new_password，前端 `field.new_password` 才译成「新密码」
         let e = validate_password(&too_long, "新密码").unwrap_err();
-        let ApiError::Coded { msg, args, .. } = &e else { panic!("应是 Coded: {e:?}") };
+        let ApiError::Coded { msg, args, .. } = &e else {
+            panic!("应是 Coded: {e:?}")
+        };
         assert_eq!(args["field"], "new_password");
         assert_eq!(args["max"], PASSWORD_MAX);
         assert!(msg.contains("新密码"), "msg 仍是中文原文: {msg}");
@@ -414,7 +468,9 @@ mod tests {
             "dept_id": 0, "status": 1, "remark": "", "role_ids": [],
         });
         assert!(serde_json::from_value::<AdminUpdateBody>(full.clone()).is_ok());
-        for field in ["nickname", "email", "phone", "sex", "dept_id", "status", "remark", "role_ids"] {
+        for field in [
+            "nickname", "email", "phone", "sex", "dept_id", "status", "remark", "role_ids",
+        ] {
             let mut partial = full.clone();
             partial.as_object_mut().unwrap().remove(field);
             assert!(

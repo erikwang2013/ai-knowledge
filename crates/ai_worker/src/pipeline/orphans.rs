@@ -17,10 +17,7 @@ pub async fn sweep_orphans(ctx: &WorkerCtx) -> Result<usize, JobError> {
 }
 
 /// 可注入宽限期的清扫实现（测试用小宽限期验证）。
-pub async fn sweep_orphans_with_grace(
-    ctx: &WorkerCtx,
-    grace_secs: u64,
-) -> Result<usize, JobError> {
+pub async fn sweep_orphans_with_grace(ctx: &WorkerCtx, grace_secs: u64) -> Result<usize, JobError> {
     let now = SystemTime::now();
     let grace = Duration::from_secs(grace_secs);
     let mut candidates: Vec<(String, bool)> = Vec::new();
@@ -81,7 +78,10 @@ fn is_candidate(prefix: &str, meta: &ObjectMeta) -> bool {
         return false;
     }
     // 跳过内部/临时目录（_header、.xxx 等）与隐藏文件
-    if key.split('/').any(|c| c.starts_with('_') || c.starts_with('.')) {
+    if key
+        .split('/')
+        .any(|c| c.starts_with('_') || c.starts_with('.'))
+    {
         return false;
     }
     if prefix == "kb/" {
@@ -92,7 +92,9 @@ fn is_candidate(prefix: &str, meta: &ObjectMeta) -> bool {
 
 /// 仅清理上传插件写入的最终资源：`kb/<6 位数字>/<32 位 hex>.<ext>`。
 fn is_final_kb_resource(key: &str) -> bool {
-    let Some(rest) = key.strip_prefix("kb/") else { return false };
+    let Some(rest) = key.strip_prefix("kb/") else {
+        return false;
+    };
     let mut parts = rest.split('/');
     let (Some(dir), Some(name), None) = (parts.next(), parts.next(), parts.next()) else {
         return false;
@@ -100,7 +102,9 @@ fn is_final_kb_resource(key: &str) -> bool {
     if dir.len() != 6 || !dir.bytes().all(|b| b.is_ascii_digit()) {
         return false;
     }
-    let Some((stem, ext)) = name.split_once('.') else { return false };
+    let Some((stem, ext)) = name.split_once('.') else {
+        return false;
+    };
     if stem.len() != 32 || !stem.bytes().all(|b| b.is_ascii_hexdigit()) {
         return false;
     }

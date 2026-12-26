@@ -81,7 +81,11 @@ mod tests {
         assert_eq!(pick_dept(&all, "", "部门").unwrap(), 0);
         assert_eq!(pick_dept(&all, " 总部 ", "部门").unwrap(), 1);
         let e = pick_dept(&all, "不存在", "上级部门").unwrap_err();
-        assert!(reason(&e).contains("上级部门「不存在」不存在"), "{:?}", reason(&e));
+        assert!(
+            reason(&e).contains("上级部门「不存在」不存在"),
+            "{:?}",
+            reason(&e)
+        );
         let e = pick_dept(&all, "研发部", "部门").unwrap_err();
         assert!(reason(&e).contains("不唯一"), "{:?}", reason(&e));
     }
@@ -112,8 +116,14 @@ mod tests {
 
     #[test]
     fn parse_status_accepts_both_dialects() {
-        for (s, want) in [("", 1), ("1", 1), ("启用", 1), (" 启用 ", 1), ("0", 0), ("禁用", 0)]
-        {
+        for (s, want) in [
+            ("", 1),
+            ("1", 1),
+            ("启用", 1),
+            (" 启用 ", 1),
+            ("0", 0),
+            ("禁用", 0),
+        ] {
             assert_eq!(parse_status(s).unwrap(), want, "{s:?}");
         }
         assert!(parse_status("2").is_err());

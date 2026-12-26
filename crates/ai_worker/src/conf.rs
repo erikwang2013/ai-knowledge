@@ -90,7 +90,10 @@ impl WorkerConf {
             return Err("缺少 [db] dsn".to_string());
         }
         let mut retry_backoff_secs = Vec::new();
-        for part in opt("queue", "retry_backoff_secs", "5,30,120").split(',').map(str::trim) {
+        for part in opt("queue", "retry_backoff_secs", "5,30,120")
+            .split(',')
+            .map(str::trim)
+        {
             let secs = part.parse::<u64>().map_err(|_| {
                 format!("[queue] retry_backoff_secs 每项必须是非负整数，得到 {part:?}")
             })?;

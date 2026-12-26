@@ -11,7 +11,10 @@ use serde::{Deserialize, Serialize};
 #[bee(table = "erik_sys_config")]
 pub struct SysConfig {
     #[bee(pk)]
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub id: i64,
     /// 配置键：小写字母/数字/下划线，点号分段（`site.copyright`），2~128 位，建成不可改。
     #[bee(column = "config_key", sql_type = "VARCHAR(128)")]

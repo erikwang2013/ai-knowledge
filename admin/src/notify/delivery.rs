@@ -23,7 +23,12 @@ const KEEP_DAYS: i64 = 30;
 const LEASE_MINUTES: i64 = 10;
 
 fn truncate(mut msg: String) -> String {
-    msg.truncate(msg.char_indices().nth(255).map(|(i, _)| i).unwrap_or(msg.len()));
+    msg.truncate(
+        msg.char_indices()
+            .nth(255)
+            .map(|(i, _)| i)
+            .unwrap_or(msg.len()),
+    );
     msg
 }
 
@@ -48,7 +53,11 @@ pub(super) async fn record_failure(
         payload: body.to_string(),
         status: if err.terminal { "failed" } else { "pending" }.into(),
         attempts: 1,
-        next_at: if err.terminal { None } else { Some(created + chrono::Duration::minutes(1)) },
+        next_at: if err.terminal {
+            None
+        } else {
+            Some(created + chrono::Duration::minutes(1))
+        },
         msg: truncate(err.msg),
         created_at: created,
     };
@@ -88,27 +97,36 @@ async fn claim(state: &AppState, id: i64, next_at: chrono::NaiveDateTime) -> Res
 
 /// `notify_retry` 任务体：重投 due 行 + 30 天清理。返回的摘要进 `job_log.msg`。
 pub async fn notify_retry(state: AppState) -> Result<String, String> {
-    let cfg = load(&state.db).await.map_err(|e| format!("读通知配置失败: {e}"))?;
+    let cfg = load(&state.db)
+        .await
+        .map_err(|e| format!("读通知配置失败: {e}"))?;
     let (mut tried, mut ok, mut failed, mut left, mut skipped) = (0u64, 0u64, 0u64, 0u64, 0u64);
 
     if cfg.webhook_enabled && !cfg.webhook_url.is_empty() {
-        let secret = cfg.secret(&state).map_err(|e| format!("签名密钥解密失败: {e:?}"))?;
+        let secret = cfg
+            .secret(&state)
+            .map_err(|e| format!("签名密钥解密失败: {e:?}"))?;
         let rows = state
             .db
             .query(
                 "SELECT * FROM erik_notify_delivery \
                  WHERE status = 'pending' AND next_at IS NOT NULL AND next_at <= ? \
                  ORDER BY next_at ASC, id ASC LIMIT ?",
-                &[bee_orm::Value::from(now()), bee_orm::Value::from(BATCH as i64)],
+                &[
+                    bee_orm::Value::from(now()),
+                    bee_orm::Value::from(BATCH as i64),
+                ],
             )
             .await
             .map_err(|e| format!("查待重投记录失败: {e}"))?;
 
         for row in &rows {
-            let mut d = NotifyDelivery::from_row(row)
-                .map_err(|e| format!("读待重投记录失败: {e}"))?;
+            let mut d =
+                NotifyDelivery::from_row(row).map_err(|e| format!("读待重投记录失败: {e}"))?;
             // 查询已过滤 next_at IS NOT NULL；拿不到旧值就跳过（防御性）
-            let Some(old_next_at) = d.next_at else { continue };
+            let Some(old_next_at) = d.next_at else {
+                continue;
+            };
             if !claim(&state, d.id, old_next_at).await? {
                 skipped += 1;
                 continue;
@@ -154,7 +172,9 @@ pub async fn notify_retry(state: AppState) -> Result<String, String> {
         .db
         .execute(
             "DELETE FROM erik_notify_delivery WHERE created_at < ?",
-            &[bee_orm::Value::from(now() - chrono::Duration::days(KEEP_DAYS))],
+            &[bee_orm::Value::from(
+                now() - chrono::Duration::days(KEEP_DAYS),
+            )],
         )
         .await
         .map_err(|e| format!("清理过期投递记录失败: {e}"))?;
@@ -165,6 +185,8 @@ pub async fn notify_retry(state: AppState) -> Result<String, String> {
              跳过 {skipped} 条（已被其他领取者领取）；清理过期记录 {purged} 条"
         ))
     } else {
-        Ok(format!("Webhook 未启用，跳过重投；清理过期记录 {purged} 条"))
+        Ok(format!(
+            "Webhook 未启用，跳过重投；清理过期记录 {purged} 条"
+        ))
     }
 }

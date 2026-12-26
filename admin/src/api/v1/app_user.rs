@@ -102,14 +102,22 @@ impl AppUserRow {
 fn app_user_filter(q: &AppUserListQuery) -> (String, Vec<DbValue>) {
     let mut conds: Vec<&str> = Vec::new();
     let mut params: Vec<DbValue> = Vec::new();
-    if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(kw) = q
+        .keyword
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         conds.push("(username LIKE ? OR nickname LIKE ?)");
         let pat = format!("%{kw}%");
         params.push(pat.clone().into());
         params.push(pat.into());
     }
-    let where_sql =
-        if conds.is_empty() { String::new() } else { format!(" WHERE {}", conds.join(" AND ")) };
+    let where_sql = if conds.is_empty() {
+        String::new()
+    } else {
+        format!(" WHERE {}", conds.join(" AND "))
+    };
     (where_sql, params)
 }
 
@@ -137,7 +145,10 @@ pub async fn list(
     let (where_sql, mut params) = app_user_filter(&q);
     let total = state
         .db
-        .query(&format!("SELECT COUNT(*) AS n FROM erik_user_account{where_sql}"), &params)
+        .query(
+            &format!("SELECT COUNT(*) AS n FROM erik_user_account{where_sql}"),
+            &params,
+        )
         .await
         .map_err(ApiError::from)?
         .first()
@@ -151,7 +162,11 @@ pub async fn list(
         "SELECT id, username, nickname, status, last_login_at, created_at FROM erik_user_account\
          {where_sql} ORDER BY id DESC LIMIT ? OFFSET ?"
     );
-    let rows = state.db.query(&sql, &params).await.map_err(ApiError::from)?;
+    let rows = state
+        .db
+        .query(&sql, &params)
+        .await
+        .map_err(ApiError::from)?;
     let list: Vec<AppUserRow> = rows
         .iter()
         .map(AppUserRow::from_row)
@@ -161,12 +176,19 @@ pub async fn list(
 }
 
 #[apidoc::title("启用 / 禁用平台用户")]
-#[apidoc::desc("status 只接受 0/1，否则 400 app_user.invalid_status；禁用后现有平台 JWT 立即 401，启用即恢复（不改 token_version）")]
+#[apidoc::desc(
+    "status 只接受 0/1，否则 400 app_user.invalid_status；禁用后现有平台 JWT 立即 401，启用即恢复（不改 token_version）"
+)]
 #[apidoc::url("/api/v1/app-users/{id}/status")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("平台用户")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "平台用户对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "平台用户对外 id（hashids 短串）"
+)]
 #[apidoc::param(name = "status", ty = "int", required, desc = "状态：1 启用 / 0 禁用")]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
@@ -192,23 +214,46 @@ pub async fn set_status(
         .db
         .execute(
             "UPDATE erik_user_account SET status = ?, updated_at = ? WHERE id = ?",
-            &[DbValue::from(body.status), DbValue::from(now()), DbValue::from(id)],
+            &[
+                DbValue::from(body.status),
+                DbValue::from(now()),
+                DbValue::from(id),
+            ],
         )
         .await
         .map_err(ApiError::from)?;
-    let changes = Diff::default().field("status", user.status, body.status).done();
+    let changes = Diff::default()
+        .field("status", user.status, body.status)
+        .done();
     Ok((changes, ok(Value::Null)))
 }
 
 #[apidoc::title("管理员重置平台用户密码")]
-#[apidoc::desc("防呆：confirm_username 必须与目标用户名完全一致（否则 400 app_user.confirm_mismatch 且不改动）；新密码 8-1024 字符（否则 400 auth.invalid_password）；argon2id 重哈希并 token_version+1；不记录明文密码")]
+#[apidoc::desc(
+    "防呆：confirm_username 必须与目标用户名完全一致（否则 400 app_user.confirm_mismatch 且不改动）；新密码 8-1024 字符（否则 400 auth.invalid_password）；argon2id 重哈希并 token_version+1；不记录明文密码"
+)]
 #[apidoc::url("/api/v1/app-users/{id}/password")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("平台用户")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "平台用户对外 id（hashids 短串）")]
-#[apidoc::param(name = "new_password", ty = "string", required, desc = "新密码，8-1024 个字符")]
-#[apidoc::param(name = "confirm_username", ty = "string", required, desc = "目标用户名（必须完全一致）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "平台用户对外 id（hashids 短串）"
+)]
+#[apidoc::param(
+    name = "new_password",
+    ty = "string",
+    required,
+    desc = "新密码，8-1024 个字符"
+)]
+#[apidoc::param(
+    name = "confirm_username",
+    ty = "string",
+    required,
+    desc = "目标用户名（必须完全一致）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::response_status("404")]
@@ -236,13 +281,19 @@ pub async fn reset_password(
         ));
     }
     check_password(&body.new_password)?;
-    let password_hash = hash_password_async(body.new_password).await.map_err(ApiError::internal)?;
+    let password_hash = hash_password_async(body.new_password)
+        .await
+        .map_err(ApiError::internal)?;
     state
         .db
         .execute(
             "UPDATE erik_user_account SET password_hash = ?, token_version = token_version + 1, \
              updated_at = ? WHERE id = ?",
-            &[DbValue::from(password_hash), DbValue::from(now()), DbValue::from(id)],
+            &[
+                DbValue::from(password_hash),
+                DbValue::from(now()),
+                DbValue::from(id),
+            ],
         )
         .await
         .map_err(ApiError::from)?;
@@ -256,12 +307,23 @@ mod tests {
 
     #[test]
     fn filter_matches_username_or_nickname_with_bound_params() {
-        let q = AppUserListQuery { page: None, size: None, keyword: Some("  ali ".into()) };
+        let q = AppUserListQuery {
+            page: None,
+            size: None,
+            keyword: Some("  ali ".into()),
+        };
         let (sql, params) = app_user_filter(&q);
         assert_eq!(sql, " WHERE (username LIKE ? OR nickname LIKE ?)");
-        assert_eq!(params, vec![DbValue::Text("%ali%".into()), DbValue::Text("%ali%".into())]);
+        assert_eq!(
+            params,
+            vec![DbValue::Text("%ali%".into()), DbValue::Text("%ali%".into())]
+        );
 
-        let q = AppUserListQuery { page: None, size: None, keyword: Some("   ".into()) };
+        let q = AppUserListQuery {
+            page: None,
+            size: None,
+            keyword: Some("   ".into()),
+        };
         let (sql, params) = app_user_filter(&q);
         assert_eq!(sql, "");
         assert!(params.is_empty());
@@ -272,11 +334,15 @@ mod tests {
         for ok in [0, 1] {
             assert!(check_status(ok).is_ok());
         }
-        let ApiError::Coded { status, err, .. } = check_status(9).unwrap_err() else { panic!("应是 Coded") };
+        let ApiError::Coded { status, err, .. } = check_status(9).unwrap_err() else {
+            panic!("应是 Coded")
+        };
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(err, "app_user.invalid_status");
 
-        let ApiError::Coded { status, err, .. } = check_password("short").unwrap_err() else { panic!("应是 Coded") };
+        let ApiError::Coded { status, err, .. } = check_password("short").unwrap_err() else {
+            panic!("应是 Coded")
+        };
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(err, "auth.invalid_password");
         assert!(check_password("12345678").is_ok());

@@ -73,7 +73,9 @@ async fn user_with_perm(
     )
     .await;
     assert_eq!(st, 200, "建用户 {name}: {v}");
-    common::login(base, name, "pass12345").await.unwrap_or_else(|| panic!("{name} 登录"))
+    common::login(base, name, "pass12345")
+        .await
+        .unwrap_or_else(|| panic!("{name} 登录"))
 }
 
 #[tokio::test]
@@ -85,7 +87,9 @@ async fn notice_summary_detail_and_status() {
     let api = |p: &str| format!("{base}/api/v2{p}");
     let c = reqwest::Client::new();
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
 
     // ── 一条已发布 + 一条草稿 ──────────────────────────────────
     let (st, v) = call(
@@ -117,12 +121,29 @@ async fn notice_summary_detail_and_status() {
     assert_eq!(rows.len(), 2, "{v}");
     for row in rows {
         assert!(row.get("content").is_none(), "列表行不能带 content: {row}");
-        assert!(row.get("created_by").is_none(), "列表行是摘要，不带 created_by: {row}");
-        for k in ["id", "title", "status", "published_at", "created_at", "updated_at"] {
+        assert!(
+            row.get("created_by").is_none(),
+            "列表行是摘要，不带 created_by: {row}"
+        );
+        for k in [
+            "id",
+            "title",
+            "status",
+            "published_at",
+            "created_at",
+            "updated_at",
+        ] {
             assert!(row.get(k).is_some(), "摘要缺字段 {k}: {row}");
         }
     }
-    let (st, v) = call(&c, Method::GET, api("/notices?status=0"), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/notices?status=0"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["total"], 1, "状态筛选不变: {v}");
     assert_eq!(v["data"]["list"][0]["id"], json!(n2), "{v}");
@@ -133,7 +154,10 @@ async fn notice_summary_detail_and_status() {
     assert_eq!(v["data"]["total"], 2, "{v}");
     for row in v["data"]["list"].as_array().unwrap() {
         assert!(row.get("content").is_some(), "v1 列表保留正文: {row}");
-        assert!(row.get("created_by").is_some(), "v1 列表保留 created_by: {row}");
+        assert!(
+            row.get("created_by").is_some(),
+            "v1 列表保留 created_by: {row}"
+        );
     }
 
     // ── 普通用户（空权限）：未读只有已发布且不带正文 ───────────
@@ -158,7 +182,9 @@ async fn notice_summary_detail_and_status() {
     )
     .await;
     assert_eq!(st, 200, "建普通用户: {v}");
-    let plain = common::login(&base, "notice_plain", "plain12345").await.expect("普通用户登录");
+    let plain = common::login(&base, "notice_plain", "plain12345")
+        .await
+        .expect("普通用户登录");
 
     let (st, v) = call(&c, Method::GET, api("/notices/unread"), Some(&plain), None).await;
     assert_eq!(st, 200, "未读: {v}");
@@ -166,8 +192,18 @@ async fn notice_summary_detail_and_status() {
     let unread = v["data"]["list"].as_array().unwrap();
     assert_eq!(unread.len(), 1, "{v}");
     assert_eq!(unread[0]["id"], json!(n1), "{v}");
-    assert!(unread[0].get("content").is_none(), "未读行不能带 content: {v}");
-    for k in ["id", "title", "status", "published_at", "created_at", "updated_at"] {
+    assert!(
+        unread[0].get("content").is_none(),
+        "未读行不能带 content: {v}"
+    );
+    for k in [
+        "id",
+        "title",
+        "status",
+        "published_at",
+        "created_at",
+        "updated_at",
+    ] {
         assert!(unread[0].get(k).is_some(), "未读摘要缺字段 {k}: {v}");
     }
 
@@ -175,15 +211,42 @@ async fn notice_summary_detail_and_status() {
     let (st, v) = call(&c, Method::GET, v1("/notices/unread"), Some(&plain), None).await;
     assert_eq!(st, 200, "v1 未读: {v}");
     assert_eq!(v["data"]["total"], 1, "{v}");
-    assert_eq!(v["data"]["list"][0]["content"], "今晚 22:00 停机维护\n请提前保存工作", "{v}");
+    assert_eq!(
+        v["data"]["list"][0]["content"], "今晚 22:00 停机维护\n请提前保存工作",
+        "{v}"
+    );
 
     // ── 详情：已发布登录即可；草稿只对有 list 权限的人可见 ─────
-    let (st, v) = call(&c, Method::GET, api(&format!("/notices/{n1}")), Some(&plain), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/notices/{n1}")),
+        Some(&plain),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "已发布详情: {v}");
-    assert_eq!(v["data"]["content"], "今晚 22:00 停机维护\n请提前保存工作", "{v}");
-    let (st, v) = call(&c, Method::GET, api(&format!("/notices/{n2}")), Some(&plain), None).await;
+    assert_eq!(
+        v["data"]["content"], "今晚 22:00 停机维护\n请提前保存工作",
+        "{v}"
+    );
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/notices/{n2}")),
+        Some(&plain),
+        None,
+    )
+    .await;
     assert_eq!(st, 404, "草稿对无权限用户按不存在处理（不泄露存在性）: {v}");
-    let (st, v) = call(&c, Method::GET, api(&format!("/notices/{n2}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/notices/{n2}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "超管能看草稿详情: {v}");
     assert_eq!(v["data"]["content"], "还没想好", "{v}");
     let (st, v) = call(
@@ -204,7 +267,14 @@ async fn notice_summary_detail_and_status() {
     let list_menu =
         find_perm(&v["data"], "system:notice:list").expect("种子里有 system:notice:list");
     let lister = user_with_perm(&c, &v1, &base, &admin, "notice_lister", list_menu).await;
-    let (st, v) = call(&c, Method::GET, api(&format!("/notices/{n2}")), Some(&lister), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/notices/{n2}")),
+        Some(&lister),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "有 list 权限（非超管）能看草稿详情: {v}");
     assert_eq!(v["data"]["content"], "还没想好", "{v}");
     let (st, v) = call(&c, Method::GET, api("/notices"), Some(&lister), None).await;
@@ -245,7 +315,10 @@ async fn notice_summary_detail_and_status() {
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["total"], 2, "新发布的草稿进未读: {v}");
     assert_eq!(v["data"]["list"][0]["id"], json!(n2), "按 id DESC: {v}");
-    assert!(v["data"]["list"][0].get("content").is_none(), "未读仍不带 content: {v}");
+    assert!(
+        v["data"]["list"][0].get("content").is_none(),
+        "未读仍不带 content: {v}"
+    );
 
     // 取消发布：published_at 留痕不清空，未读里消失
     let (st, v) = call(
@@ -263,12 +336,23 @@ async fn notice_summary_detail_and_status() {
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!(withdrawn, Some(first_publish), "撤回不清 published_at（留痕）");
+    assert_eq!(
+        withdrawn,
+        Some(first_publish),
+        "撤回不清 published_at（留痕）"
+    );
     let (st, v) = call(&c, Method::GET, api("/notices/unread"), Some(&plain), None).await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(v["data"]["total"], 1, "撤回后不再进未读: {v}");
     assert_eq!(v["data"]["list"][0]["id"], json!(n1), "{v}");
-    let (st, v) = call(&c, Method::GET, api(&format!("/notices/{n2}")), Some(&plain), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/notices/{n2}")),
+        Some(&plain),
+        None,
+    )
+    .await;
     assert_eq!(st, 404, "撤回后对无权限用户又是 404: {v}");
 
     // 再发布：不重写首次发布时间
@@ -288,7 +372,11 @@ async fn notice_summary_detail_and_status() {
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!(republished, Some(first_publish), "published_at 只在首次发布时写");
+    assert_eq!(
+        republished,
+        Some(first_publish),
+        "published_at 只在首次发布时写"
+    );
 
     let (st, v) = call(
         &c,
@@ -323,10 +411,22 @@ async fn notice_summary_detail_and_status() {
     )
     .await;
     assert_eq!(st, 200, "v2 编辑公告: {v}");
-    let (st, v) =
-        call(&c, Method::POST, api(&format!("/notices/{n1}/read")), Some(&plain), None).await;
+    let (st, v) = call(
+        &c,
+        Method::POST,
+        api(&format!("/notices/{n1}/read")),
+        Some(&plain),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "v2 标记已读: {v}");
-    let (st, v) =
-        call(&c, Method::DELETE, api(&format!("/notices/{n2}")), Some(&admin), None).await;
+    let (st, v) = call(
+        &c,
+        Method::DELETE,
+        api(&format!("/notices/{n2}")),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "v2 删除公告: {v}");
 }

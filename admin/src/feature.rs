@@ -72,20 +72,29 @@ pub fn blocked_feature(f: &FeaturesConf, method: &Method, path: &str) -> Option<
             {
                 return Some("platform_file_upload_enabled");
             }
-            if sub.len() == 3 && sub[0] == "kbs" && sub[2] == "documents"
+            if sub.len() == 3
+                && sub[0] == "kbs"
+                && sub[2] == "documents"
                 && !f.platform_document_submit_enabled
             {
                 return Some("platform_document_submit_enabled");
             }
-            if sub.len() == 3 && sub[0] == "kbs" && sub[2] == "retrieve-test"
+            if sub.len() == 3
+                && sub[0] == "kbs"
+                && sub[2] == "retrieve-test"
                 && !f.platform_retrieval_test_enabled
             {
                 return Some("platform_retrieval_test_enabled");
             }
         }
         let kb_write = *method != Method::GET
-            && matches!(sub.first(), Some(&"kbs" | &"documents" | &"chunks" | &"kb-upload"))
-            && !(sub.len() == 3 && sub[0] == "kbs" && sub[2] == "retrieve-test"
+            && matches!(
+                sub.first(),
+                Some(&"kbs" | &"documents" | &"chunks" | &"kb-upload")
+            )
+            && !(sub.len() == 3
+                && sub[0] == "kbs"
+                && sub[2] == "retrieve-test"
                 && *method == Method::POST);
         if kb_write && !f.platform_kb_write_enabled {
             return Some("platform_kb_write_enabled");
@@ -107,11 +116,7 @@ pub fn blocked_feature(f: &FeaturesConf, method: &Method, path: &str) -> Option<
     None
 }
 
-pub async fn gate_mw(
-    State(state): State<AppState>,
-    req: Request,
-    next: Next,
-) -> Response {
+pub async fn gate_mw(State(state): State<AppState>, req: Request, next: Next) -> Response {
     if let Some(feature) = blocked_feature(&state.cfg.features, req.method(), req.uri().path()) {
         return disabled(feature).into_response();
     }
@@ -125,7 +130,10 @@ mod tests {
     #[test]
     fn blocks_expected_paths_only() {
         let mut f = FeaturesConf::default();
-        assert_eq!(blocked_feature(&f, &Method::GET, "/api/v1/app/kbs?org_id=1"), None);
+        assert_eq!(
+            blocked_feature(&f, &Method::GET, "/api/v1/app/kbs?org_id=1"),
+            None
+        );
         f.platform_api_enabled = false;
         assert_eq!(
             blocked_feature(&f, &Method::GET, "/api/v1/app/models"),
@@ -185,7 +193,10 @@ mod tests {
             blocked_feature(&f, &Method::PUT, "/api/v1/app/orgs/o1/settings"),
             Some("platform_org_manage_enabled")
         );
-        assert_eq!(blocked_feature(&f, &Method::GET, "/api/v1/app/orgs/o1/members"), None);
+        assert_eq!(
+            blocked_feature(&f, &Method::GET, "/api/v1/app/orgs/o1/members"),
+            None
+        );
         f.model_manage_enabled = false;
         assert_eq!(
             blocked_feature(&f, &Method::POST, "/api/v1/llm-providers"),
@@ -200,7 +211,11 @@ mod tests {
             blocked_feature(&f, &Method::POST, "/api/v1/auth/login"),
             Some("admin_login_enabled")
         );
-        assert_eq!(blocked_feature(&f, &Method::POST, "/api/v1/app/auth/login"), None, "总开关已恢复为 true 时只看平台开关");
+        assert_eq!(
+            blocked_feature(&f, &Method::POST, "/api/v1/app/auth/login"),
+            None,
+            "总开关已恢复为 true 时只看平台开关"
+        );
         f.platform_users_enabled = false;
         assert_eq!(
             blocked_feature(&f, &Method::POST, "/api/v1/app/auth/login"),

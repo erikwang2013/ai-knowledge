@@ -22,8 +22,8 @@ mod redis_ext;
 mod relations;
 mod retention;
 mod retrieval;
-mod seed;
 mod security_scan;
+mod seed;
 mod state;
 mod totp;
 mod url_fetch;
@@ -67,7 +67,11 @@ fn in_api(path: &str) -> bool {
 /// 路由级 404（A1）：未匹配的路径也回 `{code,msg,data}` 信封。
 async fn api_not_found(uri: axum::http::Uri) -> axum::response::Response {
     if in_api(uri.path()) {
-        error::envelope(axum::http::StatusCode::NOT_FOUND, "接口不存在", Some("common.not_found"))
+        error::envelope(
+            axum::http::StatusCode::NOT_FOUND,
+            "接口不存在",
+            Some("common.not_found"),
+        )
     } else {
         axum::http::StatusCode::NOT_FOUND.into_response()
     }
@@ -76,7 +80,11 @@ async fn api_not_found(uri: axum::http::Uri) -> axum::response::Response {
 /// 路由级 405（A1）：路径存在但方法不对，同样回信封。
 async fn api_method_not_allowed(uri: axum::http::Uri) -> axum::response::Response {
     if in_api(uri.path()) {
-        error::envelope(axum::http::StatusCode::METHOD_NOT_ALLOWED, "方法不允许", None)
+        error::envelope(
+            axum::http::StatusCode::METHOD_NOT_ALLOWED,
+            "方法不允许",
+            None,
+        )
     } else {
         axum::http::StatusCode::METHOD_NOT_ALLOWED.into_response()
     }
@@ -135,7 +143,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cfg = AppConfig::load(&conf_path)?;
 
     // 先读配置再起日志，log_level 才真正生效（B1）；句柄要活到进程结束
-    let _log = bee_rust::bee_logs::Logger::new().level(parse_level(&cfg.log_level)).init()?;
+    let _log = bee_rust::bee_logs::Logger::new()
+        .level(parse_level(&cfg.log_level))
+        .init()?;
     tracing::info!("{} 启动，配置 {}", cfg.app_name, conf_path);
 
     // /metrics 的 process_start_time_seconds：启动即定死，别拖到第一个请求
@@ -146,12 +156,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     hid::init(&cfg.hashids_salt, cfg.hashids_min_len)
         .map_err(|e| format!("初始化 hashids 失败: {e}"))?;
     if cfg.hashids_salt.is_empty() {
-        tracing::warn!("[app] hashids_salt 未配置，对外 id 短串在所有部署间可预测（生产请设随机串）");
+        tracing::warn!(
+            "[app] hashids_salt 未配置，对外 id 短串在所有部署间可预测（生产请设随机串）"
+        );
     }
     let snowflake = build_snowflake(&cfg)?;
 
     // JWT 内核（密钥/算法/issuer 在这里定死，签发与校验共用这一份）
-    let jwt = std::sync::Arc::new(auth::build_jwt(&cfg).map_err(|e| format!("初始化 JWT 失败: {e}"))?);
+    let jwt =
+        std::sync::Arc::new(auth::build_jwt(&cfg).map_err(|e| format!("初始化 JWT 失败: {e}"))?);
 
     // email / phone 的落库加密守卫。密钥只在启动时解析一次：配置缺键 / 密钥非法都在
     // 这里炸 —— 绝不让进程带着「以为加密了其实没加密」跑起来（配置校验见 `config.rs`）。
@@ -219,7 +232,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let qdrant_timeout = std::time::Duration::from_millis(cfg.rag().qdrant_timeout_ms.max(1));
     let qdrant = ai_index::qdrant::QdrantIndex::with_timeout(cfg.qdrant_url(), qdrant_timeout);
 
-    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, app_rates, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, kb_aether, redis_cell, storage, qdrant };
+    let state = AppState {
+        db,
+        cfg: std::sync::Arc::new(cfg),
+        throttle,
+        snowflake,
+        jwt,
+        app_jwt,
+        app_captcha,
+        app_throttle,
+        app_captcha_ip_throttle,
+        app_captcha_global_throttle,
+        app_rates,
+        crypto,
+        captcha,
+        captcha_throttle,
+        totp_throttle,
+        scanner,
+        aether,
+        kb_aether,
+        redis_cell,
+        storage,
+        qdrant,
+    };
     let addr = state.cfg.http_addr.clone();
 
     // 内存限流的条目只在写路径顺手清窗口内的失败，桶本身（每个用户名/IP 一个）不会
@@ -342,7 +377,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // 给出的 `/captcha/new` 一致；校验不在插件端点里做，而是随登录体一起提交、
         // 由登录接口校验（见 `api::auth::login`）——多一个「先自己验一次」的端点
         // 等于让验证码能在没登录时被消费掉。
-        .ns("/api/v1/captcha", |ns| ns.get("/new", api::auth::captcha_new))
+        .ns("/api/v1/captcha", |ns| {
+            ns.get("/new", api::auth::captcha_new)
+        })
         .ns("/api/v1/admins", |ns| {
             ns.get("", api::admin::list)
                 .post("", api::admin::create)
@@ -401,7 +438,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .delete("/{id}", api::config::remove)
         })
         // 仪表盘统计（项 2）：登录即可（不挂权限码，见 api::dashboard 的口径说明）
-        .ns("/api/v1/dashboard", |ns| ns.get("/stats", api::dashboard::stats))
+        .ns("/api/v1/dashboard", |ns| {
+            ns.get("/stats", api::dashboard::stats)
+        })
         .ns("/api/v1/jobs", |ns| {
             ns.get("", api::job::list)
                 .put("/{id}", api::job::update)
@@ -409,7 +448,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         // CSV 导入（项 3）：种类走 query（`?kind=`），权限按种类复用各模块的 :add 码
         .ns("/api/v1/imports", |ns| {
-            ns.get("/template", api::import::template).post("", api::import::import)
+            ns.get("/template", api::import::template)
+                .post("", api::import::import)
         })
         // 导出中心（项 4）：登记任务 → job 循环跑 → 取回成品。权限 = 导出中心码 +
         // 该类型数据的列表码（见 api::export 的口径说明）
@@ -491,10 +531,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .post("/orgs/join", api::v1::app::join_org)
                 .get("/orgs/{org_id}/invites", api::v1::app::list_invites)
                 .post("/orgs/{org_id}/invites", api::v1::app::create_invite)
-                .delete("/orgs/{org_id}/invites/{invite_id}", api::v1::app::revoke_invite)
+                .delete(
+                    "/orgs/{org_id}/invites/{invite_id}",
+                    api::v1::app::revoke_invite,
+                )
                 .get("/orgs/{org_id}/members", api::v1::app::list_members)
-                .put("/orgs/{org_id}/members/{user_id}", api::v1::app::update_member)
-                .delete("/orgs/{org_id}/members/{user_id}", api::v1::app::remove_member)
+                .put(
+                    "/orgs/{org_id}/members/{user_id}",
+                    api::v1::app::update_member,
+                )
+                .delete(
+                    "/orgs/{org_id}/members/{user_id}",
+                    api::v1::app::remove_member,
+                )
                 .get("/orgs/{org_id}/settings", api::v1::app::get_settings)
                 .put("/orgs/{org_id}/settings", api::v1::app::update_settings)
                 // 模型列表 / 知识库 / 文档（M2-10）
@@ -511,12 +560,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .get("/documents/{doc_id}", api::v1::app::get_document)
                 .delete("/documents/{doc_id}", api::v1::app::delete_document)
                 .post("/documents/{doc_id}/retry", api::v1::app::retry_document)
-                .post("/documents/{doc_id}/reindex", api::v1::app::reindex_document)
+                .post(
+                    "/documents/{doc_id}/reindex",
+                    api::v1::app::reindex_document,
+                )
                 // 分块管理与检索测试（M2-13）
                 .get("/documents/{doc_id}/chunks", api::v1::app::list_chunks)
                 .post("/documents/{doc_id}/chunks", api::v1::app::create_chunk)
                 .put("/chunks/{chunk_id}", api::v1::app::update_chunk)
-                .put("/chunks/{chunk_id}/enabled", api::v1::app::set_chunk_enabled)
+                .put(
+                    "/chunks/{chunk_id}/enabled",
+                    api::v1::app::set_chunk_enabled,
+                )
                 .delete("/chunks/{chunk_id}", api::v1::app::delete_chunk)
                 .post("/kbs/{kb_id}/retrieve-test", api::v1::app::retrieve_test)
                 // 知识库文档分片上传（M2-11）：登录 + 每次请求校验 kb_id 成员身份；不挂插件公开路由
@@ -540,12 +595,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .fallback(api_not_found)
         .method_not_allowed_fallback(api_method_not_allowed)
         // 业务关停开关（[features]）：在鉴权/提取器之前按路径统一拦截，返回 503 feature.disabled
-        .layer(axum::middleware::from_fn_with_state(state.clone(), feature::gate_mw))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            feature::gate_mw,
+        ))
         // 操作日志中间件（B5）：只记写操作，审计失败不影响业务
-        .layer(axum::middleware::from_fn_with_state(state.clone(), audit::audit_mw))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            audit::audit_mw,
+        ))
         // 请求安全扫描（阶段 5a）挂**最外层**：后加的 layer 在更外层，于是请求先被扫、
         // 再进审计、再进业务 —— 未通过鉴权的请求也要被扫到（契约「顺序」一节）
-        .layer(axum::middleware::from_fn_with_state(state, security_scan::scan_mw))
+        .layer(axum::middleware::from_fn_with_state(
+            state,
+            security_scan::scan_mw,
+        ))
         // 指标统计（项 12）再往外一层：被安全扫描 403 掉的、落到兜底路由 404 的
         // 请求也都要计数 —— 这些恰恰是运维要看的信号
         .layer(axum::middleware::from_fn(metrics::metrics_mw));

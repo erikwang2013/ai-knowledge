@@ -160,7 +160,7 @@ pub(super) fn for_each_event(
                 return Err(ParseError::Corrupt("XML 包含不安全的 DTD 声明".into()));
             }
             Event::GeneralRef(r) => {
-                resolve_ref(&r)?;
+                resolve_ref(r)?;
             }
             Event::Eof => {
                 if depth != 0 {

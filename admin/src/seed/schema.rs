@@ -9,8 +9,10 @@ use super::*;
 /// sql_type / fk` —— 没有 unique、没有 index、也没有列长度。所以：
 ///   - 列长度改用 `#[bee(sql_type = "VARCHAR(n)")]`（`SqlType::Raw` 原样渲染）
 ///   - **唯一键与索引改由这里建**（下方 `CONSTRAINTS`），与既有的连接表、复合唯一键同一套做法
+///
 /// 命名沿用迁移前 syncdb 的约定（`uk_{表}_{列}` / `idx_{表}_{列}`）——名字变了会在已有库上
 /// 重复建一份同名不同名的索引。
+///
 /// 旧库表名（无前缀）→ 新表名（`erik_` 前缀）。全部业务表统一使用 `erik_` 前缀。
 const LEGACY_TABLE_RENAMES: &[(&str, &str)] = &[
     ("admin", "erik_admin"),
@@ -72,7 +74,8 @@ async fn rename_legacy_tables(db: &Pool) -> Result<(), OrmError> {
             tracing::warn!("旧表 {old} 与新表 {new} 同时存在，跳过自动改名（请人工确认数据归属）");
             continue;
         }
-        db.execute(&format!("RENAME TABLE `{old}` TO `{new}`"), &[]).await?;
+        db.execute(&format!("RENAME TABLE `{old}` TO `{new}`"), &[])
+            .await?;
         tracing::info!("表前缀迁移：{old} → {new}");
     }
     Ok(())
@@ -186,8 +189,16 @@ pub async fn migrate(db: &Pool) -> Result<(), OrmError> {
     // 4) 新增列的存量行补值：`sync` 只加列、不给默认值（新列在旧行上是 NULL），
     //    而模型里 totp_secret / totp_enabled 都不是 Option —— 解 NULL 会直接报错。
     //    必须先补值再改列宽：MySQL 严格模式下 `MODIFY … NOT NULL` 遇到 NULL 会拒绝。
-    db.execute("UPDATE erik_admin SET totp_secret = '' WHERE totp_secret IS NULL", &[]).await?;
-    db.execute("UPDATE erik_admin SET totp_enabled = 0 WHERE totp_enabled IS NULL", &[]).await?;
+    db.execute(
+        "UPDATE erik_admin SET totp_secret = '' WHERE totp_secret IS NULL",
+        &[],
+    )
+    .await?;
+    db.execute(
+        "UPDATE erik_admin SET totp_enabled = 0 WHERE totp_enabled IS NULL",
+        &[],
+    )
+    .await?;
 
     // 5) 列宽：email / phone / totp_secret 落库存密文（比明文长 ≈1/3 再加 30 字节），
     //    旧库的 128 / 20 放不下。上游 migrate 只加列不改类型，只能裸 DDL 改。
@@ -219,7 +230,11 @@ async fn ensure_encrypted_width(db: &Pool) -> Result<(), OrmError> {
                 &[Value::from(*table), Value::from(*column)],
             )
             .await?;
-        let Some(current) = rows.first().and_then(|r| r.get("ty")).and_then(|v| v.as_str()) else {
+        let Some(current) = rows
+            .first()
+            .and_then(|r| r.get("ty"))
+            .and_then(|v| v.as_str())
+        else {
             // 走到这儿说明列不存在：sync 已经建过表，不该发生 —— 响一声，别静默跳过
             tracing::warn!("查不到 {table}.{column} 的列类型，跳过列宽检查");
             continue;
@@ -245,7 +260,11 @@ async fn ensure_chunk_content_width(db: &Pool) -> Result<(), OrmError> {
             &[],
         )
         .await?;
-    let Some(current) = rows.first().and_then(|r| r.get("ty")).and_then(|v| v.as_str()) else {
+    let Some(current) = rows
+        .first()
+        .and_then(|r| r.get("ty"))
+        .and_then(|v| v.as_str())
+    else {
         tracing::warn!("查不到 kb_chunk.content 的列类型，跳过列宽检查");
         return Ok(());
     };
@@ -253,8 +272,11 @@ async fn ensure_chunk_content_width(db: &Pool) -> Result<(), OrmError> {
         return Ok(());
     }
     tracing::info!("列宽迁移：kb_chunk.content 由 {current} 改为 MEDIUMTEXT");
-    db.execute("ALTER TABLE erik_kb_chunk MODIFY COLUMN content MEDIUMTEXT NOT NULL", &[])
-        .await?;
+    db.execute(
+        "ALTER TABLE erik_kb_chunk MODIFY COLUMN content MEDIUMTEXT NOT NULL",
+        &[],
+    )
+    .await?;
     Ok(())
 }
 
@@ -287,7 +309,9 @@ pub async fn encrypt_legacy(db: &Pool, guard: &encryptable::guard::Guard) -> Res
         }
         for row in &rows {
             scanned += 1;
-            let Some(id) = row.get("id").and_then(|v| v.as_i64()) else { continue };
+            let Some(id) = row.get("id").and_then(|v| v.as_i64()) else {
+                continue;
+            };
             last = id;
             let email = row.get("email").and_then(|v| v.as_str()).unwrap_or("");
             let phone = row.get("phone").and_then(|v| v.as_str()).unwrap_or("");
@@ -300,7 +324,12 @@ pub async fn encrypt_legacy(db: &Pool, guard: &encryptable::guard::Guard) -> Res
             db.execute(
                 "INSERT IGNORE INTO erik_admin_email_phone_backup (id, email, phone, backed_up_at) \
                  VALUES (?, ?, ?, ?)",
-                &[Value::from(id), Value::from(email), Value::from(phone), Value::from(now())],
+                &[
+                    Value::from(id),
+                    Value::from(email),
+                    Value::from(phone),
+                    Value::from(now()),
+                ],
             )
             .await?;
 
@@ -348,9 +377,19 @@ pub async fn encrypt_legacy(db: &Pool, guard: &encryptable::guard::Guard) -> Res
     // 备份还在就提醒运维「可以清理了」：它是密钥丢失时的唯一退路，但也是明文 PII，
     // 无限期留着本身就是风险。数行失败只记 debug —— 这条迁移是「尽力而为」，
     // 不能因为一次查询把启动搞挂。
-    match db.query("SELECT COUNT(*) AS n FROM erik_admin_email_phone_backup", &[]).await {
+    match db
+        .query(
+            "SELECT COUNT(*) AS n FROM erik_admin_email_phone_backup",
+            &[],
+        )
+        .await
+    {
         Ok(rows) => {
-            let n = rows.first().and_then(|r| r.get("n")).and_then(|v| v.as_i64()).unwrap_or(0);
+            let n = rows
+                .first()
+                .and_then(|r| r.get("n"))
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0);
             if n > 0 {
                 tracing::warn!(
                     "admin_email_phone_backup 仍有 {n} 行明文备份：确认新密钥下 email/phone 解密正常（登录后看个人资料的邮箱/手机号原文）后，可按 docs/operations.md 的「运维 · 清理明文备份」清理"
@@ -364,17 +403,41 @@ pub async fn encrypt_legacy(db: &Pool, guard: &encryptable::guard::Guard) -> Res
 
 /// 从模型属性搬过来的约束。名字必须与迁移前 syncdb 生成的一致。
 const CONSTRAINTS: &[(&str, &str, &str)] = &[
-    ("erik_admin", "uk_admin_username", "CREATE UNIQUE INDEX uk_admin_username ON erik_admin (username)"),
-    ("erik_admin", "idx_admin_dept_id", "CREATE INDEX idx_admin_dept_id ON erik_admin (dept_id)"),
-    ("erik_admin", "idx_admin_status", "CREATE INDEX idx_admin_status ON erik_admin (status)"),
-    ("erik_role", "uk_role_code", "CREATE UNIQUE INDEX uk_role_code ON erik_role (code)"),
-    ("erik_dict_type", "uk_dict_type_code", "CREATE UNIQUE INDEX uk_dict_type_code ON erik_dict_type (code)"),
+    (
+        "erik_admin",
+        "uk_admin_username",
+        "CREATE UNIQUE INDEX uk_admin_username ON erik_admin (username)",
+    ),
+    (
+        "erik_admin",
+        "idx_admin_dept_id",
+        "CREATE INDEX idx_admin_dept_id ON erik_admin (dept_id)",
+    ),
+    (
+        "erik_admin",
+        "idx_admin_status",
+        "CREATE INDEX idx_admin_status ON erik_admin (status)",
+    ),
+    (
+        "erik_role",
+        "uk_role_code",
+        "CREATE UNIQUE INDEX uk_role_code ON erik_role (code)",
+    ),
+    (
+        "erik_dict_type",
+        "uk_dict_type_code",
+        "CREATE UNIQUE INDEX uk_dict_type_code ON erik_dict_type (code)",
+    ),
     (
         "erik_dict_item",
         "idx_dict_item_type_code",
         "CREATE INDEX idx_dict_item_type_code ON erik_dict_item (type_code)",
     ),
-    ("erik_job", "uk_job_code", "CREATE UNIQUE INDEX uk_job_code ON erik_job (code)"),
+    (
+        "erik_job",
+        "uk_job_code",
+        "CREATE UNIQUE INDEX uk_job_code ON erik_job (code)",
+    ),
     // 保留清理按 started_at 扫；建表 DDL 的 (job_code, started_at) 不能单独服务 started_at
     (
         "erik_job_log",
@@ -475,9 +538,14 @@ async fn drop_index_if_exists(db: &Pool, table: &str, index: &str) -> Result<(),
             &[Value::from(table), Value::from(index)],
         )
         .await?;
-    let n = rows.first().and_then(|r| r.get("n")).and_then(|v| v.as_i64()).unwrap_or(0);
+    let n = rows
+        .first()
+        .and_then(|r| r.get("n"))
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
     if n > 0 {
-        db.execute(&format!("DROP INDEX {index} ON {table}"), &[]).await?;
+        db.execute(&format!("DROP INDEX {index} ON {table}"), &[])
+            .await?;
     }
     Ok(())
 }
@@ -491,7 +559,11 @@ async fn ensure_index(db: &Pool, table: &str, index: &str, ddl: &str) -> Result<
             &[Value::from(table), Value::from(index)],
         )
         .await?;
-    let n = rows.first().and_then(|r| r.get("n")).and_then(|v| v.as_i64()).unwrap_or(0);
+    let n = rows
+        .first()
+        .and_then(|r| r.get("n"))
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
     if n == 0 {
         db.execute(ddl, &[]).await?;
     }

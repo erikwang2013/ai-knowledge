@@ -73,13 +73,20 @@ pub async fn load(db: &Pool) -> Result<NotifyConfig, OrmError> {
         webhook_secret: get(KEY_WEBHOOK_SECRET),
         smtp_enabled: truthy(&get(KEY_SMTP_ENABLED)),
         smtp_host: get(KEY_SMTP_HOST).trim().to_string(),
-        smtp_port: get(KEY_SMTP_PORT).trim().parse().unwrap_or(DEFAULT_SMTP_PORT),
+        smtp_port: get(KEY_SMTP_PORT)
+            .trim()
+            .parse()
+            .unwrap_or(DEFAULT_SMTP_PORT),
         smtp_user: get(KEY_SMTP_USER).trim().to_string(),
         smtp_password: get(KEY_SMTP_PASSWORD),
         smtp_from: get(KEY_SMTP_FROM).trim().to_string(),
         smtp_encryption: {
             let e = get(KEY_SMTP_ENCRYPTION).trim().to_ascii_lowercase();
-            if e.is_empty() { DEFAULT_ENCRYPTION.into() } else { e }
+            if e.is_empty() {
+                DEFAULT_ENCRYPTION.into()
+            } else {
+                e
+            }
         },
         email_notice_enabled: truthy(&get(KEY_EMAIL_NOTICE_ENABLED)),
     })
@@ -169,7 +176,9 @@ fn reject_unsafe_webhook_host(url: &str) -> Result<(), ApiError> {
             "Webhook 地址无法解析：URL 主机/端口不合法（IPv6 不支持 zone id 这类写法）".into(),
         ));
     };
-    let Some(host) = parsed.host_str() else { return Ok(()) };
+    let Some(host) = parsed.host_str() else {
+        return Ok(());
+    };
     // IPv6 的 host_str 带方括号（[fe80::1]），去掉后按 IP 字面量判
     let host = host
         .strip_prefix('[')
@@ -180,7 +189,8 @@ fn reject_unsafe_webhook_host(url: &str) -> Result<(), ApiError> {
     };
     if is_blocked_ip(ip) {
         return Err(ApiError::BadRequest(
-            "Webhook 地址不能指向链路本地或未指定地址（169.254.0.0/16、fe80::/10、0.0.0.0、::）".into(),
+            "Webhook 地址不能指向链路本地或未指定地址（169.254.0.0/16、fe80::/10、0.0.0.0、::）"
+                .into(),
         ));
     }
     Ok(())
@@ -191,7 +201,9 @@ pub fn validate(cfg: &NotifyConfig) -> Result<(), ApiError> {
     // 长度与开关无关：关着也拦。这些值整条进审计摘要（`changes`），存个超长值会让
     // 那行摘要写不进去 —— 少一条审计比少一条通知严重（负控：audit_diff 的摘要列）。
     if cfg.webhook_url.chars().count() > 512 {
-        return Err(ApiError::BadRequest("Webhook 地址过长（≤ 512 字符）".into()));
+        return Err(ApiError::BadRequest(
+            "Webhook 地址过长（≤ 512 字符）".into(),
+        ));
     }
     // 同上，SMTP 的三个字符串字段也关着拦。255 = 主机名 / 邮箱地址的 RFC 上限量级
     // （这三个字段此前没有限值，这里取 255 而不是另拟一套）。
@@ -214,7 +226,9 @@ pub fn validate(cfg: &NotifyConfig) -> Result<(), ApiError> {
             return Err(ApiError::BadRequest("启用 Webhook 就要填地址".into()));
         }
         if !cfg.webhook_url.starts_with("http://") && !cfg.webhook_url.starts_with("https://") {
-            return Err(ApiError::BadRequest("Webhook 地址必须是 http:// 或 https://".into()));
+            return Err(ApiError::BadRequest(
+                "Webhook 地址必须是 http:// 或 https://".into(),
+            ));
         }
     }
     if !ENCRYPTIONS.contains(&cfg.smtp_encryption.as_str()) {
@@ -230,7 +244,11 @@ pub fn validate(cfg: &NotifyConfig) -> Result<(), ApiError> {
         if cfg.smtp_port == 0 {
             return Err(ApiError::BadRequest("SMTP 端口要在 1~65535 之间".into()));
         }
-        let from = if cfg.smtp_from.is_empty() { &cfg.smtp_user } else { &cfg.smtp_from };
+        let from = if cfg.smtp_from.is_empty() {
+            &cfg.smtp_user
+        } else {
+            &cfg.smtp_from
+        };
         if from.is_empty() {
             return Err(ApiError::BadRequest("启用 SMTP 就要填发件人".into()));
         }

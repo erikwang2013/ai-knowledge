@@ -14,7 +14,8 @@ const _: () = assert!(EXPORT_CONCURRENCY > 0, "并发闸给 0 会死等");
 /// 只在本模块里取用，没人会 `close()` 它 —— `acquire_owned` 因此不会返回错误。
 pub(super) fn gate() -> Arc<tokio::sync::Semaphore> {
     static GATE: OnceLock<Arc<tokio::sync::Semaphore>> = OnceLock::new();
-    GATE.get_or_init(|| Arc::new(tokio::sync::Semaphore::new(EXPORT_CONCURRENCY))).clone()
+    GATE.get_or_init(|| Arc::new(tokio::sync::Semaphore::new(EXPORT_CONCURRENCY)))
+        .clone()
 }
 
 /// `export_run`：把待处理（或卡住的）任务派发出去，每个任务自己抢并发额度。
@@ -38,7 +39,7 @@ pub async fn run(state: AppState) -> Result<String, String> {
         .await
         .map_err(|e| format!("查执行中的导出失败: {e}"))?
         .into_iter()
-        .filter(|t| t.last_seen().map_or(true, |s| s < stale))
+        .filter(|t| t.last_seen().is_none_or(|s| s < stale))
         .collect();
 
     let tasks: Vec<ExportTask> = pending.into_iter().chain(stuck).collect();
@@ -57,7 +58,9 @@ pub async fn run(state: AppState) -> Result<String, String> {
         })
         .collect();
     dispatch(gate(), jobs);
-    Ok(format!("导出任务 {n} 个（已派发，并发上限 {EXPORT_CONCURRENCY}）"))
+    Ok(format!(
+        "导出任务 {n} 个（已派发，并发上限 {EXPORT_CONCURRENCY}）"
+    ))
 }
 
 /// 并发闸 + 派发：把任务交给后台跑（闸上最多 `EXPORT_CONCURRENCY` 个同时在跑，其余排队
@@ -76,7 +79,10 @@ where
         let sem = sem.clone();
         tokio::spawn(async move {
             // permit 活到闭包结束：这个任务跑完（含出错返回）才把额度还回去
-            let _permit = sem.acquire_owned().await.expect("并发闸只有本模块持有，没人会关");
+            let _permit = sem
+                .acquire_owned()
+                .await
+                .expect("并发闸只有本模块持有，没人会关");
             job().await
         });
     }
@@ -116,6 +122,7 @@ async fn run_claimed(state: AppState, task: ExportTask) {
 ///   与 `heartbeat_at` **一起**刷成现在，第二个执行者的 `started_at < 超时线` 不再命中。
 ///   （挑行看心跳、认领仍看 `started_at`，两边不矛盾：认领一次把两个时戳同时刷新，
 ///   所以第二个执行者按哪个看，看到的值都变成「刚刚」。）
+///
 /// 认领成功时返回**本次写进 `started_at` 的时刻**：它是这一代执行者的 fencing token，
 /// 后面 `beat` / `finish` 的 UPDATE 都带 `AND started_at = ?`。行被重新认领后 token 变掉，
 /// 旧执行者从此写不进一个字段（活着的旧执行者超时复活也不会和新认领者同写）。
@@ -124,7 +131,9 @@ async fn claim(state: &AppState, task: &ExportTask) -> Result<Option<NaiveDateTi
     let ts = now();
     let mut args = vec![Value::from(ts), Value::from(ts), Value::from(task.id)];
     if task.status != 0 {
-        args.push(Value::from(ts - chrono::Duration::seconds(STALE_CLAIM_SECS)));
+        args.push(Value::from(
+            ts - chrono::Duration::seconds(STALE_CLAIM_SECS),
+        ));
     }
     let n = state
         .db
@@ -162,7 +171,12 @@ async fn beat(state: &AppState, id: i64, seen: NaiveDateTime, rows: i64) -> Resu
         .db
         .execute(
             beat_sql(),
-            &[Value::from(rows), Value::from(now()), Value::from(id), Value::from(seen)],
+            &[
+                Value::from(rows),
+                Value::from(now()),
+                Value::from(id),
+                Value::from(seen),
+            ],
         )
         .await
         .map_err(|e| format!("回写导出进度失败: {e}"))?;
@@ -183,7 +197,11 @@ enum RunEnd {
 /// 跑一个任务：按发起人重算数据范围 → 取数写文件（.part → 改名）。
 /// 每批开始前回写进度 + 心跳（`beat`，带本代次 token），顺带看这一行还在不在自己手上：
 /// 不在（取消 / 被接管）立刻收手 —— 所以取消在**批间**生效（最多多跑一批 5000 行）。
-async fn run_one(state: &AppState, task: &ExportTask, seen: NaiveDateTime) -> Result<RunEnd, String> {
+async fn run_one(
+    state: &AppState,
+    task: &ExportTask,
+    seen: NaiveDateTime,
+) -> Result<RunEnd, String> {
     let kind = spec(&task.kind).ok_or_else(|| format!("未知导出类型「{}」", task.kind))?;
     let scope = owner_scope(state, task.admin_id).await?;
     let params: JsonVal =
@@ -210,7 +228,8 @@ async fn run_one(state: &AppState, task: &ExportTask, seen: NaiveDateTime) -> Re
     let mut buf = String::from(csv::BOM);
     // BOM + 表头先落盘：一行数据都没有也是一份合法（只有表头）的 CSV
     buf.push_str(&csv::row(&(kind.headers)()));
-    file.write_all(buf.as_bytes()).map_err(|e| format!("写导出文件失败: {e}"))?;
+    file.write_all(buf.as_bytes())
+        .map_err(|e| format!("写导出文件失败: {e}"))?;
     let mut rows = 0i64;
     let mut last = None;
     loop {
@@ -235,7 +254,8 @@ async fn run_one(state: &AppState, task: &ExportTask, seen: NaiveDateTime) -> Re
             buf.push_str(&line);
         }
         // 攒够一批就落盘：文件多大都不占内存（与流式导出同一个口径）
-        file.write_all(buf.as_bytes()).map_err(|e| format!("写导出文件失败: {e}"))?;
+        file.write_all(buf.as_bytes())
+            .map_err(|e| format!("写导出文件失败: {e}"))?;
         if !full {
             break;
         }
@@ -248,12 +268,25 @@ async fn run_one(state: &AppState, task: &ExportTask, seen: NaiveDateTime) -> Re
     //   行已经是 4，这一写命中 0 行 —— 那就把刚改好的正品**撤掉**（取消的语义是不留成品），
     //   半份交给看守清。于是「行是 4、盘上却有 .csv」这种孤儿不存在。
     std::fs::rename(&part, &path).map_err(|e| format!("导出文件改名失败: {e}"))?;
-    let size = std::fs::metadata(&path).map(|m| m.len() as i64).unwrap_or(0);
+    let size = std::fs::metadata(&path)
+        .map(|m| m.len() as i64)
+        .unwrap_or(0);
     // 路径与终态同一次写回（带本代次 token）：清理与下载都以行为准，不信目录里扫出来的
     // 文件名。没写进去（取消赢 / 被接管 / 写库失败）就交给 `settle_lost` 按行的现状决定
     // 盘上这份成品撤不撤 —— 不再无脑删（那样会把赢家的文件删掉，见 M1/I2）
     let msg = format!("导出 {rows} 行");
-    if !finish(state, task.id, seen, 2, rows, size, &path.to_string_lossy(), &msg).await {
+    if !finish(
+        state,
+        task.id,
+        seen,
+        2,
+        rows,
+        size,
+        &path.to_string_lossy(),
+        &msg,
+    )
+    .await
+    {
         settle_lost(state, task.id, &path).await;
         return Ok(RunEnd::Lost);
     }
@@ -276,6 +309,7 @@ pub(super) fn part_path(dir: &Path, id: i64, seen: NaiveDateTime) -> PathBuf {
 /// - 行没了（运行中被管理员删掉）或 status=4（取消赢）：撤 —— 取消的语义是不留成品；
 /// - 其他（写库失败、被新执行者接管、赢家已经写了 2/3）：留着 —— 这一份是本代次的
 ///   成品名，删不删都不影响赢家；留着的由 `export_clean` 按名字约定收走。
+///
 /// 单独成函数是为了能被**无库单测**钉住（同 `claim_sql`）。
 pub(super) fn should_remove_artifact(row: Option<&ExportTask>) -> bool {
     match row {
@@ -297,7 +331,9 @@ async fn settle_lost(state: &AppState, id: i64, path: &Path) {
                 let _ = std::fs::remove_file(path);
                 tracing::info!("导出任务 {id} 的终态没写回（已取消或行已删），撤下成品");
             } else {
-                tracing::info!("导出任务 {id} 的终态没写回（写库失败或被接管），成品留给行当前的归属");
+                tracing::info!(
+                    "导出任务 {id} 的终态没写回（写库失败或被接管），成品留给行当前的归属"
+                );
             }
         }
         Err(e) => tracing::warn!("导出任务 {id} 终态判定查行失败，保守起见不动成品: {e}"),
@@ -318,6 +354,7 @@ impl Drop for PartFile {
 ///   不会把「已取消」盖成「已完成」；
 /// - **归属 fencing**：行被判超时后由新执行者重新认领（started_at 换了），旧执行者
 ///   复活后的这一写也命中 0 行，不会覆盖赢家的终态，也不会去动赢家的文件。
+///
 /// 文件路径/大小与终态**同一次写**（不再单独 UPDATE），清理与下载都以行为准。
 /// 同 `claim_sql` 的理由，谓词钉在单测里。
 pub(super) fn finish_sql() -> &'static str {
@@ -327,6 +364,7 @@ pub(super) fn finish_sql() -> &'static str {
 /// 写终态（成功/失败都走这里）。返回「这一写有没有命中」（谓词 `status = 1` 且 token 相符）。
 /// **不返回错误**：命中 0 行不是错误（取消 / 被接管 / 行被删），写库真失败也帮不上忙了 ——
 /// 落日志等人工看。成功路径用返回值决定成品去留（见 `run_one` 尾与 `settle_lost`）。
+#[allow(clippy::too_many_arguments)]
 async fn finish(
     state: &AppState,
     id: i64,
@@ -371,7 +409,11 @@ async fn owner_scope(state: &AppState, admin_id: i64) -> Result<DataScope, Strin
         .map_err(|e| format!("查导出发起人失败: {e}"))?
         .ok_or("发起人已不存在")?;
     if admin.is_super == 1 {
-        return Ok(DataScope { all: true, me: admin_id, ..Default::default() });
+        return Ok(DataScope {
+            all: true,
+            me: admin_id,
+            ..Default::default()
+        });
     }
     let ids = state
         .db

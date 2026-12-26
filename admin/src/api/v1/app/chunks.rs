@@ -1,5 +1,6 @@
 //! 平台分块管理接口：分块列表 / 新增 / 编辑（版本防呆）/ 启停 / 删除与检索测试。
 
+use super::kb_shared as shared;
 use crate::app_auth::AppAuth;
 use crate::error::{ApiError, AppJson, AppPath, AppQuery, ok};
 use crate::hid;
@@ -18,7 +19,6 @@ use bee_orm::Row;
 use bee_orm::Value as DbValue;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use super::kb_shared as shared;
 
 const MAX_CHUNK_CHARS: usize = 100_000;
 const MAX_HEADING_CHARS: usize = 1024;
@@ -142,7 +142,10 @@ pub async fn list_chunks(
         )
         .await
         .map_err(ApiError::from)?;
-    let total = total_rows.first().map(|r| shared::row_i64(r, "c")).unwrap_or(0);
+    let total = total_rows
+        .first()
+        .map(|r| shared::row_i64(r, "c"))
+        .unwrap_or(0);
     let list: Vec<Value> = rows.iter().map(chunk_json).collect();
     Ok(ok(json!({ "list": list, "total": total })))
 }
@@ -187,7 +190,11 @@ pub async fn create_chunk(
         )
         .await
         .map_err(ApiError::from)?;
-    let ordinal = max_rows.first().map(|r| shared::row_i64(r, "m")).unwrap_or(-1) + 1;
+    let ordinal = max_rows
+        .first()
+        .map(|r| shared::row_i64(r, "m"))
+        .unwrap_or(-1)
+        + 1;
     let chunk_id = state.next_id()?;
     let ts = now();
     state
@@ -442,9 +449,8 @@ pub async fn retrieve_test(
         patch.insert("top_k".to_string(), Value::from(top_k));
     }
     let cfg = base.overlay(&Value::Object(patch));
-    cfg.validate().map_err(|e| {
-        shared::coded(StatusCode::BAD_REQUEST, "retrieval.invalid_config", &e)
-    })?;
+    cfg.validate()
+        .map_err(|e| shared::coded(StatusCode::BAD_REQUEST, "retrieval.invalid_config", &e))?;
     if cfg.top_k > MAX_RETRIEVE_TOP_K {
         return Err(shared::coded(
             StatusCode::BAD_REQUEST,

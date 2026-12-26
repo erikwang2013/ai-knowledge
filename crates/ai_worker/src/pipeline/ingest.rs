@@ -3,14 +3,16 @@
 use std::time::Duration;
 
 use ai_core::chunk::{Chunk, estimate_tokens};
-use ai_core::parse::{ParsedDoc, ParseError, SourceKind, kind_from_filename, parse_bytes_with_limits};
+use ai_core::parse::{
+    ParseError, ParsedDoc, SourceKind, kind_from_filename, parse_bytes_with_limits,
+};
 use ai_index::error::IndexError;
 use ai_index::qdrant::{Point, SearchFilter};
 use bee_orm::Value;
 use std::collections::HashMap;
 use std::time::Instant;
 
-use super::common::{self, DocRow, EmbedModel, EMBED_BATCH};
+use super::common::{self, DocRow, EMBED_BATCH, EmbedModel};
 use super::lock;
 use super::{JobError, WorkerCtx};
 use crate::queue::Job;
@@ -35,7 +37,9 @@ pub async fn run(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
         .get("doc_id")
         .and_then(|v| v.as_i64())
         .ok_or_else(|| JobError::Fatal("任务 payload 缺少 doc_id".into()))?;
-    let Some(doc) = common::load_doc(ctx, doc_id).await? else { return Ok(()) };
+    let Some(doc) = common::load_doc(ctx, doc_id).await? else {
+        return Ok(());
+    };
     let expected_version = job
         .payload
         .get("version")
@@ -44,17 +48,24 @@ pub async fn run(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
     if doc.version != expected_version {
         return Ok(());
     }
-    let updated = ctx.db.execute(
-        "UPDATE erik_kb_document SET status = 1, error = '', updated_at = NOW() \
+    let updated = ctx
+        .db
+        .execute(
+            "UPDATE erik_kb_document SET status = 1, error = '', updated_at = NOW() \
          WHERE id = ? AND version = ? AND status IN (0, 1, 2)",
-        &[Value::from(doc.id), Value::from(expected_version)],
-    ).await.map_err(|e| JobError::Retry(format!("更新文档为解析中失败: {e}")))?;
+            &[Value::from(doc.id), Value::from(expected_version)],
+        )
+        .await
+        .map_err(|e| JobError::Retry(format!("更新文档为解析中失败: {e}")))?;
     // 已就绪（3）/失败（4）或被并发改写：不再进入解析
     if updated == 0 && !lock::doc_active(ctx, doc.id, expected_version).await? {
         return Ok(());
     }
 
-    let mut attempt = Attempt { ids: Vec::new(), model_id: None };
+    let mut attempt = Attempt {
+        ids: Vec::new(),
+        model_id: None,
+    };
     match run_inner(ctx, &doc, expected_version, &mut attempt).await {
         Ok(()) => Ok(()),
         Err(JobError::Fatal(msg)) => {
@@ -104,7 +115,9 @@ async fn run_inner(
     // development-plan §3.3 文档大小上限：分块数 / token 总数
     let total_tokens: usize = chunks.iter().map(|c| c.token_count).sum();
     if chunks.len() > ctx.conf.max_chunks_per_doc || total_tokens > ctx.conf.max_doc_tokens {
-        return Err(JobError::Fatal("文档超过大小上限：分块数/token 数超出限制".into()));
+        return Err(JobError::Fatal(
+            "文档超过大小上限：分块数/token 数超出限制".into(),
+        ));
     }
 
     let mut new_chunks = Vec::with_capacity(chunks.len());
@@ -175,7 +188,11 @@ async fn run_inner(
     .await
     .map_err(|e| JobError::Retry(format!("记录嵌入用量失败: {e}")))?;
 
-    match ctx.index.ensure_collection(embed.model_id, embed.dimension).await {
+    match ctx
+        .index
+        .ensure_collection(embed.model_id, embed.dimension)
+        .await
+    {
         Ok(()) => {}
         Err(IndexError::DimensionMismatch(msg)) => {
             return Err(JobError::Fatal(format!("向量集合维度不匹配: {msg}")));
@@ -237,8 +254,11 @@ async fn run_inner(
 
 /// 解析产物：优先复用解析缓存，否则解析并回写缓存。note 按纯文本、file 按扩展名/MIME 识别格式。
 async fn obtain_markdown(ctx: &WorkerCtx, doc: &DocRow) -> Result<String, JobError> {
-    if let Some(pc) = common::load_parse_cache(ctx, doc.org_id, &doc.content_md5).await? {
-        if pc.status == 1 && !pc.parsed_object_key.is_empty() {
+    if let Some(pc) = common::load_parse_cache(ctx, doc.org_id, &doc.content_md5).await?
+        && pc.status == 1
+        && !pc.parsed_object_key.is_empty()
+    {
+        {
             let bytes = ctx
                 .store
                 .get(&pc.parsed_object_key)
@@ -260,7 +280,14 @@ async fn obtain_markdown(ctx: &WorkerCtx, doc: &DocRow) -> Result<String, JobErr
         .get(&doc.source_key)
         .await
         .map_err(|e| JobError::Fatal(format!("读取源文件失败: {e}")))?;
-    let parsed = match parse_source(kind, bytes, ctx.conf.parse_timeout_secs, ctx.conf.pdf_max_pages).await {
+    let parsed = match parse_source(
+        kind,
+        bytes,
+        ctx.conf.parse_timeout_secs,
+        ctx.conf.pdf_max_pages,
+    )
+    .await
+    {
         ParseOutcome::TimedOut => return Err(JobError::Fatal("解析超时".into())),
         ParseOutcome::Panicked(msg) => return Err(JobError::Retry(format!("任务 panic: {msg}"))),
         ParseOutcome::Done(Err(ParseError::NeedsOcr)) => {
@@ -301,11 +328,17 @@ enum ParseOutcome {
 }
 
 /// `timeout_secs == 0` 视为立即超时；解析 panic 被捕获为 Retry。
-async fn parse_source(kind: SourceKind, bytes: Vec<u8>, timeout_secs: u64, pdf_max_pages: usize) -> ParseOutcome {
+async fn parse_source(
+    kind: SourceKind,
+    bytes: Vec<u8>,
+    timeout_secs: u64,
+    pdf_max_pages: usize,
+) -> ParseOutcome {
     if timeout_secs == 0 {
         return ParseOutcome::TimedOut;
     }
-    let handle = tokio::task::spawn_blocking(move || parse_bytes_with_limits(kind, &bytes, pdf_max_pages));
+    let handle =
+        tokio::task::spawn_blocking(move || parse_bytes_with_limits(kind, &bytes, pdf_max_pages));
     match tokio::time::timeout(Duration::from_secs(timeout_secs), handle).await {
         Err(_) => ParseOutcome::TimedOut,
         Ok(Err(join)) => {
@@ -331,7 +364,8 @@ async fn url_markdown(ctx: &WorkerCtx, doc: &DocRow) -> Result<String, JobError>
         .get(&pc.parsed_object_key)
         .await
         .map_err(|e| JobError::Fatal(format!("读取解析产物失败: {e}")))?;
-    String::from_utf8(bytes).map_err(|e| JobError::Fatal(format!("解析产物不是有效的 UTF-8 文本: {e}")))
+    String::from_utf8(bytes)
+        .map_err(|e| JobError::Fatal(format!("解析产物不是有效的 UTF-8 文本: {e}")))
 }
 
 async fn qa_chunks(ctx: &WorkerCtx, doc: &DocRow) -> Result<Vec<Chunk>, JobError> {
@@ -417,8 +451,13 @@ fn truncate_inputs(chunks: &[NewChunk], embed: &EmbedModel) -> (Vec<String>, i64
     let mut texts = Vec::with_capacity(chunks.len());
     let mut prompt_tokens = 0i64;
     for c in chunks {
-        let text = if embed.context_length > 0 && estimate_tokens(&c.content) > embed.context_length {
-            tracing::warn!("分块 {} 超出模型上下文长度 {}，已截断", c.id, embed.context_length);
+        let text = if embed.context_length > 0 && estimate_tokens(&c.content) > embed.context_length
+        {
+            tracing::warn!(
+                "分块 {} 超出模型上下文长度 {}，已截断",
+                c.id,
+                embed.context_length
+            );
             common::truncate_to_tokens(&c.content, embed.context_length)
         } else {
             c.content.clone()
@@ -490,7 +529,9 @@ async fn embed_chunks(
             let mut pending: Vec<usize> = entries
                 .iter()
                 .enumerate()
-                .filter(|(_, e)| e.token.is_none() && !e.positions.iter().all(|&p| vectors[p].is_some()))
+                .filter(|(_, e)| {
+                    e.token.is_none() && !e.positions.iter().all(|&p| vectors[p].is_some())
+                })
                 .map(|(i, _)| i)
                 .collect();
             let deadline = Instant::now() + Duration::from_millis(common::EMBED_WAIT_MAX_MS);
@@ -581,10 +622,10 @@ async fn cleanup_attempt(ctx: &WorkerCtx, doc: &DocRow, model_id: i64, ids: &[i6
             chunk_id: Some(id),
             enabled_only: false,
         };
-        if let Err(e) = ctx.index.delete_points(model_id, &filter).await {
-            if !matches!(e, IndexError::Status(404, _)) {
-                tracing::warn!("清理向量点 {id} 失败: {e}");
-            }
+        if let Err(e) = ctx.index.delete_points(model_id, &filter).await
+            && !matches!(e, IndexError::Status(404, _))
+        {
+            tracing::warn!("清理向量点 {id} 失败: {e}");
         }
     }
 }

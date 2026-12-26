@@ -1,16 +1,16 @@
 //! M2-13 检索测试夹具：mock 嵌入服务、固定 id 的 KB/文档/分块/Qdrant 点与清理。
 
-use crate::common::{self, Server, reset_db, start_server_conf};
 use crate::common::enc_id;
+use crate::common::{self, Server, reset_db, start_server_conf};
+use crate::platform_kb_common::{
+    STREAM, md5_hex, patch_qdrant, personal_org, qdrant_url, redis_conn, register,
+};
 use ai_core::chunk::estimate_tokens;
 use ai_core::sparse::sparse_encode;
 use ai_index::qdrant::{Point, QdrantIndex};
 use axum::extract::State;
 use axum::routing::post;
 use axum::{Json, Router};
-use crate::platform_kb_common::{
-    STREAM, md5_hex, patch_qdrant, personal_org, qdrant_url, redis_conn, register,
-};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -75,7 +75,12 @@ pub async fn setup_retrieval() -> Option<(RetrievalEnv, Server, String)> {
     };
     let qurl = qdrant_url();
     let probe = reqwest::Client::new();
-    if probe.get(format!("{qurl}/collections")).send().await.is_err() {
+    if probe
+        .get(format!("{qurl}/collections"))
+        .send()
+        .await
+        .is_err()
+    {
         eprintln!("跳过：Qdrant 不可达 {qurl}");
         return None;
     }
@@ -84,7 +89,10 @@ pub async fn setup_retrieval() -> Option<(RetrievalEnv, Server, String)> {
     let c = reqwest::Client::new();
     let mut rconn = redis_conn(&redis_url).await;
     let _: Result<i64, _> = redis::cmd("DEL").arg(STREAM).query_async(&mut rconn).await;
-    let _ = c.delete(format!("{qurl}/collections/emb_{EMBED_MODEL}")).send().await;
+    let _ = c
+        .delete(format!("{qurl}/collections/emb_{EMBED_MODEL}"))
+        .send()
+        .await;
 
     let (mock_port, llm_hits) = mock_embedding_server().await;
     let (server, base) = start_server_conf(|conf| patch_qdrant(conf, &qurl)).await;
@@ -114,7 +122,9 @@ pub async fn setup_retrieval() -> Option<(RetrievalEnv, Server, String)> {
     .unwrap();
 
     let q = QdrantIndex::new(qurl.clone());
-    q.ensure_collection(EMBED_MODEL, 4).await.expect("ensure collection");
+    q.ensure_collection(EMBED_MODEL, 4)
+        .await
+        .expect("ensure collection");
 
     sqlx::query(
         "INSERT INTO erik_knowledge_base (id, org_id, name, description, embedding_model_id, \
@@ -141,7 +151,10 @@ pub async fn setup_retrieval() -> Option<(RetrievalEnv, Server, String)> {
     .execute(&pool)
     .await
     .unwrap();
-    for (id, ordinal, content, heading) in [(CHUNK_A, 0, CONTENT_A, "第一章"), (CHUNK_B, 1, CONTENT_B, "")] {
+    for (id, ordinal, content, heading) in [
+        (CHUNK_A, 0, CONTENT_A, "第一章"),
+        (CHUNK_B, 1, CONTENT_B, ""),
+    ] {
         sqlx::query(
             "INSERT INTO erik_kb_chunk (id, org_id, kb_id, doc_id, ordinal, content, token_count, \
              heading_path, enabled, content_hash, created_at, updated_at) \
@@ -219,7 +232,9 @@ pub async fn chunk_jobs(
 /// 集合中 `chunk_id` 匹配的点位数（验证删除/启用同步到 Qdrant）。
 pub async fn qdrant_chunk_points(c: &reqwest::Client, qurl: &str, chunk_id: i64) -> i64 {
     let v: Value = c
-        .post(format!("{qurl}/collections/emb_{EMBED_MODEL}/points/scroll"))
+        .post(format!(
+            "{qurl}/collections/emb_{EMBED_MODEL}/points/scroll"
+        ))
         .json(&json!({
             "filter": {"must": [{"key": "chunk_id", "match": {"value": chunk_id}}]},
             "limit": 100,
@@ -231,10 +246,16 @@ pub async fn qdrant_chunk_points(c: &reqwest::Client, qurl: &str, chunk_id: i64)
         .json()
         .await
         .expect("qdrant scroll 非 JSON");
-    v["result"]["points"].as_array().map(|a| a.len() as i64).unwrap_or(-1)
+    v["result"]["points"]
+        .as_array()
+        .map(|a| a.len() as i64)
+        .unwrap_or(-1)
 }
 
 pub async fn cleanup(c: &reqwest::Client, qurl: &str, rconn: &mut redis::aio::ConnectionManager) {
-    let _ = c.delete(format!("{qurl}/collections/emb_{EMBED_MODEL}")).send().await;
+    let _ = c
+        .delete(format!("{qurl}/collections/emb_{EMBED_MODEL}"))
+        .send()
+        .await;
     let _: Result<i64, _> = redis::cmd("DEL").arg(STREAM).query_async(rconn).await;
 }

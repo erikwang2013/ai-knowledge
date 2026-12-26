@@ -10,6 +10,6 @@ pub mod types;
 
 pub use error::LlmError;
 pub use gateway::{Gateway, GatewayOptions};
-pub use sse::ChatStream;
 pub use limiter::Limiter;
+pub use sse::ChatStream;
 pub use types::*;

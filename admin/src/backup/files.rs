@@ -29,7 +29,9 @@ pub(super) fn sha256_file(path: &Path) -> Result<String, String> {
     let mut hasher = Sha256::new();
     let mut buf = [0u8; 64 * 1024];
     loop {
-        let n = file.read(&mut buf).map_err(|e| format!("读取 {} 失败: {e}", path.display()))?;
+        let n = file
+            .read(&mut buf)
+            .map_err(|e| format!("读取 {} 失败: {e}", path.display()))?;
         if n == 0 {
             break;
         }
@@ -46,13 +48,14 @@ pub(super) fn write_checksum(path: &Path) -> Result<String, String> {
         .and_then(|n| n.to_str())
         .ok_or_else(|| format!("非法备份文件名: {}", path.display()))?;
     let sidecar = sidecar_path(path);
-    let tmp = sidecar.with_extension(format!("sha256.part"));
+    let tmp = sidecar.with_extension("sha256.part");
     let content = format!("{digest}  {name}\n");
     {
         let mut f = create_private_file(&tmp)?;
         f.write_all(content.as_bytes())
             .map_err(|e| format!("写校验文件 {} 失败: {e}", tmp.display()))?;
-        f.sync_all().map_err(|e| format!("同步校验文件 {} 失败: {e}", tmp.display()))?;
+        f.sync_all()
+            .map_err(|e| format!("同步校验文件 {} 失败: {e}", tmp.display()))?;
     }
     std::fs::rename(&tmp, &sidecar)
         .map_err(|e| format!("改名校验文件 {} 失败: {e}", sidecar.display()))?;
@@ -95,9 +98,9 @@ pub(super) fn matching_files(dir: &Path, prefix: &str, suffix: &str) -> Vec<Path
         .map(|e| e.path())
         .filter(|p| {
             p.is_file()
-                && p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-                    n.starts_with(prefix) && n.ends_with(suffix)
-                })
+                && p.file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.starts_with(prefix) && n.ends_with(suffix))
         })
         .collect();
     files.sort();
@@ -128,10 +131,10 @@ pub(super) fn prune_matching(
             Ok(_) => {
                 removed += 1;
                 let sidecar = sidecar_path(path);
-                if sidecar.exists() {
-                    if let Err(e) = std::fs::remove_file(&sidecar) {
-                        tracing::warn!("删旧校验文件 {} 失败: {e}", sidecar.display());
-                    }
+                if sidecar.exists()
+                    && let Err(e) = std::fs::remove_file(&sidecar)
+                {
+                    tracing::warn!("删旧校验文件 {} 失败: {e}", sidecar.display());
                 }
             }
             Err(e) => tracing::warn!("删旧备份 {} 失败: {e}", path.display()),
@@ -171,7 +174,8 @@ fn is_part_file(path: &Path) -> bool {
 }
 
 pub(super) fn file_age_secs(path: &Path) -> Result<u64, String> {
-    let meta = std::fs::metadata(path).map_err(|e| format!("读 {} 元数据失败: {e}", path.display()))?;
+    let meta =
+        std::fs::metadata(path).map_err(|e| format!("读 {} 元数据失败: {e}", path.display()))?;
     let modified = meta
         .modified()
         .map_err(|e| format!("读 {} 修改时间失败: {e}", path.display()))?;
@@ -213,8 +217,8 @@ pub(super) fn mirror_copy(
     let dst = mirror_dir.join(name);
     let tmp = mirror_dir.join(format!("{name}.part"));
     {
-        let mut input = File::open(src)
-            .map_err(|e| format!("打开源备份 {} 失败: {e}", src.display()))?;
+        let mut input =
+            File::open(src).map_err(|e| format!("打开源备份 {} 失败: {e}", src.display()))?;
         let mut output = create_private_file(&tmp)?;
         std::io::copy(&mut input, &mut output)
             .map_err(|e| format!("复制备份到 {} 失败: {e}", tmp.display()))?;
@@ -230,8 +234,7 @@ pub(super) fn mirror_copy(
             tmp.display()
         ));
     }
-    std::fs::rename(&tmp, &dst)
-        .map_err(|e| format!("改名镜像备份 {} 失败: {e}", dst.display()))?;
+    std::fs::rename(&tmp, &dst).map_err(|e| format!("改名镜像备份 {} 失败: {e}", dst.display()))?;
     write_checksum(&dst)?;
     prune_matching(mirror_dir, prefix, suffix, keep)
 }

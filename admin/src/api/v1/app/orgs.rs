@@ -75,7 +75,11 @@ fn invite_invalid() -> ApiError {
 }
 
 fn invite_expired() -> ApiError {
-    coded(StatusCode::BAD_REQUEST, "org.invite_expired", "邀请码已过期")
+    coded(
+        StatusCode::BAD_REQUEST,
+        "org.invite_expired",
+        "邀请码已过期",
+    )
 }
 
 fn is_duplicate(e: &ApiError) -> bool {
@@ -326,7 +330,9 @@ pub async fn create_org(
 
 /// 生成邀请码。
 #[apidoc::title("生成邀请码")]
-#[apidoc::desc("owner/admin 可生成；role=admin 的邀请码只有 owner 能生成；默认 168 小时有效、单次使用（max_uses=0 不限次）")]
+#[apidoc::desc(
+    "owner/admin 可生成；role=admin 的邀请码只有 owner 能生成；默认 168 小时有效、单次使用（max_uses=0 不限次）"
+)]
 #[apidoc::url("/api/v1/app/orgs/{org_id}/invites")]
 #[apidoc::method("POST")]
 #[apidoc::tag("平台组织")]
@@ -489,7 +495,9 @@ pub async fn revoke_invite(
 
 /// 用邀请码加入组织。
 #[apidoc::title("加入组织")]
-#[apidoc::desc("凭邀请码加入组织；无效/撤销 → 400 org.invite_invalid，过期 → 400 org.invite_expired；已是成员幂等返回 200")]
+#[apidoc::desc(
+    "凭邀请码加入组织；无效/撤销 → 400 org.invite_invalid，过期 → 400 org.invite_expired；已是成员幂等返回 200"
+)]
 #[apidoc::url("/api/v1/app/orgs/join")]
 #[apidoc::method("POST")]
 #[apidoc::tag("平台组织")]
@@ -529,7 +537,11 @@ pub async fn join_org(
         return Ok(joined_ok(&org, &m.role));
     }
     let org = load_org(&state, invite.org_id).await?;
-    let join_role = if invite.role == "admin" { "admin" } else { "member" };
+    let join_role = if invite.role == "admin" {
+        "admin"
+    } else {
+        "member"
+    };
     let now_ts = now();
     let member_id = state.next_id()?;
 
@@ -581,16 +593,20 @@ pub async fn join_org(
                 .and_then(|i| i.expires_at)
                 .is_some_and(|e| e <= now_ts);
             record_join_failure(&state, &auth.username, &ip).await;
-            Err(if expired { invite_expired() } else { invite_invalid() })
+            Err(if expired {
+                invite_expired()
+            } else {
+                invite_invalid()
+            })
         }
         Err(e) => {
             let _ = conn.rollback().await;
             drop(conn);
             // 同一用户并发加入两次撞唯一键：按已加入幂等返回
-            if is_duplicate(&e) {
-                if let Some(m) = load_member(&state, invite.org_id, auth.0.user_id).await? {
-                    return Ok(joined_ok(&org, &m.role));
-                }
+            if is_duplicate(&e)
+                && let Some(m) = load_member(&state, invite.org_id, auth.0.user_id).await?
+            {
+                return Ok(joined_ok(&org, &m.role));
             }
             Err(e)
         }
@@ -641,7 +657,9 @@ pub async fn list_members(
 
 /// 修改成员角色（admin ↔ member）。不支持设为 owner。
 #[apidoc::title("修改成员角色")]
-#[apidoc::desc("owner/admin 可改；只有 owner 能授予/收回 admin；不能降级最后一个 owner（409 org.last_owner）")]
+#[apidoc::desc(
+    "owner/admin 可改；只有 owner 能授予/收回 admin；不能降级最后一个 owner（409 org.last_owner）"
+)]
 #[apidoc::url("/api/v1/app/orgs/{org_id}/members/{user_id}")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("平台组织")]
@@ -693,7 +711,9 @@ pub async fn update_member(
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
-        if caller_role != "owner" && (old_role == "admin" || old_role == "owner" || new_role == "admin") {
+        if caller_role != "owner"
+            && (old_role == "admin" || old_role == "owner" || new_role == "admin")
+        {
             return Err(role_denied());
         }
         if old_role == "owner" {
@@ -741,7 +761,9 @@ pub async fn update_member(
 
 /// 移除成员。
 #[apidoc::title("移除成员")]
-#[apidoc::desc("owner/admin 可移除；admin 不能移除 admin/owner；不能移除最后一个 owner（409 org.last_owner）")]
+#[apidoc::desc(
+    "owner/admin 可移除；admin 不能移除 admin/owner；不能移除最后一个 owner（409 org.last_owner）"
+)]
 #[apidoc::url("/api/v1/app/orgs/{org_id}/members/{user_id}")]
 #[apidoc::method("DELETE")]
 #[apidoc::tag("平台组织")]
@@ -852,7 +874,9 @@ pub async fn get_settings(
 
 /// 修改组织设置。
 #[apidoc::title("修改组织设置")]
-#[apidoc::desc("owner/admin 可改；default_retrieval_config 局部合并后整对象落库；default_chat_model_id 接受 hashid 或 0")]
+#[apidoc::desc(
+    "owner/admin 可改；default_retrieval_config 局部合并后整对象落库；default_chat_model_id 接受 hashid 或 0"
+)]
 #[apidoc::url("/api/v1/app/orgs/{org_id}/settings")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("平台组织")]
@@ -871,10 +895,10 @@ pub async fn update_settings(
     let org_id = hid::dec(&org_id)?;
     super::require_admin(&state, &auth.0, org_id).await?;
     let org = load_org(&state, org_id).await?;
-    if let Some(id) = body.default_chat_model_id {
-        if id < 0 {
-            return Err(ApiError::BadRequest("无效的 id".into()));
-        }
+    if let Some(id) = body.default_chat_model_id
+        && id < 0
+    {
+        return Err(ApiError::BadRequest("无效的 id".into()));
     }
     let default = serde_json::to_value(state.cfg.rag())
         .map_err(|e| ApiError::internal(format!("序列化默认检索配置失败: {e}")))?;
@@ -962,11 +986,27 @@ mod tests {
             ));
         };
         check(role_denied(), StatusCode::FORBIDDEN, "org.role_denied");
-        check(owner_transfer_unsupported(), StatusCode::BAD_REQUEST, "org.role_denied");
+        check(
+            owner_transfer_unsupported(),
+            StatusCode::BAD_REQUEST,
+            "org.role_denied",
+        );
         check(invalid_role(), StatusCode::BAD_REQUEST, "org.role_denied");
-        check(invalid_org_name("组织名称不能为空"), StatusCode::BAD_REQUEST, "org.invalid_name");
+        check(
+            invalid_org_name("组织名称不能为空"),
+            StatusCode::BAD_REQUEST,
+            "org.invalid_name",
+        );
         check(last_owner(), StatusCode::CONFLICT, "org.last_owner");
-        check(invite_invalid(), StatusCode::BAD_REQUEST, "org.invite_invalid");
-        check(invite_expired(), StatusCode::BAD_REQUEST, "org.invite_expired");
+        check(
+            invite_invalid(),
+            StatusCode::BAD_REQUEST,
+            "org.invite_invalid",
+        );
+        check(
+            invite_expired(),
+            StatusCode::BAD_REQUEST,
+            "org.invite_expired",
+        );
     }
 }

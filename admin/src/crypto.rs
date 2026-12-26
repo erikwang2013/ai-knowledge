@@ -47,13 +47,17 @@ pub fn plain(guard: &Guard, value: &str) -> Result<String, String> {
     if !guard.is_encrypted(value) {
         return Ok(value.to_owned());
     }
-    guard.decrypt_text(value).map_err(|e| format!("解密失败: {e}"))
+    guard
+        .decrypt_text(value)
+        .map_err(|e| format!("解密失败: {e}"))
 }
 
 /// 就地修正序列化后的 JSON：email / phone 换成明文（列表 / 详情 / 导出共用）。
 pub fn plain_json(guard: &Guard, v: &mut Value) -> Result<(), ApiError> {
     for field in ["email", "phone"] {
-        let Some(raw) = v.get(field).and_then(Value::as_str) else { continue };
+        let Some(raw) = v.get(field).and_then(Value::as_str) else {
+            continue;
+        };
         let plain = plain(guard, raw).map_err(ApiError::internal)?;
         v[field] = Value::String(plain);
     }
@@ -90,7 +94,11 @@ mod tests {
     fn write_is_not_double_encrypting() {
         let g = build_guard(KEY).unwrap();
         let c = write(&g, "x@y.z").unwrap();
-        assert_eq!(write(&g, &c).unwrap(), c, "已加密的输入原样返回（含迁移重跑）");
+        assert_eq!(
+            write(&g, &c).unwrap(),
+            c,
+            "已加密的输入原样返回（含迁移重跑）"
+        );
     }
 
     #[test]
@@ -98,7 +106,10 @@ mod tests {
         let g = build_guard(KEY).unwrap();
         // 128 个汉字 = 384 字节 → 密文 552 > 255：必须在写库前拦掉
         assert!(write(&g, &"邮".repeat(128)).is_err());
-        assert!(write(&g, &"a".repeat(128)).is_ok(), "128 字节 ASCII 密文 212，放得下");
+        assert!(
+            write(&g, &"a".repeat(128)).is_ok(),
+            "128 字节 ASCII 密文 212，放得下"
+        );
     }
 
     #[test]

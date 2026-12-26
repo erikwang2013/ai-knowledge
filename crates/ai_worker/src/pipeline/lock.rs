@@ -55,7 +55,12 @@ pub fn new_lock_token() -> String {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    format!("{}:{}:{}", std::process::id(), nanos, SEQ.fetch_add(1, Ordering::Relaxed))
+    format!(
+        "{}:{}:{}",
+        std::process::id(),
+        nanos,
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    )
 }
 
 pub async fn acquire_lock(ctx: &WorkerCtx, key: &str, token: &str) -> Result<bool, JobError> {
@@ -129,7 +134,10 @@ pub async fn mark_job_failed(ctx: &WorkerCtx, job_id: i64, msg: &str) -> Result<
 pub async fn job_status(ctx: &WorkerCtx, job_id: i64) -> Result<Option<i64>, JobError> {
     let rows = ctx
         .db
-        .query("SELECT status FROM erik_kb_job WHERE id = ?", &[Value::from(job_id)])
+        .query(
+            "SELECT status FROM erik_kb_job WHERE id = ?",
+            &[Value::from(job_id)],
+        )
         .await
         .map_err(|e| JobError::Retry(format!("查询任务状态失败: {e}")))?;
     Ok(rows.first().map(|r| row_i64(r, "status")))
@@ -137,7 +145,10 @@ pub async fn job_status(ctx: &WorkerCtx, job_id: i64) -> Result<Option<i64>, Job
 
 /// 终态（2=done / 3=failed）或行已不存在：不再执行。
 pub async fn is_terminal(ctx: &WorkerCtx, job_id: i64) -> Result<bool, JobError> {
-    Ok(matches!(job_status(ctx, job_id).await?, None | Some(2) | Some(3)))
+    Ok(matches!(
+        job_status(ctx, job_id).await?,
+        None | Some(2) | Some(3)
+    ))
 }
 
 /// 查询任务状态与是否已安排延迟重投（next_attempt_at 非空）；行不存在返回 None。
@@ -195,7 +206,9 @@ fn job_version(job: &Job) -> Option<i64> {
 
 /// 重试耗尽：按任务目标版本把文档置 failed，不覆盖新版本或已就绪/失败的文档。
 pub async fn fail_doc_on_dead(ctx: &WorkerCtx, job: &Job, msg: &str) {
-    let Ok(("doc", doc_id)) = lock_target(job) else { return };
+    let Ok(("doc", doc_id)) = lock_target(job) else {
+        return;
+    };
     let Some(version) = job_version(job) else {
         tracing::warn!("任务 {} 重试耗尽但无法确定目标文档版本，跳过置失败", job.id);
         return;
@@ -227,7 +240,9 @@ pub async fn doc_active(
         )
         .await
         .map_err(|e| JobError::Retry(format!("重查文档状态失败: {e}")))?;
-    let Some(row) = rows.first() else { return Ok(false) };
+    let Some(row) = rows.first() else {
+        return Ok(false);
+    };
     Ok(row_i64(row, "version") == expected_version && matches!(row_i64(row, "status"), 1 | 2))
 }
 
@@ -320,5 +335,7 @@ pub fn spawn_heartbeat(ctx: &WorkerCtx, job_id: i64, key: String, token: String)
             }
         }
     });
-    HeartbeatGuard { handle: Some(handle) }
+    HeartbeatGuard {
+        handle: Some(handle),
+    }
 }

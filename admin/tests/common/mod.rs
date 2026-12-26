@@ -58,10 +58,10 @@ fn conf_val(key: &str) -> Option<String> {
     let text = std::fs::read_to_string("conf/app.conf.test").ok()?;
     for line in text.lines() {
         let line = line.trim();
-        if let Some((k, v)) = line.split_once('=') {
-            if k.trim() == key {
-                return Some(v.trim().to_string());
-            }
+        if let Some((k, v)) = line.split_once('=')
+            && k.trim() == key
+        {
+            return Some(v.trim().to_string());
         }
     }
     None
@@ -86,7 +86,11 @@ fn guard() -> &'static Guard {
 /// 响应里的对外 id（hashid 串）→ 库里的数字 id（拼 SQL 绑定用）。
 pub fn dec_id(s: &str) -> i64 {
     let ids = guard().decode(s);
-    assert_eq!(ids.len(), 1, "hashid {s:?} 应解码出且仅一个数字（salt/长度是否与后端一致？）");
+    assert_eq!(
+        ids.len(),
+        1,
+        "hashid {s:?} 应解码出且仅一个数字（salt/长度是否与后端一致？）"
+    );
     ids[0] as i64
 }
 
@@ -105,7 +109,9 @@ pub fn new_row_id() -> i64 {
 
 /// 从 JSON 取对外 id：直接透传字符串，**不解码再编码**（绕一圈没有意义还不稳）。
 pub fn as_id(v: &serde_json::Value) -> String {
-    v.as_str().unwrap_or_else(|| panic!("期望 hashid 字符串，实际 {v}")).to_string()
+    v.as_str()
+        .unwrap_or_else(|| panic!("期望 hashid 字符串，实际 {v}"))
+        .to_string()
 }
 
 /// 当前登录者自己的 hashid（别假设「超管 id = 1」）。
@@ -122,44 +128,58 @@ pub async fn my_id(base: &str, token: &str) -> String {
     as_id(&v["data"]["user"]["id"])
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn db_name_parses_dsn() {
-        assert_eq!(db_name("mysql://root:pw@127.0.0.1:3306/bee_admin_test"), "bee_admin_test");
-        assert_eq!(db_name("mysql://root:pw@127.0.0.1:3306/bee_admin_test?ssl-mode=DISABLED"), "bee_admin_test");
-        assert_eq!(db_name("mysql://root:pw@127.0.0.1:3306"), "");
-    }
-
-    #[test]
-    fn hashid_roundtrip_is_deterministic() {
-        // 编码是确定性的：同一个数字永远同一个串，且有最短长度
-        let a = enc_id(999_999);
-        assert_eq!(a, enc_id(999_999), "编码必须确定性");
-        assert!(a.len() >= MIN_LEN_FALLBACK, "最短长度: {a}");
-        assert_eq!(dec_id(&a), 999_999, "decode(encode(n)) == n");
-        assert_ne!(enc_id(1), enc_id(2), "不同数字不同串");
-    }
-}
-
 /// 清库（服务启动时会 syncdb + seed 重建）。
 /// `sys_config` 也在列：集成测试会改全局配置（页脚开关、副标题），不清的话会
 /// 残留给下一个测试二进制/真跑验收（踩过：footer_enabled=false 漏进了浏览器验收）。
 pub async fn reset_db(dsn: &str) {
     let pool = sqlx::MySqlPool::connect(dsn).await.unwrap();
     for t in [
-        "admin_role", "role_menu", "role_dept", "login_log", "audit_log", "menu", "role", "dept",
-        "dict_item", "dict_type", "job_log", "job", "notice_read", "notice", "export_task",
-        "attachment", "admin_login_device", "admin_backup_code", "notify_delivery", "admin",
-        "sys_config", "user_account", "org", "org_member", "org_invite", "app_login_log",
-        "knowledge_base", "kb_document", "kb_chunk", "parse_cache", "llm_provider", "llm_model",
-        "usage_daily", "usage_log", "kb_job", "admin_email_phone_backup",
+        "admin_role",
+        "role_menu",
+        "role_dept",
+        "login_log",
+        "audit_log",
+        "menu",
+        "role",
+        "dept",
+        "dict_item",
+        "dict_type",
+        "job_log",
+        "job",
+        "notice_read",
+        "notice",
+        "export_task",
+        "attachment",
+        "admin_login_device",
+        "admin_backup_code",
+        "notify_delivery",
+        "admin",
+        "sys_config",
+        "user_account",
+        "org",
+        "org_member",
+        "org_invite",
+        "app_login_log",
+        "knowledge_base",
+        "kb_document",
+        "kb_chunk",
+        "parse_cache",
+        "llm_provider",
+        "llm_model",
+        "usage_daily",
+        "usage_log",
+        "kb_job",
+        "admin_email_phone_backup",
     ] {
         // 同时清掉旧无前缀表（v1.3.0 前 / 表迁移测试残留），避免被启动迁移误改名回灌。
-        sqlx::query(&format!("DROP TABLE IF EXISTS erik_{t}")).execute(&pool).await.unwrap();
-        sqlx::query(&format!("DROP TABLE IF EXISTS {t}")).execute(&pool).await.unwrap();
+        sqlx::query(&format!("DROP TABLE IF EXISTS erik_{t}"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(&format!("DROP TABLE IF EXISTS {t}"))
+            .execute(&pool)
+            .await
+            .unwrap();
     }
 }
 
@@ -212,7 +232,10 @@ pub async fn trigger(c: &reqwest::Client, base: &str, job_id: &str, token: &str)
         .json()
         .await
         .expect("触发响应不是 JSON");
-    assert_eq!(v["data"]["triggered"], true, "触发要立即返回「已触发」: {v}");
+    assert_eq!(
+        v["data"]["triggered"], true,
+        "触发要立即返回「已触发」: {v}"
+    );
 }
 
 /// 某任务在 `job_log` 里的最大记录 id：用「比它大」判断这一趟产生了新记录。
@@ -240,7 +263,10 @@ pub async fn wait_job_log(pool: &sqlx::MySqlPool, code: &str, after_id: i64) -> 
         if let Some(row) = row {
             return row;
         }
-        assert!(tokio::time::Instant::now() < deadline, "等 {code} 的执行记录超时");
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "等 {code} 的执行记录超时"
+        );
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
 }
@@ -258,4 +284,32 @@ pub async fn login(base: &str, user: &str, pass: &str) -> Option<String> {
     }
     let v: serde_json::Value = r.json().await.ok()?;
     v["data"]["token"].as_str().map(|s| s.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn db_name_parses_dsn() {
+        assert_eq!(
+            db_name("mysql://root:pw@127.0.0.1:3306/bee_admin_test"),
+            "bee_admin_test"
+        );
+        assert_eq!(
+            db_name("mysql://root:pw@127.0.0.1:3306/bee_admin_test?ssl-mode=DISABLED"),
+            "bee_admin_test"
+        );
+        assert_eq!(db_name("mysql://root:pw@127.0.0.1:3306"), "");
+    }
+
+    #[test]
+    fn hashid_roundtrip_is_deterministic() {
+        // 编码是确定性的：同一个数字永远同一个串，且有最短长度
+        let a = enc_id(999_999);
+        assert_eq!(a, enc_id(999_999), "编码必须确定性");
+        assert!(a.len() >= MIN_LEN_FALLBACK, "最短长度: {a}");
+        assert_eq!(dec_id(&a), 999_999, "decode(encode(n)) == n");
+        assert_ne!(enc_id(1), enc_id(2), "不同数字不同串");
+    }
 }

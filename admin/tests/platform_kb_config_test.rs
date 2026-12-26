@@ -9,7 +9,9 @@ use serde_json::{Value, json};
 
 #[tokio::test]
 async fn kb_config_preview_confirm_and_reindex() {
-    let Some((env, server, base)) = setup().await else { return };
+    let Some((env, server, base)) = setup().await else {
+        return;
+    };
     let Env {
         c,
         pool,
@@ -41,16 +43,21 @@ async fn kb_config_preview_confirm_and_reindex() {
     .await;
     assert_eq!(s, 200, "{v}");
     let d_cfg = dec_id(v["data"]["id"].as_str().unwrap());
-    sqlx::query("UPDATE erik_kb_document SET status = 3, chunk_count = 2, token_count = 10 WHERE id = ?")
-        .bind(d_cfg)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE erik_kb_document SET status = 3, chunk_count = 2, token_count = 10 WHERE id = ?",
+    )
+    .bind(d_cfg)
+    .execute(&pool)
+    .await
+    .unwrap();
     insert_chunk(&pool, org_a_num, kb_cfg_num, d_cfg, 0, "cfg-h1").await;
     insert_chunk(&pool, org_a_num, kb_cfg_num, d_cfg, 1, "cfg-h2").await;
     put_point(&q, EMB1, org_a_num, kb_cfg_num, d_cfg, new_row_id()).await;
     put_point(&q, EMB1, org_a_num, kb_a_num, new_row_id(), new_row_id()).await;
-    assert_eq!(qdrant_count(&c, &qurl, EMB1, org_a_num, kb_cfg_num).await, 1);
+    assert_eq!(
+        qdrant_count(&c, &qurl, EMB1, org_a_num, kb_cfg_num).await,
+        1
+    );
 
     // 无变化 PUT → 200 不触发重建
     let jobs_before = total_jobs(&pool).await;
@@ -83,14 +90,19 @@ async fn kb_config_preview_confirm_and_reindex() {
     let (js, jkey, jpayload, jentry) = latest_job(&pool, d_cfg, "reindex").await;
     assert_eq!(js, 0);
     assert_eq!(jkey, format!("doc:{d_cfg}:v2"));
-    assert_eq!(serde_json::from_str::<Value>(&jpayload).unwrap(), json!({"doc_id": d_cfg, "version": 2}));
+    assert_eq!(
+        serde_json::from_str::<Value>(&jpayload).unwrap(),
+        json!({"doc_id": d_cfg, "version": 2})
+    );
     assert!(xmember(&mut rconn, &jentry.expect("cfg reindex entry")).await);
     assert_eq!(xlen(&mut rconn).await, xlen_before + 1);
-    let (_, cfg_str): (i64, String) = sqlx::query_as("SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?")
-        .bind(kb_cfg_num)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let (_, cfg_str): (i64, String) = sqlx::query_as(
+        "SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?",
+    )
+    .bind(kb_cfg_num)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     let cfg_json: Value = serde_json::from_str(&cfg_str).unwrap();
     assert_eq!(cfg_json["target_tokens"], 300);
     assert_eq!(cfg_json["min_tokens"], 100);
@@ -98,15 +110,29 @@ async fn kb_config_preview_confirm_and_reindex() {
     assert_eq!(cfg_json["overlap_tokens"], 50);
 
     // KB reindex：重置 ready 后 queued=1，version+1
-    sqlx::query("UPDATE erik_kb_document SET status = 3 WHERE id = ?").bind(d_cfg).execute(&pool).await.unwrap();
-    let (s, v) = call(&c, Method::POST, &api(&base, &format!("/kbs/{kb_cfg}/reindex")), Some(&tok_a), None).await;
+    sqlx::query("UPDATE erik_kb_document SET status = 3 WHERE id = ?")
+        .bind(d_cfg)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &api(&base, &format!("/kbs/{kb_cfg}/reindex")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["data"]["queued"], 1, "{v}");
     assert_eq!(doc_state(&pool, d_cfg).await, (0, 3, String::new()));
     let (js, jkey, jpayload, _) = latest_job(&pool, d_cfg, "reindex").await;
     assert_eq!(js, 0);
     assert_eq!(jkey, format!("doc:{d_cfg}:v3"));
-    assert_eq!(serde_json::from_str::<Value>(&jpayload).unwrap(), json!({"doc_id": d_cfg, "version": 3}));
+    assert_eq!(
+        serde_json::from_str::<Value>(&jpayload).unwrap(),
+        json!({"doc_id": d_cfg, "version": 3})
+    );
 
     // 非法嵌入模型 / 成员无权限 → 400 / 403
     for bad in [chat_id.as_str(), missing_model.as_str()] {
@@ -133,12 +159,18 @@ async fn kb_config_preview_confirm_and_reindex() {
     assert_eq!(v["err"], "org.role_denied", "{v}");
 
     // 9c. 未确认变更 → 409 kb.reindex_confirm_required，带预览且不改任何数据/队列/Qdrant
-    sqlx::query("UPDATE erik_kb_document SET status = 3 WHERE id = ?").bind(d_cfg).execute(&pool).await.unwrap();
-    let kb_row_before: (i64, String) = sqlx::query_as("SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?")
-        .bind(kb_cfg_num)
-        .fetch_one(&pool)
+    sqlx::query("UPDATE erik_kb_document SET status = 3 WHERE id = ?")
+        .bind(d_cfg)
+        .execute(&pool)
         .await
         .unwrap();
+    let kb_row_before: (i64, String) = sqlx::query_as(
+        "SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?",
+    )
+    .bind(kb_cfg_num)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     let jobs_before = total_jobs(&pool).await;
     let xlen_before = xlen(&mut rconn).await;
     let (s, v) = call(
@@ -156,17 +188,22 @@ async fn kb_config_preview_confirm_and_reindex() {
     assert_eq!(v["data"]["embedding_model_changed"], true);
     assert_eq!(v["data"]["chunk_config_changed"], false);
     assert_eq!(
-        sqlx::query_as::<_, (i64, String)>("SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?")
-            .bind(kb_cfg_num)
-            .fetch_one(&pool)
-            .await
-            .unwrap(),
+        sqlx::query_as::<_, (i64, String)>(
+            "SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?"
+        )
+        .bind(kb_cfg_num)
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
         kb_row_before
     );
     assert_eq!(doc_state(&pool, d_cfg).await, (3, 3, String::new()));
     assert_eq!(total_jobs(&pool).await, jobs_before);
     assert_eq!(xlen(&mut rconn).await, xlen_before);
-    assert_eq!(qdrant_count(&c, &qurl, EMB1, org_a_num, kb_cfg_num).await, 1);
+    assert_eq!(
+        qdrant_count(&c, &qurl, EMB1, org_a_num, kb_cfg_num).await,
+        1
+    );
 
     // chunk_config 预览与非法值 400
     let (s, v) = call(
@@ -201,11 +238,13 @@ async fn kb_config_preview_confirm_and_reindex() {
         assert_eq!(v["err"], "kb.invalid_chunk_config", "{v}");
     }
     assert_eq!(
-        sqlx::query_as::<_, (i64, String)>("SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?")
-            .bind(kb_cfg_num)
-            .fetch_one(&pool)
-            .await
-            .unwrap(),
+        sqlx::query_as::<_, (i64, String)>(
+            "SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?"
+        )
+        .bind(kb_cfg_num)
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
         kb_row_before
     );
     assert_eq!(total_jobs(&pool).await, jobs_before);
@@ -233,11 +272,13 @@ async fn kb_config_preview_confirm_and_reindex() {
     assert_eq!(v["data"]["name"], "配置库改");
     assert_eq!(v["data"]["description"], "新描述");
     assert_eq!(
-        sqlx::query_as::<_, (String, String)>("SELECT name, description FROM erik_knowledge_base WHERE id = ?")
-            .bind(kb_cfg_num)
-            .fetch_one(&pool)
-            .await
-            .unwrap(),
+        sqlx::query_as::<_, (String, String)>(
+            "SELECT name, description FROM erik_knowledge_base WHERE id = ?"
+        )
+        .bind(kb_cfg_num)
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
         ("配置库改".to_string(), "新描述".to_string())
     );
 
@@ -253,18 +294,31 @@ async fn kb_config_preview_confirm_and_reindex() {
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["data"]["queued"], 1, "{v}");
     assert_eq!(doc_state(&pool, d_cfg).await, (0, 4, String::new()));
-    let (model_db, _): (i64, String) = sqlx::query_as("SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?")
-        .bind(kb_cfg_num)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let (model_db, _): (i64, String) = sqlx::query_as(
+        "SELECT embedding_model_id, chunk_config FROM erik_knowledge_base WHERE id = ?",
+    )
+    .bind(kb_cfg_num)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert_eq!(model_db, EMB2);
     let (js, jkey, jpayload, _) = latest_job(&pool, d_cfg, "reindex").await;
     assert_eq!(js, 0);
     assert_eq!(jkey, format!("doc:{d_cfg}:v4"));
-    assert_eq!(serde_json::from_str::<Value>(&jpayload).unwrap(), json!({"doc_id": d_cfg, "version": 4}));
-    assert_eq!(qdrant_count(&c, &qurl, EMB1, org_a_num, kb_cfg_num).await, 0, "旧 collection 该 KB 点应清空");
-    assert_eq!(qdrant_count(&c, &qurl, EMB1, org_a_num, kb_a_num).await, 1, "其他 KB 点应保留");
+    assert_eq!(
+        serde_json::from_str::<Value>(&jpayload).unwrap(),
+        json!({"doc_id": d_cfg, "version": 4})
+    );
+    assert_eq!(
+        qdrant_count(&c, &qurl, EMB1, org_a_num, kb_cfg_num).await,
+        0,
+        "旧 collection 该 KB 点应清空"
+    );
+    assert_eq!(
+        qdrant_count(&c, &qurl, EMB1, org_a_num, kb_a_num).await,
+        1,
+        "其他 KB 点应保留"
+    );
 
     drop(server);
     finish(&c, &qurl, &mut rconn).await;

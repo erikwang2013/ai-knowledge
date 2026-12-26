@@ -13,17 +13,17 @@ pub(super) struct DbTableStat {
     bytes: i64,
 }
 
-static DB_CACHE: LazyLock<std::sync::Mutex<Option<(Instant, Vec<DbTableStat>)>>> =
-    LazyLock::new(|| std::sync::Mutex::new(None));
+type DbTableCache = std::sync::Mutex<Option<(Instant, Vec<DbTableStat>)>>;
+static DB_CACHE: LazyLock<DbTableCache> = LazyLock::new(|| std::sync::Mutex::new(None));
 const DB_CACHE_TTL: Duration = Duration::from_secs(60);
 
 pub(super) async fn db_table_stats(state: &AppState) -> Vec<DbTableStat> {
     {
         let guard = DB_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((at, stats)) = guard.as_ref() {
-            if at.elapsed() < DB_CACHE_TTL {
-                return stats.clone();
-            }
+        if let Some((at, stats)) = guard.as_ref()
+            && at.elapsed() < DB_CACHE_TTL
+        {
+            return stats.clone();
         }
     }
     let rows = state
@@ -40,7 +40,11 @@ pub(super) async fn db_table_stats(state: &AppState) -> Vec<DbTableStat> {
         Ok(rows) => rows
             .iter()
             .map(|r| DbTableStat {
-                table: r.get("tbl").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                table: r
+                    .get("tbl")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 rows: r.get("rows_est").and_then(|v| v.as_i64()).unwrap_or(0),
                 bytes: r.get("size_bytes").and_then(|v| v.as_i64()).unwrap_or(0),
             })
@@ -62,7 +66,9 @@ pub(super) async fn db_table_stats(state: &AppState) -> Vec<DbTableStat> {
 }
 
 fn escape_label(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('\n', "\\n").replace('"', "\\\"")
+    s.replace('\\', "\\\\")
+        .replace('\n', "\\n")
+        .replace('"', "\\\"")
 }
 
 pub(super) fn append_db_metrics(out: &mut String, stats: &[DbTableStat]) {
@@ -99,15 +105,32 @@ mod tests {
         let mut out = String::new();
         append_db_metrics(
             &mut out,
-            &[DbTableStat { table: "erik_kb_chunk".into(), rows: 10, bytes: 2048 }],
+            &[DbTableStat {
+                table: "erik_kb_chunk".into(),
+                rows: 10,
+                bytes: 2048,
+            }],
         );
-        assert!(out.contains("db_table_size_bytes{table=\"erik_kb_chunk\"} 2048\n"), "{out}");
-        assert!(out.contains("db_table_rows_est{table=\"erik_kb_chunk\"} 10\n"), "{out}");
+        assert!(
+            out.contains("db_table_size_bytes{table=\"erik_kb_chunk\"} 2048\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("db_table_rows_est{table=\"erik_kb_chunk\"} 10\n"),
+            "{out}"
+        );
         let mut empty = String::new();
         append_db_metrics(&mut empty, &[]);
         assert!(empty.is_empty());
         let mut escaped = String::new();
-        append_db_metrics(&mut escaped, &[DbTableStat { table: "a\"b".into(), rows: 1, bytes: 1 }]);
+        append_db_metrics(
+            &mut escaped,
+            &[DbTableStat {
+                table: "a\"b".into(),
+                rows: 1,
+                bytes: 1,
+            }],
+        );
         assert!(escaped.contains("table=\"a\\\"b\""), "{escaped}");
     }
 }

@@ -27,11 +27,26 @@ pub(super) async fn call(
 
 /// 取 CSV 响应体（含 BOM），校验附件头，返回去掉 BOM 的文本行。
 pub(super) async fn csv_lines(c: &reqwest::Client, url: String, token: &str) -> Vec<String> {
-    let r = c.get(url).bearer_auth(token).send().await.expect("导出请求失败");
+    let r = c
+        .get(url)
+        .bearer_auth(token)
+        .send()
+        .await
+        .expect("导出请求失败");
     assert_eq!(r.status(), 200, "导出必须 200");
-    assert_eq!(r.headers()["content-type"], "text/csv; charset=utf-8", "导出 Content-Type");
-    let cd = r.headers()["content-disposition"].to_str().unwrap().to_string();
-    assert!(cd.contains("attachment") && cd.contains(".csv"), "附件头: {cd}");
+    assert_eq!(
+        r.headers()["content-type"],
+        "text/csv; charset=utf-8",
+        "导出 Content-Type"
+    );
+    let cd = r.headers()["content-disposition"]
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        cd.contains("attachment") && cd.contains(".csv"),
+        "附件头: {cd}"
+    );
     let body = r.bytes().await.unwrap().to_vec();
     assert_eq!(&body[..3], &[0xEF, 0xBB, 0xBF], "首字节必须是 UTF-8 BOM");
     String::from_utf8(body[3..].to_vec())

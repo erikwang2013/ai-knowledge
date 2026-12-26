@@ -11,6 +11,7 @@ use crate::datascope;
 use crate::error::{ApiError, AppJson, AppPath, AppQuery, ok};
 use crate::hid;
 use crate::models::Role;
+use crate::relations::RelationsExt;
 use crate::state::AppState;
 use crate::util::now;
 use axum::Json;
@@ -18,7 +19,6 @@ use axum::extract::State;
 use bee_orm::{Model, OrmError};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use crate::relations::RelationsExt;
 
 #[derive(Deserialize)]
 pub struct RoleListQuery {
@@ -68,8 +68,13 @@ fn validate_code(code: &str) -> Result<(), ApiError> {
     if code.chars().count() < 3 || code.chars().count() > 64 {
         return Err(ApiError::BadRequest("角色标识长度需 3-64".into()));
     }
-    if !code.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':') {
-        return Err(ApiError::BadRequest("角色标识只能包含字母、数字、下划线、冒号".into()));
+    if !code
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':')
+    {
+        return Err(ApiError::BadRequest(
+            "角色标识只能包含字母、数字、下划线、冒号".into(),
+        ));
     }
     Ok(())
 }
@@ -118,8 +123,18 @@ fn validate_body(b: &RoleBody) -> Result<(), ApiError> {
 #[apidoc::method("GET")]
 #[apidoc::tag("角色")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::query(name = "page", ty = "int", desc = "页码，从 1 开始，默认 1", mock = "1")]
-#[apidoc::query(name = "size", ty = "int", desc = "每页条数，默认 10，上限 100", mock = "10")]
+#[apidoc::query(
+    name = "page",
+    ty = "int",
+    desc = "页码，从 1 开始，默认 1",
+    mock = "1"
+)]
+#[apidoc::query(
+    name = "size",
+    ty = "int",
+    desc = "每页条数，默认 10，上限 100",
+    mock = "10"
+)]
 #[apidoc::query(name = "name", ty = "string", desc = "角色名模糊匹配")]
 #[apidoc::query(name = "status", ty = "int", desc = "状态：1 启用 / 0 禁用")]
 #[apidoc::response_status("200")]
@@ -148,7 +163,9 @@ pub async fn list(
 
     let mut qs = Role::query();
     if let Some(n) = q.name.as_deref().filter(|s| !s.trim().is_empty()) {
-        qs = qs.filter_contains("name", n.trim()).map_err(ApiError::from)?;
+        qs = qs
+            .filter_contains("name", n.trim())
+            .map_err(ApiError::from)?;
     }
     if let Some(s) = q.status {
         qs = qs.filter_eq("status", s).map_err(ApiError::from)?;
@@ -169,7 +186,12 @@ pub async fn list(
 #[apidoc::method("GET")]
 #[apidoc::tag("角色")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "角色对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "角色对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 #[apidoc::returned(name = "data", ty = "object", desc = "角色对象", children = [
@@ -199,7 +221,10 @@ pub async fn detail(
         .map_err(ApiError::from)?
         .ok_or(ApiError::NotFound)?;
     // 详情同样带 grantable（前端编辑弹窗里也要判）
-    let v = with_grantable(&state, &auth, vec![r]).await?.pop().unwrap_or(Value::Null);
+    let v = with_grantable(&state, &auth, vec![r])
+        .await?
+        .pop()
+        .unwrap_or(Value::Null);
     Ok(ok(v))
 }
 
@@ -214,15 +239,27 @@ fn code_taken(e: OrmError) -> ApiError {
 }
 
 #[apidoc::title("新建角色")]
-#[apidoc::desc("角色标识唯一；标识重复回 400（专属文案 role.code_taken）。非超管只能建 data_scope 为 3/4 的角色（1/2/5 只有超管能建，防提权）")]
+#[apidoc::desc(
+    "角色标识唯一；标识重复回 400（专属文案 role.code_taken）。非超管只能建 data_scope 为 3/4 的角色（1/2/5 只有超管能建，防提权）"
+)]
 #[apidoc::url("/api/v1/roles")]
 #[apidoc::method("POST")]
 #[apidoc::tag("角色")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
 #[apidoc::param(name = "name", ty = "string", required, desc = "角色名，最长 64 字符")]
-#[apidoc::param(name = "code", ty = "string", required, desc = "角色标识（唯一），最长 64 字符")]
+#[apidoc::param(
+    name = "code",
+    ty = "string",
+    required,
+    desc = "角色标识（唯一），最长 64 字符"
+)]
 #[apidoc::param(name = "sort", ty = "int", desc = "排序，默认 0")]
-#[apidoc::param(name = "data_scope", ty = "int", required, desc = "数据范围：1 全部 / 2 本部门及以下 / 3 本部门 / 4 仅本人 / 5 自定义")]
+#[apidoc::param(
+    name = "data_scope",
+    ty = "int",
+    required,
+    desc = "数据范围：1 全部 / 2 本部门及以下 / 3 本部门 / 4 仅本人 / 5 自定义"
+)]
 #[apidoc::param(name = "status", ty = "int", desc = "状态：1 启用 / 0 禁用，默认 1")]
 #[apidoc::param(name = "remark", ty = "string", desc = "备注，最长 255 字符")]
 #[apidoc::response_status("200")]
@@ -257,16 +294,33 @@ pub async fn create(
 }
 
 #[apidoc::title("编辑角色")]
-#[apidoc::desc("字段与新建一致（整批提交）；角色名与标识重复回 400。非超管只能编辑权限码是自己子集、data_scope 为 3/4 的启用角色，且新 data_scope 也只能是 3/4（防自我提权）")]
+#[apidoc::desc(
+    "字段与新建一致（整批提交）；角色名与标识重复回 400。非超管只能编辑权限码是自己子集、data_scope 为 3/4 的启用角色，且新 data_scope 也只能是 3/4（防自我提权）"
+)]
 #[apidoc::url("/api/v1/roles/{id}")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("角色")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "角色对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "角色对外 id（hashids 短串）"
+)]
 #[apidoc::param(name = "name", ty = "string", required, desc = "角色名，最长 64 字符")]
-#[apidoc::param(name = "code", ty = "string", required, desc = "角色标识（唯一），最长 64 字符")]
+#[apidoc::param(
+    name = "code",
+    ty = "string",
+    required,
+    desc = "角色标识（唯一），最长 64 字符"
+)]
 #[apidoc::param(name = "sort", ty = "int", desc = "排序，默认 0")]
-#[apidoc::param(name = "data_scope", ty = "int", required, desc = "数据范围：1 全部 / 2 本部门及以下 / 3 本部门 / 4 仅本人 / 5 自定义")]
+#[apidoc::param(
+    name = "data_scope",
+    ty = "int",
+    required,
+    desc = "数据范围：1 全部 / 2 本部门及以下 / 3 本部门 / 4 仅本人 / 5 自定义"
+)]
 #[apidoc::param(name = "status", ty = "int", desc = "状态：1 启用 / 0 禁用，默认 1")]
 #[apidoc::param(name = "remark", ty = "string", desc = "备注，最长 255 字符")]
 #[apidoc::response_status("200")]
@@ -320,7 +374,12 @@ pub async fn update(
 #[apidoc::method("DELETE")]
 #[apidoc::tag("角色")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "角色对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "角色对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]
@@ -333,12 +392,26 @@ pub async fn remove(
     let id = hid::dec(&id)?;
     // 与管理员授权/换角色串行，避免「计数为 0」之后又插入一条授权。
     let _config = crate::config_lock::lock().await;
-    let used = state.db.count_refs("erik_admin_role", "role_id", id).await.map_err(ApiError::from)?;
+    let used = state
+        .db
+        .count_refs("erik_admin_role", "role_id", id)
+        .await
+        .map_err(ApiError::from)?;
     if used > 0 {
-        return Err(ApiError::BadRequest("该角色已被管理员使用，不能删除".into()));
+        return Err(ApiError::BadRequest(
+            "该角色已被管理员使用，不能删除".into(),
+        ));
     }
-    state.db.del_relations("erik_role_menu", "role_id", id).await.map_err(ApiError::from)?;
-    state.db.del_relations("erik_role_dept", "role_id", id).await.map_err(ApiError::from)?;
+    state
+        .db
+        .del_relations("erik_role_menu", "role_id", id)
+        .await
+        .map_err(ApiError::from)?;
+    state
+        .db
+        .del_relations("erik_role_dept", "role_id", id)
+        .await
+        .map_err(ApiError::from)?;
     Role::query()
         .filter_eq("id", id)
         .map_err(ApiError::from)?
@@ -354,7 +427,12 @@ pub async fn remove(
 #[apidoc::method("GET")]
 #[apidoc::tag("角色")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "角色对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "角色对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::returned(name = "data", ty = "array", desc = "菜单短串数组")]
 pub async fn get_menus(
@@ -373,13 +451,25 @@ pub async fn get_menus(
 }
 
 #[apidoc::title("设置角色的菜单")]
-#[apidoc::desc("整批覆盖：提交什么就存什么（antd 半选的父节点由**前端**补全后一并提交）。非超管挂的菜单必须真实存在，且权限码不能超出自己已有的（防就地造码提权）")]
+#[apidoc::desc(
+    "整批覆盖：提交什么就存什么（antd 半选的父节点由**前端**补全后一并提交）。非超管挂的菜单必须真实存在，且权限码不能超出自己已有的（防就地造码提权）"
+)]
 #[apidoc::url("/api/v1/roles/{id}/menus")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("角色")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "角色对外 id（hashids 短串）")]
-#[apidoc::param(name = "menu_ids", ty = "array", required, desc = "菜单短串数组（整批覆盖，重复项自动去重）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "角色对外 id（hashids 短串）"
+)]
+#[apidoc::param(
+    name = "menu_ids",
+    ty = "array",
+    required,
+    desc = "菜单短串数组（整批覆盖，重复项自动去重）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]
@@ -404,7 +494,12 @@ pub async fn set_menus(
     datascope::ensure_menus_attachable(&auth, &state.db, &body.menu_ids).await?;
     state
         .db
-        .set_relations("erik_role_menu", ("role_id", id), "menu_id", &dedup_ids(body.menu_ids))
+        .set_relations(
+            "erik_role_menu",
+            ("role_id", id),
+            "menu_id",
+            &dedup_ids(body.menu_ids),
+        )
         .await
         .map_err(ApiError::from)?;
     Ok(ok(Value::Null))
@@ -416,7 +511,12 @@ pub async fn set_menus(
 #[apidoc::method("GET")]
 #[apidoc::tag("角色")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "角色对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "角色对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::returned(name = "data", ty = "array", desc = "部门短串数组")]
 pub async fn get_depts(
@@ -435,13 +535,25 @@ pub async fn get_depts(
 }
 
 #[apidoc::title("设置角色的部门")]
-#[apidoc::desc("整批覆盖；只在数据范围 = 自定义时有意义。非超管只能改自己管得了的角色（scope 为 5 的角色动不了）")]
+#[apidoc::desc(
+    "整批覆盖；只在数据范围 = 自定义时有意义。非超管只能改自己管得了的角色（scope 为 5 的角色动不了）"
+)]
 #[apidoc::url("/api/v1/roles/{id}/depts")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("角色")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "角色对外 id（hashids 短串）")]
-#[apidoc::param(name = "dept_ids", ty = "array", required, desc = "部门短串数组（整批覆盖，重复项自动去重）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "角色对外 id（hashids 短串）"
+)]
+#[apidoc::param(
+    name = "dept_ids",
+    ty = "array",
+    required,
+    desc = "部门短串数组（整批覆盖，重复项自动去重）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]
@@ -468,7 +580,12 @@ pub async fn set_depts(
     datascope::ensure_depts_attachable(&auth, &state.db, &body.dept_ids).await?;
     state
         .db
-        .set_relations("erik_role_dept", ("role_id", id), "dept_id", &dedup_ids(body.dept_ids))
+        .set_relations(
+            "erik_role_dept",
+            ("role_id", id),
+            "dept_id",
+            &dedup_ids(body.dept_ids),
+        )
         .await
         .map_err(ApiError::from)?;
     Ok(ok(Value::Null))

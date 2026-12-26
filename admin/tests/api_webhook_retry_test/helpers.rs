@@ -61,8 +61,14 @@ impl Hook {
 async fn hook_handler(State(h): State<Hook>, headers: HeaderMap, body: Bytes) -> Response {
     h.hits.lock().unwrap().push(Hit {
         body: body.to_vec(),
-        ts: headers.get("x-bra-timestamp").and_then(|v| v.to_str().ok()).map(str::to_string),
-        sig: headers.get("x-bra-signature").and_then(|v| v.to_str().ok()).map(str::to_string),
+        ts: headers
+            .get("x-bra-timestamp")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string),
+        sig: headers
+            .get("x-bra-signature")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string),
     });
     let delay = h.delay_ms.load(Ordering::SeqCst);
     if delay > 0 {
@@ -83,7 +89,9 @@ async fn hook_handler(State(h): State<Hook>, headers: HeaderMap, body: Bytes) ->
 
 pub async fn fake_webhook() -> (Hook, u16) {
     let h = Hook::default();
-    let app = Router::new().route("/hook", post(hook_handler)).with_state(h.clone());
+    let app = Router::new()
+        .route("/hook", post(hook_handler))
+        .with_state(h.clone());
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = l.local_addr().unwrap().port();
     tokio::spawn(async move {
@@ -124,8 +132,15 @@ pub fn verify_signed(hit: &Hit, secret: &str) {
         .unwrap()
         .as_secs();
     assert!(now.abs_diff(ts) < 300, "时间戳偏得太远: {ts} vs {now}");
-    let got = hit.sig.as_deref().expect("配置了密钥就必须有 X-BRA-Signature");
-    assert_eq!(got, sign(secret, ts, &hit.body), "签名必须是 HMAC-SHA256(ts.body)");
+    let got = hit
+        .sig
+        .as_deref()
+        .expect("配置了密钥就必须有 X-BRA-Signature");
+    assert_eq!(
+        got,
+        sign(secret, ts, &hit.body),
+        "签名必须是 HMAC-SHA256(ts.body)"
+    );
 }
 
 // ── HTTP 辅助 ───────────────────────────────────────────────
@@ -168,7 +183,14 @@ pub fn cfg_json(port: u16, secret: Option<&str>) -> Value {
 }
 
 pub async fn save_cfg(c: &reqwest::Client, base: &str, token: &str, body: Value) -> (u16, String) {
-    call(c, Method::PUT, format!("{base}/api/v1/notify/config"), Some(token), Some(body)).await
+    call(
+        c,
+        Method::PUT,
+        format!("{base}/api/v1/notify/config"),
+        Some(token),
+        Some(body),
+    )
+    .await
 }
 
 pub async fn publish(c: &reqwest::Client, base: &str, token: &str, title: &str) {
@@ -195,11 +217,12 @@ pub async fn wait_until(what: &str, mut ok: impl FnMut() -> bool) {
 pub async fn wait_row(pool: &sqlx::MySqlPool, title: &str) {
     let deadline = Instant::now() + Duration::from_secs(15);
     loop {
-        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_notify_delivery WHERE payload LIKE ?")
-            .bind(format!("%{title}%"))
-            .fetch_one(pool)
-            .await
-            .unwrap();
+        let n: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM erik_notify_delivery WHERE payload LIKE ?")
+                .bind(format!("%{title}%"))
+                .fetch_one(pool)
+                .await
+                .unwrap();
         if n > 0 {
             return;
         }

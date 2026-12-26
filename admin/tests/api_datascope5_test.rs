@@ -5,6 +5,7 @@
 //! 2. 只勾父不勾子 → 子部门的看不见（排除「被实现成 2 档」）；
 //! 3. 一个部门都没勾 → 什么都看不到（含自己），是 200 空列表而非 403；
 //! 4. 多角色取并集，任一角色 1 档 → 全部；筛选参数只能收窄、不能放大。
+//!
 //! 起真实进程 + 真库（bee_admin_test），需要 BEE_ADMIN_DB_DSN。
 mod common;
 
@@ -120,8 +121,14 @@ async fn set_role_depts(
     )
     .await;
     assert_eq!(st, 200, "设置角色部门: {v}");
-    let (st, v) =
-        call(c, Method::GET, format!("{base}/api/v1/roles/{role}/depts"), Some(token), None).await;
+    let (st, v) = call(
+        c,
+        Method::GET,
+        format!("{base}/api/v1/roles/{role}/depts"),
+        Some(token),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "回读角色部门: {v}");
     let mut got: Vec<String> = v["data"]
         .as_array()
@@ -174,12 +181,21 @@ async fn list_names(c: &reqwest::Client, url: String, token: &str) -> (Vec<Strin
         .unwrap()
         .iter()
         .map(|r| {
-            r["username"].as_str().unwrap_or_else(|| panic!("username 不是字符串: {v}")).to_string()
+            r["username"]
+                .as_str()
+                .unwrap_or_else(|| panic!("username 不是字符串: {v}"))
+                .to_string()
         })
         .collect();
     names.sort_unstable();
-    let total = v["data"]["total"].as_i64().unwrap_or_else(|| panic!("total 不是整数: {v}"));
-    assert_eq!(names.len() as i64, total, "size=100 时 list 长度应等于 total: {v}");
+    let total = v["data"]["total"]
+        .as_i64()
+        .unwrap_or_else(|| panic!("total 不是整数: {v}"));
+    assert_eq!(
+        names.len() as i64,
+        total,
+        "size=100 时 list 长度应等于 total: {v}"
+    );
     (names, total)
 }
 
@@ -191,7 +207,9 @@ async fn datascope5_custom_depts_visibility() {
     let c = reqwest::Client::new();
     let api = |p: &str| format!("{base}/api/v1{p}");
 
-    let admin_token = common::login(&base, "admin", "admin123").await.expect("超管登录失败");
+    let admin_token = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录失败");
 
     // ── 部门树：总部 ├ A部（└ A1组）└ B部（└ B1组）
     let hq = make_dept(&c, &base, &admin_token, "总部", None).await;
@@ -201,7 +219,14 @@ async fn datascope5_custom_depts_visibility() {
     let b1 = make_dept(&c, &base, &admin_token, "B1组", Some(&b)).await;
 
     // ── 5 个角色（造数据全程超管，不受授予校验限制）
-    let (st, menus) = call(&c, Method::GET, api("/menus/tree"), Some(&admin_token), None).await;
+    let (st, menus) = call(
+        &c,
+        Method::GET,
+        api("/menus/tree"),
+        Some(&admin_token),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "菜单树: {menus}");
     let admin_menu =
         menu_id(&menus["data"], "system:admin:list").expect("种子菜单含 system:admin:list");
@@ -214,27 +239,109 @@ async fn datascope5_custom_depts_visibility() {
 
     // ── 5 档的部门范围：跨分支勾 / 只勾父 / 一个都不勾（后者是空数组，不是不调）
     set_role_depts(&c, &base, &admin_token, &cross, &[b.clone(), b1.clone()]).await;
-    set_role_depts(&c, &base, &admin_token, &bonly, &[b.clone()]).await;
+    set_role_depts(&c, &base, &admin_token, &bonly, std::slice::from_ref(&b)).await;
     set_role_depts(&c, &base, &admin_token, &no_dept, &[]).await;
     // t5_dept3 / t5_all 不调 depts 接口：它们不该靠勾部门工作
 
     // ── 10 个管理员（admin 由 seed 建，无部门）
-    make_admin(&c, &base, &admin_token, "t5_op", Some(&a), &[cross.clone()]).await;
-    make_admin(&c, &base, &admin_token, "t5_b", Some(&b), &[cross.clone()]).await;
-    make_admin(&c, &base, &admin_token, "t5_b1", Some(&b1), &[cross.clone()]).await;
-    make_admin(&c, &base, &admin_token, "t5_a", Some(&a), &[cross.clone()]).await;
-    make_admin(&c, &base, &admin_token, "t5_a1", Some(&a1), &[cross.clone()]).await;
-    make_admin(&c, &base, &admin_token, "t5_bonly_op", Some(&a), &[bonly.clone()]).await;
-    make_admin(&c, &base, &admin_token, "t5_none_op", Some(&b), &[no_dept.clone()]).await;
-    make_admin(&c, &base, &admin_token, "t5_multi", Some(&a), &[dept3, cross.clone()]).await;
-    make_admin(&c, &base, &admin_token, "t5_all_op", Some(&a1), &[cross.clone(), scope_all]).await;
+    make_admin(
+        &c,
+        &base,
+        &admin_token,
+        "t5_op",
+        Some(&a),
+        std::slice::from_ref(&cross),
+    )
+    .await;
+    make_admin(
+        &c,
+        &base,
+        &admin_token,
+        "t5_b",
+        Some(&b),
+        std::slice::from_ref(&cross),
+    )
+    .await;
+    make_admin(
+        &c,
+        &base,
+        &admin_token,
+        "t5_b1",
+        Some(&b1),
+        std::slice::from_ref(&cross),
+    )
+    .await;
+    make_admin(
+        &c,
+        &base,
+        &admin_token,
+        "t5_a",
+        Some(&a),
+        std::slice::from_ref(&cross),
+    )
+    .await;
+    make_admin(
+        &c,
+        &base,
+        &admin_token,
+        "t5_a1",
+        Some(&a1),
+        std::slice::from_ref(&cross),
+    )
+    .await;
+    make_admin(
+        &c,
+        &base,
+        &admin_token,
+        "t5_bonly_op",
+        Some(&a),
+        std::slice::from_ref(&bonly),
+    )
+    .await;
+    make_admin(
+        &c,
+        &base,
+        &admin_token,
+        "t5_none_op",
+        Some(&b),
+        std::slice::from_ref(&no_dept),
+    )
+    .await;
+    make_admin(
+        &c,
+        &base,
+        &admin_token,
+        "t5_multi",
+        Some(&a),
+        &[dept3, cross.clone()],
+    )
+    .await;
+    make_admin(
+        &c,
+        &base,
+        &admin_token,
+        "t5_all_op",
+        Some(&a1),
+        &[cross.clone(), scope_all],
+    )
+    .await;
 
     // ── 5 个操作者登录
-    let op = common::login(&base, "t5_op", PASS).await.expect("t5_op 登录失败");
-    let bonly_op = common::login(&base, "t5_bonly_op", PASS).await.expect("t5_bonly_op 登录失败");
-    let none_op = common::login(&base, "t5_none_op", PASS).await.expect("t5_none_op 登录失败");
-    let multi = common::login(&base, "t5_multi", PASS).await.expect("t5_multi 登录失败");
-    let all_op = common::login(&base, "t5_all_op", PASS).await.expect("t5_all_op 登录失败");
+    let op = common::login(&base, "t5_op", PASS)
+        .await
+        .expect("t5_op 登录失败");
+    let bonly_op = common::login(&base, "t5_bonly_op", PASS)
+        .await
+        .expect("t5_bonly_op 登录失败");
+    let none_op = common::login(&base, "t5_none_op", PASS)
+        .await
+        .expect("t5_none_op 登录失败");
+    let multi = common::login(&base, "t5_multi", PASS)
+        .await
+        .expect("t5_multi 登录失败");
+    let all_op = common::login(&base, "t5_all_op", PASS)
+        .await
+        .expect("t5_all_op 登录失败");
 
     // ── B1 跨分支勾选：看得见 B 支，看不见自己所在的 A 支
     let (names, total) = list_names(&c, api("/admins?size=100"), &op).await;
@@ -249,12 +356,26 @@ async fn datascope5_custom_depts_visibility() {
     //    （与 B1 成对：同一个 A部 的人，勾了 B1组 就能看到它、只勾 B部 就看不到）
     let (names, total) = list_names(&c, api("/admins?size=100"), &bonly_op).await;
     assert_eq!(total, 2, "只勾 B部 应见 2 人（不含 B1组 的）：{names:?}");
-    assert_eq!(names, vec!["t5_b", "t5_none_op"], "5 档是扁平集合，不带出子部门: {names:?}");
+    assert_eq!(
+        names,
+        vec!["t5_b", "t5_none_op"],
+        "5 档是扁平集合，不带出子部门: {names:?}"
+    );
 
     // ── B3 一个部门都没勾：含自己在内一条都看不到，且是 200 空列表
-    let (st, v) = call(&c, Method::GET, api("/admins?size=100"), Some(&none_op), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api("/admins?size=100"),
+        Some(&none_op),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "没勾部门是空列表，不是 403: {v}");
-    assert_eq!(v["data"]["total"], 0, "没勾部门 = 什么都看不到（含自己）: {v}");
+    assert_eq!(
+        v["data"]["total"], 0,
+        "没勾部门 = 什么都看不到（含自己）: {v}"
+    );
     assert_eq!(v["data"]["list"], json!([]), "list 必须是空数组: {v}");
 
     // ── B4 多角色取并集：3 档（A部）∪ 5 档（B部+B1组）＝ A部 ∪ B支；
@@ -263,7 +384,15 @@ async fn datascope5_custom_depts_visibility() {
     assert_eq!(total, 7, "多角色应取并集: {names:?}");
     assert_eq!(
         names,
-        vec!["t5_a", "t5_b", "t5_b1", "t5_bonly_op", "t5_multi", "t5_none_op", "t5_op"],
+        vec![
+            "t5_a",
+            "t5_b",
+            "t5_b1",
+            "t5_bonly_op",
+            "t5_multi",
+            "t5_none_op",
+            "t5_op"
+        ],
         "并集 = A部 ∪ B部 ∪ B1组，不含 A1组 与超管: {names:?}"
     );
 
@@ -288,8 +417,14 @@ async fn datascope5_custom_depts_visibility() {
     );
 
     // ── B6/B7 筛选参数与数据范围是「与」：能收窄，不能放大
-    let (st, v) =
-        call(&c, Method::GET, api(&format!("/admins?size=100&dept_id={a}")), Some(&op), None).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        api(&format!("/admins?size=100&dept_id={a}")),
+        Some(&op),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "按 A部 筛选: {v}");
     assert_eq!(v["data"]["total"], 0, "筛自己部门的别想看到 A部 的人: {v}");
     let (names, total) = list_names(&c, api(&format!("/admins?size=100&dept_id={b}")), &op).await;

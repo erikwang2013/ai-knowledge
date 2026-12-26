@@ -27,7 +27,9 @@ async fn partial_admin_put_is_rejected_and_cannot_change_state() {
     let (_server, base) = common::start_server().await;
     let api = |p: &str| format!("{base}/api/v1{p}");
     let c = reqwest::Client::new();
-    let token = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let token = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
 
     // 建一个真实角色，用来钉「部分 PUT 不能清空角色」
     let (st, v) = call(
@@ -83,7 +85,7 @@ async fn partial_admin_put_is_rejected_and_cannot_change_state() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|x| common::as_id(x))
+        .map(common::as_id)
         .collect();
     assert_eq!(roles, vec![role.clone()], "部分 PUT 不能清空角色");
 
@@ -100,19 +102,40 @@ async fn partial_admin_put_is_rejected_and_cannot_change_state() {
             "role_ids": [role.clone()],
         })
     };
-    let (st, v) = call(&c, Method::PUT, api(&format!("/admins/{id}")), &token, Some(full(1))).await;
+    let (st, v) = call(
+        &c,
+        Method::PUT,
+        api(&format!("/admins/{id}")),
+        &token,
+        Some(full(1)),
+    )
+    .await;
     assert_eq!(st, 200, "完整 PUT: {v}");
     let (st, v) = call(&c, Method::GET, api(&format!("/admins/{id}")), &token, None).await;
     assert_eq!(st, 200);
     assert_eq!(v["data"]["nickname"], "完整更新");
 
-    let (st, v) = call(&c, Method::PUT, api(&format!("/admins/{id}")), &token, Some(full(0))).await;
+    let (st, v) = call(
+        &c,
+        Method::PUT,
+        api(&format!("/admins/{id}")),
+        &token,
+        Some(full(0)),
+    )
+    .await;
     assert_eq!(st, 200, "显式禁用: {v}");
     let (st, v) = call(&c, Method::GET, api(&format!("/admins/{id}")), &token, None).await;
     assert_eq!(st, 200);
     assert_eq!(v["data"]["status"], 0, "完整 PUT 带 status=0 才能禁用");
 
-    let (st, v) = call(&c, Method::PUT, api(&format!("/admins/{id}")), &token, Some(full(1))).await;
+    let (st, v) = call(
+        &c,
+        Method::PUT,
+        api(&format!("/admins/{id}")),
+        &token,
+        Some(full(1)),
+    )
+    .await;
     assert_eq!(st, 200, "显式启用: {v}");
     let (st, v) = call(&c, Method::GET, api(&format!("/admins/{id}")), &token, None).await;
     assert_eq!(st, 200);

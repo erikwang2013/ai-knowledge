@@ -119,8 +119,17 @@ pub async fn tree(State(state): State<AppState>, auth: Auth) -> Result<Json<Valu
 #[apidoc::method("POST")]
 #[apidoc::tag("部门")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "parent_id", ty = "string", desc = "上级部门短串（也认裸数字）；空串 / null / 缺省 = 根（0）")]
-#[apidoc::param(name = "name", ty = "string", required, desc = "部门名，最长 64 字符（落库前 trim）")]
+#[apidoc::param(
+    name = "parent_id",
+    ty = "string",
+    desc = "上级部门短串（也认裸数字）；空串 / null / 缺省 = 根（0）"
+)]
+#[apidoc::param(
+    name = "name",
+    ty = "string",
+    required,
+    desc = "部门名，最长 64 字符（落库前 trim）"
+)]
 #[apidoc::param(name = "sort", ty = "int", desc = "排序（升序），默认 0")]
 #[apidoc::param(name = "leader", ty = "string", desc = "负责人，最长 64 字符")]
 #[apidoc::param(name = "phone", ty = "string", desc = "联系电话，最长 20 字符")]
@@ -166,9 +175,23 @@ pub async fn create(
 #[apidoc::method("PUT")]
 #[apidoc::tag("部门")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "部门对外 id（hashids 短串）")]
-#[apidoc::param(name = "parent_id", ty = "string", desc = "上级部门短串（也认裸数字）；空串 / null / 缺省 = 根（0）")]
-#[apidoc::param(name = "name", ty = "string", required, desc = "部门名，最长 64 字符（落库前 trim）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "部门对外 id（hashids 短串）"
+)]
+#[apidoc::param(
+    name = "parent_id",
+    ty = "string",
+    desc = "上级部门短串（也认裸数字）；空串 / null / 缺省 = 根（0）"
+)]
+#[apidoc::param(
+    name = "name",
+    ty = "string",
+    required,
+    desc = "部门名，最长 64 字符（落库前 trim）"
+)]
 #[apidoc::param(name = "sort", ty = "int", desc = "排序（升序），默认 0")]
 #[apidoc::param(name = "leader", ty = "string", desc = "负责人，最长 64 字符")]
 #[apidoc::param(name = "phone", ty = "string", desc = "联系电话，最长 20 字符")]
@@ -217,7 +240,11 @@ pub async fn update(
     d.updated_at = now();
     // 变更摘要（项 8）：dept.phone 是明文列（只有 admin 的 email/phone 落库加密），照实记
     let changes = Diff::default()
-        .field("parent_id", hid::enc(old.parent_id.max(0)), hid::enc(d.parent_id.max(0)))
+        .field(
+            "parent_id",
+            hid::enc(old.parent_id.max(0)),
+            hid::enc(d.parent_id.max(0)),
+        )
         .field("name", old.name, d.name.clone())
         .field("sort", old.sort, d.sort)
         .field("leader", old.leader, d.leader.clone())
@@ -234,7 +261,12 @@ pub async fn update(
 #[apidoc::method("DELETE")]
 #[apidoc::tag("部门")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "部门对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "部门对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]

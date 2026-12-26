@@ -71,7 +71,9 @@ pub(super) async fn kb_job_clean(state: AppState) -> Result<String, String> {
             break;
         }
     }
-    Ok(format!("清理过期任务记录 {total} 条（保留 {days} 天，仅终态）"))
+    Ok(format!(
+        "清理过期任务记录 {total} 条（保留 {days} 天，仅终态）"
+    ))
 }
 
 /// 删悬挂关联行 + 修正指向已删部门的 `admin.dept_id`（见 [`log_retention`] 的说明）。
@@ -115,7 +117,10 @@ async fn relation_orphan_clean(state: &AppState) -> Result<String, String> {
         )
         .await
         .map_err(|e| format!("修正悬挂部门失败: {e}"))?;
-    Ok(format!("清理悬挂关联 {}，修正管理员部门 {admins}", counts.join(" / ")))
+    Ok(format!(
+        "清理悬挂关联 {}，修正管理员部门 {admins}",
+        counts.join(" / ")
+    ))
 }
 
 /// 头像孤儿清理：删头像组目录（`{upload_dir}/avatar/`）下**不再被任何 admin 引用**的
@@ -142,7 +147,10 @@ pub(super) async fn avatar_orphan_clean(state: AppState) -> Result<String, Strin
     };
 
     // 引用集合：相对头像组目录的路径（与下面 walk 出来的相对路径同一坐标系）
-    let admins = Admin::query().all(&state.db).await.map_err(|e| format!("查管理员失败: {e}"))?;
+    let admins = Admin::query()
+        .all(&state.db)
+        .await
+        .map_err(|e| format!("查管理员失败: {e}"))?;
     let mut kept: std::collections::HashSet<std::path::PathBuf> = std::collections::HashSet::new();
     for admin in &admins {
         let stored = admin.avatar.trim();
@@ -169,7 +177,9 @@ pub(super) async fn avatar_orphan_clean(state: AppState) -> Result<String, Strin
         if !is_avatar_file(&path) {
             continue;
         }
-        let Ok(rel) = path.strip_prefix(&dir) else { continue };
+        let Ok(rel) = path.strip_prefix(&dir) else {
+            continue;
+        };
         if kept.contains(rel) {
             continue;
         }
@@ -209,7 +219,10 @@ pub(super) async fn attach_orphan_clean(state: AppState) -> Result<String, Strin
         Err(e) => return Err(format!("读附件目录 {} 失败: {e}", dir.display())),
     };
 
-    let rows = Attachment::query().all(&state.db).await.map_err(|e| format!("查附件失败: {e}"))?;
+    let rows = Attachment::query()
+        .all(&state.db)
+        .await
+        .map_err(|e| format!("查附件失败: {e}"))?;
     let mut kept: std::collections::HashSet<std::path::PathBuf> = std::collections::HashSet::new();
     for row in &rows {
         let stored = row.stored_path.trim();
@@ -217,10 +230,10 @@ pub(super) async fn attach_orphan_clean(state: AppState) -> Result<String, Strin
             continue;
         }
         // saved_path → 插件的成品路径；配置换了 upload_dir 的陈旧值解析到别处，那不是本目录的孤儿
-        if let Some(resource) = state.aether.resource(stored) {
-            if let Ok(rel) = resource.path.strip_prefix(&dir) {
-                kept.insert(rel.to_path_buf());
-            }
+        if let Some(resource) = state.aether.resource(stored)
+            && let Ok(rel) = resource.path.strip_prefix(&dir)
+        {
+            kept.insert(rel.to_path_buf());
         }
     }
 
@@ -230,7 +243,9 @@ pub(super) async fn attach_orphan_clean(state: AppState) -> Result<String, Strin
         if !is_attach_file(&path) {
             continue;
         }
-        let Ok(rel) = path.strip_prefix(&dir) else { continue };
+        let Ok(rel) = path.strip_prefix(&dir) else {
+            continue;
+        };
         if kept.contains(rel) {
             continue;
         }
@@ -328,9 +343,10 @@ fn clean_temp_files(dir: &std::path::Path, is_temp: fn(&std::path::Path) -> bool
 /// 死链（头像 404）。`rel` 是相对**该分组目录**的路径，只有「一层子目录 + 文件名」这种
 /// 插件成品的位置才构造得出 saved_path；直接躺在组目录下的老文件/手工文件跳过。
 fn purge_instant(state: &AppState, group: &str, rel: &std::path::Path) {
-    let (Some(subdir), Some(name)) =
-        (rel.parent().and_then(|p| p.to_str()), rel.file_name().and_then(|n| n.to_str()))
-    else {
+    let (Some(subdir), Some(name)) = (
+        rel.parent().and_then(|p| p.to_str()),
+        rel.file_name().and_then(|n| n.to_str()),
+    ) else {
         return;
     };
     if subdir.is_empty() || subdir.contains('/') {
@@ -407,7 +423,12 @@ mod tests {
     fn age(path: &Path) {
         let old =
             std::time::SystemTime::now() - std::time::Duration::from_secs(TEMP_MAX_AGE_SECS + 60);
-        std::fs::File::options().write(true).open(path).unwrap().set_modified(old).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
     }
 
     /// 上传临时文件按年龄收：`_header` 整目录收，分组目录只收 `.part`；
@@ -415,8 +436,11 @@ mod tests {
     #[test]
     fn clean_upload_temps_collects_stale_header_and_part_only() {
         let root = temp_root("upload");
-        let (header, avatar, attach) =
-            (root.join("_header"), root.join("avatar"), root.join("attach"));
+        let (header, avatar, attach) = (
+            root.join("_header"),
+            root.join("avatar"),
+            root.join("attach"),
+        );
         for dir in [&header, &avatar, &attach] {
             std::fs::create_dir_all(dir).unwrap();
         }
@@ -453,7 +477,7 @@ mod tests {
         assert!(!attach.join("stale.png.part").exists());
         assert!(attach.join("fresh.png.part").exists(), "进行中的上传不能删");
 
-        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     /// `clean_temp_files` 的缺目录 / 新文件 / 读不到 mtime 三条护栏：
@@ -476,7 +500,11 @@ mod tests {
 
         // 目录不存在不是错：两趟任务都会扫 `_header`，缺目录必须安静返回 0
         assert_eq!(clean_temp_files(&root.join("_header"), |_| true), 0);
-        assert_eq!(clean_upload_temps(root.to_str().unwrap(), "attach"), 0, "分组目录缺失也不报错");
+        assert_eq!(
+            clean_upload_temps(root.to_str().unwrap(), "attach"),
+            0,
+            "分组目录缺失也不报错"
+        );
 
         // 读不到 mtime（文件已被并发删掉）一律当「新」：宁可晚一轮收，不可删错
         assert!(!is_stale(&dir.join("gone.png.part")));

@@ -9,10 +9,16 @@ use serde::{Deserialize, Serialize};
 #[bee(table = "erik_export_task")]
 pub struct ExportTask {
     #[bee(pk)]
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub id: i64,
     /// 发起人：也是「谁能看 / 下 / 删」的判据（导出中心只列自己的）；对外与前端同形（短串）
-    #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
+    #[serde(
+        serialize_with = "crate::hid::ser_id",
+        deserialize_with = "crate::hid::de_id"
+    )]
     pub admin_id: i64,
     /// 发起人用户名（列表直接显示，不为一个名字再联表）
     #[bee(sql_type = "VARCHAR(64)")]

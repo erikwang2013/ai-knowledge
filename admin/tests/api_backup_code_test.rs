@@ -15,14 +15,20 @@ type HmacSha1 = Hmac<Sha1>;
 fn client(ua: &str) -> reqwest::Client {
     let mut h = reqwest::header::HeaderMap::new();
     h.insert(reqwest::header::USER_AGENT, ua.parse().unwrap());
-    reqwest::Client::builder().default_headers(h).build().unwrap()
+    reqwest::Client::builder()
+        .default_headers(h)
+        .build()
+        .unwrap()
 }
 
 fn client_with_ip(ua: &str, ip: &str) -> reqwest::Client {
     let mut h = reqwest::header::HeaderMap::new();
     h.insert(reqwest::header::USER_AGENT, ua.parse().unwrap());
     h.insert("x-real-ip", ip.parse().unwrap());
-    reqwest::Client::builder().default_headers(h).build().unwrap()
+    reqwest::Client::builder()
+        .default_headers(h)
+        .build()
+        .unwrap()
 }
 
 fn b32_decode(s: &str) -> Vec<u8> {
@@ -93,11 +99,25 @@ async fn login(
     if let Some(code) = code {
         body["code"] = json!(code);
     }
-    call(c, Method::POST, format!("{base}/api/v1/auth/login"), None, Some(body)).await
+    call(
+        c,
+        Method::POST,
+        format!("{base}/api/v1/auth/login"),
+        None,
+        Some(body),
+    )
+    .await
 }
 
 async fn profile(c: &reqwest::Client, base: &str, token: &str) -> Value {
-    let (st, v) = call(c, Method::GET, format!("{base}/api/v1/auth/profile"), Some(token), None).await;
+    let (st, v) = call(
+        c,
+        Method::GET,
+        format!("{base}/api/v1/auth/profile"),
+        Some(token),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "profile: {v}");
     v["data"]["user"].clone()
 }
@@ -112,22 +132,22 @@ async fn plaintext_hits(pool: &sqlx::MySqlPool, secret_text: &str) -> i64 {
     ];
     let mut total = 0;
     for (table, col) in cols {
-        let n: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table} WHERE {col} LIKE ?"))
+        let n: i64 =
+            sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table} WHERE {col} LIKE ?"))
+                .bind(&like)
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        total += n;
+    }
+    // 其余可能承载文本的列也扫一遍
+    let n: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM erik_audit_log WHERE msg LIKE ? OR path LIKE ?")
+            .bind(&like)
             .bind(&like)
             .fetch_one(pool)
             .await
             .unwrap();
-        total += n;
-    }
-    // 其余可能承载文本的列也扫一遍
-    let n: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM erik_audit_log WHERE msg LIKE ? OR path LIKE ?",
-    )
-    .bind(&like)
-    .bind(&like)
-    .fetch_one(pool)
-    .await
-    .unwrap();
     total + n
 }
 
@@ -145,9 +165,20 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     let (st, v) = login(&a, &base, "admin", "admin123", None).await;
     assert_eq!(st, 200, "{v}");
     let token = v["data"]["token"].as_str().unwrap().to_string();
-    assert_eq!(profile(&a, &base, &token).await["backup_codes_left"], 0, "初始没有备用码");
+    assert_eq!(
+        profile(&a, &base, &token).await["backup_codes_left"],
+        0,
+        "初始没有备用码"
+    );
 
-    let (st, v) = call(&a, Method::POST, api("/auth/totp/setup"), Some(&token), None).await;
+    let (st, v) = call(
+        &a,
+        Method::POST,
+        api("/auth/totp/setup"),
+        Some(&token),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let secret = v["data"]["secret"].as_str().unwrap().to_string();
     let (st, v) = call(
@@ -201,7 +232,8 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     for c in &codes {
         assert_eq!(c.chars().count(), 10, "{c}");
         assert!(
-            c.chars().all(|ch| ch.is_ascii_uppercase() || ('2'..='9').contains(&ch)),
+            c.chars()
+                .all(|ch| ch.is_ascii_uppercase() || ('2'..='9').contains(&ch)),
             "字母表是大写字母 + 2-9: {c}"
         );
         assert!(
@@ -227,9 +259,17 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
         assert!(h.chars().all(|c| c.is_ascii_hexdigit()), "{h}");
     }
     for c in &codes {
-        assert_eq!(plaintext_hits(&pool, c).await, 0, "库里不能出现明文备用码 {c}");
+        assert_eq!(
+            plaintext_hits(&pool, c).await,
+            0,
+            "库里不能出现明文备用码 {c}"
+        );
     }
-    assert_eq!(profile(&a, &base, &token).await["backup_codes_left"], 10, "剩余 10 枚");
+    assert_eq!(
+        profile(&a, &base, &token).await["backup_codes_left"],
+        10,
+        "剩余 10 枚"
+    );
     // profile / 生成响应之外的口径：登录响应里也不该带备用码
     let (_, login_v) = login(&b, &base, "admin", "admin123", Some(&codes[0])).await;
     let login_raw = login_v.to_string();
@@ -238,8 +278,15 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     }
 
     // ── 4. 用备用码登录成功；同一枚不能复用 ──
-    assert_eq!(login_v["data"]["token"].is_string(), true, "备用码登录成功: {login_v}");
-    assert_eq!(profile(&a, &base, &token).await["backup_codes_left"], 9, "用掉一枚");
+    assert!(
+        login_v["data"]["token"].is_string(),
+        "备用码登录成功: {login_v}"
+    );
+    assert_eq!(
+        profile(&a, &base, &token).await["backup_codes_left"],
+        9,
+        "用掉一枚"
+    );
     let (st, v) = login(&b, &base, "admin", "admin123", Some(&codes[0])).await;
     assert_eq!(st, 400, "同一枚备用码不能复用: {v}");
     assert_eq!(v["err"], "auth.bad_totp", "{v}");
@@ -252,20 +299,22 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     .unwrap();
     assert_eq!(left, 9, "失败复用不能把码再销一次");
     // 已消费的码在「未使用」集合里查不到，与未知码同一分支：都记「备用码错误」
-    let replay_log: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_login_log WHERE msg = '备用码错误'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let replay_log: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM erik_login_log WHERE msg = '备用码错误'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(replay_log, 1, "重放要留登录日志");
 
     // 未命中的 10 位码：报错 + 计入失败（日志留痕）
     let (st, v) = login(&b, &base, "admin", "admin123", Some("ZZZZZZZZZZ")).await;
     assert_eq!(st, 400, "错备用码: {v}");
     assert_eq!(v["err"], "auth.bad_totp", "{v}");
-    let bad_log: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_login_log WHERE msg = '备用码错误'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let bad_log: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM erik_login_log WHERE msg = '备用码错误'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(bad_log, 2, "错码要留登录日志");
 
     // ── 5. 重新生成：旧码全部作废，新码可用 ──
@@ -298,7 +347,11 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     assert_eq!(st, 400, "旧码必须作废: {v}");
     let (st, v) = login(&b, &base, "admin", "admin123", Some(&new_codes[0])).await;
     assert_eq!(st, 200, "新码可登录: {v}");
-    assert_eq!(profile(&a, &base, &token).await["backup_codes_left"], 9, "新码用掉一枚");
+    assert_eq!(
+        profile(&a, &base, &token).await["backup_codes_left"],
+        9,
+        "新码用掉一枚"
+    );
 
     // ── 5b. 并发用同一枚备用码：CAS 只有一个赢家 ──
     // Barrier 把两边对齐到同一个起跑线再发请求：不是「谁先跑完谁后跑」的接力，
@@ -306,7 +359,10 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     let ca = client_with_ip("backup-race-A", "10.9.9.1");
     let cb = client_with_ip("backup-race-B", "10.9.9.2");
     let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
-    let race = |c: reqwest::Client, gate: std::sync::Arc<tokio::sync::Barrier>, base: String, code: String| async move {
+    let race = |c: reqwest::Client,
+                gate: std::sync::Arc<tokio::sync::Barrier>,
+                base: String,
+                code: String| async move {
         gate.wait().await;
         login(&c, &base, "admin", "admin123", Some(&code)).await
     };
@@ -315,7 +371,10 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
         race(cb, barrier, base.clone(), new_codes[1].clone()),
     );
     let wins = [ra.0, rb.0].iter().filter(|s| **s == 200).count();
-    assert_eq!(wins, 1, "同一枚备用码并发登录只能有一个成功: {ra:?} | {rb:?}");
+    assert_eq!(
+        wins, 1,
+        "同一枚备用码并发登录只能有一个成功: {ra:?} | {rb:?}"
+    );
     let loser = if ra.0 == 200 { &rb } else { &ra };
     assert_eq!(loser.0, 400, "输家按错码/已使用处理: {loser:?}");
     assert_eq!(loser.1["err"], "auth.bad_totp", "{loser:?}");
@@ -353,7 +412,14 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     // ── 7. 错备用码计数：5 次错码后正常码也被限流（429）──
     // admin 的用户桶前面已经记了 3 次失败；另起一个干净账号（nobackup）绑 TOTP、生成备用码，
     // 用独立 IP（默认 IP 桶不能被刷爆，否则后面的用例全被 429）。
-    let (st, v) = call(&c, Method::POST, api("/auth/totp/setup"), Some(&token_c), None).await;
+    let (st, v) = call(
+        &c,
+        Method::POST,
+        api("/auth/totp/setup"),
+        Some(&token_c),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let secret_c = v["data"]["secret"].as_str().unwrap().to_string();
     let (st, v) = call(
@@ -383,11 +449,25 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
 
     let attacker = client_with_ip("backup-dev-E", "10.8.8.8");
     for i in 0..5 {
-        let (st, v) = login(&attacker, &base, "nobackup", "nobackup123", Some("YYYYYYYYYY")).await;
+        let (st, v) = login(
+            &attacker,
+            &base,
+            "nobackup",
+            "nobackup123",
+            Some("YYYYYYYYYY"),
+        )
+        .await;
         assert_eq!(st, 400, "第 {i} 次错备用码应 400: {v}");
         assert_eq!(v["err"], "auth.bad_totp", "{v}");
     }
-    let (st, v) = login(&attacker, &base, "nobackup", "nobackup123", Some(&throttle_codes[0])).await;
+    let (st, v) = login(
+        &attacker,
+        &base,
+        "nobackup",
+        "nobackup123",
+        Some(&throttle_codes[0]),
+    )
+    .await;
     assert_eq!(st, 429, "错码计数生效，正确码也先被限流: {v}");
     assert_eq!(v["err"], "auth.throttled", "{v}");
 
@@ -405,7 +485,14 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     let (st, v) = login(&c8, &base, "confirm5", "confirm12345", None).await;
     assert_eq!(st, 200, "{v}");
     let token8 = v["data"]["token"].as_str().unwrap().to_string();
-    let (st, v) = call(&c8, Method::POST, api("/auth/totp/setup"), Some(&token8), None).await;
+    let (st, v) = call(
+        &c8,
+        Method::POST,
+        api("/auth/totp/setup"),
+        Some(&token8),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "{v}");
     let secret8 = v["data"]["secret"].as_str().unwrap().to_string();
     let (st, v) = call(
@@ -418,7 +505,11 @@ async fn totp_backup_codes_generate_login_regenerate_and_lock() {
     .await;
     assert_eq!(st, 200, "绑定 TOTP: {v}");
 
-    let wrong = if code(&secret8) == "000000" { "000001" } else { "000000" };
+    let wrong = if code(&secret8) == "000000" {
+        "000001"
+    } else {
+        "000000"
+    };
     for i in 0..5 {
         let (st, v) = call(
             &c8,

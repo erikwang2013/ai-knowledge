@@ -35,8 +35,11 @@ pub async fn list(
     auth.require("system:notice:list")?;
     // 与 v2 摘要列表共用筛选/分页口径，只有 SELECT 的列不同（v1 保持完整行）。
     let (rows, total) = fetch_notice_page(&state, &q, "*").await?;
-    let list =
-        rows.iter().map(Notice::from_row).collect::<Result<Vec<_>, _>>().map_err(ApiError::from)?;
+    let list = rows
+        .iter()
+        .map(Notice::from_row)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(ApiError::from)?;
     Ok(ok(json!({ "list": list, "total": total })))
 }
 
@@ -80,7 +83,10 @@ pub async fn unread(State(state): State<AppState>, auth: Auth) -> Result<Json<Va
         )
         .await
         .map_err(ApiError::from)?;
-    let list =
-        rows.iter().map(Notice::from_row).collect::<Result<Vec<_>, _>>().map_err(ApiError::from)?;
+    let list = rows
+        .iter()
+        .map(Notice::from_row)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(ApiError::from)?;
     Ok(ok(json!({ "total": total, "list": list })))
 }

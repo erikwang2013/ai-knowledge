@@ -116,7 +116,9 @@ fn normalize_model(
             "anthropic 供应商仅支持 chat 模型",
         ));
     }
-    let raw_dim = body.dimension.unwrap_or_else(|| old.map(|m| m.dimension).unwrap_or(0));
+    let raw_dim = body
+        .dimension
+        .unwrap_or_else(|| old.map(|m| m.dimension).unwrap_or(0));
     let dimension = if kind == "embedding" {
         if !(1..=8192).contains(&raw_dim) {
             return Err(coded(
@@ -132,7 +134,9 @@ fn normalize_model(
     let context_length = body
         .context_length
         .unwrap_or_else(|| old.map(|m| m.context_length).unwrap_or(0));
-    let max_output = body.max_output.unwrap_or_else(|| old.map(|m| m.max_output).unwrap_or(0));
+    let max_output = body
+        .max_output
+        .unwrap_or_else(|| old.map(|m| m.max_output).unwrap_or(0));
     if !(0..=100_000_000).contains(&context_length) || !(0..=100_000_000).contains(&max_output) {
         return Err(coded(
             StatusCode::BAD_REQUEST,
@@ -140,8 +144,12 @@ fn normalize_model(
             "上下文长度 / 最大输出需为非负整数（不超过 100000000）",
         ));
     }
-    let is_default = body.is_default.unwrap_or_else(|| old.map(|m| m.is_default).unwrap_or(0));
-    let enabled = body.enabled.unwrap_or_else(|| old.map(|m| m.enabled).unwrap_or(1));
+    let is_default = body
+        .is_default
+        .unwrap_or_else(|| old.map(|m| m.is_default).unwrap_or(0));
+    let enabled = body
+        .enabled
+        .unwrap_or_else(|| old.map(|m| m.enabled).unwrap_or(1));
     if !matches!(is_default, 0 | 1) || !matches!(enabled, 0 | 1) {
         return Err(coded(
             StatusCode::BAD_REQUEST,
@@ -245,16 +253,30 @@ pub async fn list_models(
         sql.push_str(" AND m.provider_id = ?");
         params.push(DbValue::from(pid));
     }
-    if let Some(kind) = q.kind.as_deref().map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty()) {
+    if let Some(kind) = q
+        .kind
+        .as_deref()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+    {
         sql.push_str(" AND m.kind = ?");
         params.push(DbValue::from(kind));
     }
-    if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(kw) = q
+        .keyword
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         sql.push_str(" AND m.model_name LIKE ?");
         params.push(DbValue::from(format!("%{kw}%")));
     }
     sql.push_str(" ORDER BY m.id ASC");
-    let rows = state.db.query(&sql, &params).await.map_err(ApiError::from)?;
+    let rows = state
+        .db
+        .query(&sql, &params)
+        .await
+        .map_err(ApiError::from)?;
     let list: Vec<Value> = rows.iter().map(row_model_json).collect();
     let total = list.len();
     Ok(ok(json!({ "list": list, "total": total })))
@@ -282,7 +304,7 @@ pub async fn create_model(
                 StatusCode::BAD_REQUEST,
                 "llm.provider_required",
                 "请选择模型供应商",
-            ))
+            ));
         }
     };
     let provider = load_provider(&state, provider_id).await?;
@@ -364,7 +386,7 @@ pub async fn update_model(
                 StatusCode::BAD_REQUEST,
                 "llm.provider_required",
                 "请选择模型供应商",
-            ))
+            ));
         }
     };
     let provider = load_provider(&state, provider_id).await?;
@@ -380,9 +402,11 @@ pub async fn update_model(
         return Err(model_in_use(&refs));
     }
     if old.kind == "embedding" && old.dimension != input.dimension {
-        let points = state.qdrant.count_points(id).await.map_err(|e| {
-            ApiError::internal(format!("查询向量集合点数失败: {e}"))
-        })?;
+        let points = state
+            .qdrant
+            .count_points(id)
+            .await
+            .map_err(|e| ApiError::internal(format!("查询向量集合点数失败: {e}")))?;
         if points > 0 {
             return Err(coded_args(
                 StatusCode::CONFLICT,
@@ -391,9 +415,11 @@ pub async fn update_model(
                 json!({ "points": points }),
             ));
         }
-        state.qdrant.delete_collection(id).await.map_err(|e| {
-            ApiError::internal(format!("清理旧向量集合失败: {e}"))
-        })?;
+        state
+            .qdrant
+            .delete_collection(id)
+            .await
+            .map_err(|e| ApiError::internal(format!("清理旧向量集合失败: {e}")))?;
     }
     state
         .db
@@ -431,7 +457,11 @@ pub async fn update_model(
         .field("model_name", old.model_name, input.model_name)
         .field("kind", old.kind, input.kind)
         .field("dimension", old.dimension as i64, input.dimension as i64)
-        .field("context_length", old.context_length as i64, input.context_length as i64)
+        .field(
+            "context_length",
+            old.context_length as i64,
+            input.context_length as i64,
+        )
         .field("max_output", old.max_output as i64, input.max_output as i64)
         .field("is_default", old.is_default as i64, input.is_default as i64)
         .field("enabled", old.enabled as i64, input.enabled as i64)
@@ -462,14 +492,17 @@ pub async fn remove_model(
     if refs.total() > 0 {
         return Err(model_in_use(&refs));
     }
-    if old.kind == "embedding" {
-        if let Err(e) = state.qdrant.delete_collection(id).await {
-            tracing::warn!("删除模型向量集合失败（继续删库）: {e}");
-        }
+    if old.kind == "embedding"
+        && let Err(e) = state.qdrant.delete_collection(id).await
+    {
+        tracing::warn!("删除模型向量集合失败（继续删库）: {e}");
     }
     state
         .db
-        .execute("DELETE FROM erik_llm_model WHERE id = ?", &[DbValue::from(id)])
+        .execute(
+            "DELETE FROM erik_llm_model WHERE id = ?",
+            &[DbValue::from(id)],
+        )
         .await
         .map_err(ApiError::from)?;
     let changes = Diff::default()

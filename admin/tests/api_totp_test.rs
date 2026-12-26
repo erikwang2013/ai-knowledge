@@ -16,7 +16,10 @@ type HmacSha1 = Hmac<Sha1>;
 fn client(ua: &str) -> reqwest::Client {
     let mut h = reqwest::header::HeaderMap::new();
     h.insert(reqwest::header::USER_AGENT, ua.parse().unwrap());
-    reqwest::Client::builder().default_headers(h).build().unwrap()
+    reqwest::Client::builder()
+        .default_headers(h)
+        .build()
+        .unwrap()
 }
 
 fn b32_decode(s: &str) -> Vec<u8> {
@@ -91,16 +94,36 @@ async fn call(
     (status, v)
 }
 
-async fn login(c: &reqwest::Client, base: &str, user: &str, pass: &str, code: Option<&str>) -> (u16, Value) {
+async fn login(
+    c: &reqwest::Client,
+    base: &str,
+    user: &str,
+    pass: &str,
+    code: Option<&str>,
+) -> (u16, Value) {
     let mut body = json!({ "username": user, "password": pass });
     if let Some(code) = code {
         body["code"] = json!(code);
     }
-    call(c, Method::POST, format!("{base}/api/v1/auth/login"), None, Some(body)).await
+    call(
+        c,
+        Method::POST,
+        format!("{base}/api/v1/auth/login"),
+        None,
+        Some(body),
+    )
+    .await
 }
 
 async fn profile(c: &reqwest::Client, base: &str, token: &str) -> (u16, Value) {
-    call(c, Method::GET, format!("{base}/api/v1/auth/profile"), Some(token), None).await
+    call(
+        c,
+        Method::GET,
+        format!("{base}/api/v1/auth/profile"),
+        Some(token),
+        None,
+    )
+    .await
 }
 
 /// 手签一个「升级前」的 token：payload 里**没有** `dv`（服务端解出来是 0）。
@@ -143,14 +166,25 @@ fn legacy_token(admin_id: i64, ver: i32) -> String {
         std::sync::Arc::new(NoBlacklist),
     )
     .expect("测试侧 JWT 初始化");
-    jwt.encode(&LegacyClaims { sub: admin_id, ver }, Some(3600)).expect("签老 token")
+    jwt.encode(&LegacyClaims { sub: admin_id, ver }, Some(3600))
+        .expect("签老 token")
 }
 
 /// 设备列表（只列当前仍启用的设备），断言是数组。
 async fn devices(c: &reqwest::Client, base: &str, token: &str) -> Vec<Value> {
-    let (st, v) = call(c, Method::GET, format!("{base}/api/v1/auth/devices"), Some(token), None).await;
+    let (st, v) = call(
+        c,
+        Method::GET,
+        format!("{base}/api/v1/auth/devices"),
+        Some(token),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "设备列表: {v}");
-    v["data"].as_array().unwrap_or_else(|| panic!("设备列表必须是数组: {v}")).clone()
+    v["data"]
+        .as_array()
+        .unwrap_or_else(|| panic!("设备列表必须是数组: {v}"))
+        .clone()
 }
 
 #[tokio::test]
@@ -172,31 +206,59 @@ async fn totp_bind_login_and_kick_devices() {
     assert_eq!(v["data"]["user"]["totp_enabled"], false, "未绑定: {v}");
 
     // ── 2. 生成密钥：base32 32 字符（20 字节）+ otpauth URL + SVG 二维码 ──
-    let (st, v) = call(&a, Method::POST, api("/auth/totp/setup"), Some(&token_a), None).await;
+    let (st, v) = call(
+        &a,
+        Method::POST,
+        api("/auth/totp/setup"),
+        Some(&token_a),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "生成密钥: {v}");
-    let secret = v["data"]["secret"].as_str().expect("secret 必须是字符串").to_string();
-    assert_eq!(secret.len(), 32, "20 字节 → base32 32 字符（160 位，RFC 4226 §4 推荐）: {secret}");
+    let secret = v["data"]["secret"]
+        .as_str()
+        .expect("secret 必须是字符串")
+        .to_string();
+    assert_eq!(
+        secret.len(),
+        32,
+        "20 字节 → base32 32 字符（160 位，RFC 4226 §4 推荐）: {secret}"
+    );
     assert!(
-        secret.chars().all(|c| c.is_ascii_uppercase() || ('2'..='7').contains(&c)),
+        secret
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || ('2'..='7').contains(&c)),
         "base32（RFC 4648）字母表: {secret}"
     );
-    let url = v["data"]["otpauth_url"].as_str().expect("otpauth_url 必须返回");
+    let url = v["data"]["otpauth_url"]
+        .as_str()
+        .expect("otpauth_url 必须返回");
     assert!(url.starts_with("otpauth://totp/"), "{url}");
     assert!(url.contains(&format!("secret={secret}")), "{url}");
     assert!(url.contains("algorithm=SHA1"), "{url}");
     assert!(url.contains("digits=6"), "{url}");
     assert!(url.contains("period=30"), "{url}");
     let svg = v["data"]["qr_svg"].as_str().expect("qr_svg 必须返回");
-    assert!(svg.contains("<svg xmlns") && svg.ends_with("</svg>"), "二维码是 SVG: {svg}");
+    assert!(
+        svg.contains("<svg xmlns") && svg.ends_with("</svg>"),
+        "二维码是 SVG: {svg}"
+    );
 
     // 密钥落库必须是**密文**（项 7 硬口径①）：库里的值既不是明文，也不含明文子串
-    let db_secret: String = sqlx::query_scalar("SELECT totp_secret FROM erik_admin WHERE username = 'admin'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let db_secret: String =
+        sqlx::query_scalar("SELECT totp_secret FROM erik_admin WHERE username = 'admin'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_ne!(db_secret, secret, "密钥不能明文落库");
-    assert!(!db_secret.contains(&secret), "库里不能出现明文密钥: {db_secret}");
-    assert!(db_secret.len() > secret.len(), "密文比明文长（带算法/随机 nonce）: {db_secret}");
+    assert!(
+        !db_secret.contains(&secret),
+        "库里不能出现明文密钥: {db_secret}"
+    );
+    assert!(
+        db_secret.len() > secret.len(),
+        "密文比明文长（带算法/随机 nonce）: {db_secret}"
+    );
 
     // 负控①：生成密钥这条审计不留摘要，且**任何审计行**都不含明文密钥
     let (st, v) = call(
@@ -215,7 +277,10 @@ async fn totp_bind_login_and_kick_devices() {
         .find(|r| r["action"] == "生成动态验证码密钥")
         .unwrap_or_else(|| panic!("审计里没有「生成动态验证码密钥」: {v}"))
         .clone();
-    assert_eq!(setup_row["changes"], "", "密钥接口不产生变更摘要: {setup_row}");
+    assert_eq!(
+        setup_row["changes"], "",
+        "密钥接口不产生变更摘要: {setup_row}"
+    );
     let leak: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM erik_audit_log WHERE changes LIKE ? OR msg LIKE ? OR path LIKE ?",
     )
@@ -239,7 +304,10 @@ async fn totp_bind_login_and_kick_devices() {
     assert_eq!(st, 400, "错码不能绑定: {v}");
     assert_eq!(v["err"], "auth.bad_totp", "{v}");
     let (_, v) = profile(&a, &base, &token_a).await;
-    assert_eq!(v["data"]["user"]["totp_enabled"], false, "错码之后仍是未绑定: {v}");
+    assert_eq!(
+        v["data"]["user"]["totp_enabled"], false,
+        "错码之后仍是未绑定: {v}"
+    );
 
     // ── 4. 正确验证码绑定（测试侧按 RFC 算）──
     let (st, v) = call(
@@ -252,7 +320,10 @@ async fn totp_bind_login_and_kick_devices() {
     .await;
     assert_eq!(st, 200, "绑定: {v}");
     let (_, v) = profile(&a, &base, &token_a).await;
-    assert_eq!(v["data"]["user"]["totp_enabled"], true, "绑定后 profile 报 true: {v}");
+    assert_eq!(
+        v["data"]["user"]["totp_enabled"], true,
+        "绑定后 profile 报 true: {v}"
+    );
 
     // ── 5. 绑定后登录三态：不带 code 拒 / 错 code 拒 / 对 code 过 ──
     let (st, v) = login(&b, &base, "admin", "admin123", None).await;
@@ -270,12 +341,18 @@ async fn totp_bind_login_and_kick_devices() {
     //     计进去等于一个没升级的前端能把用户刷进封禁（本条是钉行为的测试，无代码改动）。
     for i in 0..6 {
         let (st, v) = login(&b, &base, "admin", "admin123", None).await;
-        assert_eq!(st, 400, "第 {i} 次缺码应 400 而不是 429（缺码不计失败）: {v}");
+        assert_eq!(
+            st, 400,
+            "第 {i} 次缺码应 400 而不是 429（缺码不计失败）: {v}"
+        );
         assert_eq!(v["err"], "auth.totp_required", "第 {i} 次缺码: {v}");
     }
     forget_step(&pool).await;
     let (st, v) = login(&b, &base, "admin", "admin123", Some(&code(&secret))).await;
-    assert_eq!(st, 200, "6 次缺码之后对码仍能登录（缺码没把账号刷进封禁）: {v}");
+    assert_eq!(
+        st, 200,
+        "6 次缺码之后对码仍能登录（缺码没把账号刷进封禁）: {v}"
+    );
 
     // ── 6. 设备列表：两台设备，当前设备唯一且标注出来 ──
     let list = devices(&b, &base, &token_b).await;
@@ -283,13 +360,21 @@ async fn totp_bind_login_and_kick_devices() {
     let cur: Vec<&Value> = list.iter().filter(|d| d["current"] == true).collect();
     assert_eq!(cur.len(), 1, "当前设备只标一行: {list:?}");
     assert!(
-        cur[0]["user_agent"].as_str().unwrap_or("").contains("totp-dev-B"),
+        cur[0]["user_agent"]
+            .as_str()
+            .unwrap_or("")
+            .contains("totp-dev-B"),
         "当前设备是自己的 UA: {:?}",
         cur[0]
     );
     let dev_a = list
         .iter()
-        .find(|d| d["user_agent"].as_str().unwrap_or("").contains("totp-dev-A"))
+        .find(|d| {
+            d["user_agent"]
+                .as_str()
+                .unwrap_or("")
+                .contains("totp-dev-A")
+        })
         .unwrap_or_else(|| panic!("列表里没有设备 A: {list:?}"));
     let dev_a_id = common::as_id(&dev_a["id"]);
     for d in &list {
@@ -347,7 +432,11 @@ async fn totp_bind_login_and_kick_devices() {
     let (st, _) = profile(&a, &base, &token_a2).await;
     assert_eq!(st, 200, "新 token 可用");
     let list = devices(&a, &base, &token_a2).await;
-    assert_eq!(list.len(), 2, "重新登录生成新的设备行（旧行已停用）: {list:?}");
+    assert_eq!(
+        list.len(),
+        2,
+        "重新登录生成新的设备行（旧行已停用）: {list:?}"
+    );
     // 只看 admin 自己的行（另一个管理员 totpother 也有一台设备，别把它算进来）
     let active: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM erik_admin_login_device WHERE status = 1 \
@@ -415,11 +504,15 @@ async fn totp_bind_login_and_kick_devices() {
     .await;
     assert_eq!(st, 200, "解绑: {v}");
     let (_, v) = profile(&a, &base, &token_a2).await;
-    assert_eq!(v["data"]["user"]["totp_enabled"], false, "解绑后 profile 报 false: {v}");
-    let db_secret: String = sqlx::query_scalar("SELECT totp_secret FROM erik_admin WHERE username = 'admin'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    assert_eq!(
+        v["data"]["user"]["totp_enabled"], false,
+        "解绑后 profile 报 false: {v}"
+    );
+    let db_secret: String =
+        sqlx::query_scalar("SELECT totp_secret FROM erik_admin WHERE username = 'admin'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(db_secret, "", "解绑要连密钥一起清掉（留着等于没解绑）");
     let (st, v) = login(&a, &base, "admin", "admin123", None).await;
     assert_eq!(st, 200, "解绑后不需要验证码: {v}");
@@ -434,14 +527,26 @@ async fn totp_bind_login_and_kick_devices() {
             .unwrap();
     let d = client("totp-dev-legacy");
     let legacy = legacy_token(admin_id, ver);
-    let (st, v) = call(&d, Method::POST, api("/auth/logout-others"), Some(&legacy), None).await;
+    let (st, v) = call(
+        &d,
+        Method::POST,
+        api("/auth/logout-others"),
+        Some(&legacy),
+        None,
+    )
+    .await;
     assert_eq!(st, 200, "老 token 也要能换发: {v}");
     let token_l = v["data"]["token"].as_str().unwrap().to_string();
     let list = devices(&d, &base, &token_l).await;
     let legacy_dev = common::as_id(
         &list
             .iter()
-            .find(|x| x["user_agent"].as_str().unwrap_or("").contains("totp-dev-legacy"))
+            .find(|x| {
+                x["user_agent"]
+                    .as_str()
+                    .unwrap_or("")
+                    .contains("totp-dev-legacy")
+            })
             .unwrap_or_else(|| panic!("换发的 token 要挂在一台列表可见的设备行上: {list:?}"))["id"],
     );
     let (st, v) = call(

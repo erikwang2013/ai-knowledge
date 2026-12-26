@@ -43,7 +43,10 @@ async fn call(
     if let Some(b) = body {
         req = req.json(&b);
     }
-    let resp = req.send().await.unwrap_or_else(|e| panic!("请求失败 {url}: {e}"));
+    let resp = req
+        .send()
+        .await
+        .unwrap_or_else(|e| panic!("请求失败 {url}: {e}"));
     let status = resp.status().as_u16();
     let v: Value = resp.json().await.unwrap_or(Value::Null);
     (status, v)
@@ -97,7 +100,12 @@ async fn org_members_invites_settings_and_roles() {
     let orgs = v["data"].as_array().unwrap();
     assert_eq!(orgs.len(), 2, "个人组织 + 企业组织: {v}");
     assert_eq!(orgs.iter().filter(|o| o["kind"] == 0).count(), 1);
-    assert_eq!(orgs.iter().filter(|o| o["kind"] == 1 && o["id"] == org_id.as_str()).count(), 1);
+    assert_eq!(
+        orgs.iter()
+            .filter(|o| o["kind"] == 1 && o["id"] == org_id.as_str())
+            .count(),
+        1
+    );
 
     // 非法组织名（空 / 超长）→ 400 org.invalid_name
     let (s, v) = call(
@@ -352,7 +360,10 @@ async fn org_members_invites_settings_and_roles() {
         join(&c, &base, &tok_d, &race_code)
     );
     let successes = [&r1, &r2].iter().filter(|(s, _)| *s == 200).count();
-    assert_eq!(successes, 1, "并发单次邀请码只允许一次成功: {r1:?} / {r2:?}");
+    assert_eq!(
+        successes, 1,
+        "并发单次邀请码只允许一次成功: {r1:?} / {r2:?}"
+    );
     let (fail_status, fail_v) = if r1.0 == 200 { &r2 } else { &r1 };
     assert_eq!(*fail_status, 400, "{fail_v}");
     assert_eq!(fail_v["err"], "org.invite_invalid");
@@ -395,7 +406,10 @@ async fn org_members_invites_settings_and_roles() {
     .await;
     assert_eq!(s, 200, "{v}");
     let invites = v["data"].as_array().unwrap();
-    let multi = invites.iter().find(|i| i["code"] == multi_code.as_str()).unwrap();
+    let multi = invites
+        .iter()
+        .find(|i| i["code"] == multi_code.as_str())
+        .unwrap();
     assert_eq!(multi["used_count"], 2);
     assert_eq!(multi["max_uses"], 0);
     assert_eq!(multi["status"], 1);
@@ -445,7 +459,10 @@ async fn org_members_invites_settings_and_roles() {
     assert_eq!(s, 200, "{v}");
     let cfg = &v["data"]["default_retrieval_config"];
     assert_eq!(cfg["top_k"], 3, "覆盖的键生效: {v}");
-    assert_eq!(cfg["chunk_target_tokens"], 500, "未提供的字段保持 [rag] 默认: {v}");
+    assert_eq!(
+        cfg["chunk_target_tokens"], 500,
+        "未提供的字段保持 [rag] 默认: {v}"
+    );
     assert_eq!(cfg["recall_k"], 50, "未提供的字段保持 [rag] 默认: {v}");
     assert_eq!(
         common::dec_id(v["data"]["default_chat_model_id"].as_str().unwrap()),
@@ -503,7 +520,10 @@ async fn org_members_invites_settings_and_roles() {
             .await
             .unwrap();
     let stored_after_v: Value = serde_json::from_str(&stored_after).unwrap();
-    assert_eq!(stored_after_v["top_k"], 3, "非法配置不得落库: {stored_after}");
+    assert_eq!(
+        stored_after_v["top_k"], 3,
+        "非法配置不得落库: {stored_after}"
+    );
 
     // member 可读设置，不可改设置
     let (s, v) = call(
@@ -566,7 +586,10 @@ async fn org_members_invites_settings_and_roles() {
     .await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["data"]["default_chat_model_id"], model_hash.as_str());
-    assert_eq!(v["data"]["default_retrieval_config"]["top_k"], 3, "仅改模型不丢配置");
+    assert_eq!(
+        v["data"]["default_retrieval_config"]["top_k"], 3,
+        "仅改模型不丢配置"
+    );
     let (s, v) = call(
         &c,
         Method::PUT,

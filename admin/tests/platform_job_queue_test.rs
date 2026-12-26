@@ -82,8 +82,12 @@ async fn requeue_stuck_queued_end_to_end() {
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
 
     let client = redis::Client::open(redis_url.as_str()).expect("redis url");
-    let mut conn = redis::aio::ConnectionManager::new(client).await.expect("redis 连接");
-    let token = common::login(&base, "admin", "admin123").await.expect("超管登录");
+    let mut conn = redis::aio::ConnectionManager::new(client)
+        .await
+        .expect("redis 连接");
+    let token = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录");
     let job_id = find_job_id(&c, &base, &token).await;
 
     // (a) 陈旧 queued 行（写入后 XADD 前崩溃）→ 补偿入队一次，回写 stream_entry_id / updated_at
@@ -116,12 +120,22 @@ async fn requeue_stuck_queued_end_to_end() {
     .await
     .unwrap();
     assert_eq!(stream_entry_id.as_deref(), Some(entry_id.as_str()));
-    assert!((0..60).contains(&age), "updated_at 应已刷新，实际相差 {age}s");
+    assert!(
+        (0..60).contains(&age),
+        "updated_at 应已刷新，实际相差 {age}s"
+    );
 
     let (status, msg) = trigger_and_wait(&c, &base, &token, &job_id, &pool).await;
     assert_eq!(status, 1, "第二次补偿任务应成功: {msg}");
-    assert_eq!(msg, "补偿入队 0 条", "已回写 stream_entry_id 的行不应重复入队");
-    let len: i64 = redis::cmd("XLEN").arg(&stream).query_async(&mut conn).await.unwrap();
+    assert_eq!(
+        msg, "补偿入队 0 条",
+        "已回写 stream_entry_id 的行不应重复入队"
+    );
+    let len: i64 = redis::cmd("XLEN")
+        .arg(&stream)
+        .query_async(&mut conn)
+        .await
+        .unwrap();
     assert_eq!(len, 1, "stream 不应出现重复消息");
 
     // (b) 未超时 / 已有 stream_entry_id / 延迟重投中的行都不扫
@@ -185,7 +199,11 @@ async fn requeue_stuck_queued_end_to_end() {
     .await
     .unwrap();
     assert_eq!(delayed_ok, 1, "延迟重投中的行不应被扫");
-    let len: i64 = redis::cmd("XLEN").arg(&stream).query_async(&mut conn).await.unwrap();
+    let len: i64 = redis::cmd("XLEN")
+        .arg(&stream)
+        .query_async(&mut conn)
+        .await
+        .unwrap();
     assert_eq!(len, 1, "未到期的行不应产生新消息");
 
     // (c) Redis 不可达：补偿任务返回失败（job_log status=0），行保持原样等待下轮
@@ -200,7 +218,9 @@ async fn requeue_stuck_queued_end_to_end() {
     .await;
     let stale_c = common::new_row_id();
     insert_stale_job(&pool, stale_c, r#"{"doc_id":66}"#, "doc:66:v1").await;
-    let token_c = common::login(&base_c, "admin", "admin123").await.expect("超管登录");
+    let token_c = common::login(&base_c, "admin", "admin123")
+        .await
+        .expect("超管登录");
     let job_id_c = find_job_id(&c, &base_c, &token_c).await;
     let (status, msg) = trigger_and_wait(&c, &base_c, &token_c, &job_id_c, &pool).await;
     assert_eq!(status, 0, "Redis 不可达时补偿任务应失败: {msg}");
@@ -213,5 +233,10 @@ async fn requeue_stuck_queued_end_to_end() {
     .unwrap();
     assert_eq!(untouched, 1, "XADD 失败时行应保持未回写");
 
-    let _: Result<i64, _> = redis::cmd("DEL").arg(&stream).arg(&dead).arg(&stream_c).query_async(&mut conn).await;
+    let _: Result<i64, _> = redis::cmd("DEL")
+        .arg(&stream)
+        .arg(&dead)
+        .arg(&stream_c)
+        .query_async(&mut conn)
+        .await;
 }

@@ -54,8 +54,8 @@ async fn run() -> Result<(), String> {
     }
     ai_store::snowflake::init(conf.snowflake_worker, conf.snowflake_dc)?;
     let pool = Pool::connect(&conf.db_dsn, 10).map_err(|e| format!("MySQL 连接失败: {e}"))?;
-    let client = redis::Client::open(conf.redis_url.as_str())
-        .map_err(|e| format!("Redis URL 非法: {e}"))?;
+    let client =
+        redis::Client::open(conf.redis_url.as_str()).map_err(|e| format!("Redis URL 非法: {e}"))?;
     let mut redis = ConnectionManager::new(client)
         .await
         .map_err(|e| format!("Redis 连接失败: {e}"))?;
@@ -109,8 +109,7 @@ async fn run() -> Result<(), String> {
         }
         let now = Instant::now();
         if now >= next_reclaim {
-            reclaim_jobs(&ctx, &mut reader, &mut tasks, &sem, &consumer_name, &stream, &group)
-                .await;
+            reclaim_jobs(&ctx, &mut reader, &mut tasks, &sem, &consumer_name).await;
             next_reclaim = Instant::now() + RECLAIM_INTERVAL;
         }
         let now = Instant::now();
@@ -156,7 +155,7 @@ async fn run() -> Result<(), String> {
         let (permit, res) = msg;
         match res {
             Ok(Some((entry_id, job))) => {
-                spawn_job(&mut tasks, &ctx, entry_id, job, permit, &consumer_name, &stream, &group);
+                spawn_job(&mut tasks, &ctx, entry_id, job, permit, &consumer_name);
             }
             Ok(None) => drop(permit),
             Err(e) => {
@@ -197,13 +196,11 @@ fn spawn_job(
     job: Job,
     permit: OwnedSemaphorePermit,
     consumer_name: &str,
-    stream: &str,
-    group: &str,
 ) {
     let ctx = ctx.clone();
     let consumer_name = consumer_name.to_string();
-    let stream = stream.to_string();
-    let group = group.to_string();
+    let stream = ctx.conf.stream.clone();
+    let group = ctx.conf.group.clone();
     tasks.spawn(async move {
         let _permit = permit;
         let mut consumer =
@@ -282,8 +279,6 @@ async fn reclaim_jobs(
     tasks: &mut JoinSet<()>,
     sem: &Arc<Semaphore>,
     consumer_name: &str,
-    stream: &str,
-    group: &str,
 ) {
     let jobs = match reader.reclaim_stale(ctx.conf.reclaim_idle_ms).await {
         Ok(v) => v,
@@ -318,8 +313,10 @@ async fn reclaim_jobs(
             tracing::debug!("任务 {} 退避中，保留 pending 等待到期重投", job.id);
             continue;
         }
-        let Ok(permit) = sem.clone().acquire_owned().await else { break };
-        spawn_job(tasks, ctx, entry_id, job, permit, consumer_name, stream, group);
+        let Ok(permit) = sem.clone().acquire_owned().await else {
+            break;
+        };
+        spawn_job(tasks, ctx, entry_id, job, permit, consumer_name);
     }
 }
 

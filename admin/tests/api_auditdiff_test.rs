@@ -70,7 +70,9 @@ async fn audit_changes_record_before_after_for_four_modules() {
     let (_server, base) = common::start_server().await;
     let c = reqwest::Client::new();
     let api = |p: &str| format!("{base}/api/v1{p}");
-    let admin = common::login(&base, "admin", "admin123").await.expect("超管登录失败");
+    let admin = common::login(&base, "admin", "admin123")
+        .await
+        .expect("超管登录失败");
 
     // ── 1. admin：改昵称 + 邮箱（密文列）→ 摘要记昵称旧→新、邮箱只记「改过」 ──
     let (st, v) = call(
@@ -107,7 +109,10 @@ async fn audit_changes_record_before_after_for_four_modules() {
     assert_eq!(j["email"]["changed"], true, "密文列只记「改过」: {j}");
     let raw = row["changes"].as_str().unwrap_or("");
     assert!(!raw.contains("new@x.com"), "邮箱明文不进摘要: {raw}");
-    assert!(!raw.contains("13800000000"), "没变的手机号也不进摘要: {raw}");
+    assert!(
+        !raw.contains("13800000000"),
+        "没变的手机号也不进摘要: {raw}"
+    );
     assert!(j.get("phone").is_none(), "没改的字段不进摘要: {j}");
     assert!(j.get("sex").is_none(), "没改的字段不进摘要: {j}");
 
@@ -124,7 +129,10 @@ async fn audit_changes_record_before_after_for_four_modules() {
     let row = last_audit(&c, &base, &admin, "admin", "重置管理员密码").await;
     let raw = row["changes"].as_str().unwrap_or("");
     assert!(raw.is_empty(), "密码接口不产生摘要: {raw}");
-    assert!(raw != "{\"password\":{\"changed\":true}}", "更不许把字段名写成 password: {raw}");
+    assert!(
+        raw != "{\"password\":{\"changed\":true}}",
+        "更不许把字段名写成 password: {raw}"
+    );
 
     // ── 3. role：改备注 → 摘要里 remark 旧→新 ──
     let (st, v) = call(

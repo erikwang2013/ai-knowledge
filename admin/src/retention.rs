@@ -29,7 +29,12 @@ pub fn cutoff(retain_days: i64, now: NaiveDateTime) -> String {
 
 /// 删除 `table` 中 `col < cutoff` 的行，按 `LIMIT BATCH` 循环到删完；
 /// 返回删除总行数。`table` / `col` 只传本模块写死的常量名（job_log 的时间列叫 started_at）。
-pub async fn purge_before(db: &Pool, table: &str, col: &str, cutoff: &str) -> Result<i64, OrmError> {
+pub async fn purge_before(
+    db: &Pool,
+    table: &str,
+    col: &str,
+    cutoff: &str,
+) -> Result<i64, OrmError> {
     let mut total = 0i64;
     loop {
         let sql = format!("DELETE FROM {table} WHERE {col} < ? LIMIT {BATCH}");
@@ -50,10 +55,14 @@ pub async fn purge_all(db: &Pool, retain_days: i64) -> i64 {
     let cutoff = cutoff(retain_days, crate::util::now());
     let mut total = 0;
     // job_log 也按这个窗口清（并入 log_retention），否则执行记录无限涨
-    for (table, col) in [("erik_login_log", "created_at"), ("erik_audit_log", "created_at"), ("erik_job_log", "started_at")] {
+    for (table, col) in [
+        ("erik_login_log", "created_at"),
+        ("erik_audit_log", "created_at"),
+        ("erik_job_log", "started_at"),
+    ] {
         match purge_before(db, table, col, &cutoff).await {
             Ok(n) => {
-                total += n as i64;
+                total += n;
                 tracing::info!("清理 {table} 过期日志 {n} 条（早于 {cutoff}）");
             }
             Err(e) => tracing::warn!("清理 {table} 失败: {e}"),
@@ -85,7 +94,9 @@ pub async fn device_clean(state: AppState) -> Result<String, String> {
             break; // 不满一批 = 删干净了
         }
     }
-    Ok(format!("清理过期登录设备 {total} 条（已踢且 {days} 天没露面）"))
+    Ok(format!(
+        "清理过期登录设备 {total} 条（已踢且 {days} 天没露面）"
+    ))
 }
 
 #[cfg(test)]
@@ -98,9 +109,20 @@ mod tests {
     #[test]
     fn device_clean_window_and_predicate() {
         let now = at("2026-10-17 12:00:00");
-        assert_eq!(cutoff(30, now), "2026-09-17 12:00:00", "默认 30 天：9 月中旬之前的算过期");
-        assert_eq!(cutoff(0, now), "2026-10-17 12:00:00", "0 = 永久保留（调用方直接跳过）");
-        assert!(DEVICE_WHERE.contains("status = 0"), "只清已踢的: {DEVICE_WHERE}");
+        assert_eq!(
+            cutoff(30, now),
+            "2026-09-17 12:00:00",
+            "默认 30 天：9 月中旬之前的算过期"
+        );
+        assert_eq!(
+            cutoff(0, now),
+            "2026-10-17 12:00:00",
+            "0 = 永久保留（调用方直接跳过）"
+        );
+        assert!(
+            DEVICE_WHERE.contains("status = 0"),
+            "只清已踢的: {DEVICE_WHERE}"
+        );
     }
 
     fn at(s: &str) -> NaiveDateTime {

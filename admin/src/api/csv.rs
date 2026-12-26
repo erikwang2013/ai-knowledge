@@ -51,7 +51,10 @@ pub const BOM: &str = "\u{feff}";
 /// 附件响应头：`text/csv; charset=utf-8` + `Content-Disposition`。
 pub(crate) fn headers(filename: &str) -> HeaderMap {
     let mut headers = HeaderMap::new();
-    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/csv; charset=utf-8"));
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
     headers.insert(
         header::CONTENT_DISPOSITION,
         HeaderValue::from_str(&format!("attachment; filename=\"{filename}\""))
@@ -93,7 +96,11 @@ where
                 chunk.push_str(&line);
             }
             // 发送失败 = 客户端断开：收手，别再继续查库
-            if tx.send(Ok(Bytes::from(std::mem::take(&mut chunk)))).await.is_err() {
+            if tx
+                .send(Ok(Bytes::from(std::mem::take(&mut chunk))))
+                .await
+                .is_err()
+            {
                 return;
             }
             if !full {
@@ -113,7 +120,11 @@ where
         }
     });
 
-    Ok((headers(&filename), Body::from_stream(ReceiverStream::new(rx))).into_response())
+    Ok((
+        headers(&filename),
+        Body::from_stream(ReceiverStream::new(rx)),
+    )
+        .into_response())
 }
 
 /// 把一个已经落盘的文件流式回给客户端（文件本身已是完整 CSV：BOM 与表头在文件里，
@@ -131,7 +142,11 @@ pub fn stream_file(file: tokio::fs::File, filename: String) -> Response {
                 Ok(0) => return,
                 // 发送失败 = 客户端断开：收手
                 Ok(n) => {
-                    if tx.send(Ok(Bytes::copy_from_slice(&buf[..n]))).await.is_err() {
+                    if tx
+                        .send(Ok(Bytes::copy_from_slice(&buf[..n])))
+                        .await
+                        .is_err()
+                    {
                         return;
                     }
                 }
@@ -144,7 +159,11 @@ pub fn stream_file(file: tokio::fs::File, filename: String) -> Response {
             }
         }
     });
-    (headers(&filename), Body::from_stream(ReceiverStream::new(rx))).into_response()
+    (
+        headers(&filename),
+        Body::from_stream(ReceiverStream::new(rx)),
+    )
+        .into_response()
 }
 
 #[cfg(test)]

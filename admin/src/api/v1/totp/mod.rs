@@ -44,7 +44,10 @@ fn confirm_key(admin_id: i64) -> String {
 
 /// 在验码**之前**检查：额度耗尽后连正确码也要等窗口滑过去。
 fn check_confirm(state: &AppState, admin_id: i64) -> Result<(), ApiError> {
-    match state.totp_throttle.check(&confirm_key(admin_id), now_unix()) {
+    match state
+        .totp_throttle
+        .check(&confirm_key(admin_id), now_unix())
+    {
         ThrottleDecision::Banned { .. } | ThrottleDecision::Allow { remaining: 0 } => {
             Err(ApiError::throttled(5))
         }
@@ -53,7 +56,10 @@ fn check_confirm(state: &AppState, admin_id: i64) -> Result<(), ApiError> {
 }
 
 fn record_confirm_failure(state: &AppState, admin_id: i64) {
-    if let Err(e) = state.totp_throttle.record_failure(&confirm_key(admin_id), now_unix()) {
+    if let Err(e) = state
+        .totp_throttle
+        .record_failure(&confirm_key(admin_id), now_unix())
+    {
         tracing::error!("TOTP 确认限流计数失败: {e}");
     }
 }
@@ -69,9 +75,18 @@ pub fn verify_code(state: &AppState, admin: &Admin, code: &str) -> Result<bool, 
 }
 
 /// 同上，并把命中的步号带出来（S1：登录侧要拿它记账）。
-pub fn verify_code_step(state: &AppState, admin: &Admin, code: &str) -> Result<Option<i64>, ApiError> {
+pub fn verify_code_step(
+    state: &AppState,
+    admin: &Admin,
+    code: &str,
+) -> Result<Option<i64>, ApiError> {
     let b32 = secret_of(state, admin)?;
-    Ok(totp::verify_step(&totp::base32_decode(&b32), code, now_unix(), totp::WINDOW))
+    Ok(totp::verify_step(
+        &totp::base32_decode(&b32),
+        code,
+        now_unix(),
+        totp::WINDOW,
+    ))
 }
 
 /// 登录账本的一次性消费（S1）：`步号 > totp_last_step`（或账本为空）才放行，并在**同一条
@@ -83,7 +98,11 @@ pub async fn consume_step(state: &AppState, admin_id: i64, step: i64) -> Result<
         .execute(
             "UPDATE erik_admin SET totp_last_step = ? \
              WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)",
-            &[bee_orm::Value::from(step), bee_orm::Value::from(admin_id), bee_orm::Value::from(step)],
+            &[
+                bee_orm::Value::from(step),
+                bee_orm::Value::from(admin_id),
+                bee_orm::Value::from(step),
+            ],
         )
         .await
         .map_err(ApiError::from)?;
@@ -91,7 +110,9 @@ pub async fn consume_step(state: &AppState, admin_id: i64, step: i64) -> Result<
 }
 
 #[apidoc::title("生成动态验证码密钥")]
-#[apidoc::desc("为当前登录管理员生成一组 TOTP 密钥（base32）并返回二维码，用于验证器 App 绑定。**明文密钥只在这里返回这一次**；重复调用会覆盖上一次还没绑定的密钥。已绑定的要先解绑。需要登录")]
+#[apidoc::desc(
+    "为当前登录管理员生成一组 TOTP 密钥（base32）并返回二维码，用于验证器 App 绑定。**明文密钥只在这里返回这一次**；重复调用会覆盖上一次还没绑定的密钥。已绑定的要先解绑。需要登录"
+)]
 #[apidoc::url("/api/v1/auth/totp/setup")]
 #[apidoc::method("POST")]
 #[apidoc::tag("认证")]
@@ -130,7 +151,9 @@ pub async fn setup(State(state): State<AppState>, auth: Auth) -> Result<Json<Val
 
     let url = totp::otpauth_url(&state.cfg.app_name, &auth.admin.username, &b32);
     let svg = totp::qr_svg(&url).map_err(|e| ApiError::internal(format!("生成二维码失败: {e}")))?;
-    Ok(ok(json!({ "secret": b32, "otpauth_url": url, "qr_svg": svg })))
+    Ok(ok(
+        json!({ "secret": b32, "otpauth_url": url, "qr_svg": svg }),
+    ))
 }
 
 #[apidoc::title("绑定动态验证码")]
@@ -139,7 +162,13 @@ pub async fn setup(State(state): State<AppState>, auth: Auth) -> Result<Json<Val
 #[apidoc::method("POST")]
 #[apidoc::tag("认证")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "code", ty = "string", required, desc = "当前 6 位动态验证码", mock = "123456")]
+#[apidoc::param(
+    name = "code",
+    ty = "string",
+    required,
+    desc = "当前 6 位动态验证码",
+    mock = "123456"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]
@@ -179,12 +208,20 @@ pub async fn enable(
 }
 
 #[apidoc::title("解绑动态验证码")]
-#[apidoc::desc("校验当前 6 位码后解绑，并把密钥与备用码一起清掉（留着等于没解绑）。连续输错 5 次当前码后 5 分钟内一律 429。解绑后登录不再要求动态验证码。需要登录")]
+#[apidoc::desc(
+    "校验当前 6 位码后解绑，并把密钥与备用码一起清掉（留着等于没解绑）。连续输错 5 次当前码后 5 分钟内一律 429。解绑后登录不再要求动态验证码。需要登录"
+)]
 #[apidoc::url("/api/v1/auth/totp/disable")]
 #[apidoc::method("POST")]
 #[apidoc::tag("认证")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "code", ty = "string", required, desc = "当前 6 位动态验证码", mock = "123456")]
+#[apidoc::param(
+    name = "code",
+    ty = "string",
+    required,
+    desc = "当前 6 位动态验证码",
+    mock = "123456"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::response_status("429")]
@@ -212,7 +249,10 @@ pub async fn disable(
         conn.execute(
             "UPDATE erik_admin SET totp_enabled = 0, totp_secret = '', totp_last_step = NULL, \
              updated_at = ? WHERE id = ?",
-            &[bee_orm::Value::from(now()), bee_orm::Value::from(auth.admin.id)],
+            &[
+                bee_orm::Value::from(now()),
+                bee_orm::Value::from(auth.admin.id),
+            ],
         )
         .await?;
         conn.execute(
@@ -285,16 +325,28 @@ pub async fn backup_codes_left(state: &AppState, admin_id: i64) -> Result<i64, A
         )
         .await
         .map_err(ApiError::from)?;
-    Ok(rows.first().and_then(|r| r.get("n")).and_then(|v| v.as_i64()).unwrap_or(0))
+    Ok(rows
+        .first()
+        .and_then(|r| r.get("n"))
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0))
 }
 
 #[apidoc::title("生成 TOTP 备用码")]
-#[apidoc::desc("要求提交当前 6 位动态验证码；一次性生成 10 枚备用码并把旧码全部作废。**明文只在这次响应里出现一次**，库里只存加盐哈希。连续输错 5 次当前码后 5 分钟内一律 429。未绑定动态验证码时 400。需要登录")]
+#[apidoc::desc(
+    "要求提交当前 6 位动态验证码；一次性生成 10 枚备用码并把旧码全部作废。**明文只在这次响应里出现一次**，库里只存加盐哈希。连续输错 5 次当前码后 5 分钟内一律 429。未绑定动态验证码时 400。需要登录"
+)]
 #[apidoc::url("/api/v1/auth/totp/backup-codes")]
 #[apidoc::method("POST")]
 #[apidoc::tag("认证")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "code", ty = "string", required, desc = "当前 6 位动态验证码（确认是本人操作）", mock = "123456")]
+#[apidoc::param(
+    name = "code",
+    ty = "string",
+    required,
+    desc = "当前 6 位动态验证码（确认是本人操作）",
+    mock = "123456"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::response_status("429")]
@@ -315,7 +367,9 @@ pub async fn backup_codes(
         return Err(ApiError::BadRequest(BAD_TOTP.into()));
     }
     let codes = totp::backup_codes();
-    let ids: Vec<i64> = (0..codes.len()).map(|_| state.next_id()).collect::<Result<_, _>>()?;
+    let ids: Vec<i64> = (0..codes.len())
+        .map(|_| state.next_id())
+        .collect::<Result<_, _>>()?;
     let created = now();
 
     // 删旧 + 插新在同一事务里：生成到一半失败不能把用户仅剩的备用码清空
@@ -354,7 +408,9 @@ pub async fn backup_codes(
 }
 
 #[apidoc::title("登录设备列表")]
-#[apidoc::desc("当前账号在用（没被踢）的设备，按最后活跃倒序，`current` 标出本次请求来自哪台。需要登录")]
+#[apidoc::desc(
+    "当前账号在用（没被踢）的设备，按最后活跃倒序，`current` 标出本次请求来自哪台。需要登录"
+)]
 #[apidoc::url("/api/v1/auth/devices")]
 #[apidoc::method("GET")]
 #[apidoc::tag("认证")]
@@ -392,7 +448,9 @@ pub async fn devices(State(state): State<AppState>, auth: Auth) -> Result<Json<V
 }
 
 #[apidoc::title("踢出登录设备")]
-#[apidoc::desc("把某一台设备踢下线：它手里的 token 下一次请求就 401，其他设备不受影响（与「退出其他设备」的全局失效不同）。只能踢自己的设备。需要登录")]
+#[apidoc::desc(
+    "把某一台设备踢下线：它手里的 token 下一次请求就 401，其他设备不受影响（与「退出其他设备」的全局失效不同）。只能踢自己的设备。需要登录"
+)]
 #[apidoc::url("/api/v1/auth/devices/{id}")]
 #[apidoc::method("DELETE")]
 #[apidoc::tag("认证")]

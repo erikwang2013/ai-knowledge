@@ -1,7 +1,7 @@
 //! 上传目录备份（`uploads_backup`）：打包 `{upload_dir}` 为 tar.gz，包含校验与镜像。
 
 use super::files::{self, create_private_file};
-use super::{backup_dir, run_cmd, tail, DUMP_TIMEOUT};
+use super::{DUMP_TIMEOUT, backup_dir, run_cmd, tail};
 use crate::state::AppState;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -18,7 +18,13 @@ pub async fn run(state: &AppState) -> Result<String, String> {
         .map_err(|e| format!("建备份目录 {} 失败: {e}", dir.display()))?;
     let stale_parts = files::clean_stale_parts(&dir);
     let upload_dir = PathBuf::from(cfg.upload_dir.trim());
-    let mut msg = archive_uploads(&upload_dir, &dir, &cfg.backup_mirror_dir, cfg.backup_keep.max(1) as usize).await?;
+    let mut msg = archive_uploads(
+        &upload_dir,
+        &dir,
+        &cfg.backup_mirror_dir,
+        cfg.backup_keep.max(1) as usize,
+    )
+    .await?;
     msg.push_str(&format!("；清理残留临时文件 {stale_parts} 个"));
     Ok(msg)
 }
@@ -31,7 +37,10 @@ pub(super) async fn archive_uploads(
     keep: usize,
 ) -> Result<String, String> {
     if !upload_dir.is_dir() {
-        return Ok(format!("上传目录 {} 不存在，跳过上传目录备份", upload_dir.display()));
+        return Ok(format!(
+            "上传目录 {} 不存在，跳过上传目录备份",
+            upload_dir.display()
+        ));
     }
     tokio::fs::create_dir_all(dir)
         .await
@@ -45,7 +54,10 @@ pub(super) async fn archive_uploads(
     if src_canon == dir_canon {
         return Err("备份目录不能与上传目录相同（会把备份自身打进包）".into());
     }
-    let name = format!("uploads_{}.tar.gz", chrono::Local::now().format("%Y%m%d_%H%M%S"));
+    let name = format!(
+        "uploads_{}.tar.gz",
+        chrono::Local::now().format("%Y%m%d_%H%M%S")
+    );
     let final_path = dir.join(&name);
     let tmp = dir.join(format!("{name}.part"));
     let _ = create_private_file(&tmp)?;
@@ -79,11 +91,14 @@ pub(super) async fn archive_uploads(
     if !out.status.success() {
         let _ = tokio::fs::remove_file(&tmp).await;
         let stderr = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("tar 退出码 {:?}: {}", out.status.code(), tail(&stderr)));
+        return Err(format!(
+            "tar 退出码 {:?}: {}",
+            out.status.code(),
+            tail(&stderr)
+        ));
     }
-    let size = files::file_size(&tmp).map_err(|e| {
+    let size = files::file_size(&tmp).inspect_err(|_e| {
         let _ = std::fs::remove_file(&tmp);
-        e
     })?;
     if size == 0 {
         let _ = tokio::fs::remove_file(&tmp).await;

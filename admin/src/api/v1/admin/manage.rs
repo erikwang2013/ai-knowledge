@@ -8,7 +8,12 @@ use bee_orm::Value as DbValue;
 #[apidoc::method("GET")]
 #[apidoc::tag("管理员")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "管理员对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "管理员对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("404")]
 #[apidoc::returned(name = "data", ty = "object", desc = "管理员对象", children = [
@@ -51,7 +56,8 @@ pub async fn detail(
         .get_relations("erik_admin_role", ("admin_id", id), "role_id")
         .await
         .map_err(ApiError::from)?;
-    let mut v = serde_json::to_value(&a).map_err(|e| ApiError::internal(format!("序列化失败: {e}")))?;
+    let mut v =
+        serde_json::to_value(&a).map_err(|e| ApiError::internal(format!("序列化失败: {e}")))?;
     // email / phone 落库是密文，详情/编辑回显要明文（前端无感）
     crate::crypto::plain_json(&state.crypto, &mut v)?;
     // 同列表：avatar 列存的是 saved_path，回给前端的是 URL
@@ -77,11 +83,29 @@ pub(crate) fn username_taken(e: OrmError) -> ApiError {
 #[apidoc::method("POST")]
 #[apidoc::tag("管理员")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::param(name = "username", ty = "string", required, desc = "用户名，3-64 个字符（字母 / 数字 / 下划线，唯一）")]
-#[apidoc::param(name = "password", ty = "string", required, desc = "登录密码，至少 8 位且含字母/数字/符号中至少两类")]
+#[apidoc::param(
+    name = "username",
+    ty = "string",
+    required,
+    desc = "用户名，3-64 个字符（字母 / 数字 / 下划线，唯一）"
+)]
+#[apidoc::param(
+    name = "password",
+    ty = "string",
+    required,
+    desc = "登录密码，至少 8 位且含字母/数字/符号中至少两类"
+)]
 #[apidoc::param(name = "nickname", ty = "string", desc = "昵称，最长 64 字符")]
-#[apidoc::param(name = "email", ty = "string", desc = "邮箱（落库加密），最长 128 字符")]
-#[apidoc::param(name = "phone", ty = "string", desc = "手机号（落库加密），最长 20 字符")]
+#[apidoc::param(
+    name = "email",
+    ty = "string",
+    desc = "邮箱（落库加密），最长 128 字符"
+)]
+#[apidoc::param(
+    name = "phone",
+    ty = "string",
+    desc = "手机号（落库加密），最长 20 字符"
+)]
 #[apidoc::param(name = "sex", ty = "int", desc = "性别：0 未知 / 1 男 / 2 女")]
 #[apidoc::param(name = "dept_id", ty = "string", desc = "部门短串（0 = 无部门）")]
 #[apidoc::param(name = "status", ty = "int", desc = "状态：1 启用 / 0 禁用，默认 1")]
@@ -107,7 +131,9 @@ pub async fn create(
     datascope::ensure_dept_in_scope(&auth, &state.db, body.dept_id).await?;
     datascope::ensure_roles_grantable(&auth, &state.db, &body.role_ids).await?;
 
-    let password = hash_password_async(body.password).await.map_err(ApiError::internal)?;
+    let password = hash_password_async(body.password)
+        .await
+        .map_err(ApiError::internal)?;
     let a = Admin {
         id: state.next_id()?,
         username: body.username.trim().to_string(),
@@ -134,7 +160,12 @@ pub async fn create(
     a.insert(&state.db).await.map_err(username_taken)?;
     state
         .db
-        .set_relations("erik_admin_role", ("admin_id", a.id), "role_id", &dedup_ids(body.role_ids))
+        .set_relations(
+            "erik_admin_role",
+            ("admin_id", a.id),
+            "role_id",
+            &dedup_ids(body.role_ids),
+        )
         .await
         .map_err(ApiError::from)?;
 
@@ -142,20 +173,62 @@ pub async fn create(
 }
 
 #[apidoc::title("编辑管理员")]
-#[apidoc::desc("**全量覆盖**：所有字段必填，缺一个回 400；本接口同样能改状态，禁用即踢下线；不能改自己 / 超管的状态，目标与要授的角色都不能超出操作者范围")]
+#[apidoc::desc(
+    "**全量覆盖**：所有字段必填，缺一个回 400；本接口同样能改状态，禁用即踢下线；不能改自己 / 超管的状态，目标与要授的角色都不能超出操作者范围"
+)]
 #[apidoc::url("/api/v1/admins/{id}")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("管理员")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "管理员对外 id（hashids 短串）")]
-#[apidoc::param(name = "nickname", ty = "string", required, desc = "昵称（可为空串），最长 64 字符")]
-#[apidoc::param(name = "email", ty = "string", required, desc = "邮箱（落库加密，可为空串），最长 128 字符")]
-#[apidoc::param(name = "phone", ty = "string", required, desc = "手机号（落库加密，可为空串），最长 20 字符")]
-#[apidoc::param(name = "sex", ty = "int", required, desc = "性别：0 未知 / 1 男 / 2 女")]
-#[apidoc::param(name = "dept_id", ty = "string", required, desc = "部门短串（0 = 无部门）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "管理员对外 id（hashids 短串）"
+)]
+#[apidoc::param(
+    name = "nickname",
+    ty = "string",
+    required,
+    desc = "昵称（可为空串），最长 64 字符"
+)]
+#[apidoc::param(
+    name = "email",
+    ty = "string",
+    required,
+    desc = "邮箱（落库加密，可为空串），最长 128 字符"
+)]
+#[apidoc::param(
+    name = "phone",
+    ty = "string",
+    required,
+    desc = "手机号（落库加密，可为空串），最长 20 字符"
+)]
+#[apidoc::param(
+    name = "sex",
+    ty = "int",
+    required,
+    desc = "性别：0 未知 / 1 男 / 2 女"
+)]
+#[apidoc::param(
+    name = "dept_id",
+    ty = "string",
+    required,
+    desc = "部门短串（0 = 无部门）"
+)]
 #[apidoc::param(name = "status", ty = "int", required, desc = "状态：1 启用 / 0 禁用")]
-#[apidoc::param(name = "remark", ty = "string", required, desc = "备注（可为空串），最长 255 字符")]
-#[apidoc::param(name = "role_ids", ty = "array", required, desc = "角色短串数组（整批覆盖，可为空数组）")]
+#[apidoc::param(
+    name = "remark",
+    ty = "string",
+    required,
+    desc = "备注（可为空串），最长 255 字符"
+)]
+#[apidoc::param(
+    name = "role_ids",
+    ty = "array",
+    required,
+    desc = "角色短串数组（整批覆盖，可为空数组）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]
@@ -231,7 +304,11 @@ pub async fn update(
         DbValue::from(a.updated_at),
     ];
     params.push(DbValue::from(id));
-    state.db.execute(sql, &params).await.map_err(ApiError::from)?;
+    state
+        .db
+        .execute(sql, &params)
+        .await
+        .map_err(ApiError::from)?;
 
     if disabling {
         // 版本已经作废旧 token，设备行也一起置 0，别让列表里留僵尸设备
@@ -250,17 +327,32 @@ pub async fn update(
 
     state
         .db
-        .set_relations("erik_admin_role", ("admin_id", id), "role_id", &dedup_ids(body.role_ids))
+        .set_relations(
+            "erik_admin_role",
+            ("admin_id", id),
+            "role_id",
+            &dedup_ids(body.role_ids),
+        )
         .await
         .map_err(ApiError::from)?;
 
     // 变更摘要（项 8）：email / phone 是密文列，只记「改过」（比较明文），值不进摘要
     let changes = Diff::default()
         .field("nickname", old.nickname, a.nickname.clone())
-        .masked("email", masked_changed(&state.crypto, &old.email, &body.email))
-        .masked("phone", masked_changed(&state.crypto, &old.phone, &body.phone))
+        .masked(
+            "email",
+            masked_changed(&state.crypto, &old.email, &body.email),
+        )
+        .masked(
+            "phone",
+            masked_changed(&state.crypto, &old.phone, &body.phone),
+        )
         .field("sex", old.sex, a.sex)
-        .field("dept_id", hid::enc(old.dept_id.max(0)), hid::enc(a.dept_id.max(0)))
+        .field(
+            "dept_id",
+            hid::enc(old.dept_id.max(0)),
+            hid::enc(a.dept_id.max(0)),
+        )
         .field("status", old.status, a.status)
         .field("remark", old.remark, a.remark.clone())
         .done();
@@ -273,7 +365,12 @@ pub async fn update(
 #[apidoc::method("DELETE")]
 #[apidoc::tag("管理员")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "管理员对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "管理员对外 id（hashids 短串）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]
@@ -342,7 +439,12 @@ pub async fn remove(
 #[apidoc::method("PUT")]
 #[apidoc::tag("管理员")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "管理员对外 id（hashids 短串）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "管理员对外 id（hashids 短串）"
+)]
 #[apidoc::param(name = "status", ty = "int", required, desc = "状态：1 启用 / 0 禁用")]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
@@ -409,13 +511,25 @@ pub async fn set_status(
 }
 
 #[apidoc::title("重置管理员密码")]
-#[apidoc::desc("新密码至少 8 位且含字母/数字/符号中至少两类；旧 token 立即失效（token_version 自增）。不能重置其他超管的密码")]
+#[apidoc::desc(
+    "新密码至少 8 位且含字母/数字/符号中至少两类；旧 token 立即失效（token_version 自增）。不能重置其他超管的密码"
+)]
 #[apidoc::url("/api/v1/admins/{id}/password")]
 #[apidoc::method("PUT")]
 #[apidoc::tag("管理员")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "管理员对外 id（hashids 短串）")]
-#[apidoc::param(name = "password", ty = "string", required, desc = "新密码，至少 8 位且含字母/数字/符号中至少两类")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "管理员对外 id（hashids 短串）"
+)]
+#[apidoc::param(
+    name = "password",
+    ty = "string",
+    required,
+    desc = "新密码，至少 8 位且含字母/数字/符号中至少两类"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]
@@ -440,7 +554,9 @@ pub async fn reset_password(
     }
     datascope::ensure_admin_in_scope(&auth, &state.db, &a).await?;
     // 只写 password / token_version / updated_at，并把设备行置 0：旧 token 立即失效
-    let password = hash_password_async(body.password).await.map_err(ApiError::internal)?;
+    let password = hash_password_async(body.password)
+        .await
+        .map_err(ApiError::internal)?;
     crate::auth::revoke_sessions(&state, id, None, Some(&password)).await?;
     Ok(ok(Value::Null))
 }
@@ -451,8 +567,18 @@ pub async fn reset_password(
 #[apidoc::method("PUT")]
 #[apidoc::tag("管理员")]
 #[apidoc::header(name = "Authorization", desc = "Bearer <token>")]
-#[apidoc::route_param(name = "id", ty = "string", required, desc = "管理员对外 id（hashids 短串）")]
-#[apidoc::param(name = "role_ids", ty = "array", required, desc = "角色短串数组（整批覆盖，重复项自动去重）")]
+#[apidoc::route_param(
+    name = "id",
+    ty = "string",
+    required,
+    desc = "管理员对外 id（hashids 短串）"
+)]
+#[apidoc::param(
+    name = "role_ids",
+    ty = "array",
+    required,
+    desc = "角色短串数组（整批覆盖，重复项自动去重）"
+)]
 #[apidoc::response_status("200")]
 #[apidoc::response_status("400")]
 #[apidoc::returned(name = "data", ty = "null", desc = "无数据（成功时固定为 null）")]
@@ -478,7 +604,12 @@ pub async fn set_roles(
     datascope::ensure_roles_added_grantable(&auth, &state.db, target.id, &body.role_ids).await?;
     state
         .db
-        .set_relations("erik_admin_role", ("admin_id", id), "role_id", &dedup_ids(body.role_ids))
+        .set_relations(
+            "erik_admin_role",
+            ("admin_id", id),
+            "role_id",
+            &dedup_ids(body.role_ids),
+        )
         .await
         .map_err(ApiError::from)?;
     Ok(ok(Value::Null))

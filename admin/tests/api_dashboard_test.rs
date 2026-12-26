@@ -52,7 +52,13 @@ async fn dashboard_stats() {
     let c = reqwest::Client::new();
 
     // 登录即可——没 token 不行
-    let (st, _) = call(&c, Method::GET, format!("{base}/api/v1/dashboard/stats"), None).await;
+    let (st, _) = call(
+        &c,
+        Method::GET,
+        format!("{base}/api/v1/dashboard/stats"),
+        None,
+    )
+    .await;
     assert_eq!(st, 401, "仪表盘要登录");
 
     let admin = login(&base, "admin", "admin123").await.expect("超管登录");
@@ -67,7 +73,13 @@ async fn dashboard_stats() {
         fake_login(&pool, 10, 1).await;
     }
 
-    let (st, v) = call(&c, Method::GET, format!("{base}/api/v1/dashboard/stats"), Some(&admin)).await;
+    let (st, v) = call(
+        &c,
+        Method::GET,
+        format!("{base}/api/v1/dashboard/stats"),
+        Some(&admin),
+    )
+    .await;
     assert_eq!(st, 200, "仪表盘: {v}");
     let data = &v["data"];
 
@@ -80,7 +92,10 @@ async fn dashboard_stats() {
     // 近 7 天序列：7 条、旧→新、最后一条是今天
     let days = data["logins"]["days"].as_array().expect("days 数组");
     assert_eq!(days.len(), 7, "近 7 天: {v}");
-    let dates: Vec<&str> = days.iter().map(|d| d["date"].as_str().unwrap_or("")).collect();
+    let dates: Vec<&str> = days
+        .iter()
+        .map(|d| d["date"].as_str().unwrap_or(""))
+        .collect();
     let mut sorted = dates.clone();
     sorted.sort();
     assert_eq!(dates, sorted, "按日期升序: {v}");
@@ -92,10 +107,18 @@ async fn dashboard_stats() {
     assert_eq!(d3["fail"], json!(1), "3 天前 1 次失败: {v}");
     assert_eq!(days[5]["success"], json!(1), "昨天 1 次成功: {v}");
     // 无数据的日期补 0（days[0] 是最早那天，除非 10 天前那批漏进来）
-    assert_eq!(days[0]["success"], json!(0), "窗口外的不计，空日期补 0: {v}");
+    assert_eq!(
+        days[0]["success"],
+        json!(0),
+        "窗口外的不计，空日期补 0: {v}"
+    );
     assert_eq!(days[0]["fail"], json!(0), "{v}");
 
     // 总数 = 7 天窗口内的和（10 天前的 5 次不算）
-    assert_eq!(data["logins"]["success_total"], json!(4), "今天 1 + 3 天前 2 + 昨天 1: {v}");
+    assert_eq!(
+        data["logins"]["success_total"],
+        json!(4),
+        "今天 1 + 3 天前 2 + 昨天 1: {v}"
+    );
     assert_eq!(data["logins"]["fail_total"], json!(1), "{v}");
 }
