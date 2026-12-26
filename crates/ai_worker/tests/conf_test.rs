@@ -72,6 +72,7 @@ fn parses_complete_test_ini_with_defaults() {
     assert_eq!(c.reclaim_idle_ms, 900_000);
     assert_eq!(c.retry_backoff_secs, vec![5, 30, 120]);
     assert_eq!(c.stream_trim_secs, 86_400);
+    assert!(c.worker_enabled, "缺省 worker_enabled=true");
     assert_eq!(c.parse_timeout_secs, 120);
     assert_eq!(c.qdrant_timeout_ms, 1500);
     assert_eq!(c.max_chunks_per_doc, 2000);
@@ -115,6 +116,7 @@ heartbeat_secs = 30
 reclaim_idle_ms = 60000
 retry_backoff_secs = 1, 10, 60, 300
 stream_trim_secs = 3600
+worker_enabled = false
 
 [rag]
 parse_timeout_secs = 90
@@ -138,6 +140,7 @@ pdf_max_pages = 7
     assert_eq!(c.reclaim_idle_ms, 60_000);
     assert_eq!(c.retry_backoff_secs, vec![1, 10, 60, 300]);
     assert_eq!(c.stream_trim_secs, 3_600);
+    assert!(!c.worker_enabled, "显式 false 生效");
     assert_eq!(c.parse_timeout_secs, 90);
     assert_eq!(c.qdrant_timeout_ms, 800);
     assert_eq!(c.max_chunks_per_doc, 100);

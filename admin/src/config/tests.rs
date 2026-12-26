@@ -176,6 +176,53 @@ fn retention_and_backup_verify_config_validates() {
     }
 }
 
+/// 业务关停开关：[features] 缺省全开；显式 false 生效；非法布尔拒绝；注册模式校验。
+#[test]
+fn feature_switches_default_on_and_parse() {
+    let cfg = AppConfig::from_ini(&parse()).unwrap();
+    assert!(cfg.features.platform_api_enabled);
+    assert!(cfg.features.platform_kb_write_enabled);
+    assert!(cfg.features.platform_retrieval_test_enabled);
+    assert!(cfg.features.model_test_enabled);
+    assert!(cfg.features.model_manage_enabled);
+    let mut map = parse();
+    map.insert(
+        "features".into(),
+        [
+            ("platform_api_enabled".to_string(), "false".to_string()),
+            ("platform_file_upload_enabled".to_string(), "0".to_string()),
+            ("model_test_enabled".to_string(), "false".to_string()),
+        ]
+        .into_iter()
+        .collect(),
+    );
+    let cfg = AppConfig::from_ini(&map).unwrap();
+    assert!(!cfg.features.platform_api_enabled);
+    assert!(!cfg.features.platform_file_upload_enabled);
+    assert!(!cfg.features.model_test_enabled);
+    assert!(cfg.features.platform_url_submit_enabled, "未列出的保持默认 true");
+
+    let mut map = parse();
+    map.insert("features".into(), [("platform_api_enabled".to_string(), "yes".to_string())].into_iter().collect());
+    let err = AppConfig::from_ini(&map).unwrap_err();
+    assert!(format!("{err}").contains("[features] platform_api_enabled"), "{err}");
+}
+
+/// 注册控制：允许 open / invite_only / closed（大小写/空白容错），其它值拒绝启动。
+#[test]
+fn registration_mode_is_validated() {
+    for mode in ["open", "invite_only", "closed", " OPEN ", "Closed"] {
+        let mut map = parse();
+        map.get_mut("app_auth").unwrap().insert("registration_mode".into(), mode.to_string());
+        let cfg = AppConfig::from_ini(&map).unwrap();
+        assert_eq!(cfg.app_auth().registration_mode, mode.trim().to_ascii_lowercase());
+    }
+    let mut map = parse();
+    map.get_mut("app_auth").unwrap().insert("registration_mode".into(), "weird".into());
+    let err = AppConfig::from_ini(&map).unwrap_err();
+    assert!(format!("{err}").contains("[app_auth] registration_mode"), "{err}");
+}
+
 /// 验证码开关：老配置没这个键 = 默认开（登录是唯一无鉴权写入口）；
 /// 显式 false / 0 要认；拼错的开关不能默默当 true（那是「以为有验证码其实没有」）。
 #[test]

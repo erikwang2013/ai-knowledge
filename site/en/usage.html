@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">User guide</p>
     <h1>From sign-up to answers</h1>
-    <p class="lead">Individuals sign up and go; enterprises invite members from an owner account. End users use the Flutter client; platform operators use the React admin console. In v1.3.0, sections 1–5 and section 8 model configuration (including the admin <code>/kb/model</code> page) are implemented; sections 6–7 (Q&amp;A, summaries), section 9 usage quotas and the remaining admin pages in section 10 arrive with remaining M3 / later milestones.</p>
+    <p class="lead">Individuals sign up and go; enterprises invite members from an owner account. End users use the Flutter client; platform operators use the React admin console. In v1.3.1, sections 1–5 and section 8 model configuration (including the admin <code>/kb/model</code> page) are implemented; sections 6–7 (Q&amp;A, summaries), section 9 usage quotas and the remaining admin pages in section 10 arrive with remaining M3 / later milestones.</p>
     <div class="doc-actions">
       <a class="btn" href="install.html">Installation guide first</a>
       <a class="btn btn--ghost" href="features.html">Feature iterations</a>
@@ -189,7 +189,7 @@
   <li>Shipped: model management <code>/kb/model</code> (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection).</li>
   <li>Remaining pages: tenants, users, knowledge bases, documents, chunks, job queue (status / retry), usage and dashboards follow in later milestones.</li>
   <li>Reuses bee-rust-admin: RBAC menus + button permission codes, department data scope, operation audit (POST / PUT / DELETE auto-logged); scheduled jobs (backup, log retention, notification retry, etc.) are mutually exclusive across replicas via Redis locks.</li>
-  <li><strong>Operations &amp; data governance</strong>: built-in <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> (verification + mirror + Webhook <code>backup.failed</code>), retention jobs <code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code>; <code>/metrics</code> exposes <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>; all tables use the <code>erik_</code> prefix with automatic legacy migration; see <code>docs/operations.md</code> for restore drills and sharding guidance.</li>
+  <li><strong>Operations &amp; data governance</strong>: built-in <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> (verification + mirror + Webhook <code>backup.failed</code>), retention jobs <code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code>; <code>/metrics</code> exposes <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>; business kill switches <code>[features]</code> (platform API master switch plus org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity test), <code>registration_mode</code> registration control and <code>worker_enabled</code> worker consumption switch return 503 <code>feature.disabled</code> when off; all tables use the <code>erik_</code> prefix with automatic legacy migration; see <code>docs/operations.md</code> for restore drills and sharding guidance.</li>
   <li>IDs in JSON are always hashids strings (invalid strings → 400); responses use the unified envelope <code>{code, msg, data}</code>, with stable business error codes <code>err</code> (+ <code>args</code>) on failure.</li>
 </ul>
 <figure class="diagram-frame">

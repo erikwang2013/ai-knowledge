@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">使用说明</p>
     <h1>从注册到得到答案</h1>
-    <p class="lead">个人注册即用；企业由 owner 邀请成员加入。终端用户使用 Flutter 客户端，平台运营使用 React 管理后台。当前 v1.3.0：第 1–5 节与第 8 节模型配置（含管理后台 <code>/kb/model</code>）已实现；第 6–7 节（问答、总结）、第 9 节用量配额与第 10 节其余管理后台页面随 M3 剩余 / 后续里程碑提供。</p>
+    <p class="lead">个人注册即用；企业由 owner 邀请成员加入。终端用户使用 Flutter 客户端，平台运营使用 React 管理后台。当前 v1.3.1：第 1–5 节与第 8 节模型配置（含管理后台 <code>/kb/model</code>）已实现；第 6–7 节（问答、总结）、第 9 节用量配额与第 10 节其余管理后台页面随 M3 剩余 / 后续里程碑提供。</p>
     <div class="doc-actions">
       <a class="btn" href="install.html">先看安装文档</a>
       <a class="btn btn--ghost" href="features.html">看功能迭代</a>
@@ -189,7 +189,7 @@
   <li>已交付：模型管理 <code>/kb/model</code>（供应商配置、模型列表、主流供应商预设、接口地址 / API Key、连通性测试、引用保护）。</li>
   <li>其余页面：租户、用户、知识库、文档、分块、任务队列（状态 / 重试）、用量、仪表盘随后续里程碑补全。</li>
   <li>沿用 bee-rust-admin：RBAC 菜单 + 按钮权限码、部门数据权限、操作审计（POST / PUT / DELETE 自动留痕）；定时任务（备份、日志保留、通知重投等）在多副本下用 Redis 锁互斥。</li>
-  <li><strong>运维与数据治理</strong>：内置 <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code>（校验 + 镜像 + Webhook <code>backup.failed</code>）、<code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code> 等保留任务；<code>/metrics</code> 暴露 <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>；全部表使用 <code>erik_</code> 前缀，旧库启动自动迁移；恢复演练与分库分表路线见仓库 <code>docs/operations.md</code>。</li>
+  <li><strong>运维与数据治理</strong>：内置 <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code>（校验 + 镜像 + Webhook <code>backup.failed</code>）、<code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code> 等保留任务；<code>/metrics</code> 暴露 <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>；业务关停开关 <code>[features]</code>（平台 API 总开关与组织 / KB 写 / 上传 / URL / QA 笔记 / 检索测试 / 模型管理 / 连通性测试）、<code>registration_mode</code> 注册控制与 <code>worker_enabled</code> worker 消费开关，关停返回 503 <code>feature.disabled</code>；全部表使用 <code>erik_</code> 前缀，旧库启动自动迁移；恢复演练与分库分表路线见仓库 <code>docs/operations.md</code>。</li>
   <li>ID 出入 JSON 一律 hashids 短串（非法短串 → 400）；接口统一信封 <code>{code, msg, data}</code>，错误带稳定业务错误码 <code>err</code>（+ <code>args</code>）。</li>
 </ul>
 <figure class="diagram-frame">

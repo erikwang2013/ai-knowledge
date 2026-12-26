@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Releases · ai-knowledge — v1.3.0 (model management &amp; hardening) and v1 release notes</title>
-<meta name="description" content="ai-knowledge release notes: v1.0.0 design &amp; planning baseline (2026-12-21), v1.1.0 M1 skeleton &amp; accounts + single-host Docker (2026-12-25), v1.1.1 lock files untracked (2026-12-25), v1.2.0 M2 submission &amp; ingestion (2026-12-26), v1.3.0 mainstream LLM support, admin model management &amp; hardening (2026-12-26), plus remaining M3, M4 and later iterations.">
-<meta name="keywords" content="ai-knowledge releases, changelog, v1.0.0, v1.1.0, v1.1.1, v1.2.0, v1.3.0, M2, M3, M4, release plan">
+<title>Releases · ai-knowledge — v1.3.1 (operations hardening &amp; kill switches) and v1 release notes</title>
+<meta name="description" content="ai-knowledge release notes: v1.0.0 design &amp; planning baseline (2026-12-21), v1.1.0 M1 skeleton &amp; accounts + single-host Docker (2026-12-25), v1.1.1 lock files untracked (2026-12-25), v1.2.0 M2 submission &amp; ingestion (2026-12-26), v1.3.0 mainstream LLM support, admin model management &amp; hardening (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), plus remaining M3, M4 and later iterations.">
+<meta name="keywords" content="ai-knowledge releases, changelog, v1.0.0, v1.1.0, v1.1.1, v1.2.0, v1.3.0, v1.3.1, M2, M3, M4, release plan">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
@@ -17,16 +17,16 @@
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
-<meta property="og:title" content="Releases · ai-knowledge — v1.3.0 (model management &amp; hardening) and v1 release notes">
-<meta property="og:description" content="ai-knowledge release notes: v1.0.0 design &amp; planning baseline (2026-12-21), v1.1.0 M1 skeleton &amp; accounts + single-host Docker (2026-12-25), v1.1.1 lock files untracked (2026-12-25), v1.2.0 M2 submission &amp; ingestion (2026-12-26), v1.3.0 mainstream LLM support, admin model management &amp; hardening (2026-12-26), plus remaining M3, M4 and later iterations.">
+<meta property="og:title" content="Releases · ai-knowledge — v1.3.1 (operations hardening &amp; kill switches) and v1 release notes">
+<meta property="og:description" content="ai-knowledge release notes: v1.0.0 design &amp; planning baseline (2026-12-21), v1.1.0 M1 skeleton &amp; accounts + single-host Docker (2026-12-25), v1.1.1 lock files untracked (2026-12-25), v1.2.0 M2 submission &amp; ingestion (2026-12-26), v1.3.0 mainstream LLM support, admin model management &amp; hardening (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), plus remaining M3, M4 and later iterations.">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/en/releases.html">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge preview">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Releases · ai-knowledge — v1.3.0 (model management &amp; hardening) and v1 release notes">
-<meta name="twitter:description" content="ai-knowledge release notes: v1.0.0 design &amp; planning baseline (2026-12-21), v1.1.0 M1 skeleton &amp; accounts + single-host Docker (2026-12-25), v1.1.1 lock files untracked (2026-12-25), v1.2.0 M2 submission &amp; ingestion (2026-12-26), v1.3.0 mainstream LLM support, admin model management &amp; hardening (2026-12-26), plus remaining M3, M4 and later iterations.">
+<meta name="twitter:title" content="Releases · ai-knowledge — v1.3.1 (operations hardening &amp; kill switches) and v1 release notes">
+<meta name="twitter:description" content="ai-knowledge release notes: v1.0.0 design &amp; planning baseline (2026-12-21), v1.1.0 M1 skeleton &amp; accounts + single-host Docker (2026-12-25), v1.1.1 lock files untracked (2026-12-25), v1.2.0 M2 submission &amp; ingestion (2026-12-26), v1.3.0 mainstream LLM support, admin model management &amp; hardening (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), plus remaining M3, M4 and later iterations.">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/css/base.css">
@@ -62,11 +62,11 @@
 <section class="release-hero">
   <div class="container">
     <p class="eyebrow">Release notes</p>
-    <h1>From the design baseline to v1.3.0</h1>
-    <p class="lead">The current release is v1.3.0: M1 (skeleton &amp; accounts, v1.1.0), M2 (submission &amp; ingestion, v1.2.0) and v1.3.0 (mainstream LLM support, admin model management and hardening) are complete; remaining M3 work (Q&amp;A and summaries) and M4 (launch polish) are in progress. Below are the actual releases and the planned milestones.</p>
+    <h1>From the design baseline to v1.3.1</h1>
+    <p class="lead">The current release is v1.3.1: M1 (skeleton &amp; accounts, v1.1.0), M2 (submission &amp; ingestion, v1.2.0), v1.3.0 (mainstream LLM support, admin model management and hardening) and v1.3.1 (operations &amp; data governance hardening, business kill switches, erik_ table prefix migration) are complete; remaining M3 work (Q&amp;A and summaries) and M4 (launch polish) are in progress. Below are the actual releases and the planned milestones.</p>
     <div class="release-meta">
-      <span class="badge badge--honey">v1.3.0 · 2026-12-26</span>
-      <span class="badge">Current milestone: M3 model management shipped</span>
+      <span class="badge badge--honey">v1.3.1 · 2026-12-26</span>
+      <span class="badge">Current milestone: M3 model management + v1.3.1 operations hardening shipped</span>
       <span class="badge badge--cyan">Apache-2.0</span>
     </div>
   </div>
@@ -75,7 +75,14 @@
   <div class="release-list">
 
     <article class="release-item">
-      <div class="release-head"><span class="ver">v1.3.0</span><span class="date">2026-12-26</span><span class="latest">Latest</span></div>
+      <div class="release-head"><span class="ver">v1.3.1</span><span class="date">2026-12-26</span><span class="latest">Latest</span></div>
+      <h2 class="rel-title">Operations &amp; data governance hardening, business kill switches and the erik_ table prefix</h2>
+      <p class="rel-summary">Backup &amp; restore: added <code>uploads_backup</code> (uploads tar.gz + <code>.sha256</code>) and <code>backup_verify</code> (existence / non-empty / sha256 / freshness / mirror checks; failures emit Webhook <code>backup.failed</code>); <code>db_backup</code> now writes <code>.sha256</code>; compose splits <code>backups-data</code> / <code>backups-mirror-data</code> volumes (<code>mirror_dir</code> copies and verifies a second copy), MySQL enables ROW binlog (7 days) for PITR; restore steps and 3-2-1 guidance live in <code>docs/operations.md</code>. Data growth governance: added <code>usage_log_clean</code> (<code>[usage] retain_days</code> default 180 days; <code>erik_usage_daily</code> keeps the rollup) and <code>kb_job_clean</code> (terminal jobs default 30 days); <code>/metrics</code> exposes <code>db_table_size_bytes</code> / <code>db_table_rows_est</code> (60s cache). Table prefix: all 36 tables now use the <code>erik_</code> prefix, with automatic startup <code>RENAME</code> of legacy unprefixed tables preserving data. Business kill switches: added <code>[features]</code> (platform API master switch + org create/join/manage, KB writes, document submit, file upload, URL, Q&amp;A/note, retrieval test, model management, model connectivity test sub-switches; disabled entries return 503 <code>feature.disabled</code> while reads remain); implemented <code>[app_auth] registration_mode = open | invite_only | closed</code>; added the <code>[queue] worker_enabled</code> consumption switch.</p>
+      <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/releases/tag/v1.3.1" target="_blank" rel="noopener">GitHub Release ↗</a>
+    </article>
+
+    <article class="release-item">
+      <div class="release-head"><span class="ver">v1.3.0</span><span class="date">2026-12-26</span></div>
       <h2 class="rel-title">Mainstream LLM support, admin model management &amp; hardening</h2>
       <p class="rel-summary">Model integration: OpenAI-compatible endpoints (OpenAI / DeepSeek / Qwen / Zhipu GLM / Kimi / Doubao / MiniMax / Baidu Qianfan / Tencent Hunyuan / SiliconFlow / Baichuan / 01.AI / OpenRouter / Groq / Mistral / xAI, etc.), Anthropic Messages and Ollama; the ai_llm gateway adds streaming chat (SSE event parsing for OpenAI-compatible delta / usage and Anthropic events), rerank and connectivity tests (first chat stream event / embedding probe / rerank probe). Admin console adds a Model management page (/kb/model, permission codes kb:model:list/add/edit/remove/test) and APIs /api/v1/llm-providers and /api/v1/llm-models: provider / model CRUD, presets for mainstream providers, base URL and API key configuration (AES-256-GCM at rest, only the last four characters returned), model reference protection (referenced by knowledge bases / orgs: cannot disable, delete or change key fields; embedding dimension change checks old vector collection point count), single default per kind. Security and reliability hardening: platform API rate_* limits, Redis-shared admin login lockout by default, nginx limit_req / limit_conn, embedding cache TTL jitter + singleflight lock + corrupt-value self-heal, model call retry backoff / concurrency semaphore / Redis RPS limit.</p>
       <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/releases/tag/v1.3.0" target="_blank" rel="noopener">GitHub Release ↗</a>

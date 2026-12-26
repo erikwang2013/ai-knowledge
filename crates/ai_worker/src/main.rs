@@ -41,6 +41,11 @@ async fn run() -> Result<(), String> {
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
         )
         .try_init();
+    if !conf.worker_enabled {
+        tracing::warn!("[queue] worker_enabled=false，worker 已停用，不消费任务；等待退出信号");
+        let _ = tokio::signal::ctrl_c().await;
+        return Ok(());
+    }
     if conf.storage_driver != "local" {
         return Err(format!(
             "暂不支持 storage.driver={}，当前仅支持 local",

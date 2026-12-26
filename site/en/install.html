@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">Installation guide</p>
     <h1>From a bare machine to answers</h1>
-    <p class="lead">Current release v1.3.0 (M1, M2 and model management / hardening complete). One docker compose command starts the single-host stack (MySQL / Redis / Qdrant / server / web nginx); <code>ai_worker</code> ships in the image but is started manually for now (see Worker notes in §1). Distributed replica samples arrive with M4. Commands below refer to the <code>deploy/</code> directory in the repository.</p>
+    <p class="lead">Current release v1.3.1 (M1, M2, model management and operations hardening / business kill switches complete). One docker compose command starts the single-host stack (MySQL / Redis / Qdrant / server / web nginx); <code>ai_worker</code> ships in the image but is started manually for now (see Worker notes in §1). Distributed replica samples arrive with M4. Commands below refer to the <code>deploy/</code> directory in the repository.</p>
     <div class="doc-actions">
       <a class="btn" href="index.html#quickstart">Back to quick start</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks-m4-release.md" target="_blank" rel="noopener">Deployment task details ↗</a>
@@ -183,7 +183,7 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 </ul>
 
 <h2 id="distributed">4. Distributed deployment sample (M4 plan)</h2>
-<p>The sample below is planned for M4 (<code>deploy/docker-compose.distributed.yml</code>, self-developed oss and the S3 storage driver arrive with M4); the v1.3.0 repository does not include those files yet.</p>
+<p>The sample below is planned for M4 (<code>deploy/docker-compose.distributed.yml</code>, self-developed oss and the S3 storage driver arrive with M4); the v1.3.1 repository does not include those files yet.</p>
 <pre><code class="language-bash">docker compose -f deploy/docker-compose.distributed.yml up -d --build
 </code></pre>
 <table>
@@ -224,6 +224,7 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 <ul>
   <li><strong>Backup</strong>: built-in <code>db_backup</code> (mysqldump + <code>.sha256</code>), <code>uploads_backup</code> (uploads tar.gz + <code>.sha256</code>) and <code>backup_verify</code> (checks existence, non-empty, digest, freshness and mirror; failures emit Webhook <code>backup.failed</code>); compose splits backup and mirror into <code>backups-data</code> / <code>backups-mirror-data</code> volumes (bind the mirror volume to a separate disk / offsite storage in production). MySQL enables ROW binlog (7 days) for PITR; back up <code>.env</code> / <code>app.conf</code> (including <code>ENCRYPT_KEY</code>) separately and encrypted. Object storage holds originals and parsed output; Qdrant vectors are derived and can be rebuilt from MySQL <code>erik_kb_chunk</code>; Redis runs with AOF, and after a crash <code>erik_kb_job</code> plus reclaim recover the queue. See <code>docs/operations.md</code> for restore drills and scaling guidance.</li>
   <li><strong>Upgrade</strong>: startup only creates tables / adds columns, never drops columns or changes types; all tables use the <code>erik_</code> prefix and legacy tables are renamed automatically at startup with data preserved; destructive changes need a stop + backup + manual SQL; after upgrading run <code>/api/v1/health</code>, <code>/api/v1/version</code> and a smoke test.</li>
+  <li><strong>Business kill switches</strong>: <code>[features]</code> provides a platform API master switch and sub-switches for org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity tests (disabled entries return 503 <code>feature.disabled</code>; reads remain); <code>[app_auth] registration_mode = open | invite_only | closed</code> controls sign-up; <code>[queue] worker_enabled = false</code> stops worker consumption; see <code>docs/operations.md</code>.</li>
   <li><strong>Retention &amp; growth monitoring</strong>: <code>usage_log_clean</code> removes detail rows older than <code>[usage] retain_days</code> (default 180 days; <code>erik_usage_daily</code> keeps the rollup); <code>kb_job_clean</code> removes only terminal jobs (<code>[queue] job_retain_days</code> default 30 days); <code>log_retention</code> keeps logs 90 days; <code>/metrics</code> exposes <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>; full governance and sharding guidance live in <code>docs/operations.md</code>.</li>
   <li><strong>Security</strong>: expose nginx only; bind MySQL / Redis / Qdrant / oss ports to <code>127.0.0.1</code> or the internal network; set Redis <code>requirepass</code>; terminate TLS at a front proxy or your own nginx config; trust only <code>X-Real-IP</code> injected by nginx; never expose object-storage originals publicly; enable NTP clock sync on every node (snowflake IDs depend on the clock).</li>
 </ul>

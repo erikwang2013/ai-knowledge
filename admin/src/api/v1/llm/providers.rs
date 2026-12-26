@@ -416,6 +416,7 @@ pub async fn test_provider(
     AppJson(body): AppJson<ProviderTestBody>,
 ) -> Result<(AuditDetail, Json<Value>), ApiError> {
     auth.require("kb:model:test")?;
+    crate::feature::ensure(state.cfg.features.model_test_enabled, "model_test_enabled")?;
     let id = hid::dec(&id)?;
     let provider = load_provider(&state, id).await?;
     let model = if let Some(mid) = body.model_id {

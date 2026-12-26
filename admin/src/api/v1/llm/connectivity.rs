@@ -25,6 +25,7 @@ pub async fn test_model(
     AppPath(id): AppPath<String>,
 ) -> Result<(AuditDetail, Json<Value>), ApiError> {
     auth.require("kb:model:test")?;
+    crate::feature::ensure(state.cfg.features.model_test_enabled, "model_test_enabled")?;
     let id = hid::dec(&id)?;
     let model = load_model(&state, id).await?;
     let provider = load_provider(&state, model.provider_id).await?;

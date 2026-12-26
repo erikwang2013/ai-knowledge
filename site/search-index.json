@@ -32,7 +32,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "功能迭代",
-    "text": "当前版本 v1.3.0：v1.1.0（M1 骨架与账号）、v1.1.1（锁文件不再入库）、v1.2.0（M2 知识提交与入库）、v1.3.0（M3 模型管理与安全加固）已发布（含备份校验镜像、保留清理、/metrics 表大小指标与 erik_ 表前缀迁移）；v1 四个里程碑 45 项；第一批迭代 130 项；v2 路线图 67 项；合计 242 项开发任务，14 个功能模块 A–N。"
+    "text": "当前版本 v1.3.1：v1.1.0（M1 骨架与账号）、v1.1.1（锁文件不再入库）、v1.2.0（M2 知识提交与入库）、v1.3.0（M3 模型管理与安全加固）、v1.3.1（运维与数据治理加固 / 业务关停开关 / erik_ 表前缀）已发布；v1 四个里程碑 45 项；第一批迭代 130 项；v2 路线图 67 项；合计 242 项开发任务，14 个功能模块 A–N。"
   },
   {
     "lang": "zh",
@@ -88,7 +88,7 @@
     "page": "项目介绍",
     "url": "intro.html",
     "title": "v1 范围与验收",
-    "text": "v1 验收四条：① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。四个里程碑：M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨。当前进度（2026-12-26）：v1.1.0（M1）、v1.2.0（M2）与 v1.3.0（模型管理 / 安全加固）已发布；M3 剩余（问答与总结）与 M4（v1.4.0 正式版）推进中。"
+    "text": "v1 验收四条：① 可 docker 部署；② 登录注册；③ 提交知识；④ 使用 AI 得到知识。四个里程碑：M1 骨架与账号 → M2 知识提交与入库 → M3 问答与总结 → M4 上线打磨。当前进度（2026-12-26）：v1.1.0（M1）、v1.2.0（M2）、v1.3.0（模型管理 / 安全加固）与 v1.3.1（运维加固 / 业务关停开关）已发布；M3 剩余（问答与总结）与 M4（v1.4.0 正式版）推进中。"
   },
   {
     "lang": "zh",
@@ -109,7 +109,7 @@
     "page": "功能迭代",
     "url": "features.html",
     "title": "v1 四个里程碑 45 项",
-    "text": "M1 骨架与账号 9 项（已完成 · v1.1.0）；M2 知识提交与入库 15 项（已完成 · v1.2.0：知识库 / 文档 / 分块 API、四种提交、纯 Rust 解析分块、Redis Streams + ai_worker 入库、分块管理、检索测试、Flutter 知识库页面）；M3 问答与总结 12 项（v1.3.0 已交付模型管理：国内外主流大模型支持、管理后台 /kb/model 与接口、连通性测试与安全可靠性加固；运维与数据治理加固（备份校验镜像、保留清理、/metrics、erik_ 表前缀）加固；问答 / 总结 / 用量配额待续）；M4 上线打磨 9 项（计划中 · v1.4.0）。"
+    "text": "M1 骨架与账号 9 项（已完成 · v1.1.0）；M2 知识提交与入库 15 项（已完成 · v1.2.0：知识库 / 文档 / 分块 API、四种提交、纯 Rust 解析分块、Redis Streams + ai_worker 入库、分块管理、检索测试、Flutter 知识库页面）；M3 问答与总结 12 项（v1.3.0 已交付模型管理：国内外主流大模型支持、管理后台 /kb/model 与接口、连通性测试与安全可靠性加固；运维与数据治理加固（备份校验镜像、保留清理、/metrics、erik_ 表前缀）加固；问答 / 总结 / 用量配额待续）；v1.3.1 另交付运维与数据治理加固（备份校验镜像、保留清理、/metrics、erik_ 表前缀自动迁移）与业务关停开关（[features] / registration_mode / worker_enabled）；M4 上线打磨 9 项（计划中 · v1.4.0）。"
   },
   {
     "lang": "zh",
@@ -150,7 +150,14 @@
     "lang": "zh",
     "page": "版本日志",
     "url": "releases.html",
-    "title": "v1.3.0 国内外主流大模型支持、模型管理后台与安全加固（最新）",
+    "title": "v1.3.1 运维与数据治理加固、业务关停开关与 erik_ 表前缀（最新）",
+    "text": "2026-12-26：备份与恢复（uploads_backup 上传目录 tar.gz + .sha256、backup_verify 校验存在/非空/sha256/时效/镜像并触发 Webhook backup.failed、db_backup 写 .sha256；compose 拆分 backups-data / backups-mirror-data 卷与 MySQL ROW binlog PITR；恢复演练与 3-2-1 见 docs/operations.md）。数据增长治理（usage_log_clean 默认保留 180 天、kb_job_clean 仅清终态默认 30 天、/metrics 暴露 db_table_size_bytes / db_table_rows_est）。表前缀全部 36 张表统一 erik_，启动自动 RENAME 旧无前缀表保留数据。业务关停开关 [features]（平台 API 总开关 + 组织/KB 写/上传/URL/QA 笔记/检索测试/模型管理/连通性测试，503 feature.disabled，读接口保留）、registration_mode = open | invite_only | closed、[queue] worker_enabled 消费开关。"
+  },
+  {
+    "lang": "zh",
+    "page": "版本日志",
+    "url": "releases.html",
+    "title": "v1.3.0 国内外主流大模型支持、模型管理后台与安全加固",
     "text": "2026-12-26：国内外主流大模型支持（OpenAI 兼容 / Anthropic Messages / Ollama）；ai_llm 网关新增 chat 流式 SSE、rerank 与连通性测试；管理后台新增模型管理页 /kb/model 与 /api/v1/llm-providers、/api/v1/llm-models 接口，支持供应商 / 模型 CRUD、主流国内外供应商预设、接口地址与 API Key 配置（AES-256-GCM 加密落库，只回末四位掩码）、引用保护与默认唯一；安全可靠性加固：业务接口限流、Redis 共享管理员登录锁定、nginx 边缘限流、嵌入缓存 TTL 抖动 + 单飞锁 + 坏值自愈、模型调用重试退避 / 并发 / Redis 限流。"
   },
   {
@@ -375,7 +382,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "Feature iterations",
-    "text": "Current release v1.3.0: v1.1.0 (M1 skeleton & accounts), v1.1.1 (lock files untracked), v1.2.0 (M2 submission & ingestion) and v1.3.0 (M3 model management & hardening) are released (including verified mirror backups, retention cleanup, /metrics table-size gauges and erik_ table prefix migration); v1 four milestones with 45 tasks; first iteration with 130 tasks; v2 roadmap with 67 tasks; 242 development tasks across 14 modules A–N."
+    "text": "Current release v1.3.1: v1.1.0 (M1 skeleton & accounts), v1.1.1 (lock files untracked), v1.2.0 (M2 submission & ingestion), v1.3.0 (M3 model management & hardening) and v1.3.1 (operations & data governance hardening / business kill switches / erik_ table prefix) are released; v1 four milestones with 45 tasks; first iteration with 130 tasks; v2 roadmap with 67 tasks; 242 development tasks across 14 modules A–N."
   },
   {
     "lang": "en",
@@ -431,7 +438,7 @@
     "page": "Overview",
     "url": "en/intro.html",
     "title": "v1 scope and acceptance",
-    "text": "Four v1 acceptance checks: ① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI. Four milestones: M1 skeleton & accounts → M2 submission & ingestion → M3 Q&A & summaries → M4 launch polish. Current progress (2026-12-26): v1.1.0 (M1), v1.2.0 (M2) and v1.3.0 (model management / hardening) are released; remaining M3 (Q&A and summaries) and M4 (v1.4.0 official v1 release) are in progress."
+    "text": "Four v1 acceptance checks: ① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI. Four milestones: M1 skeleton & accounts → M2 submission & ingestion → M3 Q&A & summaries → M4 launch polish. Current progress (2026-12-26): v1.1.0 (M1), v1.2.0 (M2), v1.3.0 (model management / hardening) and v1.3.1 (operations hardening / business kill switches) are released; remaining M3 (Q&A and summaries) and M4 (v1.4.0 official v1 release) are in progress."
   },
   {
     "lang": "en",
@@ -452,7 +459,7 @@
     "page": "Features",
     "url": "en/features.html",
     "title": "v1 four milestones (45 tasks)",
-    "text": "M1 skeleton & accounts 9 tasks (Done · v1.1.0); M2 submission & ingestion 15 tasks (Done · v1.2.0: KB / document / chunk APIs, four submission sources, pure-Rust parsing & chunking, Redis Streams + ai_worker ingestion, chunk management, retrieval test, Flutter KB screens); M3 Q&A and summaries 12 tasks (v1.3.0 shipped model management: mainstream LLM support, admin /kb/model & APIs, connectivity tests and hardening; Q&A / summaries / usage quotas pending); M4 launch polish 9 tasks (Planned · v1.4.0)."
+    "text": "M1 skeleton & accounts 9 tasks (Done · v1.1.0); M2 submission & ingestion 15 tasks (Done · v1.2.0: KB / document / chunk APIs, four submission sources, pure-Rust parsing & chunking, Redis Streams + ai_worker ingestion, chunk management, retrieval test, Flutter KB screens); M3 Q&A and summaries 12 tasks (v1.3.0 shipped model management: mainstream LLM support, admin /kb/model & APIs, connectivity tests and hardening; Q&A / summaries / usage quotas pending); v1.3.1 additionally ships operations & data governance hardening (verified mirror backups, retention cleanup, /metrics, erik_ table prefix auto-migration) and business kill switches ([features] / registration_mode / worker_enabled); M4 launch polish 9 tasks (Planned · v1.4.0)."
   },
   {
     "lang": "en",
@@ -493,7 +500,14 @@
     "lang": "en",
     "page": "Releases",
     "url": "en/releases.html",
-    "title": "v1.3.0 mainstream LLM support, admin model management & hardening (latest)",
+    "title": "v1.3.1 operations & data governance hardening, business kill switches and erik_ table prefix (latest)",
+    "text": "2026-12-26: backup & restore (uploads_backup uploads tar.gz + .sha256, backup_verify existence/non-empty/sha256/freshness/mirror checks and Webhook backup.failed, db_backup writes .sha256; compose splits backups-data / backups-mirror-data volumes and MySQL ROW binlog PITR; restore drills and 3-2-1 in docs/operations.md). Data growth governance (usage_log_clean default 180 days, kb_job_clean only terminal jobs default 30 days, /metrics exposes db_table_size_bytes / db_table_rows_est). All 36 tables use the erik_ prefix with automatic startup RENAME of legacy tables preserving data. Business kill switches [features] (platform API master switch plus org/KB writes/uploads/URL/Q&A-note/retrieval test/model management/connectivity test, 503 feature.disabled, reads remain), registration_mode = open | invite_only | closed, [queue] worker_enabled consumption switch."
+  },
+  {
+    "lang": "en",
+    "page": "Releases",
+    "url": "en/releases.html",
+    "title": "v1.3.0 mainstream LLM support, admin model management & hardening",
     "text": "2026-12-26: mainstream domestic and international LLM support (OpenAI-compatible / Anthropic Messages / Ollama); ai_llm gateway adds streaming chat SSE, rerank and connectivity tests; admin console adds Model management /kb/model and APIs /api/v1/llm-providers, /api/v1/llm-models with provider / model CRUD, presets for mainstream providers, base URL and API key configuration (AES-256-GCM at rest, last four characters masked), reference protection and single default per kind; security and reliability hardening: API rate limits, Redis-shared admin login lockout, nginx edge limits, embedding cache TTL jitter + singleflight lock + corrupt-value self-heal, model call retry backoff / concurrency / Redis limiter."
   },
   {

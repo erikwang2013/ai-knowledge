@@ -89,6 +89,7 @@ pub async fn preprocess(
     auth: AppAuth,
     AppMultipart(mut multipart): AppMultipart,
 ) -> Result<Json<Value>, ApiError> {
+    crate::feature::ensure(state.cfg.features.platform_file_upload_enabled, "platform_file_upload_enabled")?;
     state.app_rates.check_upload(auth.user_id).await?;
     let form = read_form(&mut multipart).await?;
     authorize(&state, &auth.0, &form).await?;
@@ -113,6 +114,7 @@ pub async fn chunk(
     auth: AppAuth,
     AppMultipart(mut multipart): AppMultipart,
 ) -> Result<Json<Value>, ApiError> {
+    crate::feature::ensure(state.cfg.features.platform_file_upload_enabled, "platform_file_upload_enabled")?;
     state.app_rates.check_upload(auth.user_id).await?;
     let form = read_form(&mut multipart).await?;
     authorize(&state, &auth.0, &form).await?;

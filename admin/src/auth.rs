@@ -406,6 +406,7 @@ mod tests {
             job_enabled: true,
             backup_dir: String::new(),
             backup_keep: 7,
+            features: crate::config::FeaturesConf::default(),
             backup_mirror_dir: String::new(),
             backup_uploads: true,
             backup_verify: true,

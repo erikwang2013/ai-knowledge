@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>版本日志 · ai-knowledge — v1.3.0（模型管理与安全加固）与 v1 发布记录</title>
-<meta name="description" content="ai-knowledge 版本日志：v1.0.0 设计与规划基线（2026-12-21）、v1.1.0 M1 骨架与账号 + Docker 单机部署（2026-12-25）、v1.1.1 锁文件不再入库（2026-12-25）、v1.2.0 M2 知识提交与入库（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理 / 安全加固（2026-12-26），以及 M3 剩余与 M4 / 后续迭代计划。">
-<meta name="keywords" content="ai-knowledge 版本日志, 更新记录, v1.0.0, v1.1.0, v1.1.1, v1.2.0, v1.3.0, M2, M3, M4, 发布计划">
+<title>版本日志 · ai-knowledge — v1.3.1（运维加固与业务关停开关）与 v1 发布记录</title>
+<meta name="description" content="ai-knowledge 版本日志：v1.0.0 设计与规划基线（2026-12-21）、v1.1.0 M1 骨架与账号 + Docker 单机部署（2026-12-25）、v1.1.1 锁文件不再入库（2026-12-25）、v1.2.0 M2 知识提交与入库（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理 / 安全加固（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26），以及 M3 剩余与 M4 / 后续迭代计划。">
+<meta name="keywords" content="ai-knowledge 版本日志, 更新记录, v1.0.0, v1.1.0, v1.1.1, v1.2.0, v1.3.0, v1.3.1, M2, M3, M4, 发布计划">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
@@ -17,16 +17,16 @@
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
-<meta property="og:title" content="版本日志 · ai-knowledge — v1.3.0（模型管理与安全加固）与 v1 发布记录">
-<meta property="og:description" content="ai-knowledge 版本日志：v1.0.0 设计与规划基线（2026-12-21）、v1.1.0 M1 骨架与账号 + Docker 单机部署（2026-12-25）、v1.1.1 锁文件不再入库（2026-12-25）、v1.2.0 M2 知识提交与入库（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理 / 安全加固（2026-12-26），以及 M3 剩余与 M4 / 后续迭代计划。">
+<meta property="og:title" content="版本日志 · ai-knowledge — v1.3.1（运维加固与业务关停开关）与 v1 发布记录">
+<meta property="og:description" content="ai-knowledge 版本日志：v1.0.0 设计与规划基线（2026-12-21）、v1.1.0 M1 骨架与账号 + Docker 单机部署（2026-12-25）、v1.1.1 锁文件不再入库（2026-12-25）、v1.2.0 M2 知识提交与入库（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理 / 安全加固（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26），以及 M3 剩余与 M4 / 后续迭代计划。">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/releases.html">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge 项目预览">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="版本日志 · ai-knowledge — v1.3.0（模型管理与安全加固）与 v1 发布记录">
-<meta name="twitter:description" content="ai-knowledge 版本日志：v1.0.0 设计与规划基线（2026-12-21）、v1.1.0 M1 骨架与账号 + Docker 单机部署（2026-12-25）、v1.1.1 锁文件不再入库（2026-12-25）、v1.2.0 M2 知识提交与入库（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理 / 安全加固（2026-12-26），以及 M3 剩余与 M4 / 后续迭代计划。">
+<meta name="twitter:title" content="版本日志 · ai-knowledge — v1.3.1（运维加固与业务关停开关）与 v1 发布记录">
+<meta name="twitter:description" content="ai-knowledge 版本日志：v1.0.0 设计与规划基线（2026-12-21）、v1.1.0 M1 骨架与账号 + Docker 单机部署（2026-12-25）、v1.1.1 锁文件不再入库（2026-12-25）、v1.2.0 M2 知识提交与入库（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理 / 安全加固（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26），以及 M3 剩余与 M4 / 后续迭代计划。">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/css/base.css">
@@ -62,11 +62,11 @@
 <section class="release-hero">
   <div class="container">
     <p class="eyebrow">版本日志</p>
-    <h1>从设计基线到 v1.3.0</h1>
-    <p class="lead">当前已发布到 v1.3.0：M1（骨架与账号，v1.1.0）、M2（知识提交与入库，v1.2.0）与 v1.3.0（国内外主流大模型支持、管理后台模型管理与安全加固）已完成；M3 剩余（问答与总结）与 M4（上线打磨）按计划推进。下面是实际发布记录与后续计划。</p>
+    <h1>从设计基线到 v1.3.1</h1>
+    <p class="lead">当前已发布到 v1.3.1：M1（骨架与账号，v1.1.0）、M2（知识提交与入库，v1.2.0）、v1.3.0（国内外主流大模型支持、管理后台模型管理与安全加固）与 v1.3.1（运维与数据治理加固、业务关停开关、全表 erik_ 前缀自动迁移）已完成；M3 剩余（问答与总结）与 M4（上线打磨）按计划推进。下面是实际发布记录与后续计划。</p>
     <div class="release-meta">
-      <span class="badge badge--honey">v1.3.0 · 2026-12-26</span>
-      <span class="badge">当前里程碑：M3 模型管理已交付</span>
+      <span class="badge badge--honey">v1.3.1 · 2026-12-26</span>
+      <span class="badge">当前里程碑：M3 模型管理 + v1.3.1 运维加固已交付</span>
       <span class="badge badge--cyan">Apache-2.0</span>
     </div>
   </div>
@@ -75,7 +75,14 @@
   <div class="release-list">
 
     <article class="release-item">
-      <div class="release-head"><span class="ver">v1.3.0</span><span class="date">2026-12-26</span><span class="latest">最新</span></div>
+      <div class="release-head"><span class="ver">v1.3.1</span><span class="date">2026-12-26</span><span class="latest">最新</span></div>
+      <h2 class="rel-title">运维与数据治理加固、业务关停开关与 erik_ 表前缀</h2>
+      <p class="rel-summary">备份与恢复：新增 <code>uploads_backup</code>（上传目录 tar.gz + <code>.sha256</code>）与 <code>backup_verify</code>（存在 / 非空 / sha256 / 时效 / 镜像校验，失败 Webhook <code>backup.failed</code>）；<code>db_backup</code> 增加 <code>.sha256</code>；compose 拆分 <code>backups-data</code> / <code>backups-mirror-data</code> 独立卷（<code>mirror_dir</code> 自动复制校验副本），MySQL 开启 ROW binlog（7 天）支持 PITR；恢复流程与 3-2-1 策略见 <code>docs/operations.md</code>。数据增长治理：新增 <code>usage_log_clean</code>（<code>[usage] retain_days</code> 默认 180 天，<code>erik_usage_daily</code> 长期汇总）与 <code>kb_job_clean</code>（终态任务默认 30 天），<code>/metrics</code> 暴露 <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>（60s 缓存）。表前缀：全部 36 张表统一 <code>erik_</code> 前缀，启动自动 <code>RENAME</code> 旧无前缀表并保留数据。业务关停开关：新增 <code>[features]</code>（平台 API 总开关 + 组织创建/加入/管理、KB 写、文档提交、文件上传、URL、QA/笔记、检索测试、模型管理、模型连通性测试子开关，关停返回 503 <code>feature.disabled</code>，读接口保留）；实现 <code>[app_auth] registration_mode = open | invite_only | closed</code>；新增 <code>[queue] worker_enabled</code> 消费开关。</p>
+      <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/releases/tag/v1.3.1" target="_blank" rel="noopener">GitHub Release ↗</a>
+    </article>
+
+    <article class="release-item">
+      <div class="release-head"><span class="ver">v1.3.0</span><span class="date">2026-12-26</span></div>
       <h2 class="rel-title">国内外主流大模型支持、模型管理后台与安全加固</h2>
       <p class="rel-summary">大模型接入：OpenAI 兼容（OpenAI / DeepSeek / 通义千问 / 智谱 GLM / Kimi / 豆包 / MiniMax / 百度千帆 / 腾讯混元 / 硅基流动 / 百川 / 零一万物 / OpenRouter / Groq / Mistral / xAI 等）、Anthropic Messages 与 Ollama；ai_llm 网关新增流式对话（SSE 事件解析，OpenAI 兼容 delta / usage 与 Anthropic 事件流）、rerank 与连通性测试（chat 首个流事件 / embedding 探针 / rerank 探针）。管理后台新增「模型管理」页面（/kb/model，权限码 kb:model:list/add/edit/remove/test）与 /api/v1/llm-providers、/api/v1/llm-models 接口：供应商 / 模型 CRUD、国内外主流供应商预设、接口地址与 API Key 配置（AES-256-GCM 加密落库，只回末四位掩码）、模型引用保护（被知识库 / 组织引用时不可停用、删除或改关键字段；改嵌入维度前检查旧向量集合点数）、默认模型唯一。安全与可靠性加固：平台业务接口 rate_* 限流、管理员登录失败锁定默认 Redis 共享、nginx limit_req / limit_conn、嵌入缓存 TTL 抖动 + 单飞锁 + 坏值自愈、模型调用重试退避 / 并发信号量 / Redis RPS 限流。</p>
       <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/releases/tag/v1.3.0" target="_blank" rel="noopener">GitHub Release ↗</a>
