@@ -394,9 +394,7 @@ pub(crate) fn problem_to_api_error(problem: aetherupload::Problem) -> ApiError {
                 .into_iter()
                 // 与插件的线上形态一致：纯数字出数值（`expected_index` 客户端按数值比），其余出字符串
                 .map(|(k, v)| {
-                    let value = v
-                        .parse::<u64>()
-                        .map_or_else(|_| Value::String(v), Value::from);
+                    let value = v.parse::<u64>().map_or(Value::String(v), Value::from);
                     (k.to_string(), value)
                 })
                 .collect(),

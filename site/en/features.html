@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Features · ai-knowledge — Feature map, v1 milestones and v1.1 / v2 roadmap</title>
-<meta name="description" content="ai-knowledge feature iterations: v1 four milestones with 50 tasks, v1.1 first iteration with 142 tasks, v2 roadmap with 67 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
+<meta name="description" content="ai-knowledge feature iterations: v1 four milestones with 50 tasks, v1.1 first iteration with 144 tasks, v2 roadmap with 67 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
 <meta name="keywords" content="ai-knowledge features, feature map, v1 milestones, v1.1, v2 roadmap, knowledge base features, RAG roadmap">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
@@ -18,7 +18,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
 <meta property="og:title" content="Features · ai-knowledge — Feature map, v1 milestones and v1.1 / v2 roadmap">
-<meta property="og:description" content="ai-knowledge feature iterations: v1 four milestones with 50 tasks, v1.1 first iteration with 142 tasks, v2 roadmap with 67 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
+<meta property="og:description" content="ai-knowledge feature iterations: v1 four milestones with 50 tasks, v1.1 first iteration with 144 tasks, v2 roadmap with 67 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/en/features.html">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <meta property="og:image:width" content="1280">
@@ -26,7 +26,7 @@
 <meta property="og:image:alt" content="ai-knowledge preview">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Features · ai-knowledge — Feature map, v1 milestones and v1.1 / v2 roadmap">
-<meta name="twitter:description" content="ai-knowledge feature iterations: v1 four milestones with 50 tasks, v1.1 first iteration with 142 tasks, v2 roadmap with 67 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
+<meta name="twitter:description" content="ai-knowledge feature iterations: v1 four milestones with 50 tasks, v1.1 first iteration with 144 tasks, v2 roadmap with 67 tasks, broken down across 14 modules A–N plus optional scale components Elasticsearch / ClickHouse / NATS JetStream.">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/css/base.css">
@@ -63,7 +63,7 @@
   <div class="container">
     <p class="eyebrow">Feature iterations</p>
     <h1>Feature map and three release stages</h1>
-    <p class="lead">v1 has four milestones with 50 tasks; v1.1 first iteration has 142 tasks; v2 roadmap has 67. In total 259 development tasks across 14 modules A–N. M1 (v1.1.0), M2 (v1.2.0), v1.3.0 (M3 model management / hardening), v1.3.1 (operations hardening / business kill switches) and v1.3.2 (account / login / registration kill switches) are complete; remaining M3 (Q&amp;A and summaries) and M4 are planned.</p>
+    <p class="lead">v1 has four milestones with 50 tasks; v1.1 first iteration has 144 tasks; v2 roadmap has 67. In total 261 development tasks across 14 modules A–N. M1 (v1.1.0), M2 (v1.2.0), v1.3.0 (M3 model management / hardening), v1.3.1 (operations hardening / business kill switches) and v1.3.2 (account / login / registration kill switches) are complete; remaining M3 (Q&amp;A and summaries) and M4 are planned.</p>
     <div class="doc-actions">
       <a class="btn" href="releases.html">Release notes</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks.md" target="_blank" rel="noopener">Task list ↗</a>
@@ -110,15 +110,15 @@
 <tr><td>J</td><td>Open platform &amp; integrations</td><td>Open API, API keys, OpenAI-compatible, SDK / contract, external KB, webhooks, notifications, MCP, IM</td><td>12</td><td>6</td></tr>
 <tr><td>K</td><td>Admin console (React)</td><td>Operations pages, monitoring, kill-switch status / runtime override, product analytics, audit reader, foolproof UX, eval center</td><td>10</td><td>2</td></tr>
 <tr><td>L</td><td>Flutter client</td><td>Sign in, KB, chat, summaries, me, i18n, dark mode, offline, push, update check, system share, foolproof UX and drafts</td><td>13</td><td>4</td></tr>
-<tr><td>M</td><td>Platform &amp; operations</td><td>Queue, Qdrant, storage, observability, CI, E2E, release automation, reproducible builds, backup and restore drills, public status page, demo data, k8s, idempotency, zero-downtime reindex, fair queue, config self-check, optional scale components, multi-region</td><td>21</td><td>3</td></tr>
+<tr><td>M</td><td>Platform &amp; operations</td><td>Queue, Qdrant, storage, observability, CI, E2E, release automation, Beta pilot, docs/site validation &amp; deployment, reproducible builds, backup and restore drills, public status page, help center / support, demo data, k8s, idempotency, zero-downtime reindex, fair queue, config self-check, optional scale components, multi-region</td><td>23</td><td>3</td></tr>
 <tr><td>N</td><td>Security &amp; compliance</td><td>Token isolation, login log, audit redaction, ports, TLS, keys, outbound links, sensitive-operation step-up, privacy compliance, content safety / abuse handling, compliance</td><td>9</td><td>10</td></tr>
 </tbody>
 </table>
-<p>Totals: v1.1 has <strong>142</strong> tasks, v2 has <strong>67</strong>; implementation notes and acceptance for every task live in <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>.</p>
+<p>Totals: v1.1 has <strong>144</strong> tasks, v2 has <strong>67</strong>; implementation notes and acceptance for every task live in <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a>.</p>
 
-<h2 id="v11">4. First iteration (planning code v1.1, 142 tasks)</h2>
+<h2 id="v11">4. First iteration (planning code v1.1, 144 tasks)</h2>
 <ul>
-  <li><strong>Added in the 2026-12-26 reviews</strong>: RAG quality evaluation and regression baseline (M4-10), LLM cost / latency / error-rate dashboard (V11-I-07), kill-switch and ops status page (V11-K-08), reproducible builds and lock-file governance (V11-M-20), automated backup restore drills and SLO / RTO / RPO runbook (V11-M-21), sample knowledge base and onboarding demo data (V11-M-22), privacy policy / terms / data-processing inventory (V11-N-08); second batch: database pool / query timeout / deadlock retry (M4-11), product event tracking and activation funnel (V11-K-09), public share and Open API content safety / abuse handling (V11-N-09); all 9 remaining §17 items were assigned to existing tasks; third batch: E2E key-path regression (M4-12), release automation (M4-13), OpenAPI SDK / examples and contract regression (V11-J-12), public status page / incident response (V11-M-23), runtime feature-switch override (V11-K-10), minimal enterprise security pack (V11-A-08); 2026-12-27 addition: Beta pilot and feedback loop (M4-14), with engineering baseline cleanup and CI workflow landed.</li>
+  <li><strong>Added in the 2026-12-26 reviews</strong>: RAG quality evaluation and regression baseline (M4-10), LLM cost / latency / error-rate dashboard (V11-I-07), kill-switch and ops status page (V11-K-08), reproducible builds and lock-file governance (V11-M-20), automated backup restore drills and SLO / RTO / RPO runbook (V11-M-21), sample knowledge base and onboarding demo data (V11-M-22), privacy policy / terms / data-processing inventory (V11-N-08); second batch: database pool / query timeout / deadlock retry (M4-11), product event tracking and activation funnel (V11-K-09), public share and Open API content safety / abuse handling (V11-N-09); all 9 remaining §17 items were assigned to existing tasks; third batch: E2E key-path regression (M4-12), release automation (M4-13), OpenAPI SDK / examples and contract regression (V11-J-12), public status page / incident response (V11-M-23), runtime feature-switch override (V11-K-10), minimal enterprise security pack (V11-A-08); 2026-12-27 addition: Beta pilot and feedback loop (M4-14), docs/site consistency validation and site deployment pipeline (V11-M-24), public support / help center and SLA forms (V11-M-25), with engineering baseline cleanup, CI workflow landed and first remote-run issues fixed.</li>
   <li><strong>Added in round 15 · foolproofing</strong>: admin / Flutter foolproof interaction and draft protection (V11-K-07 / V11-L-13), sensitive-operation step-up re-auth (V11-N-07), config self-check and ops guards (V11-M-19); impact preview and strong confirmation for destructive actions, config cross-validation, model reference protection, chunk edit conflict guard, batch import dry-run, secure defaults and one-time secrets for public surfaces, dry-run and placeholder-secret guards for ops commands.</li>
   <li><strong>Added in round 13</strong>: document expiry and review reminders, anonymous multi-turn follow-ups on public shares, document list filters and sorting, queue trimming and job retention, request body and pagination limits, OpenAPI contract drift check and deprecation policy, cache singleflight and stale-while-revalidate, deletion ledger and restore replay, no-store on sensitive API responses, admin export read audit.</li>
   <li><strong>Added in round 12</strong>: follow-up suggestions, member offboarding asset handling, async batch jobs and cancel, Redis failure degradation matrix, end-to-end request ID, panic isolation and sanitized errors, quota reserve / settle, rerank input truncation and batching, answer cache key completeness, log field allowlist, share-log privacy switch, email link scanner-prefetch protection, webhook secret rotation grace window.</li>
@@ -161,7 +161,7 @@
 <p>Selection and enablement details: <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a>.</p>
 
 <h2 id="review">7. Review and traceability</h2>
-<p>Planning went through fifteen rounds of feature / tech / security gap review (<a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/gap-review.md" target="_blank" rel="noopener">plan/gap-review.md</a>). Every suggestion was split into concrete tasks and recorded in the suggestion → task matrix in <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a>, with all 259 tasks indexed after the 2026-12-26/27 review batches and nothing missing.</p>
+<p>Planning went through fifteen rounds of feature / tech / security gap review (<a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/gap-review.md" target="_blank" rel="noopener">plan/gap-review.md</a>). Every suggestion was split into concrete tasks and recorded in the suggestion → task matrix in <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a>, with all 261 tasks indexed after the 2026-12-26/27 review batches and nothing missing.</p>
 
 </article></div>
 </main>

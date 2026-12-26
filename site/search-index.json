@@ -32,7 +32,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "功能迭代",
-    "text": "当前版本 v1.3.2：v1.1.0（M1 骨架与账号）、v1.1.1（锁文件不再入库）、v1.2.0（M2 知识提交与入库）、v1.3.0（M3 模型管理与安全加固）、v1.3.1（运维与数据治理加固 / 业务关停开关 / erik_ 表前缀）、v1.3.2（账号 / 登录 / 注册关停开关补齐）已发布；v1 四个里程碑 50 项；第一批迭代 142 项；v2 路线图 67 项；合计 259 项开发任务，14 个功能模块 A–N。"
+    "text": "当前版本 v1.3.2：v1.1.0（M1 骨架与账号）、v1.1.1（锁文件不再入库）、v1.2.0（M2 知识提交与入库）、v1.3.0（M3 模型管理与安全加固）、v1.3.1（运维与数据治理加固 / 业务关停开关 / erik_ 表前缀）、v1.3.2（账号 / 登录 / 注册关停开关补齐）已发布；v1 四个里程碑 50 项；第一批迭代 144 项；v2 路线图 67 项；合计 261 项开发任务，14 个功能模块 A–N。"
   },
   {
     "lang": "zh",
@@ -122,8 +122,8 @@
     "lang": "zh",
     "page": "功能迭代",
     "url": "features.html",
-    "title": "第一批迭代（规划代号 v1.1，142 项）",
-    "text": "规划代号 v1.1（非版本号），共 142 项。标签 / 元数据与检索过滤；父子分块；PDF 页码定位；文档导入导出、批量操作与全局文档搜索；建议问题、自定义提示词、赞踩反馈、检索过程展示；分享链接 / 公开问答窗 / 海报；对外 API + API Key + OpenAI 兼容；知识库级授权；组织审计；回收站；暗色模式；k8s；可选规模组件 ES/OpenSearch、ClickHouse、NATS。2026-12-26 三批复盘补充 16 项：LLM 成本 / 延迟 / 错误率看板、关停开关与运维状态页、可复现构建与锁文件治理、备份恢复演练与 SLO 运行手册、示例知识库与演示数据、隐私政策与数据处理清单、RAG 质量评测基线、数据库连接池 / 超时 / 死锁重试、产品事件埋点与激活漏斗、公开分享与对外 API 内容安全 / 滥用处置、E2E 关键路径回归、发布自动化、OpenAPI SDK / 契约回归、公开状态页 / 事故响应、运行时功能开关动态覆盖、最小企业安全包。"
+    "title": "第一批迭代（规划代号 v1.1，144 项）",
+    "text": "规划代号 v1.1（非版本号），共 144 项。标签 / 元数据与检索过滤；父子分块；PDF 页码定位；文档导入导出、批量操作与全局文档搜索；建议问题、自定义提示词、赞踩反馈、检索过程展示；分享链接 / 公开问答窗 / 海报；对外 API + API Key + OpenAI 兼容；知识库级授权；组织审计；回收站；暗色模式；k8s；可选规模组件 ES/OpenSearch、ClickHouse、NATS。2026-12-26/27 多轮复盘补充 19 项（含文档/站点一致性校验与站点发布流水线、公开支持渠道 / 帮助中心 / SLA 表单化等）。"
   },
   {
     "lang": "zh",
@@ -144,7 +144,7 @@
     "page": "功能迭代",
     "url": "features.html",
     "title": "复核与追溯",
-    "text": "十五轮功能 / 技术 / 安全缺口复核，全部建议拆成具体任务并登记到 plan/traceability.md 的建议 → 任务对照总表；2026-12-26/27 复盘共 17 项补充并分配 §17 遗留 9 条后共 259 项任务全量索引。"
+    "text": "十五轮功能 / 技术 / 安全缺口复核，全部建议拆成具体任务并登记到 plan/traceability.md 的建议 → 任务对照总表；2026-12-26/27 复盘共 19 项补充并分配 §17 遗留 9 条后共 261 项任务全量索引。"
   },
   {
     "lang": "zh",
@@ -193,7 +193,7 @@
     "page": "版本日志",
     "url": "releases.html",
     "title": "v1.0.0 设计与规划基线",
-    "text": "2026-12-21：完成平台完整设计与 6 份项目文档、11 张 SVG；v1 拆成 4 个里程碑（初始 45 项，2026-12-26 复盘补充至 50 项），v1.1 初始 130 项（补充至 142 项），v2 67 项，初始合计 242 项（补充后 259 项）；十五轮复核与追溯矩阵；中英双语静态站点上线。"
+    "text": "2026-12-21：完成平台完整设计与 6 份项目文档、11 张 SVG；v1 拆成 4 个里程碑（初始 45 项，2026-12-26 复盘补充至 50 项），v1.1 初始 130 项（补充至 144 项），v2 67 项，初始合计 242 项（补充后 261 项）；十五轮复核与追溯矩阵；中英双语静态站点上线。"
   },
   {
     "lang": "zh",
@@ -207,7 +207,7 @@
     "page": "版本日志",
     "url": "releases.html",
     "title": "后续迭代与 v2.0.0 路线图（计划中）",
-    "text": "第一批迭代 142 项：标签元数据过滤、父子分块、PDF 页码定位、建议问题、反馈、分享链接 / 海报、对外 API + API Key + OpenAI 兼容、知识库级授权、组织审计、回收站、暗色模式、k8s 等；2026-12-26 三批复盘补充 LLM 成本 / 延迟 / 错误率看板、关停开关与运维状态页、可复现构建与锁文件治理、备份恢复演练与 SLO 手册、示例知识库与演示数据、隐私政策与数据处理清单、产品事件埋点与激活漏斗、公开分享内容安全 / 滥用处置、OpenAPI SDK / 契约回归、公开状态页 / 事故响应、运行时功能开关动态覆盖、最小企业安全包等 16 项。v2.0.0 路线图 67 项：连接器、OCR、多模态、GraphRAG、Agentic 检索、MCP、IM、Web 客户端、SSO / OIDC、MFA、文档级 ACL、评测集、工作流 / Agent。"
+    "text": "第一批迭代 144 项：标签元数据过滤、父子分块、PDF 页码定位、建议问题、反馈、分享链接 / 海报、对外 API + API Key + OpenAI 兼容、知识库级授权、组织审计、回收站、暗色模式、k8s 等；2026-12-26/27 多轮复盘补充 LLM 成本 / 延迟 / 错误率看板、关停开关与运维状态页、可复现构建与锁文件治理、备份恢复演练与 SLO 手册、示例知识库与演示数据、隐私政策与数据处理清单、产品事件埋点与激活漏斗、公开分享内容安全 / 滥用处置、OpenAPI SDK / 契约回归、公开状态页 / 事故响应、运行时功能开关动态覆盖、最小企业安全包等 16 项。v2.0.0 路线图 67 项：连接器、OCR、多模态、GraphRAG、Agentic 检索、MCP、IM、Web 客户端、SSO / OIDC、MFA、文档级 ACL、评测集、工作流 / Agent。"
   },
   {
     "lang": "zh",
@@ -389,7 +389,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "Feature iterations",
-    "text": "Current release v1.3.2: v1.1.0 (M1 skeleton & accounts), v1.1.1 (lock files untracked), v1.2.0 (M2 submission & ingestion), v1.3.0 (M3 model management & hardening), v1.3.1 (operations & data governance hardening / business kill switches / erik_ table prefix) and v1.3.2 (account / login / registration kill switches) are released; v1 four milestones with 50 tasks; first iteration with 142 tasks; v2 roadmap with 67 tasks; 259 development tasks across 14 modules A–N."
+    "text": "Current release v1.3.2: v1.1.0 (M1 skeleton & accounts), v1.1.1 (lock files untracked), v1.2.0 (M2 submission & ingestion), v1.3.0 (M3 model management & hardening), v1.3.1 (operations & data governance hardening / business kill switches / erik_ table prefix) and v1.3.2 (account / login / registration kill switches) are released; v1 four milestones with 50 tasks; first iteration with 144 tasks; v2 roadmap with 67 tasks; 261 development tasks across 14 modules A–N."
   },
   {
     "lang": "en",
@@ -479,8 +479,8 @@
     "lang": "en",
     "page": "Features",
     "url": "en/features.html",
-    "title": "First iteration (planning code v1.1, 142 tasks)",
-    "text": "Planning code v1.1 (not a version number), 142 tasks. Tag / metadata filters; parent-child chunks; PDF page anchors; KB export, batch operations and global document search; suggested questions, custom prompts, feedback and retrieval trace; share links / public Q&A widget / posters; Open API + API keys + OpenAI-compatible endpoint; KB-level grants; org audit; trash; dark mode; k8s; optional scale components ES/OpenSearch, ClickHouse, NATS. The three 2026-12-26 reviews added 16 tasks: LLM cost / latency / error-rate dashboard, kill-switch and ops status page, reproducible builds and lock-file governance, backup restore drills and SLO runbook, sample knowledge base and demo data, privacy policy and data-processing inventory, RAG quality evaluation baseline, database pool / timeout / deadlock retry, product event tracking and activation funnel, public share and Open API content safety / abuse handling, E2E key-path regression, release automation, OpenAPI SDK / contract regression, public status page / incident response, runtime feature-switch override, minimal enterprise security pack."
+    "title": "First iteration (planning code v1.1, 144 tasks)",
+    "text": "Planning code v1.1 (not a version number), 144 tasks. Tag / metadata filters; parent-child chunks; PDF page anchors; KB export, batch operations and global document search; suggested questions, custom prompts, feedback and retrieval trace; share links / public Q&A widget / posters; Open API + API keys + OpenAI-compatible endpoint; KB-level grants; org audit; trash; dark mode; k8s; optional scale components ES/OpenSearch, ClickHouse, NATS. The 2026-12-26/27 reviews added 19 tasks including docs/site consistency validation and deployment pipeline, public support / help center and SLA forms."
   },
   {
     "lang": "en",
@@ -501,7 +501,7 @@
     "page": "Features",
     "url": "en/features.html",
     "title": "Review and traceability",
-    "text": "Fifteen rounds of feature / tech / security gap review; every suggestion split into concrete tasks in the suggestion → task matrix in plan/traceability.md; all 259 tasks are indexed after the 2026-12-26/27 review batches and §17 assignment."
+    "text": "Fifteen rounds of feature / tech / security gap review; every suggestion split into concrete tasks in the suggestion → task matrix in plan/traceability.md; all 261 tasks are indexed after the 2026-12-26/27 review batches and §17 assignment."
   },
   {
     "lang": "en",
@@ -550,7 +550,7 @@
     "page": "Releases",
     "url": "en/releases.html",
     "title": "v1.0.0 design & planning baseline",
-    "text": "2026-12-21: complete platform design, 6 project docs and 11 SVG diagrams; split v1 into 4 milestones (45 initial tasks, 50 after the 2026-12-26 review additions), v1.1 with 130 initial tasks (142 after the additions) and v2 with 67 tasks (242 initially, 259 after the additions); fifteen review rounds and the traceability matrix; bilingual static site launched."
+    "text": "2026-12-21: complete platform design, 6 project docs and 11 SVG diagrams; split v1 into 4 milestones (45 initial tasks, 50 after the 2026-12-26 review additions), v1.1 with 130 initial tasks (144 after the additions) and v2 with 67 tasks (242 initially, 261 after the additions); fifteen review rounds and the traceability matrix; bilingual static site launched."
   },
   {
     "lang": "en",
@@ -564,7 +564,7 @@
     "page": "Releases",
     "url": "en/releases.html",
     "title": "Next iteration and v2.0.0 roadmap (planned)",
-    "text": "First iteration (142 tasks): tag metadata filters, parent-child chunks, PDF page anchors, suggested questions, feedback, share links / posters, Open API + API keys + OpenAI-compatible endpoint, KB-level grants, org audit, trash, dark mode, k8s, and more; the three 2026-12-26 reviews added 16 tasks including LLM cost / latency / error-rate dashboard, kill-switch and ops status page, reproducible builds and lock-file governance, backup restore drills and SLO runbook, sample knowledge base and demo data, privacy policy and data-processing inventory, database pool / timeout / deadlock retry, product event tracking and activation funnel, public share and Open API content safety / abuse handling, E2E key-path regression, release automation, OpenAPI SDK / contract regression, public status page / incident response, runtime feature-switch override, minimal enterprise security pack. v2.0.0 roadmap (67 tasks): connectors, OCR, multimodal, GraphRAG, agentic retrieval, MCP, IM, web client, SSO / OIDC, MFA, document-level ACL, eval sets, workflows / agents."
+    "text": "First iteration (144 tasks): tag metadata filters, parent-child chunks, PDF page anchors, suggested questions, feedback, share links / posters, Open API + API keys + OpenAI-compatible endpoint, KB-level grants, org audit, trash, dark mode, k8s, and more; the 2026-12-26/27 reviews added 19 tasks including LLM cost / latency / error-rate dashboard, kill-switch and ops status page, reproducible builds and lock-file governance, backup restore drills and SLO runbook, sample knowledge base and demo data, privacy policy and data-processing inventory, database pool / timeout / deadlock retry, product event tracking and activation funnel, public share and Open API content safety / abuse handling, E2E key-path regression, release automation, OpenAPI SDK / contract regression, public status page / incident response, runtime feature-switch override, minimal enterprise security pack, Beta pilot and feedback loop, docs/site consistency validation and deployment pipeline, public support channels / help center and SLA forms. v2.0.0 roadmap (67 tasks): connectors, OCR, multimodal, GraphRAG, agentic retrieval, MCP, IM, web client, SSO / OIDC, MFA, document-level ACL, eval sets, workflows / agents."
   },
   {
     "lang": "en",

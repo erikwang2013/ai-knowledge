@@ -384,11 +384,11 @@ git commit -m "chore(release): v1.4.0"
 
 **Interfaces:**
 - Consumes: 仓库全部代码与测试；测试环境变量约定（`BEE_ADMIN_DB_DSN`、`AK_TEST_REDIS_URL`、`AK_TEST_QDRANT_URL`）。
-> 基线状态（2026-12-27）：工程基线清理已完成——`cargo fmt --all -- --check` 与 `cargo clippy --workspace --all-targets -- -D warnings` 均已通过；`.github/workflows/ci.yml` 已先行创建（覆盖 rust / web / flutter / docker / audit），待首次远端 Actions 运行通过后勾选本任务。
+> 基线状态（2026-12-27）：工程基线清理已完成——`cargo fmt --all -- --check` 与 `cargo clippy --workspace --all-targets -- -D warnings` 均已通过；`.github/workflows/ci.yml` 已先行创建（覆盖 rust / web / flutter / docker / audit）并完成首次远端运行验证：web 通过；flutter 失败因 stable 3.50.4 弃用 `package:flutter/material.dart`，已将 CI 固定回项目验证版本 3.47.6；rust Clippy 失败因 Rust 1.101 新 lint（`avatar/mod.rs` `map_or_else`），已修复。待修复提交后重新跑通全部 job，再开启 main branch protection 与 required checks 并勾选本任务。
 - Produces: GitHub Actions 工作流，4 个 job：
   - `rust`：services `mysql:8.4`（`MYSQL_DATABASE=bee_admin_test`、test 账号）与 `redis:7`；步骤里 `docker run -d -p 6333:6333 qdrant/qdrant:<固定 tag>`（或 service container）；env `BEE_ADMIN_DB_DSN=mysql://root:root@127.0.0.1:3306/bee_admin_test`、`AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15`、`AK_TEST_QDRANT_URL=http://127.0.0.1:6333`；执行 `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`cargo audit`（安装 `cargo-audit` 或 `EmbarkStudios/cargo-deny-action`）。
   - `web`：`actions/setup-node` + `corepack enable` → `cd admin/web && pnpm install --frozen-lockfile && pnpm test && pnpm build`（仓库使用 pnpm 10，`pnpm-lock.yaml` 已入库）。
-  - `flutter`：`subosito/flutter-action` → `cd app && flutter pub get && flutter analyze && flutter test`。
+  - `flutter`：`subosito/flutter-action`（固定 `flutter-version: 3.47.6`，与本地验证版本一致，避免 stable 漂移引入新弃用告警）→ `cd app && flutter pub get && flutter analyze && flutter test`。
   - `docker`：`docker build -t ai-knowledge:ci .`（验证 Dockerfile 可构建；不 push）。
 - 触发：`push` 到 main 与 `pull_request`。
 

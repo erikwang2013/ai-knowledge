@@ -118,7 +118,7 @@
         </div>
       </div>
       <div class="stats">
-        <div class="stat"><b>259</b><span>规划任务</span></div>
+        <div class="stat"><b>261</b><span>规划任务</span></div>
         <div class="stat"><b>14</b><span>功能模块</span></div>
         <div class="stat"><b>8</b><span>文档格式</span></div>
         <div class="stat"><b>12</b><span>明眸表情</span></div>
@@ -209,10 +209,10 @@
       <div class="section-head reveal">
         <p class="eyebrow">功能迭代</p>
         <h2>从规划基线到 v1、v1.1 与 v2</h2>
-        <p class="lead">当前版本 v1.3.2：M1（骨架与账号）、M2（知识提交与入库）、M3 模型管理与 v1.3.1 / v1.3.2 运维加固与关停开关已完成并发布；v1 拆成 4 个里程碑 50 项任务，v1.1 142 项，v2 67 项，合计 259 项开发任务。</p>
+        <p class="lead">当前版本 v1.3.2：M1（骨架与账号）、M2（知识提交与入库）、M3 模型管理与 v1.3.1 / v1.3.2 运维加固与关停开关已完成并发布；v1 拆成 4 个里程碑 50 项任务，v1.1 144 项，v2 67 项，合计 261 项开发任务。</p>
       </div>
       <ol class="timeline">
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.0.0</span><span class="tl-date">2026-12-21</span></div><h3>设计与规划基线</h3><p>定位与取舍、架构与数据模型、6 份项目文档与 11 张 SVG；242 项开发任务（2026-12-26/27 复盘补充至 259 项）、15 轮功能 / 技术 / 安全复核与需求追溯矩阵；中英双语项目站点上线。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.0.0</span><span class="tl-date">2026-12-21</span></div><h3>设计与规划基线</h3><p>定位与取舍、架构与数据模型、6 份项目文档与 11 张 SVG；242 项开发任务（2026-12-26/27 复盘补充至 261 项）、15 轮功能 / 技术 / 安全复核与需求追溯矩阵；中英双语项目站点上线。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M1</span><span class="tl-date">2026-12-25 · 骨架与账号 9 项</span></div><h3>仓库、部署骨架与账号</h3><p>Cargo workspace、单机 compose（MySQL / Redis / Qdrant）、注册登录（图形验证码 / JWT / 限流）、组织 / 成员 / 邀请码、Flutter 登录注册壳、Docker 单机部署。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.1</span><span class="tl-date">2026-12-25</span></div><h3>锁文件不再入库</h3><p>停止跟踪 <code>Cargo.lock</code> / <code>app/pubspec.lock</code>，Dockerfile 去掉 lock 依赖，新克隆可直接构建。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.2.0 · M2</span><span class="tl-date">2026-12-26 · 知识提交与入库 15 项</span></div><h3>把知识送进知识库</h3><p>知识库 / 文档 / 分块 API、文件分片上传（续传 / 秒传 / 魔数校验）、URL / 问答对 / 笔记提交、纯 Rust 解析（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）与结构感知 / QA 分块、Redis Streams + <code>ai_worker</code> 解析→分块→嵌入→Qdrant、分块管理与检索测试、Flutter 知识库 / 提交 / 分块 / 检索测试页面。</p></li>
@@ -221,7 +221,7 @@
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.2 · 登录注册与账号关停</span><span class="tl-date">2026-12-26 · 最新</span></div><h3>账号、登录与注册关停开关补齐</h3><p>补齐 <code>[features]</code> 全局开关：<code>admin_login_enabled</code>、<code>admin_non_super_enabled</code>（非超管登录与已有 token 503，超管不受影响）、<code>platform_users_enabled</code>（平台用户登录 / 注册与已有 token 503）、<code>platform_login_enabled</code>、<code>platform_register_enabled</code>（与 <code>registration_mode</code> 叠加）；关停统一 503 <code>feature.disabled</code>，读接口与已存数据保留，单账号禁用沿用管理员 / 平台用户状态接口。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">M3 剩余 · 问答与总结</span><span class="tl-date">计划中 · 后续里程碑</span></div><h3>让 AI 带着引用回答</h3><p>混合检索 + RRF + rerank 接入问答、SSE 流式问答与引用溯源、会话历史、文档 / 主题总结、用量配额与其余管理后台页面。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.4.0 · M4</span><span class="tl-date">计划中 · 上线打磨 9 项</span></div><h3>发布 v1 正式版</h3><p>安全收尾与全接口限流、单机 + 分布式 compose（含常驻 worker 与自研 oss 对象存储）、apidoc 与部署文档、跨租户负向测试与压测基线。</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">后续迭代</span><span class="tl-date">第一批 · 142 项 · 规划中</span></div><h3>更好用、更开放</h3><p>标签元数据过滤、父子分块、PDF 页码定位、建议问题、赞踩反馈、分享链接 / 海报、对外 API + API Key + OpenAI 兼容、知识库级授权、组织审计、回收站、暗色模式、k8s manifests、领域词典 / 自动标签、问答分析与反馈闭环、写接口幂等键、重建索引不停服、推理模型、版本检查与升级提示、注册控制、知识库删除保护与回收站、检索降级与熔断、移动端系统分享接入、供应商多密钥池、索引对账修复、ZIP 批量导入、移动端拍照、群机器人通知、编码探测与多表输出、召回排序参数与 HyDE、LibreOffice 格式转换、文档投稿审核队列、API Key 知识库白名单、容器非 root 加固、Webhook 事件 ID、密钥轮换宽限、三端漏洞扫描、文档有效期与复审提醒、公开分享匿名多轮追问、标签整理与提示词模板管理、追问建议、异步批量任务、配额预占结算、Redis 故障降级矩阵、请求 ID 与 panic 隔离、备份校验与删除重放、缓存防击穿、预览沙箱、防呆交互与草稿保护、敏感操作二次验证、配置自检与运维防呆护栏、暴露面安全默认值与一次性密钥，以及 ES/OpenSearch、ClickHouse、NATS 可选规模组件。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">后续迭代</span><span class="tl-date">第一批 · 144 项 · 规划中</span></div><h3>更好用、更开放</h3><p>标签元数据过滤、父子分块、PDF 页码定位、建议问题、赞踩反馈、分享链接 / 海报、对外 API + API Key + OpenAI 兼容、知识库级授权、组织审计、回收站、暗色模式、k8s manifests、领域词典 / 自动标签、问答分析与反馈闭环、写接口幂等键、重建索引不停服、推理模型、版本检查与升级提示、注册控制、知识库删除保护与回收站、检索降级与熔断、移动端系统分享接入、供应商多密钥池、索引对账修复、ZIP 批量导入、移动端拍照、群机器人通知、编码探测与多表输出、召回排序参数与 HyDE、LibreOffice 格式转换、文档投稿审核队列、API Key 知识库白名单、容器非 root 加固、Webhook 事件 ID、密钥轮换宽限、三端漏洞扫描、文档有效期与复审提醒、公开分享匿名多轮追问、标签整理与提示词模板管理、追问建议、异步批量任务、配额预占结算、Redis 故障降级矩阵、请求 ID 与 panic 隔离、备份校验与删除重放、缓存防击穿、预览沙箱、防呆交互与草稿保护、敏感操作二次验证、配置自检与运维防呆护栏、暴露面安全默认值与一次性密钥，以及 ES/OpenSearch、ClickHouse、NATS 可选规模组件。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v2.0.0</span><span class="tl-date">路线图 · 67 项</span></div><h3>更多知识与更多入口</h3><p>第三方连接器与批量爬取、OCR、多模态知识、GraphRAG / Wiki / RAPTOR、Agentic 检索、联网搜索、MCP、IM 渠道、SSO / OIDC、文档级 ACL、评测集、Web 用户端、工作流 / Agent、公开知识库只读门户、知识库跨组织迁移、反馈驱动重排、移动端安全加固、高危操作审批流（四眼原则）。</p></li>
       </ol>
       <div class="btn-row" style="margin-top:24px"><a class="btn btn--ghost" href="releases.html">查看版本日志 →</a><a class="btn btn--ghost" href="features.html">查看功能迭代 →</a></div>
