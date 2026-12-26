@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'confirm_dialog.dart';
 import 'doc_submit_sheet.dart';
@@ -198,7 +199,17 @@ class _KbDetailPageState extends ConsumerState<KbDetailPage> {
   Widget build(BuildContext context) {
     final kb = _kb;
     return Scaffold(
-      appBar: AppBar(title: Text(kb?.name ?? '知识库详情')),
+      appBar: AppBar(
+        title: Text(kb?.name ?? '知识库详情'),
+        actions: [
+          TextButton(
+            key: const Key('kb_retrieval_test_button'),
+            onPressed: () =>
+                context.push('/kbs/${widget.kbId}/retrieval-test'),
+            child: const Text('检索测试'),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('kb_detail_submit'),
         onPressed: _openSubmit,
@@ -289,67 +300,76 @@ class _KbDetailPageState extends ConsumerState<KbDetailPage> {
     return Card(
       key: Key('doc_item_${doc.id}'),
       margin: const EdgeInsets.symmetric(vertical: 4),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    doc.title.isEmpty ? '未命名文档' : doc.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => context.push('/kbs/${widget.kbId}/docs/${doc.id}'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      doc.title.isEmpty ? '未命名文档' : doc.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  doc.statusLabel,
-                  key: Key('doc_status_${doc.id}'),
-                  style: TextStyle(color: statusColor, fontWeight: FontWeight.w600),
-                ),
-                IconButton(
-                  key: Key('doc_delete_${doc.id}'),
-                  tooltip: '删除文档',
-                  icon: const Icon(Icons.delete_outline, size: 20),
-                  onPressed: _busyDocId == null ? () => _deleteDoc(doc) : null,
-                ),
-              ],
-            ),
-            if (doc.error.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 4),
-                child: Text(
-                  doc.error,
-                  key: Key('doc_error_${doc.id}'),
-                  style: TextStyle(color: scheme.error, fontSize: 12),
-                ),
+                  const SizedBox(width: 8),
+                  Text(
+                    doc.statusLabel,
+                    key: Key('doc_status_${doc.id}'),
+                    style: TextStyle(
+                      color: statusColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  IconButton(
+                    key: Key('doc_delete_${doc.id}'),
+                    tooltip: '删除文档',
+                    icon: const Icon(Icons.delete_outline, size: 20),
+                    onPressed:
+                        _busyDocId == null ? () => _deleteDoc(doc) : null,
+                  ),
+                ],
               ),
-            Row(
-              children: [
-                Expanded(
+              if (doc.error.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, bottom: 4),
                   child: Text(
-                    '${_sourceLabel(doc.sourceType)} · ${doc.chunkCount} 个分块',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    doc.error,
+                    key: Key('doc_error_${doc.id}'),
+                    style: TextStyle(color: scheme.error, fontSize: 12),
                   ),
                 ),
-                if (doc.isFailed)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${_sourceLabel(doc.sourceType)} · ${doc.chunkCount} 个分块',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  if (doc.isFailed)
+                    TextButton(
+                      key: Key('doc_retry_${doc.id}'),
+                      onPressed:
+                          _busyDocId == null ? () => _retryDoc(doc) : null,
+                      child: const Text('重试'),
+                    ),
                   TextButton(
-                    key: Key('doc_retry_${doc.id}'),
-                    onPressed: _busyDocId == null ? () => _retryDoc(doc) : null,
-                    child: const Text('重试'),
+                    key: Key('doc_reindex_${doc.id}'),
+                    onPressed:
+                        _busyDocId == null ? () => _reindexDoc(doc) : null,
+                    child: const Text('重建索引'),
                   ),
-                TextButton(
-                  key: Key('doc_reindex_${doc.id}'),
-                  onPressed:
-                      _busyDocId == null ? () => _reindexDoc(doc) : null,
-                  child: const Text('重建索引'),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

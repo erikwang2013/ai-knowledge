@@ -7,6 +7,19 @@ int _asInt(Object? value) {
 
 String _asString(Object? value) => value?.toString() ?? '';
 
+double _asDouble(Object? value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value.trim()) ?? 0;
+  return 0;
+}
+
+bool _asBool(Object? value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  if (value is String) return value == 'true' || value == '1';
+  return false;
+}
+
 class ModelInfo {
   const ModelInfo({
     required this.id,
@@ -135,4 +148,143 @@ class KbDocumentPage {
 
   final List<KbDocument> list;
   final int total;
+}
+
+class ChunkInfo {
+  const ChunkInfo({
+    required this.id,
+    required this.ordinal,
+    required this.content,
+    this.headingPath = '',
+    this.tokenCount = 0,
+    this.enabled = true,
+    this.contentHash = '',
+  });
+
+  factory ChunkInfo.fromJson(Map<String, dynamic> json) => ChunkInfo(
+        id: _asString(json['id']),
+        ordinal: _asInt(json['ordinal']),
+        content: _asString(json['content']),
+        headingPath: _asString(json['heading_path']),
+        tokenCount: _asInt(json['token_count']),
+        enabled: _asBool(json['enabled']),
+        contentHash: _asString(json['content_hash']),
+      );
+
+  final String id;
+  final int ordinal;
+  final String content;
+  final String headingPath;
+  final int tokenCount;
+  final bool enabled;
+  final String contentHash;
+
+  ChunkInfo copyWith({
+    String? content,
+    String? headingPath,
+    int? tokenCount,
+    bool? enabled,
+    String? contentHash,
+  }) =>
+      ChunkInfo(
+        id: id,
+        ordinal: ordinal,
+        content: content ?? this.content,
+        headingPath: headingPath ?? this.headingPath,
+        tokenCount: tokenCount ?? this.tokenCount,
+        enabled: enabled ?? this.enabled,
+        contentHash: contentHash ?? this.contentHash,
+      );
+}
+
+class ChunkPage {
+  const ChunkPage({required this.list, required this.total});
+
+  factory ChunkPage.fromJson(Map<String, dynamic> json) {
+    final rawList = json['list'];
+    final list = <ChunkInfo>[
+      if (rawList is List)
+        for (final item in rawList)
+          if (item is Map) ChunkInfo.fromJson(Map<String, dynamic>.from(item)),
+    ];
+    return ChunkPage(
+      list: list,
+      total: json.containsKey('total') ? _asInt(json['total']) : list.length,
+    );
+  }
+
+  final List<ChunkInfo> list;
+  final int total;
+}
+
+class RetrievalResult {
+  const RetrievalResult({
+    required this.chunkId,
+    required this.docId,
+    required this.docTitle,
+    required this.content,
+    required this.headingPath,
+    required this.score,
+  });
+
+  factory RetrievalResult.fromJson(Map<String, dynamic> json) => RetrievalResult(
+        chunkId: _asString(json['chunk_id']),
+        docId: _asString(json['doc_id']),
+        docTitle: _asString(json['doc_title']),
+        content: _asString(json['content']),
+        headingPath: _asString(json['heading_path']),
+        score: _asDouble(json['score']),
+      );
+
+  final String chunkId;
+  final String docId;
+  final String docTitle;
+  final String content;
+  final String headingPath;
+  final double score;
+}
+
+class RetrievalTimings {
+  const RetrievalTimings({
+    this.embedMs = 0,
+    this.searchMs = 0,
+    this.fetchMs = 0,
+    this.totalMs = 0,
+  });
+
+  factory RetrievalTimings.fromJson(Map<String, dynamic> json) => RetrievalTimings(
+        embedMs: _asInt(json['embed_ms']),
+        searchMs: _asInt(json['search_ms']),
+        fetchMs: _asInt(json['fetch_ms']),
+        totalMs: _asInt(json['total_ms']),
+      );
+
+  final int embedMs;
+  final int searchMs;
+  final int fetchMs;
+  final int totalMs;
+}
+
+class RetrievalTestResult {
+  const RetrievalTestResult({required this.results, required this.timings});
+
+  factory RetrievalTestResult.fromJson(Map<String, dynamic> json) {
+    final rawResults = json['results'];
+    final results = <RetrievalResult>[
+      if (rawResults is List)
+        for (final item in rawResults)
+          if (item is Map)
+            RetrievalResult.fromJson(Map<String, dynamic>.from(item)),
+    ];
+    final rawTimings = json['timings'];
+    return RetrievalTestResult(
+      results: results,
+      timings: rawTimings is Map
+          ? RetrievalTimings.fromJson(Map<String, dynamic>.from(rawTimings))
+          : const RetrievalTimings(),
+    );
+  }
+
+  final List<RetrievalResult> results;
+  final RetrievalTimings timings;
 }

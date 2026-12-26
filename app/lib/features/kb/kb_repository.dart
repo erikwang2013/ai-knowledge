@@ -43,6 +43,14 @@ String kbErrorMessage(Object error) {
         return '不支持的文档类型';
       case 'payload_too_large':
         return '文件超过大小限制';
+      case 'chunk.not_found':
+        return '分块不存在';
+      case 'chunk.version_conflict':
+        return '分块内容已被修改，请刷新后重试';
+      case 'retrieval.invalid_query':
+        return '查询内容不能为空';
+      case 'retrieval.invalid_config':
+        return error.msg.isNotEmpty ? error.msg : '检索配置无效';
     }
     return error.msg.isNotEmpty ? error.msg : '请求失败 (${error.code})';
   }
@@ -103,6 +111,30 @@ abstract class KbRepository {
     required String fileName,
     required Uint8List bytes,
     void Function(int sent, int total)? onProgress,
+  });
+
+  Future<ChunkPage> listChunks(String docId, {int page = 1, int size = 50});
+
+  Future<ChunkInfo> createChunk(
+    String docId, {
+    required String content,
+    String? headingPath,
+  });
+
+  Future<ChunkInfo> updateChunk(
+    String chunkId, {
+    required String content,
+    required String expectedContentHash,
+  });
+
+  Future<ChunkInfo> setChunkEnabled(String chunkId, {required bool enabled});
+
+  Future<void> deleteChunk(String chunkId);
+
+  Future<RetrievalTestResult> retrieveTest(
+    String kbId, {
+    required String query,
+    int? topK,
   });
 }
 
@@ -283,6 +315,78 @@ class HttpKbRepository implements KbRepository {
         'size': upload.size,
       },
     });
+  }
+
+  @override
+  Future<ChunkPage> listChunks(String docId, {int page = 1, int size = 50}) async {
+    final data = await _api.get(
+      '/api/v1/app/documents/$docId/chunks',
+      queryParameters: {'page': page, 'size': size},
+    );
+    return ChunkPage.fromJson(_map(data));
+  }
+
+  @override
+  Future<ChunkInfo> createChunk(
+    String docId, {
+    required String content,
+    String? headingPath,
+  }) async {
+    final heading = headingPath?.trim() ?? '';
+    final data = await _api.post(
+      '/api/v1/app/documents/$docId/chunks',
+      data: {
+        'content': content.trim(),
+        if (heading.isNotEmpty) 'heading_path': heading,
+      },
+    );
+    return ChunkInfo.fromJson(_map(data));
+  }
+
+  @override
+  Future<ChunkInfo> updateChunk(
+    String chunkId, {
+    required String content,
+    required String expectedContentHash,
+  }) async {
+    final data = await _api.put(
+      '/api/v1/app/chunks/$chunkId',
+      data: {
+        'content': content.trim(),
+        'expected_content_hash': expectedContentHash,
+      },
+    );
+    return ChunkInfo.fromJson(_map(data));
+  }
+
+  @override
+  Future<ChunkInfo> setChunkEnabled(String chunkId, {required bool enabled}) async {
+    final data = await _api.put(
+      '/api/v1/app/chunks/$chunkId/enabled',
+      data: {'enabled': enabled},
+    );
+    return ChunkInfo.fromJson(_map(data));
+  }
+
+  @override
+  Future<void> deleteChunk(String chunkId) async {
+    await _api.delete('/api/v1/app/chunks/$chunkId');
+  }
+
+  @override
+  Future<RetrievalTestResult> retrieveTest(
+    String kbId, {
+    required String query,
+    int? topK,
+  }) async {
+    final data = await _api.post(
+      '/api/v1/app/kbs/$kbId/retrieve-test',
+      data: {
+        'query': query.trim(),
+        'top_k': ?topK,
+      },
+    );
+    return RetrievalTestResult.fromJson(_map(data));
   }
 }
 
