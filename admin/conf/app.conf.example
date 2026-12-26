@@ -22,6 +22,8 @@ encrypt_key = base64:change-me-32-byte-random-key
 
 [db]
 dsn = mysql://user:password@127.0.0.1:3306/bee_admin
+# MySQL 连接池上限（默认 10；必须 > 0）
+max_connections = 10
 
 [jwt]
 # 至少 32 字符，且不能是 changeme（否则拒绝启动）

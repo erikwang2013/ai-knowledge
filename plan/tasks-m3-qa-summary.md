@@ -1,6 +1,6 @@
 # M3 问答与总结 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 完成「模型管理 → 完整检索（多 KB / 改写 / rerank）→ SSE 带引用问答 → 用量配额 → 总结（同步/异步）→ 管理后台页面 → Flutter 聊天与总结」的闭环。
 
@@ -13,6 +13,8 @@
 **继承：** 全局约束与 Review Focus 见 [development-plan.md](development-plan.md)；契约见 §3（SSE 事件、错误码、表结构）。
 
 ---
+
+> 进度基线（2026-12-26，v1.3.2）：M3-1、M3-2、M3-3 已在 v1.3.0 交付并勾选；M3-4～M3-12 待开发。
 
 ### Task M3-1: `ai_llm` Chat 流式（OpenAI 兼容 + Anthropic）、Rerank 与连通性测试
 
@@ -33,7 +35,7 @@
   - `Gateway::embedding_probe(&self, provider: &ProviderConfig, model: &str) -> Result<usize, LlmError>`：`embed(&["ping"])` 并返回第一个向量的维度（供管理后台连通性测试回填 / 校对 `llm_model.dimension`）。
   - 协议细节：`OpenAiCompatible` 与 `Ollama` 共用 OpenAI 兼容实现（`base_url` 含 `/v1`）：POST `{base_url}/chat/completions`，body `{"model":…,"messages":[…],"stream":true,"stream_options":{"include_usage":true}}` + 可选 `temperature`/`max_tokens`；SSE 行 `data: …`，`[DONE]` 结束；`choices[0].delta.content`；最后一个带 `usage` 的块（`choices` 可为空）产出 `ChatDelta { delta: "", usage: Some(..) }`。流在 `[DONE]` 前 EOF → 产出一次 `Err(LlmError::Upstream("上游流提前结束"))`。`Anthropic`：POST `{base_url}/messages`，头 `x-api-key`、`anthropic-version: 2023-06-01`，body `{"model","messages":[…],"system":…,"max_tokens":params.max_tokens.unwrap_or(1024),"stream":true}`；解析 `content_block_delta`（`delta.text`）、`message_start`（`message.usage.input_tokens`）、`message_delta`（`usage.output_tokens`）、`message_stop`。
 
-- [ ] **Step 1: 写失败测试 `chat_stream_test.rs`（本地 axum mock，两个路径：`/v1/chat/completions` 与 `/messages`）**
+- [x] **Step 1: 写失败测试 `chat_stream_test.rs`（本地 axum mock，两个路径：`/v1/chat/completions` 与 `/messages`）**
 
 断言：
 1. OpenAI 流：mock 依次输出 `delta.content = "你"`、`delta.content = "好"`、usage 块（prompt=5, completion=2）、`[DONE]` → 收集 `ChatDelta` 拼接文本 == "你好"，最后一个事件 `usage == Some(TokenUsage{5,2})`。
@@ -43,22 +45,22 @@
 5. rerank：mock 倒序返回 `{"results":[{"index":1,"relevance_score":0.9},{"index":0,"relevance_score":0.1}]}` → 返回 `[0.1, 0.9]`。
 6. `test_connectivity` 三种 kind 各自成功；`embedding_probe` 返回 mock 的维度（4）；base_url 指向未监听端口 → `Err(LlmError::Timeout)`（或 `Upstream`，断言 `is_err` 且非 panic）。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cargo test -p ai_llm --test chat_stream_test`
 Expected: 编译失败。
 
-- [ ] **Step 3: 实现 `openai.rs` 的流式解析、`anthropic.rs`、rerank 与 connectivity**
+- [x] **Step 3: 实现 `openai.rs` 的流式解析、`anthropic.rs`、rerank 与 connectivity**
 
 - SSE 解析：按 `\n\n` 切事件块（跨 chunk 缓冲半行）；`data:` 后 JSON；忽略注释行 `:`；`event:` 行在 Anthropic 中决定事件类型。使用 `tokio_stream::StreamExt` 或手写 `async_stream`？不新增 proc-macro 依赖：用 `futures_util::stream::unfold` + `bytes` 归并缓冲 + `reqwest::Response::bytes_stream()`（需 `reqwest` 开启 `stream` 特性）。
 - 取消语义：丢弃 `ChatStream` 即丢弃底层 response body 流。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cargo test -p ai_llm`
 Expected: PASS（含 M2-7 的 embed 测试）。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_llm
@@ -82,29 +84,29 @@ git commit -m "feat(ai_llm): add streaming chat, rerank and connectivity checks"
   - `limiter::Limiter::new(redis: ConnectionManager, key_prefix: String) -> Self`；`pub async fn try_acquire_at(&self, provider_id: i64, rps: u32, now_sec: u64) -> Result<(), LlmError>`（rps==0 → Ok；key `{prefix}rl:{provider_id}:{now_sec}` `INCR`，首次 `EXPIRE 2`；计数 > rps → `Err(LlmError::RateLimited)`）。
   - 行为：`embed` / `rerank` / `test_connectivity` 为非流式调用——获取进程内信号量（按 provider_id 共享，容量 `max_concurrency==0 ? 8 : max_concurrency`）+ 若配置了 limiter 则令牌桶（失败 → `RateLimited`，sleep 1s 后重试，最多 `max_retries` 次）；对 `Timeout` / `RateLimited` / `Upstream`（5xx/429 等）按 `retry_base_ms * 2^n` 退避重试，最多 `max_retries` 次；`Config` 不重试。`chat_stream` 只在建流前（尚未有字节）按同样规则重试；流开始后的错误交给调用方。
 
-- [ ] **Step 1: 写失败测试 `retry_limit_test.rs`**
+- [x] **Step 1: 写失败测试 `retry_limit_test.rs`**
 
 1. **重试**：mock `/embeddings` 前两次 500、第三次 200；`GatewayOptions { timeout_ms: 2000, max_retries: 2, retry_base_ms: 1 }` → `embed` 成功且 mock 收到 3 次请求。
 2. **不重试**：mock 一直 500 且 `retry_base_ms: 1` → 返回 `Upstream`，请求次数 == 3（1 + 2 次重试）。
 3. **并发信号量**：mock `/embeddings` 延迟 150ms，用一个 `AtomicUsize` 记录当前与历史最大并发；`provider.max_concurrency = 1`；并发 `join!` 两个 `embed` → mock 历史最大并发 == 1。
 4. **令牌桶**（`AK_TEST_REDIS_URL` 未设置则跳过此段）：`try_acquire_at(7, 2, 1_700_000_000)` 调 3 次 → 前两次 `Ok`，第三次 `Err(RateLimited)`；换 `now_sec = 1_700_000_001` → 再 `Ok`。测试结束 DEL 对应 key。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cargo test -p ai_llm --test retry_limit_test`
 Expected: 编译失败。
 
-- [ ] **Step 3: 实现 `limiter.rs` 与网关重试/并发控制**
+- [x] **Step 3: 实现 `limiter.rs` 与网关重试/并发控制**
 
 - 信号量表：`std::sync::Mutex<HashMap<i64, Arc<tokio::sync::Semaphore>>>`；`acquire_owned().await` 持有到请求结束（`let _permit = …`）。
 - 限流键要带 `Expire` 仅在 `count == 1` 时设置，避免每次刷新 TTL。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cargo test -p ai_llm && AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15 cargo test -p ai_llm --test retry_limit_test`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_llm
@@ -134,7 +136,7 @@ git commit -m "feat(ai_llm): add retry, per-provider concurrency and redis rate 
   - `POST/PUT /api/v1/llm-models`：`kind=embedding` 时要求 `dimension > 0`，否则 400 `common.bad_request`；`is_default=1` 时把同 `kind` 的其他模型置 0（事务）；`provider_id` 必须存在。
   - `/api/v1/app/models` 已在 M2-10 实现（enabled 过滤），本任务只保证管理端改动实时反映。
 
-- [ ] **Step 1: 写失败的集成测试 `api_platform_model_test.rs`（守卫：DSN；连通性用例需要本地 mock axum）**
+- [x] **Step 1: 写失败的集成测试 `api_platform_model_test.rs`（守卫：DSN；连通性用例需要本地 mock axum）**
 
 前置：`common::login` 拿超管 token。断言：
 1. 新增 provider（base_url = mock、api_key = "sk-secret-1234"）→ 200；`GET /llm-providers` 响应序列化文本**不包含** `sk-secret-1234`，且 `api_key_masked` 以 `1234` 结尾。
@@ -147,23 +149,23 @@ git commit -m "feat(ai_llm): add retry, per-provider concurrency and redis rate 
 6. 菜单树含 `kb:model:list` 等权限码。
 7. 平台用户调 `GET /api/v1/app/models?org_id=他人org` → 404。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' cargo test -p bee_admin --test api_platform_model_test`
 Expected: FAIL。
 
-- [ ] **Step 3: 实现 `api/v1/llm.rs` 与 `llm_gate.rs` 扩展**
+- [x] **Step 3: 实现 `api/v1/llm.rs` 与 `llm_gate.rs` 扩展**
 
 - 加密 helper：`pub fn encrypt_secret(state: &AppState, plain: &str) -> Result<String, ApiError>` / `decrypt_secret`，使用 `state.crypto`（参照 `admin/src/crypto.rs` 现有对 admin.email/phone 的加解密写法）。
 - `provider_config_from` 解析 `config` JSON：`{"rate_limit_rps": 0, "max_concurrency": 0}` 缺省为 0。
 - `test` 端点如 `model` 为空 → 400。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' cargo test -p bee_admin --test api_platform_model_test`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add admin/src admin/tests/api_platform_model_test.rs

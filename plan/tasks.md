@@ -2,6 +2,7 @@
 
 > 由 [development-plan.md](development-plan.md) 拆解；v1 每个任务的完整步骤（Files / Interfaces / Step-by-step / Commit）在其里程碑计划文件里；v1.1 / v2 的模块化深拆（每个任务的实现要点与验收）见 [modules.md](modules.md)。
 > 状态标记：`[ ]` 未开始 · `[x]` 完成。
+> 进度基线（2026-12-26，v1.3.2）：M1（9/9）、M2（15/15）、M3-1～M3-3 已完成并勾选；M3-4～M3-12 与 M4 待开发；M4 部分能力已随 v1.3.0～v1.3.2 提前交付（含 compose 日志上限、nginx 访问日志脱敏、`[db] max_connections`），需按 M4 计划的基线说明收口。
 
 ## 执行前准备
 
@@ -13,50 +14,50 @@
 
 | # | 任务 | 依赖 | 交付 / 验收 | 状态 |
 |---|---|---|---|---|
-| M1-1 | 仓库初始化、Cargo workspace 与管理后台接入 | — | `cargo check --workspace` 通过（6 个成员）；`admin/` 改版本依赖 | [ ] |
-| M1-2 | 新增配置段与 AppState Redis 懒连接 | M1-1 | 配置单测通过；`[redis]/[qdrant]/[storage]/[queue]/[rag]/[app_auth]` 可解析；app JWT 独立密钥校验（缺失/弱/同 admin 拒绝启动）；Redis 惰性连接 | [ ] |
-| M1-3 | 平台账号与组织数据模型（`ai_store`） | M1-1 | `platform_schema_test`：5 表（含 `app_login_log`）存在 + 唯一键生效 | [ ] |
-| M1-4 | 平台用户注册 / 登录 / JWT（验证码 + Redis 限流） | M1-2, M1-3 | `platform_auth_test` 通过（含登录日志、app/admin 令牌隔离 401）；既有 `api_core_test` 不回归 | [ ] |
-| M1-5 | 组织、成员、邀请码与组织设置 | M1-4 | `platform_org_test` 通过（权限/邀请码/过期/最后 owner/跨组织 404）；邀请码默认单次 / 必带过期 / `used_count` 原子自增；加入失败计数与短时锁定 | [ ] |
-| M1-6 | 管理后台租户与平台用户 API + 菜单种子 | M1-4 | `api_platform_admin_test` 通过（含管理员重置密码）；权限码 `kb:tenant:*` / `kb:user:*` 入种子 | [ ] |
-| M1-7 | Flutter 工程初始化与登录 / 注册 / 组织切换壳 | M1-4 | `flutter analyze && flutter test` 通过 | [ ] |
-| M1-8 | 单机基础设施 compose（MySQL / Redis / Qdrant） | M1-1 | `docker compose up -d` 三个服务 healthy | [ ] |
-| M1-9 | M1 回归与平台负向测试 | M1-4, M1-5, M1-6 | `platform_isolation_test` + 既有 admin 测试全绿 | [ ] |
+| M1-1 | 仓库初始化、Cargo workspace 与管理后台接入 | — | `cargo check --workspace` 通过（6 个成员）；`admin/` 改版本依赖 | [x] |
+| M1-2 | 新增配置段与 AppState Redis 懒连接 | M1-1 | 配置单测通过；`[redis]/[qdrant]/[storage]/[queue]/[rag]/[app_auth]` 可解析；app JWT 独立密钥校验（缺失/弱/同 admin 拒绝启动）；Redis 惰性连接 | [x] |
+| M1-3 | 平台账号与组织数据模型（`ai_store`） | M1-1 | `platform_schema_test`：5 表（含 `app_login_log`）存在 + 唯一键生效 | [x] |
+| M1-4 | 平台用户注册 / 登录 / JWT（验证码 + Redis 限流） | M1-2, M1-3 | `platform_auth_test` 通过（含登录日志、app/admin 令牌隔离 401）；既有 `api_core_test` 不回归 | [x] |
+| M1-5 | 组织、成员、邀请码与组织设置 | M1-4 | `platform_org_test` 通过（权限/邀请码/过期/最后 owner/跨组织 404）；邀请码默认单次 / 必带过期 / `used_count` 原子自增；加入失败计数与短时锁定 | [x] |
+| M1-6 | 管理后台租户与平台用户 API + 菜单种子 | M1-4 | `api_platform_admin_test` 通过（含管理员重置密码）；权限码 `kb:tenant:*` / `kb:user:*` 入种子 | [x] |
+| M1-7 | Flutter 工程初始化与登录 / 注册 / 组织切换壳 | M1-4 | `flutter analyze && flutter test` 通过 | [x] |
+| M1-8 | 单机基础设施 compose（MySQL / Redis / Qdrant） | M1-1 | `docker compose up -d` 三个服务 healthy | [x] |
+| M1-9 | M1 回归与平台负向测试 | M1-4, M1-5, M1-6 | `platform_isolation_test` + 既有 admin 测试全绿 | [x] |
 
 ## M2 知识提交与入库（[tasks-m2-ingest.md](tasks-m2-ingest.md)）
 
 | # | 任务 | 依赖 | 交付 / 验收 | 状态 |
 |---|---|---|---|---|
-| M2-1 | `ai_core` Token 估算与分块器 | M1-1 | `chunk` 测试通过（结构/QA/表格/重叠/超长） | [ ] |
-| M2-2 | `ai_core` 解析入口 + Markdown/文本/HTML/CSV | M1-1 | `parse_text` 测试通过 | [ ] |
-| M2-3 | `ai_core` Office 解析（DOCX/PPTX/XLSX） | M2-2 | `parse_office` 测试通过（fixtures；含 zip 炸弹上限）；含 XML 安全（拒绝 DOCTYPE / 实体、嵌套与节点上限、XXE / billion laughs fixture） | [ ] |
-| M2-4 | `ai_core` PDF 解析（文本层 + NeedsOcr） | M2-2 | `parse_pdf` 测试通过（含扫描件 NeedsOcr）；PDF 页数上限（如 2000 页，超出 `ParseError::TooLarge` → failed + 可读原因） | [ ] |
-| M2-5 | `ai_core` 稀疏编码、RRF、RetrievalConfig | M2-1 | `sparse_fusion` 测试通过；M1-5 设置改为强类型校验 | [ ] |
-| M2-6 | `ai_index` 对象存储（local）与 Qdrant REST 适配 | M2-5 | `storage_test`（+ Qdrant 守卫测试）通过；payload 索引已建；`ObjectStore::list_prefix` 可用（供 M2-12 孤儿清扫） | [ ] |
-| M2-7 | `ai_llm` Embedding 调用（OpenAI 兼容，批量） | M1-1 | `embed_test`（mock）通过 | [ ] |
-| M2-8 | 知识数据模型与表（KB/文档/分块/解析缓存 + LLM 供应商/模型 + usage 表与共享记账 helper） | M1-3 | `platform_schema_test` 扩展通过；`usage_log` + `usage_daily` 同事务 helper | [ ] |
-| M2-9 | Redis Streams 队列、`ai_worker` 配置与 `kb_job` | M2-8 | `queue_test`（含 XAUTOCLAIM 回收）、`conf_test` 通过；`enqueue_job` 可用；锁 / 消息回收基于租约心跳（`reclaim_stale` 阈值大于续期间隔；拿不到锁的重复投递不 ACK；`running` 超时周期扫描）；重试退避（`next_attempt_at` / 延迟队列 5s/30s/120s 指数退避，reclaim 尊重退避窗口）；队列定期安全裁剪（仅裁过安全窗口且非 pending 条目）；`kb_job.stream_entry_id` + `kb_requeue_stuck` queued 补偿扫描（每 60s + 启动时，防「插 job 后 XADD 前崩溃」卡死；XADD 失败置 failed） | [ ] |
-| M2-10 | 知识库管理、文档记录与 QA / 笔记提交 API（含 `/api/v1/app/models`、KB config 变更） | M2-1, M2-6, M2-8, M2-9, M1-5 | `platform_kb_test` 通过（入队 + 重复拒绝 + 跨组织 404 + 配置变更触发全库重建）；删除文档 / KB 后无在途任务写回的孤儿块与向量（行删除或 `version+1` 令在途任务守卫失败）；删除文档 / KB 时按被删分块 `content_hash` 清理 Redis embedding 缓存；提交失败（DB / 入队）对象补偿（无引用才删）与入队失败文档置 failed 可重试 | [ ] |
-| M2-11 | 文件分片上传（aetherupload）与 URL 提交（SSRF 防护） | M2-10, M2-2, M2-6 | `platform_submit_test` 通过（成功/重定向/私网/重复/白名单）；登记中断补偿（无引用才删上传资源 / parse_cache / parsed 对象） | [ ] |
-| M2-12 | `ai_worker` 入库流水线 + 消费主循环 | M2-1…M2-9 | `pipeline_test` 通过（幂等、Reindex、NeedsOcr、Retry、缓存、并发锁、并发消费/reclaim）；版本守卫（`version` 未变且 `status IN (1,2)`；条件回写；只清理本次插入的 chunk）；60s 租约心跳（续锁 + 更新 `kb_job.updated_at`）；解析超时；删除中 / 旧版本 reindex / 换配置旧任务用例；失败 `Retry` 走退避延迟重投（不立即重打上游）；删除后 embedding 缓存键清理测试；任务级 panic 捕获（按重试 / 死信处理，worker 不退出）；每小时间隔 `sweep_orphans` 清理超 24h 无引用孤儿对象（raw/parsed/kb） | [ ] |
-| M2-13 | 分块管理 API 与检索测试 API | M2-10, M2-6, M2-7, M2-9 | `platform_retrieval_test` 通过 | [ ] |
-| M2-14 | Flutter 知识库、文档与提交知识（aetherupload 分片客户端） | M1-7, M2-10, M2-11 | `flutter analyze && flutter test` 通过 | [ ] |
-| M2-15 | Flutter 文档详情（分块管理）与检索测试页 | M2-13, M2-14 | `flutter analyze && flutter test` 通过 | [ ] |
+| M2-1 | `ai_core` Token 估算与分块器 | M1-1 | `chunk` 测试通过（结构/QA/表格/重叠/超长） | [x] |
+| M2-2 | `ai_core` 解析入口 + Markdown/文本/HTML/CSV | M1-1 | `parse_text` 测试通过 | [x] |
+| M2-3 | `ai_core` Office 解析（DOCX/PPTX/XLSX） | M2-2 | `parse_office` 测试通过（fixtures；含 zip 炸弹上限）；含 XML 安全（拒绝 DOCTYPE / 实体、嵌套与节点上限、XXE / billion laughs fixture） | [x] |
+| M2-4 | `ai_core` PDF 解析（文本层 + NeedsOcr） | M2-2 | `parse_pdf` 测试通过（含扫描件 NeedsOcr）；PDF 页数上限（如 2000 页，超出 `ParseError::TooLarge` → failed + 可读原因） | [x] |
+| M2-5 | `ai_core` 稀疏编码、RRF、RetrievalConfig | M2-1 | `sparse_fusion` 测试通过；M1-5 设置改为强类型校验 | [x] |
+| M2-6 | `ai_index` 对象存储（local）与 Qdrant REST 适配 | M2-5 | `storage_test`（+ Qdrant 守卫测试）通过；payload 索引已建；`ObjectStore::list_prefix` 可用（供 M2-12 孤儿清扫） | [x] |
+| M2-7 | `ai_llm` Embedding 调用（OpenAI 兼容，批量） | M1-1 | `embed_test`（mock）通过 | [x] |
+| M2-8 | 知识数据模型与表（KB/文档/分块/解析缓存 + LLM 供应商/模型 + usage 表与共享记账 helper） | M1-3 | `platform_schema_test` 扩展通过；`usage_log` + `usage_daily` 同事务 helper | [x] |
+| M2-9 | Redis Streams 队列、`ai_worker` 配置与 `kb_job` | M2-8 | `queue_test`（含 XAUTOCLAIM 回收）、`conf_test` 通过；`enqueue_job` 可用；锁 / 消息回收基于租约心跳（`reclaim_stale` 阈值大于续期间隔；拿不到锁的重复投递不 ACK；`running` 超时周期扫描）；重试退避（`next_attempt_at` / 延迟队列 5s/30s/120s 指数退避，reclaim 尊重退避窗口）；队列定期安全裁剪（仅裁过安全窗口且非 pending 条目）；`kb_job.stream_entry_id` + `kb_requeue_stuck` queued 补偿扫描（每 60s + 启动时，防「插 job 后 XADD 前崩溃」卡死；XADD 失败置 failed） | [x] |
+| M2-10 | 知识库管理、文档记录与 QA / 笔记提交 API（含 `/api/v1/app/models`、KB config 变更） | M2-1, M2-6, M2-8, M2-9, M1-5 | `platform_kb_test` 通过（入队 + 重复拒绝 + 跨组织 404 + 配置变更触发全库重建）；删除文档 / KB 后无在途任务写回的孤儿块与向量（行删除或 `version+1` 令在途任务守卫失败）；删除文档 / KB 时按被删分块 `content_hash` 清理 Redis embedding 缓存；提交失败（DB / 入队）对象补偿（无引用才删）与入队失败文档置 failed 可重试 | [x] |
+| M2-11 | 文件分片上传（aetherupload）与 URL 提交（SSRF 防护） | M2-10, M2-2, M2-6 | `platform_submit_test` 通过（成功/重定向/私网/重复/白名单）；登记中断补偿（无引用才删上传资源 / parse_cache / parsed 对象） | [x] |
+| M2-12 | `ai_worker` 入库流水线 + 消费主循环 | M2-1…M2-9 | `pipeline_test` 通过（幂等、Reindex、NeedsOcr、Retry、缓存、并发锁、并发消费/reclaim）；版本守卫（`version` 未变且 `status IN (1,2)`；条件回写；只清理本次插入的 chunk）；60s 租约心跳（续锁 + 更新 `kb_job.updated_at`）；解析超时；删除中 / 旧版本 reindex / 换配置旧任务用例；失败 `Retry` 走退避延迟重投（不立即重打上游）；删除后 embedding 缓存键清理测试；任务级 panic 捕获（按重试 / 死信处理，worker 不退出）；每小时间隔 `sweep_orphans` 清理超 24h 无引用孤儿对象（raw/parsed/kb） | [x] |
+| M2-13 | 分块管理 API 与检索测试 API | M2-10, M2-6, M2-7, M2-9 | `platform_retrieval_test` 通过 | [x] |
+| M2-14 | Flutter 知识库、文档与提交知识（aetherupload 分片客户端） | M1-7, M2-10, M2-11 | `flutter analyze && flutter test` 通过 | [x] |
+| M2-15 | Flutter 文档详情（分块管理）与检索测试页 | M2-13, M2-14 | `flutter analyze && flutter test` 通过 | [x] |
 
 ## M3 问答与总结（[tasks-m3-qa-summary.md](tasks-m3-qa-summary.md)）
 
 | # | 任务 | 依赖 | 交付 / 验收 | 状态 |
 |---|---|---|---|---|
-| M3-1 | `ai_llm` Chat 流式（OpenAI 兼容 + Anthropic）、Rerank、连通性 | M2-7 | `chat_stream_test` 通过；含 `embedding_probe` 维度探测 | [ ] |
-| M3-2 | `ai_llm` 限流（信号量 + Redis 令牌桶）、重试退避、超时 | M3-1 | `retry_limit_test` 通过 | [ ] |
-| M3-3 | 管理后台模型供应商与模型管理 API + 菜单 | M2-8, M3-1, M1-6 | `api_platform_model_test` 通过（掩码/默认模型/连通测试/维度返回/`llm.model_in_use`） | [ ] |
+| M3-1 | `ai_llm` Chat 流式（OpenAI 兼容 + Anthropic）、Rerank、连通性 | M2-7 | `chat_stream_test` 通过；含 `embedding_probe` 维度探测 | [x] |
+| M3-2 | `ai_llm` 限流（信号量 + Redis 令牌桶）、重试退避、超时 | M3-1 | `retry_limit_test` 通过 | [x] |
+| M3-3 | 管理后台模型供应商与模型管理 API + 菜单 | M2-8, M3-1, M1-6 | `api_platform_model_test` 通过（掩码/默认模型/连通测试/维度返回/`llm.model_in_use`） | [x] |
 | M3-4 | `ai_core` 上下文组装、引用与提示词 | M2-1, M2-5 | `context_prompt` 测试通过（含 `build_rewrite_input`） | [ ] |
 | M3-5 | 检索扩展：多 KB 分组、改写（含历史）、rerank | M2-13, M3-1, M3-4 | `platform_retrieval_advanced_test` 通过；旧检索测试不回归 | [ ] |
 | M3-6 | 用量、配额与用量统计 API | M2-8, M1-6 | `platform_usage_test` 通过；`usage_log` + `usage_daily` 同事务 | [ ] |
 | M3-7 | 聊天会话与 SSE 问答 API | M3-4, M3-5, M3-6, M1-5 | `platform_chat_test` 通过（多轮上下文/无命中/配额/断流/提前结束/分页/心跳/usage 估算兜底）；`done` 事件带 `finish_reason`（=length 标注截断）并落库；会话级 Redis 锁（并发 409 `chat.session_busy`、seq 排序）；上下文总额守卫（按 `context_length` 裁剪或 400 `llm.context_too_long`）；assistant `streaming` 占位 + 2s checkpoint + 硬中断收敛为 `error`（锁 60s TTL 心跳续期）；消息终态与 `record_usage` 同事务 | [ ] |
 | M3-8 | 总结（同步 SSE / 异步 map-reduce / 记录与重试） | M3-7, M2-12, M3-6 | `platform_summary_test` 通过；总结 map-reduce 同样续期 `lock:summary` 与 `kb_job.updated_at` 心跳（M2-9 租约机制） | [ ] |
 | M3-9 | 管理后台知识库 / 文档 / 任务 / 仪表盘 API | M2-13, M2-9, M3-6, M3-8, M1-6 | `api_platform_kb_test` 通过 | [ ] |
-| M3-10 | React 管理后台页面（租户/用户/知识库/模型/任务/用量/仪表盘） | M3-3, M3-6, M3-9, M1-6 | `npm run build`（或仓库实际包管理器）通过 | [ ] |
+| M3-10 | React 管理后台页面（租户/用户/知识库/模型/任务/用量/仪表盘） | M3-3, M3-6, M3-9, M1-6 | `pnpm install --frozen-lockfile && pnpm build` 通过 | [ ] |
 | M3-11 | Flutter 聊天、引用、总结、组织设置与用量 | M3-7, M3-8, M1-7 | `flutter analyze && flutter test` 通过 | [ ] |
 | M3-12 | M3 回归：跨租户矩阵、配额、上游失败与取消 | M3-7, M3-8, M3-10, M3-11 | `platform_m3_regression_test` + 全量测试通过 | [ ] |
 
@@ -66,17 +67,19 @@
 |---|---|---|---|---|
 | M4-1 | 安全收尾与全接口限流（含输入长度上限、DNS 重绑定防护） | M3-12 | `platform_security_test` + 既有安全测试通过；补 `/orgs/join`、`/orgs` 创建、文档 / 分块写接口限流与加入失败锁定；统一 `Cache-Control: no-store` 响应头；axum `DefaultBodyLimit` 2MB + 分页 `size` ≤100 / `sort` 白名单 | [ ] |
 | M4-2 | 可观测：指标、关键日志与 `/api/v1/ready` 就绪探针 | M3-7, M3-6 | `platform_metrics_test` 通过（含 ready 正常/依赖失败 503）；`X-Request-Id` 全链路（响应头 / 日志 / worker / 错误信封）；全局 panic 捕获返回 500 信封 `common.internal` + request_id | [ ] |
-| M4-3 | Dockerfile 与单机全栈 compose（server + worker + nginx，Redis 密码 / 安全头 / 端口收敛） | M1-8, M2-12, M3-9, M3-10, M3-8 | `compose-up.sh` 起全套；health / ready / 注册 / 后台可访问；安全头与 Redis 认证生效；compose 资源 limits（内存 / CPU）与 restart 策略；nginx `log_format` 脱敏分享 token / Authorization；镜像非 root 用户 uid 10001；server / worker 只读 rootfs（tmpfs /tmp）、`cap_drop: ALL`、`no-new-privileges`；nginx 边缘加固（`server_tokens off`、limit_req / limit_conn、客户端超时、TRACE 405、按 location 包体 50m / 2m） | [ ] |
-| M4-4 | 分布式 compose 样例、S3 对象存储（自研 oss）与 env 覆盖 | M4-3, M2-6 | 配置覆盖单测 + `compose config` 通过；oss 镜像构建 / AK 与桶初始化 / S3Store 测试通过（含 `list_prefix` ListObjectsV2）；分布式 compose 副本与组件同样配置资源 limits / restart 策略 | [ ] |
+| M4-3 | Dockerfile 与单机全栈 compose（server + worker + nginx，Redis 密码 / 安全头 / 端口收敛） | M1-8, M2-12, M3-9, M3-10, M3-8 | `compose-up.sh` 起全套；health / ready / 注册 / 后台可访问；安全头与 Redis 认证生效；compose 资源 limits（内存 / CPU）与 restart 策略；全部服务 logging 上限（已先行落地 compose）与 nginx `log_format` 脱敏分享 / 验证 / 重置 / 邀请 token 与 query（已先行更新模板）/ Authorization；镜像非 root 用户 uid 10001；server / worker 只读 rootfs（tmpfs /tmp）、`cap_drop: ALL`、`no-new-privileges`；nginx 边缘加固（`server_tokens off`、limit_req / limit_conn、客户端超时、TRACE 405、按 location 包体 50m / 2m） | [ ] |
+| M4-4 | 分布式 compose 样例、S3 对象存储（自研 oss）与 env 覆盖 | M4-3, M2-6 | 配置覆盖单测 + `compose config` 通过；oss 镜像构建 / AK 与桶初始化 / S3Store 测试通过（含 `list_prefix` ListObjectsV2）；分布式 compose 副本与组件同样配置资源 limits / restart 策略；Qdrant 启用 API Key 鉴权（`api-key` 头，无 key 401） | [ ] |
 | M4-5 | apidoc 注解补全与部署 / 使用文档（含备份恢复 / 迁移 / encrypt_key / 安全部署 / NTP 与组件间 TLS） | M4-3 | `api_apidoc_test` 通过；`docs/deploy.md`、`docs/usage.md`、README 更新；`docs/deploy.md` 含容器加固（非 root / 只读 rootfs / k8s securityContext）与账号注销数据清理口径；`/apidoc` 访问控制（管理员登录或生产关闭） | [ ] |
 | M4-6 | 压测脚本与基线 | M4-3 | 脚本可执行，`docs/loadtest.md` 写入实测基线 | [ ] |
 | M4-8 | CI 流水线（rust fmt/clippy/test/audit + web + flutter + docker） | M4-1…M4-6 | `.github/workflows/ci.yml` YAML 校验通过；本地跑通 CI 同款命令 | [ ] |
 | M4-9 | 定时任务分布式互斥（多副本只执行一次） | M4-3, M1-2 | `platform_job_lock_test` 通过；多副本同一 job 每周期只跑一次 | [ ] |
-| M4-7 | v1.0.0 发布检查 | M4-1…M4-6, M4-8, M4-9 | 发布清单全勾；tag `v1.0.0`；并发删除 / 取消回归（删除中文档不留块与点） | [ ] |
+| M4-7 | v1.4.0（v1 GA）发布检查 | M4-1…M4-6, M4-8, M4-9, M4-10, M4-11 | 发布清单全勾；tag `v1.4.0`；并发删除 / 取消回归（删除中文档不留块与点） | [ ] |
+| M4-10 | RAG 质量评测与回归基线（检索召回 / 引用准确率 / 拒答率 / 延迟与成本） | M3-5, M3-7, M3-8, M4-3, M4-8 | 评测脚本 + 示例集 + `docs/rag-eval.md` 可跑通；mock 模式进 CI；阈值未达标非零退出 | [ ] |
+| M4-11 | 数据库连接池、查询超时与死锁重试（`max_connections` 已先行落地） | M1-2, M4-2 | 配置单测、死锁重试 / 池耗尽 503 `common.dependency_unavailable` 测试通过；并发无连接泄漏；文档与示例配置更新 | [ ] |
 
-## v1.1 任务总清单（按模块，共 130 个；明细见 [modules.md](modules.md)）
+## v1.1 任务总清单（按模块，共 138 个；明细见 [modules.md](modules.md)）
 
-> 由 [modules.md](modules.md) 按模块深拆；v1.1 在 v1.0 发布之后推进，任务之间尽量低耦合。依赖列为前置任务或里程碑。
+> 由 [modules.md](modules.md) 按模块深拆；v1.1 在 v1.4.0（v1 GA）发布之后推进，任务之间尽量低耦合。依赖列为前置任务或里程碑。
 
 ### A. 账号与身份
 
@@ -179,6 +182,7 @@
 - [ ] V11-I-04 分析型存储（ClickHouse）接入（依赖：M3-6, V11-M-12）
 - [ ] V11-I-05 高并发用量计数（依赖：M3-6）
 - [ ] V11-I-06 存储与文档上限（组织存储配额 + 单文档上限）（依赖：M4-7, M2-10, M2-12）
+- [ ] V11-I-07 LLM 成本、延迟与错误率看板（依赖：V11-H-02, V11-M-01, M3-6）
 
 ### J. 开放平台与集成
 
@@ -203,6 +207,8 @@
 - [ ] V11-K-05 管理员跨租户读取审计（依赖：M3-9）
 - [ ] V11-K-06 平台公告（面向平台用户）（依赖：M3-10）
 - [ ] V11-K-07 管理后台防呆交互规范与组件（依赖：M3-10, V11-N-07）
+- [ ] V11-K-08 关停开关与运维状态运营页（依赖：M4-2, M4-3, M4-5）
+- [ ] V11-K-09 产品事件埋点与激活漏斗（依赖：M3-7, M3-8, M4-2, V11-F-16）
 
 ### L. 客户端 Flutter
 
@@ -239,6 +245,9 @@
 - [ ] V11-M-17 删除清理与缓存一致性（依赖：M2-12, V11-E-03, V11-E-04）
 - [ ] V11-M-18 索引对账与修复工具（依赖：V11-M-15, V11-M-01）
 - [ ] V11-M-19 配置自检与运维防呆护栏（依赖：M1-2, M4-5, V11-M-18, V11-N-03）
+- [ ] V11-M-20 可复现构建与依赖锁文件治理（依赖：M4-8）
+- [ ] V11-M-21 备份恢复演练自动化与 SLO/RTO/RPO 运行手册（依赖：V11-M-05, V11-M-01）
+- [ ] V11-M-22 示例知识库与新手引导演示数据（依赖：M4-3, M4-5, V11-M-11）
 
 ### N. 安全与合规
 
@@ -249,6 +258,8 @@
 - [ ] V11-N-05 依赖与镜像安全扫描（依赖：M4-8）
 - [ ] V11-N-06 外发链接基准地址与 Host 头防护（public_base_url）（依赖：M4-3）
 - [ ] V11-N-07 敏感操作二次验证（step-up / sudo mode）（依赖：M1-4, M1-6）
+- [ ] V11-N-08 隐私政策、服务条款与数据处理清单（依赖：M4-5, V11-N-01）
+- [ ] V11-N-09 公开分享与对外 API 内容安全 / 滥用处置（基础版）（依赖：V11-F-08, V11-F-09, V11-N-08）
 
 ## v2 任务总清单（按模块，共 67 个；明细见 [modules.md](modules.md)）
 

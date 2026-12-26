@@ -13,6 +13,7 @@ encrypt_key = ${ENCRYPT_KEY}
 
 [db]
 dsn = mysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
+max_connections = 10
 
 [jwt]
 secret = ${JWT_SECRET}

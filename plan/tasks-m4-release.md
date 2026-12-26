@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 安全与限流收口；单机 docker compose 全栈与分布式样例可运行；apidoc 与部署/使用文档齐备；压测基线可复现；发布 v1.0.0。
+**Goal:** 安全与限流收口；单机 docker compose 全栈与分布式样例可运行；apidoc 与部署/使用文档齐备；压测基线可复现；发布 v1.4.0（v1 GA）。
 
 **Architecture:** 同一 Docker 镜像包含 `bee_admin`、`ai_worker` 两个二进制与 `admin/web` 静态资源，由 nginx 提供站点与 `/api` 反向代理（SSE 关缓冲）。分布式用同镜像多副本：server/worker 各自独立雪花 worker 号（env 覆盖），MySQL/Redis/Qdrant 外置，对象存储切 S3 兼容的**自研 oss**（<https://github.com/erikwang2013/oss>，替代 MinIO）。
 
@@ -11,6 +11,8 @@
 **Spec:** `docs/superpowers/specs/2026-12-21-ai-knowledge-platform-design.md`
 
 **继承：** 全局约束与 Review Focus 见 [development-plan.md](development-plan.md)。
+
+> 状态基线（2026-12-26，v1.3.2）：以下能力已随 v1.3.0～v1.3.2 提前交付，但仍需按本计划收口与回归：M4-1 的部分业务限流（注册 / 登录 / 验证码 / 上传 / 写入 / 检索等 `rate_*`、管理员登录 Redis 锁定）、审计脱敏与 `security_scan` 基础；M4-2 的基础 `/metrics`（HTTP 指标 + 数据库表大小 / 行数，60s 缓存）与部分结构化日志；M4-5 的 `docs/operations.md`（备份 / PITR / 保留 / 关停开关）与配置模板说明；M4-3 的单机基础 compose / Dockerfile 已有，但缺常驻 worker、安全加固与资源 limits（compose 日志上限与 nginx 访问日志脱敏已在 v1.3.2 先行修复）；M4-8（CI）、M4-9（定时任务分布式锁）尚未实现；M4-11 的 `[db] max_connections` 配置已在 v1.3.2 落地，其余连接超时 / 语句超时 / 死锁重试待补。
 
 ---
 
@@ -135,14 +137,15 @@ git commit -m "feat: add platform metrics and structured lifecycle logs"
 - Update: `deploy/.env.example`、`deploy/README.md`
 
 **Interfaces:**
-- Consumes: 构建入口 `cargo build --release -p bee_admin -p ai_worker`；前端 `admin/web` 打包（`npm run build`/pnpm，按 lockfile）；运行时配置 `conf/app.conf`（`BEE_ADMIN_CONF` / `AK_CONF` 指向同一文件）。
+- Consumes: 构建入口 `cargo build --release -p bee_admin -p ai_worker`；前端 `admin/web` 打包（`pnpm install --frozen-lockfile && pnpm build`，使用已入库的 `pnpm-lock.yaml`）；运行时配置 `conf/app.conf`（`BEE_ADMIN_CONF` / `AK_CONF` 指向同一文件）。
 - Produces:
   - 镜像：多阶段 —— builder 1（rust:1.85+ 或项目 MSRV，`cargo build --release` 产出 `/out/bee_admin`、`/out/ai_worker`）；builder 2（node:22，`admin/web` 构建产物 `dist/`）；runtime 阶段基于 `debian:bookworm-slim`（ca-certificates + 时区数据），创建非 root 用户 `app`（uid 10001）并 `USER app`，`/app` 与 `uploads` 归 `app` 所有，含两个二进制、`admin/web/dist`，nginx 不放进应用镜像（nginx 用官方镜像挂载静态与配置）。**镜像同一份**，server 入口 `/app/bee_admin`，worker 入口 `/app/ai_worker`。
   - 单机 compose 服务：`mysql`、`redis`、`qdrant`（M1-8）、`server`（依赖 mysql/redis/qdrant healthy；挂载 `uploads/` 数据卷；`BEE_ADMIN_CONF=/app/conf/app.conf`）、`worker`（同镜像 `command: ["/app/ai_worker"]`，`AK_CONF=/app/conf/app.conf`）、`nginx`（80 映射宿主机 `${HTTP_PORT:-8081}`；挂载 `admin/web/dist` 与 `nginx.conf`；`/api/` 反代 `server:8080`）。
   - **暴露面与组件安全**：只有 `nginx` 发布到宿主机（`${HTTP_PORT:-8081}`）；`server` / `worker` 不 publish 任何端口；`mysql` / `redis` / `qdrant` 的端口只绑定 `127.0.0.1`（供本机开发测试直连，不对外网可达）。`redis` 启动命令：`--requirepass ${REDIS_PASSWORD} --appendonly yes --maxmemory-policy noeviction`；`app.conf.template` 的 Redis URL 写成 `redis://:${REDIS_PASSWORD}@redis:6379/0`。
   - `deploy/nginx.conf`：`client_max_body_size 50m`，并按 location 收紧（第十三轮复核）：`location /api/v1/app/kb-upload/`、`/api/open/v1/` 文件上传保留 50m，其余 `/api/` 设 `client_max_body_size 2m`（超限返回统一 JSON 413）；`location /api/ { proxy_pass http://server:8080; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Request-Id $request_id; proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; }`；静态 `try_files $uri /index.html`；`server_tokens off`；**边缘加固（第十一轮复核）**：`limit_req_zone` 对 `/api/v1/app/auth/`、`/api/public/shares/` 等做粗粒度限流（阈值宽于应用限流，`limit_req_status 429`）+ `limit_conn_zone $binary_remote_addr`（如 20，`limit_conn_status 429`）；`client_header_timeout 10s; client_body_timeout 30s; send_timeout 30s; keepalive_timeout 65s`；仅放行 GET / POST / PUT / PATCH / DELETE / OPTIONS、拒绝 TRACE；文档注明应用只信 nginx 注入头；**安全响应头**（全局或 location 级）：`X-Content-Type-Options nosniff`、`X-Frame-Options DENY`、`Referrer-Policy strict-origin-when-cross-origin`、`Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"`（如前端资源需要再放宽并注释原因）。另附 `deploy/nginx-tls.conf` 示例（443 + 证书 + HSTS，沿用 bee-rust-admin 的 TLS 做法），compose-up 在提供证书与域名时启用。
-  - **访问日志脱敏（第五轮复核）**：nginx `http` 块用 `map $request_uri $loggable_uri { default $request_uri; ~^/api/public/shares/([^/?]+) /api/public/shares/***; }`，`log_format main '... "$request_method $loggable_uri $server_protocol" ...'`，不记录 `Authorization` 头与 query 中的 `token` / `api_key`；测试：请求分享接口后 access log 不含明文 token。
+  - **访问日志脱敏（第五轮复核 + 2026-12-26 补）**：nginx `http` 块用 `map $uri $ak_log_uri` 覆盖 `^/api/public/shares/[^/]+`、`^/share/[^/]+`、`^/(verify|reset|join)(/|$)` → `***`；`log_format` 不记录 query string、`Authorization` 头与 query 中的 `token` / `api_key` / `code` / `invite`；`server_tokens off`；测试：请求分享 / 验证 / 重置 / 邀请链接后 access log 不含明文 token（`admin/web/nginx.conf.template` 已先行更新，部署时同步到 `deploy/nginx.conf`）。
   - **资源与重启策略（第六轮复核）**：compose 为 server / worker（及 mysql / redis / qdrant）配置 `deploy.resources.limits`（memory / cpus，按机器规格调整）与 `restart: unless-stopped`；文档写明 OOM 时重启与调参方法。
+  - **容器日志轮转（2026-12-26 补）**：compose 所有服务（mysql / redis / qdrant / server / worker / nginx）统一 `logging: { driver: json-file, options: { max-size: "100m", max-file: "5" } }`，nginx 日志挂载卷并配置 logrotate（或依赖容器日志轮转）；文档写明总日志上限估算与清理命令；测试：`docker compose config` 中每个服务都有 logging 上限（单机 compose 已先行落地）。
   - **容器加固（第十轮复核）**：compose 为 `server` / `worker` 配置 `read_only: true` + `tmpfs: ["/tmp"]`、`cap_drop: [ALL]`、`security_opt: ["no-new-privileges:true"]`；镜像内进程以 uid 10001 非 root 运行；`uploads` 卷需 `chown 10001`（compose-up 首次生成或 init 容器处理）；文档写明只读 rootfs 下需写盘的位置仅 `/tmp` 与挂载卷。
   - `deploy/compose-up.sh`：若 `deploy/.env` 不存在则生成随机 `MYSQL_ROOT_PASSWORD / MYSQL_PASSWORD / REDIS_PASSWORD / JWT_SECRET / APP_JWT_SECRET / HASHIDS_SALT / ENCRYPT_KEY / INITIAL_ADMIN_PASSWORD`（`openssl rand -base64 32`，encrypt_key 形如 `base64:…`；`APP_JWT_SECRET` 与 `JWT_SECRET` 不同）；由 `app.conf.template` 渲染 `deploy/conf/app.conf`（权限 600，db dsn 指向 `mysql:3306`、redis 带 `REDIS_PASSWORD`、qdrant `http://qdrant:6333`、`[storage] driver=local dir=/app/uploads/kb`、`[app_auth] jwt_secret` 取 `APP_JWT_SECRET`）；执行 `docker compose up -d --build`。
   - `compose-up.sh` 防误（第十五轮复核）：若 `deploy/.env` 或 `deploy/conf/app.conf` 已存在，默认复用并打印「复用现有配置」提示，不重新生成 / 覆盖密钥；仅显式传入 `--force-reinit` 才重新生成（先把旧文件备份为 `.bak.<ts>`）；启动前校验渲染后的 conf 不含占位 / 测试密钥（`change-me`、`test-`、空值），命中则中止并提示；`INITIAL_ADMIN_PASSWORD` 首次写入 0600 文件并只打印一次，不写入镜像 / git；任何清空数据卷的 `--reset` / `down -v` 路径要求交互输入 `RESET` 或 `--yes`；`docker compose up` 前若检测到已有非空数据卷则提示先做备份。
@@ -213,6 +216,7 @@ git commit -m "chore: add dockerfile and single-machine full-stack compose"
   - 副本与组件同样配置 `deploy.resources.limits` 与 `restart: unless-stopped`（与 M4-3 一致，第六轮复核）。
   - 部署防呆（第十五轮复核）：分布式 compose-up 复用 M4-3 的 `.env` / conf 覆盖保护与占位密钥检查；已有数据卷或 `.env` 时默认复用不覆盖，`--force-reinit` 才轮换并先备份。
   - `AK_TEST_S3_ENDPOINT` 守卫测试：对运行中的 oss 做 put/get/delete 往返与 `list_prefix`（`AK_TEST_S3_BUCKET` / `AK_TEST_S3_ACCESS_KEY` / `AK_TEST_S3_SECRET_KEY` 同组 env；桶不存在时测试跳过或返回明确错误）。
+  - **Qdrant 鉴权（2026-12-26 补）**：分布式 compose 的 `qdrant` 设置 `QDRANT__SERVICE__API_KEY=${QDRANT_API_KEY}`（compose-up 生成随机值并写入渲染 conf `[qdrant] api_key`）；`ai_index::QdrantIndex` 所有请求带 `api-key` 头；未带 key 访问 Qdrant 401；单机 compose 仍绑定 `127.0.0.1` 可免 key，文档写明单机与分布式差异。
 
 - [ ] **Step 1: 写配置覆盖与 S3 存储测试**
 
@@ -321,7 +325,7 @@ git commit -m "chore: add load test scripts and baseline methodology"
 
 ---
 
-### Task M4-7: v1.0.0 发布检查
+### Task M4-7: v1.4.0（v1 GA）发布检查
 
 **Files:**
 - Create: `CHANGELOG.md`、`docs/release-checklist.md`
@@ -330,11 +334,11 @@ git commit -m "chore: add load test scripts and baseline methodology"
 
 **Interfaces:**
 - Consumes: M1–M4 全部产物。
-- Produces: 发布 tag `v1.0.0`；发布检查清单（可重复勾选）。
+- Produces: 发布 tag `v1.4.0`；发布检查清单（可重复勾选）。
 
 - [ ] **Step 1: 固定镜像 tag 与版本信息**
 
-- `docker compose pull` 后把实际使用到的 tag（qdrant、oss 自建镜像 tag `ai-knowledge-oss:1.33.0`、mysql、redis、nginx）写回两个 compose 文件；把 `admin` / `ai_worker` 版本注入沿用 admin `BRA_VERSION` 构建参数（Dockerfile `ARG BRA_VERSION=dev`），compose-up.sh 传 `v1.0.0`。
+- `docker compose pull` 后把实际使用到的 tag（qdrant、oss 自建镜像 tag `ai-knowledge-oss:1.33.0`、mysql、redis、nginx）写回两个 compose 文件；把 `admin` / `ai_worker` 版本注入沿用 admin `BRA_VERSION` 构建参数（Dockerfile `ARG BRA_VERSION=dev`），compose-up.sh 传 `v1.4.0`。
 
 - [ ] **Step 2: 写 CHANGELOG 与发布清单**
 
@@ -342,7 +346,7 @@ git commit -m "chore: add load test scripts and baseline methodology"
 - [ ] `cargo check --workspace` 通过
 - [ ] `cargo test --workspace`（含 DB/Redis/Qdrant 环境变量）全绿；既有 admin 测试全绿
 - [ ] `cd app && flutter analyze && flutter test` 通过
-- [ ] `cd admin/web && npm run build` 通过（或仓库实际包管理器命令）
+- [ ] `cd admin/web && pnpm install --frozen-lockfile && pnpm test && pnpm build` 通过
 - [ ] 单机 compose `./deploy/compose-up.sh` 起全套，v1 验收四项走通（可 docker 部署 / 注册登录 / 提交知识 / 使用 AI 得到知识）
 - [ ] 分布式 compose `config` 通过并完成冒烟（或注明未在 CI 运行）
 - [ ] 仓库中无密钥/真实 token（`git grep -nE "sk-[A-Za-z0-9]{10,}|password\\s*=\\s*[^c]" -- deploy admin/conf` 人工复核）
@@ -357,7 +361,7 @@ git commit -m "chore: add load test scripts and baseline methodology"
 cargo check --workspace
 cargo test --workspace
 git status --short
-git tag -a v1.0.0 -m "ai-knowledge v1.0.0"
+git tag -a v1.4.0 -m "ai-knowledge v1.4.0"
 ```
 
 Expected: 全部通过；无未提交改动。
@@ -366,7 +370,7 @@ Expected: 全部通过；无未提交改动。
 
 ```bash
 git add CHANGELOG.md docs/release-checklist.md deploy README.md
-git commit -m "chore(release): v1.0.0"
+git commit -m "chore(release): v1.4.0"
 ```
 
 ---
@@ -382,7 +386,7 @@ git commit -m "chore(release): v1.0.0"
 - Consumes: 仓库全部代码与测试；测试环境变量约定（`BEE_ADMIN_DB_DSN`、`AK_TEST_REDIS_URL`、`AK_TEST_QDRANT_URL`）。
 - Produces: GitHub Actions 工作流，4 个 job：
   - `rust`：services `mysql:8.4`（`MYSQL_DATABASE=bee_admin_test`、test 账号）与 `redis:7`；步骤里 `docker run -d -p 6333:6333 qdrant/qdrant:<固定 tag>`（或 service container）；env `BEE_ADMIN_DB_DSN=mysql://root:root@127.0.0.1:3306/bee_admin_test`、`AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15`、`AK_TEST_QDRANT_URL=http://127.0.0.1:6333`；执行 `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`cargo audit`（安装 `cargo-audit` 或 `EmbarkStudios/cargo-deny-action`）。
-  - `web`：`actions/setup-node` → `cd admin/web && npm ci && npm run build`（或仓库实际锁文件对应的 pnpm/yarn 命令）。
+  - `web`：`actions/setup-node` + `corepack enable` → `cd admin/web && pnpm install --frozen-lockfile && pnpm test && pnpm build`（仓库使用 pnpm 10，`pnpm-lock.yaml` 已入库）。
   - `flutter`：`subosito/flutter-action` → `cd app && flutter pub get && flutter analyze && flutter test`。
   - `docker`：`docker build -t ai-knowledge:ci .`（验证 Dockerfile 可构建；不 push）。
 - 触发：`push` 到 main 与 `pull_request`。
@@ -401,8 +405,8 @@ cp /home/wwwroot/project/bee-rust-admin/rustfmt.toml ./rustfmt.toml
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' AK_TEST_REDIS_URL='redis://127.0.0.1:6379/15' AK_TEST_QDRANT_URL='http://127.0.0.1:6333' cargo test --workspace
-cd admin/web && npm run build
-cd ../../app && flutter analyze && flutter test
+cd admin/web && pnpm install --frozen-lockfile && pnpm test && pnpm build
+cd ../../app && flutter pub get && flutter analyze && flutter test
 cd .. && docker build -t ai-knowledge:ci .
 ```
 
@@ -466,4 +470,94 @@ Expected: PASS。
 ```bash
 git add admin/src/jobs admin/src/config.rs admin/conf/app.conf.example admin/tests/platform_job_lock_test.rs
 git commit -m "feat: add distributed lock for scheduled jobs across replicas"
+```
+
+---
+
+### Task M4-10: RAG 质量评测与回归基线
+
+**Files:**
+- Create: `scripts/rag-eval/README.md`、`scripts/rag-eval/eval.mjs`（或 `eval.py`，按本机可用运行时二选一）
+- Create: `scripts/rag-eval/golden.sample.jsonl`（不含真实业务数据 / 密钥的示例集）
+- Create: `docs/rag-eval.md`
+- Modify: `docs/README.md`（文档索引登记）
+
+**Interfaces:**
+- Consumes: 运行中的单机环境（M4-3）与 M3-5/M3-7/M3-8 的检索、问答、总结接口；mock provider（V11-M-11 或测试内 mock）用于 CI 确定性回归；真实模型通过 env 传入（`BASE_URL`、`USERNAME`、`PASSWORD`、`KB_ID`、`CHAT_MODEL`）。
+- Produces:
+  - 评测集 JSONL 每行至少包含 `question`、`kb_ids`、`expected_doc_ids` / `expected_chunk_ids`（可空）、`reference_answer`（可空）、`must_refuse`（bool）、`tags`；支持按标签筛选子集。
+  - 指标与报告：检索 Recall@k / MRR、引用命中率（回答 citations 是否落在期望文档 / 片段）、引用准确率（`[n]` 是否存在于本次 citations，复用 V11-F-15 规则）、无依据 / 应拒答时的拒答率、平均延迟（检索 / 首 token / 总耗时）、token 与估算成本；输出 JSON 报告 + 可读 Markdown 摘要到 `--out` 指定目录（默认临时目录）。
+  - 阈值检查：`--fail-under` 配置召回率 / 引用准确率 / 拒答率阈值，未达标非零退出；CI job 使用 mock provider + 固定示例集做确定性回归（不访问外网、不需要真实 key）。
+  - 文档说明如何构建业务评测集、如何跑基线、结果如何归档与对比、禁止把真实密钥 / 敏感文档提交入库。
+
+- [ ] **Step 1: 写评测脚本与示例集**
+
+- 脚本读取 JSONL，调用既有接口（检索测试 / 问答非流式或 SSE 解析 / 总结），汇总指标并写报告；网络错误 / 超时记为失败样本且不丢弃其余结果。
+- 示例集覆盖：可回答（命中指定文档）、无命中应拒答、跨文档多跳、带标签过滤（如启用）、引用校验边界；数据使用仓库内示例文档或 mock 响应，不包含真实客户数据。
+
+- [ ] **Step 2: 本地跑通并记录基线**
+
+```bash
+# 使用已启动的单机环境与测试账号
+node scripts/rag-eval/eval.mjs --base-url http://127.0.0.1:8081 --dataset scripts/rag-eval/golden.sample.jsonl --out /tmp/rag-eval
+```
+
+Expected: 生成 JSON + Markdown 报告；阈值未达标时进程退出码非零；记录命令与结果格式（数字须来自实际运行，不编造）。
+
+- [ ] **Step 3: 接入 CI 与文档**
+
+- 在 M4-8 的 CI `rust` 或独立 job 中增加 mock provider 模式评测（可先作为非阻断基线步骤，稳定后再开启 `--fail-under`）。
+- `docs/rag-eval.md` 写明指标定义、评测集维护流程（badcase 回流）、基线对比方法与隐私要求。
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add scripts/rag-eval docs/rag-eval.md docs/README.md
+git commit -m "test: add RAG quality evaluation and regression baseline"
+```
+
+---
+
+### Task M4-11: 数据库连接池、查询超时与死锁重试
+
+**Files:**
+- Modify: `admin/src/config.rs`（`[db] acquire_timeout_ms` / `query_timeout_ms` / `deadlock_retry` 等可选配置；`max_connections` 已于 v1.3.2 落地）、`admin/src/main.rs`
+- Create: `admin/src/db_ext.rs`（或扩展现有 relations 辅助）：`with_deadlock_retry`（MySQL 1213 / 1205 最多 2 次带抖动重试，仅用于幂等事务）、`map_pool_error`（池耗尽 / 连接超时 → 503 `common.dependency_unavailable`，不返回 SQL / 连接串）
+- Modify: 事务热点入口（`admin/src/job_queue.rs`、`admin/src/retention.rs`、`admin/src/api/v1/app/` 下需要事务的写路径）改为使用重试/错误映射 helper
+- Modify: `docs/operations.md`（配置与故障处理）；`admin/conf/app.conf.example`、`deploy/app.conf.template`
+- Create/Modify: `admin/src/metrics.rs`（连接池上限 / 等待超时计数等基础指标，若依赖能力不支持则记录可观测替代）
+
+**Interfaces:**
+- Consumes: `bee_orm::pool::mysql::Pool`（M1-1；`Pool::connect(dsn, max_size)` / `GET_CONN_TIMEOUT` 30s）、`AppState`、现有错误信封。
+- Produces:
+  - `[db] max_connections`（已实现，默认 10，必须 > 0）、`acquire_timeout_ms`（默认 30000，通过封装 `Pool::get()` 的超时实现）、`query_timeout_ms`（默认 0 不限，作为会话 `max_execution_time` 或在受支持层设置）、`deadlock_retry`（默认 true）。
+  - `with_deadlock_retry` 与 `map_pool_error`：死锁 / 锁等待超时重试不超过 2 次并带随机退避；事务必须可重入；池耗尽 / 获取超时返回 503 `common.dependency_unavailable`（不泄露连接串、SQL 或内部栈），并记录结构化日志但脱敏。
+  - 关键写入路径（任务入队 / 重试、清理任务、分块 / 文档写入、用量记账）的错误映射与重试覆盖；连接池占用 / 超时指标或结构化日志可观测。
+
+- [ ] **Step 1: 写失败测试**
+
+1. 单测模拟 MySQL 1213 / 1205 错误两次后成功 → `with_deadlock_retry` 返回成功；三次均失败 → 返回原始错误且尝试次数正确。
+2. 池耗尽 / 获取超时 → 返回 503 `common.dependency_unavailable` 且响应不含 DSN / SQL；服务继续可用。
+3. 配置测试：`acquire_timeout_ms`、`query_timeout_ms`、`deadlock_retry` 默认值与非法值（负数 / 非数字）拒绝启动。
+4. 并发回归：并发删除 / 重建 / 配额预占场景无连接泄漏，池归还正常。
+
+- [ ] **Step 2: 实现配置、错误映射与重试 helper**
+
+- 评估 `bee_orm::pool::mysql::Pool` 是否暴露超时 / 指标；不暴露时在 admin 层封装（`Pool::get()` 外层 timeout；会话超时可通过连接初始化设置，无法设置时文档明确并记录为限制），不修改第三方 crate 语义。
+- 只在幂等 / 可重入事务上开启死锁重试；写 helper 注释说明边界。
+
+- [ ] **Step 3: 回归与压测验收**
+
+```bash
+cargo test -p bee_admin --bin bee_admin
+cargo test -p bee_admin --test api_operations_test
+```
+
+Expected: 单测与既有集成测试通过；并发压测下无未归还连接；日志与响应无敏感连接信息。
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add admin/src admin/conf deploy docs/operations.md
+git commit -m "fix: harden database pool timeouts, deadlock retry and error mapping"
 ```

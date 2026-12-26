@@ -1,9 +1,17 @@
 name: ai-knowledge
 
+# 所有容器统一限制日志大小，避免 json-file 无限增长写满磁盘。
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "100m"
+    max-file: "5"
+
 services:
   mysql:
     image: mysql:8.4
     restart: unless-stopped
+    logging: *default-logging
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 deploy/.env 中设置 MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-bee_admin}
@@ -31,6 +39,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging: *default-logging
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?请在 deploy/.env 中设置 REDIS_PASSWORD}
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?请在 deploy/.env 中设置 REDIS_PASSWORD}", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
@@ -50,6 +59,7 @@ services:
   qdrant:
     image: qdrant/qdrant:latest  # 临时使用 latest，M4-7 发布前固定 tag
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "127.0.0.1:${QDRANT_HTTP_PORT:-6333}:6333"
       - "127.0.0.1:${QDRANT_GRPC_PORT:-6334}:6334"
@@ -72,6 +82,7 @@ services:
         APP_VERSION: "${APP_VERSION:-dev}"
     image: ai-knowledge-server:${APP_VERSION:-dev}
     restart: unless-stopped
+    logging: *default-logging
     environment:
       BEE_ADMIN_CONF: /app/conf/app.conf
       BEE_ADMIN_HTTP_ADDR: 0.0.0.0:8080
@@ -104,6 +115,7 @@ services:
         BRA_VERSION: "${APP_VERSION:-dev}"
     image: ai-knowledge-web:latest
     restart: unless-stopped
+    logging: *default-logging
     environment:
       BACKEND_UPSTREAM: server:8080
     ports:

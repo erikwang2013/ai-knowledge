@@ -157,8 +157,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 这里炸 —— 绝不让进程带着「以为加密了其实没加密」跑起来（配置校验见 `config.rs`）。
     let crypto = crypto::build_guard(&cfg.encrypt_key)?;
 
-    // 池大小沿用迁移前的 10；`Pool::connect` 是同步的（连接按需惰性建立）
-    let db = bee_orm::pool::mysql::Pool::connect(&cfg.db_dsn, 10)?;
+    // 池大小由 `[db] max_connections` 控制（默认 10）；`Pool::connect` 是同步的（连接按需惰性建立）
+    let db = bee_orm::pool::mysql::Pool::connect(&cfg.db_dsn, cfg.db_max_connections)?;
     seed::migrate(&db).await?;
     // 存量明文加密（幂等、可重跑）：建表之后、seed 之前 —— 数据正确性不依赖它
     // （读路径兼容明文），越早跑完越少明文滞留。

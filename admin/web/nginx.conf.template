@@ -2,11 +2,26 @@
 limit_req_zone $binary_remote_addr zone=ak_api_rl:10m rate=30r/s;
 limit_conn_zone $binary_remote_addr zone=ak_api_conn:10m;
 
+# 访问日志脱敏：不记录 query string，路径中携带 token 的片段替换为 ***，
+# 避免分享链接、验证 / 重置 / 邀请链接的 token 落入日志。
+map $uri $ak_log_uri {
+    ~^/api/public/shares/[^/]+ /api/public/shares/***;
+    ~^/share/[^/]+             /share/***;
+    ~^/verify(/|$)             /verify/***;
+    ~^/reset(/|$)              /reset/***;
+    ~^/join(/|$)               /join/***;
+    default                    $uri;
+}
+log_format ak_safe '$remote_addr - $remote_user [$time_local] "$request_method $ak_log_uri $server_protocol" $status $body_bytes_sent "$http_referer" "$http_user_agent" rt=$request_time urt="$upstream_response_time"';
+
 # BRA 前端容器内的 nginx 站点（由官方镜像 entrypoint 做 envsubst 生成）
 # 只替换 ${BACKEND_UPSTREAM}；nginx 自身的变量（$host/$remote_addr 等）不加大括号，不受影响
 server {
     listen 80;
     server_name _;
+    server_tokens off;
+
+    access_log /var/log/nginx/access.log ak_safe;
 
     root /usr/share/nginx/html;
     index index.html;

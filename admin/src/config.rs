@@ -154,6 +154,8 @@ pub struct AppConfig {
     pub http_addr: String,
     pub log_level: String,
     pub db_dsn: String,
+    /// `[db] max_connections`：MySQL 连接池上限（默认 10）。
+    pub db_max_connections: u32,
     pub jwt_secret: String,
     pub jwt_expire_hours: i64,
     pub initial_admin_password: String,
@@ -338,6 +340,12 @@ impl AppConfig {
                 .map(str::to_string)
                 .collect()
         };
+
+        let db_max_connections = uint("db", "max_connections", 10)?;
+        if db_max_connections == 0 {
+            return Err(ConfigError::Invalid("[db] max_connections 必须大于 0".into()));
+        }
+        let db_max_connections = db_max_connections as u32;
 
         // 负数 `as usize` 会绕成天文数字（hashids 拿去补位会当场炸在内存上），先拦掉
         let hashids_min_len = num("app", "hashids_min_len", 8)?;
@@ -530,6 +538,7 @@ impl AppConfig {
             http_addr: std::env::var("BEE_ADMIN_HTTP_ADDR").unwrap_or(get("app", "http_addr")?),
             log_level: get("app", "log_level").unwrap_or_else(|_| "info".into()),
             db_dsn,
+            db_max_connections,
             jwt_secret,
             jwt_expire_hours: get("jwt", "expire_hours")?
                 .parse()

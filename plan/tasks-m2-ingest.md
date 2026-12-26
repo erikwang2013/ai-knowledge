@@ -1,6 +1,6 @@
 # M2 知识提交与入库 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 知识能从四种入口提交进来，经 Redis Streams 异步完成解析 → 分块 → 嵌入 → Qdrant 索引；组织管理员能看/改分块、做检索测试；Flutter 客户端完成知识库与提交知识页面。
 
@@ -26,7 +26,7 @@
 - Consumes: —
 - Produces: `chunk::{ChunkStrategy, ChunkConfig, Chunk, estimate_tokens, chunk_document, chunk_qa}`，字段与签名见 [development-plan.md](development-plan.md) §3.4；`ChunkConfig` 实现 `Default`（`target_tokens=500, overlap_tokens=50, min_tokens=100, max_tokens=1000, strategy=Structural`）与 `Serialize/Deserialize`；`ChunkConfig::validate(&self) -> Result<(), String>` 校验交叉约束（`min_tokens >= 1`、`min_tokens <= target_tokens <= max_tokens`、`overlap_tokens < target_tokens`），M1-2 / M2-10 复用。
 
-- [ ] **Step 1: 写失败测试 `crates/ai_core/tests/chunk.rs`**
+- [x] **Step 1: 写失败测试 `crates/ai_core/tests/chunk.rs`**
 
 ```rust
 use ai_core::chunk::{chunk_document, chunk_qa, estimate_tokens, ChunkConfig, ChunkStrategy};
@@ -99,24 +99,24 @@ fn empty_or_whitespace_document_yields_no_chunks() {
 }
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cargo test -p ai_core --test chunk`
 Expected: 编译失败（模块不存在）。
 
-- [ ] **Step 3: 实现 `chunk.rs`**
+- [x] **Step 3: 实现 `chunk.rs`**
 
 - `estimate_tokens`：CJK 字符（`0x4E00..=0x9FFF`、`0x3400..=0x4DBF`、`0x3040..=0x30FF`、`0xAC00..=0xD7AF`、`0xF900..=0xFAFF`）每字 1 token；其余字符累计后 `ceil(n/4)`。
 - `chunk_document`：先按 Markdown 标题（`#`~`######`）切节并维护 `heading_path`（`" > "` 连接）；节内把连续 `|` 开头的行视为一个表格块（块内不切）；段落为单位按预估 token 贪心装窗到 `target_tokens`，超过 `max_tokens` 时强制切（单段超长按句末标点 `。！？.!?\n` 再按字符硬切）；相邻窗把尾部总 token ≤ `overlap_tokens` 的段落带入下一窗开头；空白内容不产出块；`token_count = estimate_tokens(content)`。
 - `chunk_qa`：单块 `content = format!("问题：{q}\n答案：{a}")`，`heading_path = q`。
 - 表格超 `max_tokens`：按行切，每个分块内容前重复表头两行（表头 + 分隔行）。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cargo test -p ai_core --test chunk`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_core
@@ -138,7 +138,7 @@ git commit -m "feat(ai_core): add token estimator and structure-aware chunkers"
 - Produces: `parse::{SourceKind, ParsedDoc, ParseError, parse_bytes, kind_from_filename}`；`parse_bytes` 对 `Markdown | Text | Html | Csv` 可用；`Docx | Xlsx | Pptx` 在 M2-3 接入、`Pdf` 在 M2-4 接入（M2-2 中对未接入类型返回 `ParseError::Unsupported("尚未支持")`，后续任务替换实现）。
 - `kind_from_filename(name, mime) -> Option<SourceKind>`：按扩展名（pdf/docx/xlsx/pptx/md/markdown/txt/html/htm/csv）优先，其次 mime（`application/pdf`、`text/markdown`、`text/plain`、`text/html`、`text/csv` 等），未知返回 `None`。
 
-- [ ] **Step 1: 写失败测试 `crates/ai_core/tests/parse_text.rs`**
+- [x] **Step 1: 写失败测试 `crates/ai_core/tests/parse_text.rs`**
 
 ```rust
 use ai_core::parse::{kind_from_filename, parse_bytes, ParseError, SourceKind};
@@ -187,23 +187,23 @@ fn invalid_utf8_text_is_corrupt() {
 }
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cargo test -p ai_core --test parse_text`
 Expected: 编译失败。
 
-- [ ] **Step 3: 实现解析模块**
+- [x] **Step 3: 实现解析模块**
 
 - `parse/mod.rs`：`SourceKind`（`Serialize, Deserialize, PartialEq, Eq, Debug, Clone, Copy`，小写序列化）、`ParsedDoc { markdown, title, warnings }`、`ParseError { NeedsOcr, Unsupported(String), Corrupt(String) }`（`thiserror::Error` 实现可读中文 `Display`）、`parse_bytes(kind, bytes)` 分派。
 - `text.rs`：UTF-8 解码（失败 → `Corrupt("不是有效的 UTF-8 文本")`）、去 BOM、`\r\n`/`\r` → `\n`；CSV 用 `csv` crate 解析为记录（首行为表头），渲染 Markdown 表格：单元格内 `|` 转义为 `\|`、换行替换为空格；空文件 → 空 markdown。
 - `html.rs`：`scraper` 解析；标题取 `<title>` 文本；删除 `script/style/nav/header/footer/noscript` 节点；正文优先 `<article>` → `<main>` → `<body>`；用 `html2text` 转 Markdown；HTML 为空 → 空 markdown。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cargo test -p ai_core --test parse_text`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_core
@@ -225,7 +225,7 @@ git commit -m "feat(ai_core): add parse entry with text, html and csv extractors
 - Consumes: `parse::{ParsedDoc, ParseError, SourceKind}`（M2-2）。
 - Produces: `parse::office::{parse_docx, parse_pptx, parse_xlsx}`（供 `parse_bytes` 内部分派）；**XML 安全（第十一轮复核）**：显式拒绝 / 剥离 `<!DOCTYPE` 与 `<!ENTITY`（不启用 DTD 与外部实体、禁止实体展开），限制 XML 嵌套深度与节点 / 属性总数；`calamine` 依赖的 XML 路径同样受控；恶意 fixture：`<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>` 不出现在输出且不读文件、billion laughs 快速失败且内存有界。
 
-- [ ] **Step 1: 准备 fixtures 并写失败测试 `parse_office.rs`**
+- [x] **Step 1: 准备 fixtures 并写失败测试 `parse_office.rs`**
 
 fixture 约定：
 - `sample.docx`：一个标题（Heading 1「示例文档」）+ 一段正文「这是 Word 段落」+ 一个 2×2 表格（含「单元格A」）。
@@ -287,12 +287,12 @@ fn zip_with_too_many_entries_is_corrupt() {
 }
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cargo test -p ai_core --test parse_office`
 Expected: FAIL。
 
-- [ ] **Step 3: 实现 office 解析**
+- [x] **Step 3: 实现 office 解析**
 
 - DOCX：`zip::ZipArchive` 读 `word/document.xml`；`quick-xml` 事件流：`w:p` 为段落，段内收集 `w:t` 文本，`w:pStyle w:val` 以 `Heading` 或 `标题` 开头时按级别前缀 `#`（1→`#`，2→`##`…）；`w:tbl` → `w:tr` → `w:tc` 渲染 Markdown 表格（首行表头），单元格文本拼接段内 `w:t`；跳过 `w:drawing`（图片 v1 忽略，写入 `warnings`）。
 - PPTX：按 `ppt/slides/slide(\d+).xml` 数字排序；每页输出 `## 幻灯片 N` 后按段落拼接 `a:t` 文本。
@@ -300,12 +300,12 @@ Expected: FAIL。
 - 所有 zip/XML/工作簿打开失败 → `ParseError::Corrupt(...)`。
 - **压缩炸弹防护**：解析 zip 前先统计条目数（> 500 → `Corrupt("压缩包条目过多")`）并在解压读取时累计未压缩大小（> 64 MiB → `Corrupt("压缩包解压后过大")`）；单条目同样受限。测试用 501 个条目的内存 zip 验证（见 Step 1）。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cargo test -p ai_core --test parse_office`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_core
@@ -327,7 +327,7 @@ git commit -m "feat(ai_core): add docx, pptx and xlsx parsers"
 - Consumes: `parse::{ParsedDoc, ParseError}`（M2-2）。
 - Produces: `parse::pdf::parse_pdf(bytes) -> Result<ParsedDoc, ParseError>`；规则：提取文本有效内容（去空白后）少于 8 个字符 → `ParseError::NeedsOcr`；底层报错 → `ParseError::Corrupt`。
 
-- [ ] **Step 1: 写失败测试 `parse_pdf.rs`**
+- [x] **Step 1: 写失败测试 `parse_pdf.rs`**
 
 ```rust
 use ai_core::parse::{parse_bytes, ParseError, SourceKind};
@@ -355,22 +355,22 @@ fn garbage_pdf_is_corrupt() {
 }
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cargo test -p ai_core --test parse_pdf`
 Expected: FAIL。
 
-- [ ] **Step 3: 实现 `pdf.rs`**
+- [x] **Step 3: 实现 `pdf.rs`**
 
 `pdf_extract::extract_text_from_mem(bytes)`：`Ok(text)` → 规整空白（折叠多空格、段落换行保留）、统计非空白字符；`< 8` → `NeedsOcr`；`Err(e)` → 若错误文本含 "password"/"encrypt" 归 `Unsupported("PDF 已加密")`，其余 `Corrupt(e.to_string())`。
 - 资源边界（第六轮复核）：解析前检查 PDF 页数上限（`[rag] pdf_max_pages` 默认 2000，超出返回新增 `ParseError::TooLarge("PDF 页数超过上限")` → 文档 `failed` + 可读原因）；`ParseError` 在 M2-2 枚举中加 `TooLarge(String)` 变体；测试覆盖超页数用例。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cargo test -p ai_core --test parse_pdf`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_core
@@ -394,7 +394,7 @@ git commit -m "feat(ai_core): add pdf text parser with needs-ocr detection"
   - `fusion::{Scored { pub chunk_id: i64, pub score: f32 }, rrf_merge(lists: &[Vec<Scored>], k: f32, weights: &[f32]) -> Vec<Scored>}`：按 `(chunk_id)` 累加 `weights[i] / (k + rank)`（rank 从 1 开始），按 score 降序、同分按 chunk_id 升序。
   - `retrieval::{RetrievalConfig, NoHitMode}`：字段与默认值见 [development-plan.md](development-plan.md) §3.3 `[rag]`；`NoHitMode` serde 小写（`strict` / `general`）；方法 `RetrievalConfig::from_json_or_default(&str) -> Self`（空串/`{}`/非法 → 默认）、`overlay(&self, patch: &serde_json::Value) -> Self`（只覆盖 patch 里出现的字段）、`validate(&self) -> Result<(), String>`（`top_k >= 1`、`rrf_k > 0`、权重非负且不同时为 0、`max_context_tokens > 0`；M1-2 / V11-E-08 复用）。
 
-- [ ] **Step 1: 写失败测试 `crates/ai_core/tests/sparse_fusion.rs`**
+- [x] **Step 1: 写失败测试 `crates/ai_core/tests/sparse_fusion.rs`**
 
 ```rust
 use ai_core::fusion::{rrf_merge, Scored};
@@ -448,23 +448,23 @@ fn retrieval_config_defaults_and_overlay() {
 }
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cargo test -p ai_core --test sparse_fusion`
 Expected: FAIL。
 
-- [ ] **Step 3: 实现三个模块**
+- [x] **Step 3: 实现三个模块**
 
 - `sparse_encode`：`jieba-rs` 分词（Jieba 实例较重，用 `OnceLock<Mutex<Jieba>>` 全局复用；按 crate 当前 API 迭代词）；词转小写、去掉纯空白/纯标点；对每个词 `idx = (xxh3_64(term.as_bytes()) as u32) & 0x7FFF_FFFF`；累计 tf；`value = 1.0 + (tf as f32).ln()`；按 idx 聚合并升序排序。
 - `rrf_merge`：按上公式，`weights.len()` 不足时按 1.0；`lists[i]` 内按给定顺序取 rank。
 - `retrieval.rs`：serde 默认值函数；`overlay` 用把 `self` 转 `serde_json::Value` → 对象逐 key 覆盖 → `serde_json::from_value`。
 
-- [ ] **Step 4: 跑测试确认通过 + 回接 M1-5 设置校验**
+- [x] **Step 4: 跑测试确认通过 + 回接 M1-5 设置校验**
 
 Run: `cargo test -p ai_core --test sparse_fusion`
 然后把 M1-5 `PUT /orgs/{id}/settings` 对 `default_retrieval_config` 的校验改为 `ai_core::RetrievalConfig` 解析后序列化存回（新值覆盖默认值），补一条非法字段类型 → 400 的断言；跑 `cargo test -p bee_admin --test platform_org_test`。Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_core admin/src/api/v1/app/orgs.rs admin/tests/platform_org_test.rs
@@ -495,7 +495,7 @@ git commit -m "feat(ai_core): add sparse encoder, rrf fusion and retrieval confi
     - `SearchFilter { pub org_id: i64, pub kb_ids: Vec<i64>, pub doc_id: Option<i64>, pub chunk_id: Option<i64>, pub enabled_only: bool }`；`QdrantHit { pub chunk_id: i64, pub score: f32 }`（从 point id 取）。
     - `IndexError { Http(String), Status(u16, String), DimensionMismatch(String), Io(String) }`。
 
-- [ ] **Step 1: 写失败的存储测试 `storage_test.rs`**
+- [x] **Step 1: 写失败的存储测试 `storage_test.rs`**
 
 ```rust
 use ai_index::storage::{LocalStore, ObjectStore};
@@ -519,23 +519,23 @@ async fn local_store_roundtrip_and_traversal_guard() {
 
 Qdrant 测试 `qdrant_test.rs`（守卫：`AK_TEST_QDRANT_URL` 未设置则 return）：model_id = `9_000_000_000_000_009_001`，dim=4：`ensure_collection` 两次幂等；`GET /collections/{name}` 的 `payload_schema` 含 `org_id / kb_id / doc_id / chunk_id / enabled`（payload 索引已建）；`upsert` 两个点（一个 enabled payload）；`search_dense` 与 `search_sparse` 命中；`set_chunk_enabled(false)` 后 `enabled_only=true` 检索不到；`delete_points(doc filter)` 后为空；维度不符返回 `DimensionMismatch`；测试末尾 DELETE collection 清理。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cargo test -p ai_index --test storage_test`（Qdrant 测试：`AK_TEST_QDRANT_URL=http://127.0.0.1:6333 cargo test -p ai_index --test qdrant_test`）
 Expected: 编译失败。
 
-- [ ] **Step 3: 实现 `storage.rs`、`qdrant.rs` 与 `error.rs`**
+- [x] **Step 3: 实现 `storage.rs`、`qdrant.rs` 与 `error.rs`**
 
 - Qdrant 地址：`{base}/collections/{name}/points/...`、`/points/search`、`/points/delete?wait=true`、`/points/payload?wait=true`、`/index?wait=true`；filter JSON：must = `[{key:"org_id",match:{value}}, {key:"kb_id",match:{any:[...]}}, ...enabled/{key:"enabled",match:{value:true}}]`；search body：`{"vector":{"name":"dense","vector":[...]},"filter":...,"limit":...,"with_payload":false}`；sparse：`{"name":"sparse","vector":{"indices":[...],"values":[...]}}`。
 - payload 索引创建：`GET /collections/{name}` 读现有 `payload_schema`，缺哪个字段就 `PUT /collections/{name}/index?wait=true` 补建（已存在的索引重复创建返回 200 / 已存在即可忽略）。
 - 所有 HTTP 非 2xx → `IndexError::Status(code, body 前 300 字符)`。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cargo test -p ai_index --test storage_test && AK_TEST_QDRANT_URL=http://127.0.0.1:6333 cargo test -p ai_index --test qdrant_test`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_index
@@ -559,7 +559,7 @@ git commit -m "feat(ai_index): add object storage and qdrant rest adapter"
   - `error::LlmError { Upstream(String), Timeout, RateLimited, Config(String) }`。
   - `gateway::Gateway::new(client: reqwest::Client) -> Self`；`async fn embed(&self, provider: &ProviderConfig, model: &str, inputs: &[String]) -> Result<Vec<Vec<f32>>, LlmError>`：`base_url` 去尾斜杠 + `/embeddings`；每批最多 32 条（`EMBED_BATCH_SIZE`）循环请求；`Authorization: Bearer {api_key}`（api_key 为空时不带）；按响应 `data[].index` 排序对齐；`Ollama` 与 `OpenAiCompatible` 走同一适配（`base_url` 含 `/v1`）。超时 60s → `Timeout`；非 2xx → `Upstream`；JSON 解析失败 → `Upstream`。
 
-- [ ] **Step 1: 写失败测试 `embed_test.rs`（本地 axum mock）**
+- [x] **Step 1: 写失败测试 `embed_test.rs`（本地 axum mock）**
 
 用 `axum` 起随机端口 mock `/embeddings`：读请求体 `input` 数组，返回 `{"data":[{"index":i,"embedding":[i as f32, 1.0]} ...]}`，并用 `AtomicUsize` 记录请求次数。断言：
 1. 输入 2 条 → 返回 2 个向量且按 index 对齐（即使 mock 故意倒序返回）。
@@ -567,21 +567,21 @@ git commit -m "feat(ai_index): add object storage and qdrant rest adapter"
 3. mock 返回 500 → `Err(LlmError::Upstream(_))`。
 4. 请求头带 `authorization: Bearer test-key` 且 body 的 `model == "emb-model"`（mock 用 `HeaderMap` 断言）。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cargo test -p ai_llm --test embed_test`
 Expected: 编译失败。
 
-- [ ] **Step 3: 实现类型、错误与嵌入调用**
+- [x] **Step 3: 实现类型、错误与嵌入调用**
 
 请求体 `{"model": model, "input": batch}`；响应结构 `{data:[{index, embedding: [f32]}]}`；对每批校正长度并拼接。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cargo test -p ai_llm --test embed_test`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_llm
@@ -610,25 +610,25 @@ git commit -m "feat(ai_llm): add openai-compatible embedding gateway"
   - `UsageDaily`（表 `usage_daily`）：`id, org_id, stat_date: String("YYYY-MM-DD"), model_id: i64, kind: String, requests: i64, prompt_tokens: i64, completion_tokens: i64`，唯一键 `(org_id, stat_date, model_id, kind)`；`UsageLog`（表 `usage_log`）：`id, org_id, user_id, model_id, kind, prompt_tokens, completion_tokens, ref_id: i64, created_at`，索引 `(org_id, created_at)`；`ai_store::usage::record_usage(pool, org_id, user_id, model_id, kind, prompt_tokens: i64, completion_tokens: i64, ref_id) -> Result<(), String>`：**同一 DB 事务内**插 `usage_log` + upsert `usage_daily`（`INSERT … ON DUPLICATE KEY UPDATE requests=requests+1, prompt_tokens=prompt_tokens+VALUES(prompt_tokens), …`），任一失败整体回滚；admin `llm_gate` 与 M2-12 worker 共用（参数用原始整数，避免 `ai_store` 依赖 `ai_llm`）。
   - 索引：`idx_kb_org (org_id)`、`idx_kb_doc_kb (kb_id, status)`、`idx_kb_doc_hash (kb_id, content_md5)`、`idx_chunk_doc (doc_id, ordinal)`、`idx_chunk_org_kb (org_id, kb_id)`、`idx_llm_model_provider (provider_id)`、`idx_llm_model_kind (kind, enabled)`、`idx_usage_log_org (org_id, created_at)`。
 
-- [ ] **Step 1: 扩展 `platform_schema_test.rs`**
+- [x] **Step 1: 扩展 `platform_schema_test.rs`**
 
 追加断言：八张表存在（含 `usage_daily` / `usage_log`）；`parse_cache` 唯一键 `(org_id, content_md5)` 重复插入报 1062；`usage_daily` 唯一键 `(org_id, stat_date, model_id, kind)` 重复插入报 1062；`kb_chunk` 按 `doc_id` 可查询（索引存在：`information_schema.statistics` 查到 `idx_chunk_doc`）；`ai_store::usage::record_usage` 事务性（`usage_daily` 写入失败时 `usage_log` 不残留）。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' cargo test -p bee_admin --test platform_schema_test`
 Expected: FAIL。
 
-- [ ] **Step 3: 实现模型与 DDL**
+- [x] **Step 3: 实现模型与 DDL**
 
 字段类型：雪花 id 用 `BIGINT`；`status/enabled/is_default/kind` 用 `TINYINT`；长文本 `content/error/description` 用 `TEXT`；`payload/chunk_config/config/default_retrieval_config` 用 `JSON` 或 `TEXT`（按 bee_orm 对 String 字段映射；若 bee_orm 模型字段是 String，就用 `TEXT`/`VARCHAR(4096)` 保证可读写）。DDL 进 `ai_store::schema::statements()`，由 admin 启动建表流程执行。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' cargo test -p bee_admin --test platform_schema_test && cargo check --workspace`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_store admin/tests
@@ -659,7 +659,7 @@ git commit -m "feat(ai_store): add kb, document, chunk, parse-cache and llm mode
   - `admin::job_queue::enqueue_job(state: &AppState, kind: JobKind, org_id: i64, ref_id: i64, payload: serde_json::Value, idempotency_key: String) -> Result<i64, ApiError>`：插 `kb_job(status=0)` → XADD `Job{id, …}` → 回写 `kb_job.stream_entry_id`；XADD 失败 → 把该 `kb_job` 置 `status=3, error=…` 并返回 500（调用方负责把刚创建的业务对象置失败，如文档 `status=4` / `summary_task` failed，用户可重试）。
   - **queued 补偿扫描（第十四轮复核：DB 写入与 XADD 之间崩溃的补偿）**：`admin::job_queue::requeue_stuck_queued(state: &AppState, older_than_secs: i64, limit: usize) -> Result<usize, ApiError>`：查 `kb_job WHERE status=0 AND stream_entry_id IS NULL AND next_attempt_at IS NULL AND updated_at < NOW() - INTERVAL ? SECOND ORDER BY id LIMIT ?`（默认 older_than_secs=120、limit=100）→ 逐条 `XADD` 同 `Job`（payload / idempotency_key 原样）→ 成功后 `UPDATE kb_job SET stream_entry_id=?, updated_at=NOW() WHERE id=? AND status=0`；XADD 失败仅记 warn 跳过（下轮重试）；重复投递由 worker 幂等处理（文档锁 + 版本守卫 + 重投递幂等测试）。注册为 admin 定时任务 `kb_requeue_stuck`（每 60 秒）并在 admin 启动时执行一次。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `crates/ai_worker/tests/queue_test.rs`（守卫：`AK_TEST_REDIS_URL` 未设置则 return；stream 名带 `ak_test:` + 随机后缀，清理时 DEL）：
 1. `enqueue` 后 `read_next(100)` 拿到同 id/kind/payload 的 Job；
@@ -676,12 +676,12 @@ git commit -m "feat(ai_store): add kb, document, chunk, parse-cache and llm mode
 3. **正常入队回写**：`enqueue_job` 成功后该 `kb_job.stream_entry_id` 非空且等于 stream 中消息 entry id。
 4. **XADD 失败**：mock / 停掉 Redis 连接模拟 `enqueue_job` 失败 → 该 `kb_job` 为 `status=3` 且 `error` 非空、接口返回 500，调用方业务对象为 failed。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cargo test -p ai_worker --test conf_test`；`AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15 cargo test -p ai_worker --test queue_test`；`BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15 cargo test -p bee_admin --test platform_job_queue_test`
 Expected: 编译失败。
 
-- [ ] **Step 3: 实现 `queue.rs`、`conf.rs`、`job_queue.rs` 与 `kb_job`**
+- [x] **Step 3: 实现 `queue.rs`、`conf.rs`、`job_queue.rs` 与 `kb_job`**
 
 - 队列错误统一 `QueueError { Redis(String), Json(String) }`；`read_next` 把空结果（超时）映射为 `Ok(None)`；解析 Redis 嵌套数组时兼容单/多消息形态。
 - `admin/src/main.rs` 增加 `mod job_queue;`；在 admin 既有定时任务注册表注册 `kb_requeue_stuck`（每 60 秒执行 `requeue_stuck_queued(&state, 120, 100)`，M4-9 后续加分布式锁）并在启动完成后异步执行一次。
@@ -690,12 +690,12 @@ Expected: 编译失败。
 - 失败重试退避（第七轮复核）：`[queue] retry_backoff_secs`（默认 `5,30,120` 秒，超出取最后一项）；`RetryOutcome` 增 `Delayed { next_attempt_at }`——`retry_or_dead` 在未耗尽时不再立即 `XADD`，而是写 `kb_job.next_attempt_at = NOW() + delay` 并 `XACK`；`enqueue_due_delayed(state, now)` 由 worker 空闲循环（每 5s）把 `status=0 AND next_attempt_at <= NOW()` 的到期任务重新 `XADD`，**XADD 成功后再更新 `stream_entry_id` 并重置 `next_attempt_at`**（第十四轮复核；撤销/失败顺序保证崩溃后要么下轮重投、要么不丢）；`reclaim_stale` / 处理循环跳过未到期任务；耗尽后写死信。
 - queued 补偿（第十四轮复核）：`kb_job.stream_entry_id` 在 `enqueue_job` / `enqueue_due_delayed` / `requeue_stuck_queued` XADD 成功后回写；`requeue_stuck_queued` 兜住「插 `kb_job(status=0)` 后、XADD 前进程崩溃」的窗口（仅扫 `stream_entry_id IS NULL` 的 queued 行，避免误扫仍在 stream 排队的任务）；XADD 失败时 `enqueue_job` 置 failed + 调用方业务对象置 failed。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cargo test -p ai_worker --test conf_test && AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15 cargo test -p ai_worker --test queue_test && BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15 cargo test -p bee_admin --test platform_job_queue_test && cargo check -p bee_admin`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_store crates/ai_worker admin/Cargo.toml admin/src admin/tests/common/mod.rs
@@ -726,7 +726,7 @@ git commit -m "feat: add redis streams job queue and kb_job tracking"
   - 删除文档（`DELETE /api/v1/app/documents/{doc_id}`）：要求 admin 角色；删 `kb_chunk` 行；调 `QdrantIndex::delete_points(embedding_model_id, filter{org_id, kb_ids:[kb_id], doc_id:Some(doc)})`；删 `kb_document`；若同 org 无其他文档引用该 `content_md5` → 删 `parse_cache` 行、对象存储原件与解析产物；**删除被删分块对应的 Redis embedding 缓存 `{prefix}emb:{model_id}:{content_hash}`（第八轮复核；KB 删除与回收站 purge 同样处理）**。Qdrant 不可用时返回 500 且不删库行（先删向量后删库）。 **删除与在途任务竞态（第五轮复核）**：删除文档 / 删除 KB 不需要抢 `lock:doc:{id}`，直接删行即可让在途 worker 的版本守卫失败（M2-12 在阶段 1 / 5 / 9 / 10 前校验文档存在且 `version` 未变，失败则放弃并不写数据）；删除后不得遗留 worker 写回的 `kb_chunk` 与 Qdrant 点（由 M2-12 清理本次插入的 chunk 与点）。
   - `retry`：仅 `status == failed(4)` 允许，置 `status=0, error=""`，清 `kb_job` 旧失败记录后重新入队（同 version，`idempotency_key` 保持一致）；`reindex`：`version += 1`、`status=0`，入队 `Reindex`。
 
-- [ ] **Step 1: 写失败的集成测试 `platform_kb_test.rs`**
+- [x] **Step 1: 写失败的集成测试 `platform_kb_test.rs`**
 
 前置：需要库 + Redis（`AK_TEST_REDIS_URL` 未设置时 `return`）；用 sqlx 直接插一条 `llm_provider` 与 `llm_model(kind='embedding', dimension=4, enabled=1)`（id 用 `common::new_row_id()`，provider 的 `api_key_enc` 用 admin 加密格式？——测试里该模型只用于建库校验，不触发调用；api_key_enc 填空串即可）。断言：
 1. A 注册 → 创建 KB（org=个人组织, embedding_model_id=hashid, name="默认库"）→ 200；`GET /api/v1/app/kbs?org_id=…` 含 1 条。
@@ -743,24 +743,24 @@ git commit -m "feat: add redis streams job queue and kb_job tracking"
 9d. **删库确认（第十五轮复核：防呆）**：`DELETE /kbs/{kb}` 缺少或错误的 `confirm_name` → 400 `kb.confirm_mismatch` 且 KB / 分块仍在；正确名称 → 删除成功。
 9e. **提交中断补偿（第十四轮复核）**：模拟入队失败（如 Redis 不可用）提交 note / QA → 接口 500，文档 `status=4`、`error` 非空；可对 failed 文档 retry 后恢复；对象存储中该 `source_key` 若仍存在则必须仍有 `kb_document` 引用（无残留孤儿对象）。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15 cargo test -p bee_admin --test platform_kb_test`
 Expected: FAIL。
 
-- [ ] **Step 3: 实现 `kbs.rs` 与 `documents.rs`**
+- [x] **Step 3: 实现 `kbs.rs` 与 `documents.rs`**
 
 - 按 Interfaces 实现；`admin/src/api/v1/app/mod.rs` 暴露 `pub mod auth; pub mod orgs; pub mod kbs; pub mod documents; pub mod models;`。
 - `md-5` 用来算 `content_md5`（hex 小写）。
 - `chunk_config` 存 JSON 字符串（`ai_core::chunk::ChunkConfig` 序列化）；创建与 `PUT config` 先调用 `ChunkConfig::validate()`，失败返回 400 `kb.invalid_chunk_config`；`PUT config` 在确认缺失时先计算影响（`ready` 文档数、分块总数）返回 409 `kb.reindex_confirm_required`，不得提前删除向量或改行；`DELETE /kbs/{kb}` 校验 `confirm_name` 后再执行删除。
 - 配置变更 / 重建索引的清理与入队顺序：先删旧向量（换模型时）→ 更新 KB 行 → 逐文档事务内 `version+1, status=0` 并写 `kb_job` → 循环结束后统一 `XADD`（失败文档保持 pending 且 `kb_job` 置 failed）。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15 cargo test -p bee_admin --test platform_kb_test`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add admin/Cargo.toml admin/src admin/tests/platform_kb_test.rs
@@ -785,7 +785,7 @@ git commit -m "feat: add KB management and qa/note document submission APIs"
   - `POST /api/v1/app/kbs/{kb_id}/documents` 的 `source_type=file`：请求体 `{source_type:"file", upload:{resource_key, filename, mime, size}}`；校验 resource 存在（对象存储/上传目录）、服务端流式重算 MD5；同 KB 重复 → 409 `kb.duplicate_document`；插 `kb_document(source_type=file, source_key, title=filename, content_md5, mime, size, status=0)` → 入队 Ingest。**中断补偿（第十四轮复核）**：登记失败（重复校验 / DB / 入队）→ 仅当无任何 `kb_document` 引用同一 `source_key` 或 `content_md5` 时尽力删除已完成的上传资源（失败只记 warn，由 M2-12 孤儿清扫兜底）；`enqueue_job` 失败 → 文档置 `status=4, error="任务入队失败"` 返回 500（可 retry）。
   - `source_type=url`：`{url}` → `fetch_page(&url, cfg.rag().allow_loopback_fetch)`：`Blocked` → 400 `doc.url_blocked`、`FetchFailed` → 400 `doc.url_fetch_failed`、`TooLarge` → 400 `doc.unsupported_type`（超限）、`UnsupportedType` → 400 `doc.unsupported_type`；成功 → `content_md5 = md5(markdown)`、`parse_cache(org, md5, parsed_object_key=`parsed/{org}/{md5}.md`, status=1)` 写入且对象存储落 Markdown、插 `kb_document(source_type=url, source_uri=url, title=…, status=0)` → 入队 Ingest。**中断补偿**：插入 / 入队失败同 file 分支（无引用才删 `parsed/` 对象与 `parse_cache` 行）；入队失败文档 `status=4` 返回 500。
 
-- [ ] **Step 1: 写失败的集成测试 `platform_submit_test.rs`**
+- [x] **Step 1: 写失败的集成测试 `platform_submit_test.rs`**
 
 测试（守卫：DSN + Redis + 本地可绑端口）：
 1. **URL 成功**（测试配置 `allow_loopback_fetch = true`）：测试内用 axum 起 mock 页面 `GET /page` 返回 `<html><head><title>测试文章</title></head><body><article><p>文章正文内容。</p></article></body></html>`；提交 URL → 200 返回 doc id；`kb_document` `source_type=url`、`status=0`；`parse_cache` 有 `(org_id, md5)` ready 行；对象存储存在解析产物。
@@ -795,23 +795,23 @@ git commit -m "feat: add KB management and qa/note document submission APIs"
 5. `is_blocked_ip` 单元测试（写在 `url_fetch.rs` 的 `#[cfg(test)]`）：`127.0.0.1 / 10.0.0.1 / 172.16.0.1 / 192.168.1.1 / 169.254.1.1 / ::1 / fc00::1 / fe80::1` → true；`8.8.8.8 / 1.1.1.1` → false。
 6. **登记中断补偿（第十四轮复核）**：对已上传资源重复提交（409 `kb.duplicate_document`）时不得删除仍被原文档引用的资源；模拟入队失败提交新文件 → 接口 500、文档 `status=4` 且无引用残留对象；URL 提交入队失败同理（`parse_cache` 与 `parsed/` 对象无引用则清理）。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15 cargo test -p bee_admin --test platform_submit_test`
 Expected: FAIL。
 
-- [ ] **Step 3: 实现上传接入、`url_fetch.rs` 与两个提交分支**
+- [x] **Step 3: 实现上传接入、`url_fetch.rs` 与两个提交分支**
 
 - aetherupload：群组名 `kb`（**不含下划线**），目录 `{storage_dir}/kb` 启动前确保存在；`AppState::kb_aether` 构造失败拒绝启动（与 admin 头像一致）；preprocess / chunk 路由只要求 `AppAuth` + kb 成员校验（**不要**挂 aetherupload 自带公开路由，理由同 admin 头像实现）。
 - 对象存储接入：按 `[storage] driver = local` 用 `ai_index::storage::LocalStore::new(dir)`；`AppState` 增加 `storage: Arc<dyn ObjectStore>`（M2-6 已提供 `LocalStore`）；`s3` 驱动在 M4-4 分布式任务补上（对接自研 oss，S3 兼容）。
 - SSRF 防护实现要点：先 `url::Url::parse`（加 `url = "2"` 依赖）取 host/port；IP 字面量直接判；域名用 `tokio::net::lookup_host` 解析全部地址逐一判；请求用独立 `reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(...)`。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15 cargo test -p bee_admin --test platform_submit_test`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add admin/Cargo.toml admin/src admin/tests/platform_submit_test.rs
@@ -853,7 +853,7 @@ git commit -m "feat: add chunked document upload and ssrf-safe url submission"
   - `ai_worker/src/main.rs`：读取 `AK_CONF`（默认 `conf/app.conf`）→ `WorkerConf::from_ini` → `tracing_subscriber` 初始化 → `ai_store::snowflake::init(conf.snowflake_worker, conf.snowflake_dc)`（worker 插入 `kb_chunk` 等行需要发号）→ 连 MySQL（bee_orm Pool，参照 admin 建池方式）/Redis/Qdrant/LocalStore → `QueueConsumer::new` → 启动恢复：把 `kb_job` 中 `status=1 AND updated_at < NOW() - INTERVAL 10 MINUTE` 的行重置为 `status=0` 并按 `payload/idempotency_key` 重新 `XADD`（回写 `stream_entry_id`）→ 循环：`read_next(5000)` → 以 `[queue] worker_concurrency`（默认 2）的信号量并发处理任务（每任务独立 tokio task）→ 成功 `handle` → 更新 `kb_job(status=2)`（或 `3`+error）并 `ack`；`Retry` → `retry_or_dead`（带退避：按 `next_attempt_at` 延迟经 `enqueue_due_delayed` 重投，第七轮复核）；`Dead` 时把 `kb_job` 置 `status=3, error=…, attempts=…`；每空闲约 30 秒调一次 `reclaim_stale(5 * 60 * 1000)` 收回崩溃消费者的 pending 消息并同样处理；每空闲约 1 小时调一次 `pipeline::sweep_orphans(&ctx)`（第十四轮复核）；收到 `Ctrl-C` 退出循环。
   - **孤儿对象清扫（第十四轮复核）**：`pipeline::sweep_orphans(ctx: &WorkerCtx) -> Result<usize, JobError>`：用 `store.list_prefix` 列出 `raw/`、`parsed/`、`kb/`（跳过 aetherupload 临时 / 分片目录）中 `last_modified` 早于宽限期（常量 `ORPHAN_GRACE_SECS = 86400`，测试可注入）的对象；`raw/` 与 `kb/` 查 `kb_document WHERE source_key = ?`，`parsed/` 查 `parse_cache WHERE parsed_object_key = ?`，无引用才 `store.delete(key)`（删前复查）；每轮最多 200 个，记日志与计数；覆盖接口中断（上传完成未登记、写对象后 DB 失败、进程崩溃）留下的孤儿对象。
 
-- [ ] **Step 1: 写失败的集成测试 `pipeline_test.rs`（守卫：`BEE_ADMIN_DB_DSN` 指向 `_test` 库、`AK_TEST_REDIS_URL`、`AK_TEST_QDRANT_URL` 全部设置，否则 `return`）**
+- [x] **Step 1: 写失败的集成测试 `pipeline_test.rs`（守卫：`BEE_ADMIN_DB_DSN` 指向 `_test` 库、`AK_TEST_REDIS_URL`、`AK_TEST_QDRANT_URL` 全部设置，否则 `return`）**
 
 测试内：执行 `ai_store::schema::statements()` 建表（DROP 后重建相关表）；插入 llm_provider（base_url = 本测试起的 mock embedding axum 服务，返回固定 4 维向量）/llm_model/org/kb（`chunk_config` 用 60 token 小块）/doc（note 文本 "第一段内容。\n\n第二段内容。" 等）；构造 `WorkerCtx` 调 `handle(Ingest)`。断言：
 1. 文档 `status=3 ready`，`chunk_count ≥ 1`，`kb_chunk` 行存在且 token_count 与 estimate 一致。
@@ -873,24 +873,24 @@ git commit -m "feat: add chunked document upload and ssrf-safe url submission"
 14. **嵌入用量记账**：第一次 `handle` 完成后 `usage_log` 存在 `kind='embedding'` 行（`prompt_tokens` = 估算嵌入输入 token 之和、`completion_tokens=0`、`model_id / org_id / ref_id` 正确）且 `usage_daily` 对应键 `requests+1`；再跑一次 `Reindex` 用量继续累加。
 15. **孤儿对象清扫（第十四轮复核）**：在 `store` 放 `raw/`、`parsed/`、`kb/` 各一个无引用对象（mtime 拨到 2 天前）、一个晚于宽限期的无引用对象、一组有 `kb_document` / `parse_cache` 引用的对象 → 调 `sweep_orphans`（宽限期注入 0 / 小值）→ 仅超期且无引用的 3 个被删除，引用对象与宽限期内对象保留；重跑返回 0。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `BEE_ADMIN_DB_DSN='mysql://…/bee_admin_test' AK_TEST_REDIS_URL=redis://127.0.0.1:6379/15 AK_TEST_QDRANT_URL=http://127.0.0.1:6333 cargo test -p ai_worker --test pipeline_test`
 Expected: 编译失败。
 
-- [ ] **Step 3: 实现 `pipeline.rs` 与 `main.rs`**
+- [x] **Step 3: 实现 `pipeline.rs` 与 `main.rs`**
 
 - **panic 隔离（第十二轮复核）**：每个任务外层捕获 panic（`catch_unwind` 或 `JoinError` 判定）→ 按可重试失败记 `kb_job.last_error` 并重试 / 死信，worker 进程不退出；测试：故意触发解析 panic 后任务变 retry 且 worker 继续消费下一任务。
 
 - DB 读写用 bee_orm Pool 的 `query/execute`（原生 SQL + 绑定参数，参考 admin 现有写法）；不依赖 admin 的 `AppState`。
 - 文档状态更新统一 `UPDATE kb_document SET status=?, error=?, chunk_count=?, token_count=?, updated_at=NOW() WHERE id=?`。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: 同上 + `cargo check -p ai_worker`
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/ai_worker
@@ -922,7 +922,7 @@ git commit -m "feat(ai_worker): implement ingest pipeline and consumer loop"
     4. 按 chunk_id 批量查 `kb_chunk`（`enabled=1 AND org_id=? AND kb_id=?`）并 join `kb_document.title`，按融合顺序输出（计时）。
   - `POST /api/v1/app/kbs/{kb_id}/retrieve-test {query, top_k?, config_override?}`：`require_member`；合并配置 = `RetrievalConfig::from_json_or_default(&org.default_retrieval_config).overlay(override)`（`top_k` 字段覆盖进 patch）；返回 `{results:[{chunk_id, doc_id, doc_title, content, heading_path, score}], timings}`（id 为 hashid；`chunk_id/doc_id` 短串）。
 
-- [ ] **Step 1: 写失败的集成测试 `platform_retrieval_test.rs`（守卫：DSN + Redis + Qdrant + 测试内 mock embedding 服务）**
+- [x] **Step 1: 写失败的集成测试 `platform_retrieval_test.rs`（守卫：DSN + Redis + Qdrant + 测试内 mock embedding 服务）**
 
 测试内插入 llm_provider（base_url=mock，返回固定 4 维向量）、llm_model(embedding, dim=4)、org、kb、doc、两条 chunk；用 `ai_index::QdrantIndex` 直接 upsert 两个点（向量分别与查询向量接近/远离）；调用 `POST /api/v1/app/kbs/{kb}/retrieve-test {query:"测试查询"}`。断言：
 1. 200，`results` 非空，命中 chunk 顺序符合 RRF 预期；`timings` 含 `embed_ms/search_ms/fetch_ms/total_ms` 且为非负数。
@@ -932,22 +932,22 @@ git commit -m "feat(ai_worker): implement ingest pipeline and consumer loop"
 5. 嵌入模型未启用（用 sqlx 把 enabled 置 0）→ 400 `kb.embedding_model_invalid`。
 6. **分块防误（第十五轮复核）**：GET chunks 含 `content_hash`；用过期 `expected_content_hash` PUT → 409 `chunk.version_conflict` 且内容未变；空 / 纯空白内容 → 400；内容与当前相同 → 200 且不新增 `chunk_reembed` job。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `BEE_ADMIN_DB_DSN=… AK_TEST_REDIS_URL=… AK_TEST_QDRANT_URL=… cargo test -p bee_admin --test platform_retrieval_test`
 Expected: FAIL。
 
-- [ ] **Step 3: 实现 `llm_gate.rs`、`retrieval.rs`、`chunks.rs` 与 retrieve-test 路由**
+- [x] **Step 3: 实现 `llm_gate.rs`、`retrieval.rs`、`chunks.rs` 与 retrieve-test 路由**
 
 - `admin/Cargo.toml` 增加 `ai_index = { path = "../crates/ai_index" }`（若尚未加）、`md-5`。
 - `AppState` 增加 `qdrant: ai_index::qdrant::QdrantIndex`（按 `cfg.qdrant_url()` 构造；构造不需要连接）；`storage: Arc<dyn ObjectStore>` 已在 M2-11 加入，直接复用。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: 同上
 Expected: PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add admin/Cargo.toml admin/src admin/tests/platform_retrieval_test.rs
@@ -971,27 +971,27 @@ git commit -m "feat: add chunk management APIs and retrieval test endpoint"
   - `KbRepository`：列表/创建/详情/文档列表/提交（qa/note/url/file）；file 提交前调用 `AetherUploadClient`。
   - 页面：知识库列表（按当前组织）、创建知识库（名称/描述/嵌入模型选择——来自 `GET /api/v1/app/models?org_id=` 的 embedding 类模型（M2-10 已提供）/分块策略默认值）、知识库详情：文档列表（标题/状态/失败原因/重试）、提交入口（文件/URL/QA/笔记四选一，显示上传进度与失败重试）。
 
-- [ ] **Step 1: 写失败的单元测试 `aether_upload_test.dart`**
+- [x] **Step 1: 写失败的单元测试 `aether_upload_test.dart`**
 
 用 mock `ApiClient`（记录请求）：preprocess 返回需分片（chunk_size=4）→ 8 字节文件 → 收到 2 次 chunk 请求、内容拼接等于原文件；preprocess 返回秒传命中 → 不发 chunk 请求；chunk 中途失败 → 抛出异常且页面可重试；选择不支持扩展名 / 超大文件在 preprocess 前即被拦截；连点提交只触发一次上传；删除文档确认框显示标题后取消不调用删除接口。
 
-- [ ] **Step 2: 运行确认失败**
+- [x] **Step 2: 运行确认失败**
 
 Run: `cd app && flutter test test/aether_upload_test.dart`
 Expected: FAIL。
 
-- [ ] **Step 3: 实现客户端与页面**
+- [x] **Step 3: 实现客户端与页面**
 
 - 协议细节对照 `admin/web` 里的头像分片上传前端实现（同一 aetherupload-rust 版本），Dart 侧字段名保持一致；MD5 用 `crypto` 包。
 - 客户端防呆（第十五轮复核）：提交前校验 KB 名称（trim 后 1–64 字符）、QA 问题 / 答案非空、URL 为 http/https（不合法就地报错、不发请求）；选择文件后先校验扩展名白名单、大小 ≤ 50MB、非空，不通过直接提示不启动上传（服务端校验仍为权威）；上传 / 提交中禁用按钮防重复提交；上传中返回或切换页面弹确认，取消保留断点续传状态可重试；删除 KB / 文档确认框显示名称与影响数量（文档 / 分块数），危险按钮红色且默认焦点为取消；请求失败保留表单内容并在字段旁显示可读错误。
 - `kb_detail_page.dart` 轮询文档列表（每 3 秒，页面可见时）刷新状态。
 
-- [ ] **Step 4: 验证**
+- [x] **Step 4: 验证**
 
 Run: `cd app && flutter analyze && flutter test`
 Expected: 0 issues / All tests passed。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app
@@ -1011,25 +1011,25 @@ git commit -m "feat(app): add KB pages and aetherupload chunked client"
 - Consumes: `/api/v1/app/documents/{id}/chunks`、`/api/v1/app/chunks/{id}`、`/api/v1/app/chunks/{id}/enabled`、`/api/v1/app/kbs/{kb}/retrieve-test`。
 - Produces: 文档详情页（分块分页列表：内容预览、heading_path、token_count、启停开关、编辑、删除、新增分块；顶部按钮：重试 / 重建索引 / 状态显示）；检索测试页（query 输入、top_k 选择、结果列表：分数、标题、heading_path、片段、timings 分解）。
 
-- [ ] **Step 1: 写失败的 widget 测试 `doc_detail_page_test.dart`**
+- [x] **Step 1: 写失败的 widget 测试 `doc_detail_page_test.dart`**
 
 mock repository：分块列表渲染 2 条；点启停开关调用接口并更新状态；点删除弹确认后调用接口并移除该行；点「检索测试」跳转路由；编辑提交带 `expected_content_hash`，模拟 409 时显示冲突提示与重载入口；内容未变时保存按钮禁用。
 
-- [ ] **Step 2: 运行确认失败**
+- [x] **Step 2: 运行确认失败**
 
 Run: `cd app && flutter test test/doc_detail_page_test.dart`
 Expected: FAIL。
 
-- [ ] **Step 3: 实现两个页面并接入路由**
+- [x] **Step 3: 实现两个页面并接入路由**
 
 分块编辑用底部弹层多行文本框；保存调用 PUT。检索测试结果用列表卡片展示，分数保留 4 位小数，timings 以 `embed / search / fetch / total` 毫秒展示。分块防呆（第十五轮复核）：编辑弹层从列表携带 `expected_content_hash` 提交，内容未变或 trim 后为空时保存按钮禁用；409 `chunk.version_conflict` 时提示「该分块已被他人修改」并提供重新加载；删除确认框显示片段摘要与「检索与引用将不再包含该块」，删除最后一个分块时额外提示「该文档将不再可被检索」；重建索引 / 重试前显示影响文档数并在进行中禁用。
 
-- [ ] **Step 4: 验证**
+- [x] **Step 4: 验证**
 
 Run: `cd app && flutter analyze && flutter test`
 Expected: 0 issues / All tests passed。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app

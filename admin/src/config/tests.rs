@@ -58,6 +58,7 @@ fn parses_all_fields() {
         .unwrap_or_else(|_| "mysql://u:p@127.0.0.1:3306/db".into());
     assert_eq!(cfg.db_dsn, expect);
     assert_eq!(cfg.jwt_expire_hours, 24);
+    assert_eq!(cfg.db_max_connections, 10);
     assert_eq!(cfg.initial_admin_password, "admin123");
 }
 
@@ -518,4 +519,15 @@ fn platform_cross_validation_rejects_and_names_keys() {
             .collect(),
     );
     assert!(AppConfig::from_ini(&map).is_ok());
+}
+
+#[test]
+fn db_max_connections_parses_and_rejects_zero() {
+    let mut map = parse();
+    map.get_mut("db").unwrap().insert("max_connections".into(), "25".into());
+    assert_eq!(AppConfig::from_ini(&map).unwrap().db_max_connections, 25);
+
+    map.get_mut("db").unwrap().insert("max_connections".into(), "0".into());
+    let err = AppConfig::from_ini(&map).unwrap_err();
+    assert!(format!("{err}").contains("[db] max_connections"), "应报出具体键: {err}");
 }

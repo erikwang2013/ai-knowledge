@@ -15,7 +15,7 @@
 | server | 本地构建 `ai-knowledge-server:${APP_VERSION:-dev}` | 8080 | 不发布宿主机端口 | `uploads-data`（`/app/uploads`）、`backups-data`（`/app/backups`） |
 | web | 本地构建 `ai-knowledge-web:latest`（nginx + 管理后台静态资源） | 80 | `${HTTP_HOST:-127.0.0.1}:${HTTP_PORT:-8081}` | — |
 
-MySQL 默认字符集 `utf8mb4`、排序规则 `utf8mb4_0900_ai_ci`，首次初始化自动建库 `${MYSQL_DATABASE}`（单机全栈默认 `bee_admin`）。Redis 开启 `appendonly yes` 与 `maxmemory-policy noeviction`，**必须带密码**（`--requirepass ${REDIS_PASSWORD}`）。所有服务同属 `ak-net` 网络。
+MySQL 默认字符集 `utf8mb4`、排序规则 `utf8mb4_0900_ai_ci`，首次初始化自动建库 `${MYSQL_DATABASE}`（单机全栈默认 `bee_admin`）。Redis 开启 `appendonly yes` 与 `maxmemory-policy noeviction`，**必须带密码**（`--requirepass ${REDIS_PASSWORD}`）。所有服务同属 `ak-net` 网络。所有服务启用 `json-file` 日志轮转（`max-size: 100m` / `max-file: 5`）；web（nginx）访问日志使用脱敏格式，不记录 query string，并隐藏 `/share/*`、`/verify`、`/reset`、`/join`、`/api/public/shares/*` 中的 token 段。
 
 `ai_worker`（知识入库流水线）随 `server` 镜像构建在 `/app/ai_worker`，当前不在 compose 常驻服务中（`worker` 服务计划 M4-3 接入），需要入库时手动启动，见 [Worker 说明](#worker-说明)。
 
@@ -113,7 +113,7 @@ docker compose logs -f --tail=100 web
 
 ### 修改配置
 
-- 修改服务端配置（如 `[auth] captcha`、`[app_auth] captcha`、`[queue]`、`[rag]` 等）：编辑 `deploy/conf/app.conf` 后执行 `docker compose restart server`；worker 也读取同一份配置，修改 `[queue]` / `[rag]` / 数据库 / Redis / Qdrant 配置后需重启手动运行的 worker 进程。`.env` 里的 `CAPTCHA` / `MYSQL_DATABASE` 仅在首次渲染 `conf/app.conf` 时写入，之后改 `.env` 不会自动重渲染配置。可配置项与说明见 `admin/conf/app.conf.example`。
+- 修改服务端配置（如 `[auth] captcha`、`[app_auth] captcha`、`[db] max_connections`、`[queue]`、`[rag]` 等）：编辑 `deploy/conf/app.conf` 后执行 `docker compose restart server`；worker 也读取同一份配置，修改 `[queue]` / `[rag]` / 数据库 / Redis / Qdrant 配置后需重启手动运行的 worker 进程。`.env` 里的 `CAPTCHA` / `MYSQL_DATABASE` 仅在首次渲染 `conf/app.conf` 时写入，之后改 `.env` 不会自动重渲染配置。可配置项与说明见 `admin/conf/app.conf.example`。
 - 修改 `.env` 中的端口 / `HTTP_HOST` / `HTTP_PORT` / `APP_VERSION`：直接编辑 `deploy/.env` 后执行 `docker compose up -d`（compose 会按新变量重建受影响的容器）。
 - 需要整组轮换服务端密钥（`JWT_SECRET`、`APP_JWT_SECRET`、`HASHIDS_SALT`、`ENCRYPT_KEY`、`REDIS_PASSWORD` 等）并重渲染 `conf/app.conf`：用 `./compose-up.sh --force-reinit`。它会备份旧文件为 `.bak.<时间戳>`（`.env.bak.*` 已忽略不入库），保留 `MYSQL_ROOT_PASSWORD` / `MYSQL_DATABASE` 与端口映射以兼容已有数据卷（MySQL 只在空数据目录初始化时应用 root 密码），并重建 `server` 容器读取新配置。同时注意：换 `ENCRYPT_KEY` 会使库中已加密的 email / phone 无法解密；换 `JWT_SECRET` / `APP_JWT_SECRET` 会使已签发 token 失效；换 `HASHIDS_SALT` 会使已发出的对外短 id 全部变化。
 - 单机部署里 `app.conf` 的 `[app] http_addr` 固定 `0.0.0.0:8080`（compose 还会用 `BEE_ADMIN_HTTP_ADDR` 覆盖），不要改成 `127.0.0.1`，否则 web 容器连不上。
