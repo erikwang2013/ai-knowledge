@@ -200,7 +200,7 @@
     "page": "版本日志",
     "url": "releases.html",
     "title": "M3 剩余（问答与总结）与 v1.4.0（M4）计划中",
-    "text": "M3 剩余（计划）：混合检索 + RRF + rerank 接入问答、SSE 流式问答与引用、会话历史、文档 / 主题总结、用量配额、其余管理后台页面、Flutter 聊天与总结。M4（v1.4.0，9 项，计划中）：安全收尾与全接口限流、就绪探针与指标、单机 + 分布式 compose（含常驻 worker 与 oss）、apidoc 与文档、压测、CI、定时任务互斥、v1 正式版发布。"
+    "text": "M3 剩余（计划）：混合检索 + RRF + rerank 接入问答、SSE 流式问答与引用、会话历史、文档 / 主题总结、用量配额、其余管理后台页面、Flutter 聊天与总结。M4（v1.4.0，14 项，计划中）：安全收尾与全接口限流、可观测与就绪探针、单机 + 分布式 compose（含常驻 worker 与 oss）、apidoc 与部署文档、压测基线、CI 流水线（含缓存 / 超时与分支保护）、定时任务分布式互斥、RAG 质量评测基线、数据库连接池 / 超时 / 死锁重试、E2E 关键路径回归、发布自动化、Beta 试点与反馈闭环、v1.4.0 发布检查。"
   },
   {
     "lang": "zh",
@@ -557,7 +557,7 @@
     "page": "Releases",
     "url": "en/releases.html",
     "title": "Remaining M3 (Q&A and summaries) and v1.4.0 (M4) planned",
-    "text": "Remaining M3 (planned): hybrid retrieval + RRF + rerank wired into chat, SSE streaming chat with citations, chat history, document / topic summaries, usage quotas, remaining admin pages, Flutter chat and summaries. M4 (v1.4.0, 9 tasks, planned): security wrap-up and rate limits, readiness probe and metrics, single-host + distributed compose (with long-lived worker and oss), apidoc and docs, load tests, CI, job mutex, official v1 release."
+    "text": "Remaining M3 (planned): hybrid retrieval + RRF + rerank wired into chat, SSE streaming chat with citations, chat history, document / topic summaries, usage quotas, remaining admin pages, Flutter chat and summaries. M4 (v1.4.0, 14 tasks, planned): security wrap-up and rate limits, readiness probe and metrics, single-host + distributed compose (with long-lived worker and oss), apidoc and deploy docs, load-test baseline, CI pipeline (with build cache / timeouts and branch protection), distributed mutex for scheduled jobs, RAG quality evaluation baseline, database pool / timeout / deadlock retry, E2E key-path regression, release automation, Beta pilot and feedback loop, v1.4.0 release check."
   },
   {
     "lang": "en",

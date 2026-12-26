@@ -73,7 +73,7 @@
 | M4-6 | 压测脚本与基线 | M4-3 | 脚本可执行，`docs/loadtest.md` 写入实测基线；health p95 ≤ 100ms、retrieve-test p95 ≤ 800ms @20 并发且错误率 < 1%、SSE 10 并发无 5xx | [ ] |
 | M4-8 | CI 流水线（rust fmt/clippy/test/audit + web + flutter + docker） | M4-1…M4-6 | `.github/workflows/ci.yml` YAML 校验通过；fmt/clippy 基线已清零；本地跑通 CI 同款命令并完成首次远端运行 | [ ] |
 | M4-9 | 定时任务分布式互斥（多副本只执行一次） | M4-3, M1-2 | `platform_job_lock_test` 通过；多副本同一 job 每周期只跑一次 | [ ] |
-| M4-7 | v1.4.0（v1 GA）发布检查 | M4-1…M4-6, M4-8…M4-14 | 发布清单全勾；tag `v1.4.0`；并发删除 / 取消回归（删除中文档不留块与点）；E2E 关键路径通过；Beta 试点报告与 GA 建议完成 | [ ] |
+| M4-7 | v1.4.0（v1 GA）发布检查 | M4-1…M4-6, M4-8…M4-14 | 发布清单全勾；tag `v1.4.0`；CI 全绿与 branch protection 启用；并发删除 / 取消回归；E2E 通过；RAG / 压测基线达标；Beta 报告与 GA 建议完成 | [ ] |
 | M4-10 | RAG 质量评测与回归基线（检索召回 / 引用准确率 / 拒答率 / 延迟与成本） | M3-5, M3-7, M3-8, M4-3, M4-8 | 评测脚本 + 示例集 + `docs/rag-eval.md` 可跑通；默认阈值 Recall@5 ≥ 0.85、MRR ≥ 0.70、引用合法率 ≥ 0.98、拒答率 ≥ 0.90、p95 检索 ≤ 800ms；mock 模式进 CI；未达标非零退出 | [ ] |
 | M4-11 | 数据库连接池、查询超时与死锁重试（`max_connections` 已先行落地） | M1-2, M4-2 | 配置单测、死锁重试 / 池耗尽 503 `common.dependency_unavailable` 测试通过；并发无连接泄漏；文档与示例配置更新 | [ ] |
 | M4-12 | 端到端（E2E）关键路径回归（管理后台 Playwright + Flutter integration_test） | M3-10, M3-11, M4-3, M4-8 | Playwright 管理后台主链与 Flutter 主链可跑通；mock provider 不访问外网；失败留存截图 / trace 且非零退出；接入 CI | [ ] |
