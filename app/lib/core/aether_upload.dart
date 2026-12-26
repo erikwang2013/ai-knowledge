@@ -77,9 +77,10 @@ String mimeForFileName(String fileName) {
   }
 }
 
-void validateUploadFile(
-  String fileName,
-  Uint8List bytes, {
+/// 无需读取文件内容的前置校验；[size] 为 null 时只校验扩展名。
+void validateUploadMetadata(
+  String fileName, {
+  int? size,
   int maxBytes = kUploadMaxBytes,
 }) {
   final ext = uploadExtensionOf(fileName);
@@ -88,14 +89,21 @@ void validateUploadFile(
       '不支持的文件类型，仅支持 pdf、docx、xlsx、pptx、md、markdown、txt、html、htm、csv',
     );
   }
-  if (bytes.isEmpty) {
+  if (size == null) return;
+  if (size <= 0) {
     throw const UploadException('文件内容为空，无法上传');
   }
-  if (bytes.length > maxBytes) {
+  if (size > maxBytes) {
     final mb = maxBytes ~/ (1024 * 1024);
     throw UploadException('文件大小不能超过 $mb MB');
   }
 }
+
+void validateUploadFile(
+  String fileName,
+  Uint8List bytes, {
+  int maxBytes = kUploadMaxBytes,
+}) => validateUploadMetadata(fileName, size: bytes.length, maxBytes: maxBytes);
 
 /// aetherupload 2.0/3.x 分片协议客户端：preprocess 判秒传 → 逐片上传 → 返回 saved_path。
 class AetherUploadClient {
@@ -120,7 +128,8 @@ class AetherUploadClient {
       ..add(MapEntry('kb_id', kbId))
       ..add(MapEntry('resource_name', fileName))
       ..add(MapEntry('resource_size', '${bytes.length}'))
-      ..add(MapEntry('resource_hash', hash));
+      ..add(MapEntry('resource_hash', hash))
+      ..add(MapEntry('locale', 'zh'));
     final pre = _asMap(
       await api.postMultipart('/api/v1/app/kb-upload/preprocess', preForm),
     );
@@ -157,7 +166,8 @@ class AetherUploadClient {
         ..add(MapEntry('resource_temp_basename', tempBase))
         ..add(MapEntry('resource_ext', chunkExt.isEmpty ? ext : chunkExt))
         ..add(MapEntry('group_subdir', subdir))
-        ..add(MapEntry('resource_hash', hash));
+        ..add(MapEntry('resource_hash', hash))
+        ..add(MapEntry('locale', 'zh'));
       form.files.add(MapEntry(
         'resource_chunk',
         MultipartFile.fromBytes(slice, filename: 'blob'),

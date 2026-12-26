@@ -453,3 +453,29 @@ Future<void> unmount(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump();
 }
+
+Future<({FakeKbRepository kb, FakeAuthRepository auth, Session session, FakeFilePicker picker})>
+    pumpKbApp(
+  WidgetTester tester, {
+  FakeKbRepository? kb,
+  String location = '/kbs',
+}) async {
+  tester.view.physicalSize = const Size(1000, 1600);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  final session = await newTestSession();
+  final auth = FakeAuthRepository();
+  final repo = kb ?? FakeKbRepository();
+  final picker = FakeFilePicker();
+  await tester.pumpWidget(
+    buildKbApp(
+      session: session,
+      auth: auth,
+      kb: repo,
+      picker: picker,
+      initialLocation: location,
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (kb: repo, auth: auth, session: session, picker: picker);
+}

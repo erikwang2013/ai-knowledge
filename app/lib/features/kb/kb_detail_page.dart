@@ -34,7 +34,8 @@ class _KbDetailPageState extends ConsumerState<KbDetailPage> {
   int _docTotal = 0;
   String? _docError;
   bool _loadingDocs = true;
-  bool _refreshingDocs = false;
+  bool _docsFetching = false;
+  int _docsRequestId = 0;
   String? _busyDocId;
   Timer? _pollTimer;
 
@@ -71,10 +72,7 @@ class _KbDetailPageState extends ConsumerState<KbDetailPage> {
   }
 
   Future<void> _loadDocs({bool silent = false}) async {
-    if (silent) {
-      if (_refreshingDocs) return;
-      _refreshingDocs = true;
-    } else {
+    if (!silent) {
       setState(() {
         _loadingDocs = true;
         _docError = null;
@@ -84,11 +82,14 @@ class _KbDetailPageState extends ConsumerState<KbDetailPage> {
   }
 
   Future<void> _fetchDocs({required bool silent}) async {
+    if (silent && _docsFetching) return;
+    final requestId = ++_docsRequestId;
+    _docsFetching = true;
     try {
       final page = await ref
           .read(kbRepositoryProvider)
           .listDocuments(widget.kbId, page: 1, size: 50);
-      if (!mounted) return;
+      if (!mounted || requestId != _docsRequestId) return;
       setState(() {
         _docs = page.list;
         _docTotal = page.total;
@@ -96,7 +97,7 @@ class _KbDetailPageState extends ConsumerState<KbDetailPage> {
         _docError = null;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || requestId != _docsRequestId) return;
       if (!silent) {
         setState(() {
           _loadingDocs = false;
@@ -104,12 +105,12 @@ class _KbDetailPageState extends ConsumerState<KbDetailPage> {
         });
       }
     } finally {
-      _refreshingDocs = false;
+      if (requestId == _docsRequestId) _docsFetching = false;
     }
   }
 
   Future<void> _pollDocs() async {
-    if (!mounted || _refreshingDocs || _busyDocId != null) return;
+    if (!mounted || _docsFetching || _busyDocId != null) return;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     await _loadDocs(silent: true);
   }
@@ -118,6 +119,7 @@ class _KbDetailPageState extends ConsumerState<KbDetailPage> {
     final submitted = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      enableDrag: false,
       builder: (_) => DocSubmitSheet(kbId: widget.kbId),
     );
     if (submitted == true && mounted) {
