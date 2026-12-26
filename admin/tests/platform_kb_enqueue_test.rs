@@ -102,7 +102,6 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
     .unwrap();
     assert_eq!(jqbr_status, 3);
     assert!(!jqbr_err.is_empty());
-    drop(s_br);
 
     // 正常服务上 retry 恢复：清旧失败任务、重新入队、stream 有条目
     for doc_id in [doc_br, doc_qbr] {
@@ -128,6 +127,130 @@ async fn kb_enqueue_failure_compensation_and_retry_recovery() {
         assert!(xmember(&mut rconn, &jentry.expect("retry entry")).await);
     }
 
+    // ── 分块新增：入队失败回滚行并返回 500 ──
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &api(&base, &format!("/kbs/{kb_a}/documents")),
+        Some(&tok_a),
+        Some(json!({"source_type": "note", "content": "分块入队失败测试文档"})),
+    )
+    .await;
+    assert_eq!(s, 200, "提交分块测试文档: {v}");
+    let chunk_doc = dec_id(v["data"]["id"].as_str().unwrap());
+    sqlx::query("UPDATE kb_document SET status = 3 WHERE id = ?")
+        .bind(chunk_doc)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let chunks_br = api(&base_br, &format!("/documents/{}/chunks", enc_id(chunk_doc as u64)));
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &chunks_br,
+        Some(&tok_a),
+        Some(json!({"content": "坏Redis新增分块"})),
+    )
+    .await;
+    assert_eq!(s, 500, "新增分块入队失败应 500: {v}");
+    assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "{v}");
+    assert_eq!(
+        db_count(&pool, "SELECT COUNT(*) FROM kb_chunk WHERE doc_id = ?", &[chunk_doc]).await,
+        0,
+        "入队失败应回滚刚插入的分块行"
+    );
+
+    // ── 分块编辑：入队失败 CAS 回滚旧内容/哈希/词数/时间并返回 500 ──
+    let chunks_ok = api(&base, &format!("/documents/{}/chunks", enc_id(chunk_doc as u64)));
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &chunks_ok,
+        Some(&tok_a),
+        Some(json!({"content": "原始分块内容"})),
+    )
+    .await;
+    assert_eq!(s, 200, "正常新增分块: {v}");
+    let chunk_id = dec_id(v["data"]["id"].as_str().unwrap());
+    let old_hash = md5_hex("原始分块内容");
+    let (old_content, old_hash_db, old_tokens, old_updated_at): (String, String, i32, chrono::NaiveDateTime) =
+        sqlx::query_as("SELECT content, content_hash, token_count, updated_at FROM kb_chunk WHERE id = ?")
+            .bind(chunk_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(old_content, "原始分块内容");
+    assert_eq!(old_hash_db, old_hash);
+    let chunk_br = api(&base_br, &format!("/chunks/{}", enc_id(chunk_id as u64)));
+    let (s, v) = call(
+        &c,
+        Method::PUT,
+        &chunk_br,
+        Some(&tok_a),
+        Some(json!({"content": "修改后的分块内容", "expected_content_hash": old_hash})),
+    )
+    .await;
+    assert_eq!(s, 500, "编辑分块入队失败应 500: {v}");
+    assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "{v}");
+    let (content_after, hash_after, tokens_after, updated_after): (String, String, i32, chrono::NaiveDateTime) =
+        sqlx::query_as("SELECT content, content_hash, token_count, updated_at FROM kb_chunk WHERE id = ?")
+            .bind(chunk_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(content_after, old_content, "入队失败应回滚旧内容");
+    assert_eq!(hash_after, old_hash_db, "入队失败应回滚旧哈希");
+    assert_eq!(tokens_after, old_tokens, "入队失败应回滚旧词数");
+    assert_eq!(updated_after, old_updated_at, "入队失败应回滚 updated_at");
+    // 回滚后旧 expected_content_hash 仍可正常编辑成功
+    let chunk_ok = api(&base, &format!("/chunks/{}", enc_id(chunk_id as u64)));
+    let (s, v) = call(
+        &c,
+        Method::PUT,
+        &chunk_ok,
+        Some(&tok_a),
+        Some(json!({"content": "修改后的分块内容", "expected_content_hash": old_hash})),
+    )
+    .await;
+    assert_eq!(s, 200, "回滚后旧 expected hash 重试编辑应成功: {v}");
+    assert_eq!(v["data"]["content"], "修改后的分块内容");
+
+    // ── KB 重建：入队失败把 ready 文档按版本守卫置 failed（可 retry 恢复） ──
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &api(&base_br, &format!("/kbs/{kb_a}/reindex")),
+        Some(&tok_a),
+        None,
+    )
+    .await;
+    assert_eq!(s, 200, "reindex 接口入队失败仍应响应: {v}");
+    assert_eq!(v["data"]["queued"], 0, "入队失败 queued 应为 0: {v}");
+    let (st_reidx, ver_reidx, err_reidx) = doc_state(&pool, chunk_doc).await;
+    assert_eq!(st_reidx, 4, "入队失败文档应置 failed");
+    assert_eq!(ver_reidx, 2, "版本应已 +1");
+    assert_eq!(err_reidx, "任务入队失败");
+    let (js, jkey, _jpayload, jentry) = latest_job(&pool, chunk_doc, "reindex").await;
+    assert_eq!(js, 3, "kb_job 应 failed");
+    assert_eq!(jkey, format!("doc:{chunk_doc}:v2"));
+    assert!(jentry.is_none(), "入队失败不应回写 stream_entry_id: {jentry:?}");
+    // 正常服务 retry 恢复：清旧失败任务，按最新 reindex kind 重新入队
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &api(&base, &format!("/documents/{}/retry", enc_id(chunk_doc as u64))),
+        Some(&tok_a),
+        None,
+    )
+    .await;
+    assert_eq!(s, 200, "retry 恢复: {v}");
+    assert_eq!(doc_state(&pool, chunk_doc).await, (0, 2, String::new()));
+    let (js, jkey, _jpayload, jentry) = latest_job(&pool, chunk_doc, "reindex").await;
+    assert_eq!(js, 0, "retry 后 reindex 任务应 queued");
+    assert_eq!(jkey, format!("doc:{chunk_doc}:v2"));
+    assert!(xmember(&mut rconn, &jentry.expect("retry reindex entry")).await);
+
+    drop(s_br);
     drop(server);
     finish(&c, &qurl, &mut rconn).await;
 }

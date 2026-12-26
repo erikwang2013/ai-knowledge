@@ -320,7 +320,7 @@ pub(crate) fn truncate_chars(s: &str, max: usize) -> String {
 }
 
 /// 把所有 ready(3) 文档置 pending（version+1）并逐个入队 Reindex；返回成功入队数。
-/// 入队失败由 `enqueue_job` 记 kb_job failed，文档保持 pending。
+/// 入队失败的文档按版本守卫置 failed（4，可 retry 重新入队）。
 pub(crate) async fn reindex_ready_docs(
     state: &AppState,
     org_id: i64,
@@ -359,7 +359,24 @@ pub(crate) async fn reindex_ready_docs(
         .await
         {
             Ok(_) => queued += 1,
-            Err(e) => tracing::warn!("文档 {doc_id} 重建任务入队失败: {e:?}"),
+            Err(e) => {
+                tracing::warn!("文档 {doc_id} 重建任务入队失败: {e:?}");
+                if let Err(me) = state
+                    .db
+                    .execute(
+                        "UPDATE kb_document SET status = 4, error = ?, updated_at = NOW() \
+                         WHERE id = ? AND version = ?",
+                        &[
+                            DbValue::from("任务入队失败"),
+                            DbValue::from(doc_id),
+                            DbValue::from(new_version),
+                        ],
+                    )
+                    .await
+                {
+                    tracing::warn!("文档 {doc_id} 入队失败后置失败态失败: {me:?}");
+                }
+            }
         }
     }
     Ok(queued)

@@ -214,7 +214,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ai_index::storage::LocalStore::new(cfg.storage_dir())
             .map_err(|e| format!("初始化对象存储失败: {e}"))?,
     );
-    let qdrant = ai_index::qdrant::QdrantIndex::new(cfg.qdrant_url());
+    let qdrant_timeout = std::time::Duration::from_millis(cfg.rag().qdrant_timeout_ms.max(1));
+    let qdrant = ai_index::qdrant::QdrantIndex::with_timeout(cfg.qdrant_url(), qdrant_timeout);
 
     let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, kb_aether, redis_cell, storage, qdrant };
     let addr = state.cfg.http_addr.clone();

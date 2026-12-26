@@ -212,7 +212,20 @@ pub async fn create_chunk(
         )
         .await
         .map_err(ApiError::from)?;
-    enqueue_reembed(&state, org_id, chunk_id, &content_hash).await?;
+    if let Err(e) = enqueue_reembed(&state, org_id, chunk_id, &content_hash).await {
+        // 入队失败：尽力删除刚插入的分块行，避免无向量的孤儿分块
+        if let Err(de) = state
+            .db
+            .execute(
+                "DELETE FROM kb_chunk WHERE id = ?",
+                &[DbValue::from(chunk_id)],
+            )
+            .await
+        {
+            tracing::warn!("入队失败后回滚分块 {chunk_id} 失败: {de:?}");
+        }
+        return Err(e);
+    }
     let row = load_chunk(&state, chunk_id).await?;
     Ok(ok(chunk_json(&row)))
 }
@@ -238,11 +251,14 @@ pub async fn update_chunk(
     let org_id = shared::row_i64(&doc, "org_id");
     super::require_admin(&state, &auth.0, org_id).await?;
     let prev_hash = shared::row_str(&chunk, "content_hash");
+    let prev_content = shared::row_str(&chunk, "content").to_string();
+    let prev_token_count = shared::row_i64(&chunk, "token_count");
+    let prev_updated_at = shared::row_str(&chunk, "updated_at").to_string();
     if body.expected_content_hash != prev_hash {
         return Err(version_conflict());
     }
     validate_content(&body.content)?;
-    if body.content == shared::row_str(&chunk, "content") {
+    if body.content == prev_content {
         return Ok(ok(chunk_json(&chunk)));
     }
     let content_hash = shared::md5_hex(&body.content);
@@ -266,7 +282,28 @@ pub async fn update_chunk(
     if affected == 0 {
         return Err(version_conflict());
     }
-    enqueue_reembed(&state, org_id, chunk_id, &content_hash).await?;
+    if let Err(e) = enqueue_reembed(&state, org_id, chunk_id, &content_hash).await {
+        // 入队失败：按新哈希 CAS 回滚旧内容/词数/更新时间，避免行与向量不一致
+        if let Err(de) = state
+            .db
+            .execute(
+                "UPDATE kb_chunk SET content = ?, content_hash = ?, token_count = ?, updated_at = ? \
+                 WHERE id = ? AND content_hash = ?",
+                &[
+                    DbValue::from(prev_content.as_str()),
+                    DbValue::from(prev_hash),
+                    DbValue::from(prev_token_count),
+                    DbValue::from(prev_updated_at.as_str()),
+                    DbValue::from(chunk_id),
+                    DbValue::from(content_hash.as_str()),
+                ],
+            )
+            .await
+        {
+            tracing::warn!("入队失败后回滚分块 {chunk_id} 失败: {de:?}");
+        }
+        return Err(e);
+    }
     let row = load_chunk(&state, chunk_id).await?;
     Ok(ok(chunk_json(&row)))
 }
