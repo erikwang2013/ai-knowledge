@@ -28,6 +28,10 @@ pub struct SubmitDocumentBody {
     pub answer: Option<String>,
     #[serde(default)]
     pub content: Option<String>,
+    #[serde(default)]
+    pub upload: Option<super::kb_submit::UploadRef>,
+    #[serde(default)]
+    pub url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -51,6 +55,13 @@ pub async fn submit_document(
     let kb_row = shared::load_kb(&state, kb_id).await?;
     let org_id = shared::row_i64(&kb_row, "org_id");
     super::require_member(&state, &auth.0, org_id).await?;
+
+    if body.source_type == "file" {
+        return super::kb_submit::submit_file(&state, &auth.0, kb_id, org_id, body.upload).await;
+    }
+    if body.source_type == "url" {
+        return super::kb_submit::submit_url(&state, &auth.0, kb_id, org_id, body.url).await;
+    }
 
     let (title, source_type, bytes, md5, mime): (String, &str, Vec<u8>, String, &str) =
         match body.source_type.as_str() {

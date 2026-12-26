@@ -103,6 +103,9 @@ qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 # 上传的集成测试用得到，但按本仓的规矩**只声明一份**（见下面 dev-dependencies 里
 # hashids 的注释）：测试能直接用普通依赖，两个来源迟早打架。
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "multipart"] }
+# URL 解析与主机判定（M2-11 URL 提交的 SSRF 校验，见 src/url_fetch.rs）。
+# 本来就在依赖树里（reqwest → url），零新增 crate。
+url = "2"
 # SMTP 发信（项 6 的测试邮件）。特性集按 brief 钉死，**不动一个**：
 # - 关默认特性：默认拉 native-tls（要系统 OpenSSL），本仓其他出站连接一律 rustls；
 # - `builder` 给 `Message::builder()`，`hostname` 给 EHLO 的默认域名，`pool` 给连接池；

@@ -20,6 +20,8 @@ pub mod kbs;
 pub use self::kbs::*;
 pub mod documents;
 pub use self::documents::*;
+pub mod upload;
+mod kb_submit;
 
 /// 组织成员校验（后续组织/知识库接口共用）：必须是组织成员，返回其角色。
 pub async fn require_member(

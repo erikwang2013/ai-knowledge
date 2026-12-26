@@ -24,6 +24,7 @@ mod seed;
 mod security_scan;
 mod state;
 mod totp;
+mod url_fetch;
 mod util;
 
 use axum::response::IntoResponse;
@@ -185,6 +186,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 构造失败在这里就炸：与 encrypt_key 一个态度，不让进程带着半吊子状态跑。
     let aether = api::avatar::build_runtime(&cfg)?;
 
+    // 知识库文档分片上传的运行时（上传根 = `[storage] dir`，与头像上传根分开）。
+    let kb_aether = api::v1::app::upload::build_kb_runtime(&cfg)?;
+
     // 请求安全扫描器（阶段 5a，security-rust 的 32 个检测器）。构造要编译 32 组正则，
     // 进程内建一次共享；拦截阈值在 `[security] scan`（默认 off = 只报告不拦截）。
     let scanner = std::sync::Arc::new(security_rust::Scanner::default());
@@ -210,7 +214,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let qdrant = ai_index::qdrant::QdrantIndex::new(cfg.qdrant_url());
 
-    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, redis_cell, storage, qdrant };
+    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, kb_aether, redis_cell, storage, qdrant };
     let addr = state.cfg.http_addr.clone();
 
     // 内存限流的条目只在写路径顺手清窗口内的失败，桶本身（每个用户名/IP 一个）不会
@@ -487,6 +491,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .delete("/documents/{doc_id}", api::v1::app::delete_document)
                 .post("/documents/{doc_id}/retry", api::v1::app::retry_document)
                 .post("/documents/{doc_id}/reindex", api::v1::app::reindex_document)
+                // 知识库文档分片上传（M2-11）：登录 + 每次请求校验 kb_id 成员身份；不挂插件公开路由
+                .post("/kb-upload/preprocess", api::v1::app::upload::preprocess)
+                .post("/kb-upload/chunk", api::v1::app::upload::chunk)
         })
         // 租户 / 平台用户管理（M1-6）：后台 Auth + 权限码
         .ns("/api/v1/tenants", |ns| {

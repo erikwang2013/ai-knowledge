@@ -231,10 +231,13 @@ async fn kb_crud_acl_submit_retry_reindex() {
     assert_eq!(jkey, format!("doc:{qa_num}:v1"));
     assert!(xmember(&mut rconn, &jentry.expect("qa entry")).await);
 
-    // 5c. 空字段 400；file/url 暂不支持 400 doc.unsupported_type
+    // 5c. 空字段 / 缺必填 400；未知 source_type 400 doc.unsupported_type
+    // （file/url 已由 M2-11 支持，只在缺 upload / url 空时回 400）
     for body in [
         json!({"source_type": "note", "content": "   "}),
         json!({"source_type": "qa", "question": "Q", "answer": "  "}),
+        json!({"source_type": "file"}),
+        json!({"source_type": "url", "url": "   "}),
     ] {
         let (s, v) = call(
             &c,
@@ -246,18 +249,16 @@ async fn kb_crud_acl_submit_retry_reindex() {
         .await;
         assert_eq!(s, 400, "{v}");
     }
-    for st in ["file", "url"] {
-        let (s, v) = call(
-            &c,
-            Method::POST,
-            &api(&base, &format!("/kbs/{kb_a}/documents")),
-            Some(&tok_a),
-            Some(json!({"source_type": st, "file_id": "x", "url": "http://example.com"})),
-        )
-        .await;
-        assert_eq!(s, 400, "{st}: {v}");
-        assert_eq!(v["err"], "doc.unsupported_type", "{v}");
-    }
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &api(&base, &format!("/kbs/{kb_a}/documents")),
+        Some(&tok_a),
+        Some(json!({"source_type": "foo"})),
+    )
+    .await;
+    assert_eq!(s, 400, "{v}");
+    assert_eq!(v["err"], "doc.unsupported_type", "{v}");
 
     // 6. 同 KB 同内容重复提交 → 409 kb.duplicate_document，不新增文档/任务，不动对象
     let jobs_before = total_jobs(&pool).await;

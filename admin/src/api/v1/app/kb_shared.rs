@@ -76,7 +76,7 @@ pub(crate) fn unsupported_type() -> ApiError {
     coded(
         StatusCode::BAD_REQUEST,
         "doc.unsupported_type",
-        "当前仅支持 qa / note 类型文档",
+        "不支持的文档类型",
     )
 }
 
