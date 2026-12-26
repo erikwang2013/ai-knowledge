@@ -8,7 +8,7 @@
 
 | 模块 | 名称 | 子功能 | v1 任务 | v1.1 任务数 | v2 任务数 |
 |---|---|---|---|---|---|
-| A | 账号与身份 | 注册、登录、验证码、令牌、找回、设备、注销、注册控制 | M1-4、M1-6、M1-7、M1-9 | 7 | 2 |
+| A | 账号与身份 | 注册、登录、验证码、令牌、找回、设备、注销、注册控制、企业 SSO / MFA | M1-4、M1-6、M1-7、M1-9 | 8 | 2 |
 | B | 组织与权限 | 组织、成员、邀请码、角色、KB 授权、组织审计、审批流 | M1-3、M1-5、M1-9 | 6 | 4 |
 | C | 知识库与文档 | KB 管理、提交、投稿审核、导入导出、批量、回收站、知识库回收站、门户、跨组织迁移、有效期复审 | M2-10、M2-11、M2-13、M2-14 | 10 | 12 |
 | D | 解析与分块 | 解析器、分块器、父子分块、标签、词典、自动标签、编码探测、OCR、格式转换、多模态、图谱 | M2-1…M2-5、M2-12 | 9 | 7 |
@@ -17,10 +17,10 @@
 | G | 总结与报告 | 文档 / 主题总结、总结记录、模板、报告形态 | M3-8、M3-11 | 2 | 2 |
 | H | 模型管理 | 供应商 / 模型、发现、维度、白名单、定价、降级、推理模型、多密钥池 | M3-1、M3-2、M3-3 | 10 | 3 |
 | I | 用量与配额 | 用量、配额、限流、预警、存储配额、成本 / 延迟看板、计费 | M3-6、M4-1 | 7 | 2 |
-| J | 开放平台与集成 | 对外 API、API Key、OpenAI 兼容、外部知识库、Webhook、通知、MCP、IM | —（v1 无对外接口） | 11 | 6 |
-| K | 管理后台（React） | 运营页面、监控、关停开关状态、产品分析、读审计、防呆交互、评测中心 | M1-6、M3-3、M3-6、M3-9、M3-10、M4-10 | 9 | 2 |
+| J | 开放平台与集成 | 对外 API、API Key、OpenAI 兼容、SDK / 契约、外部知识库、Webhook、通知、MCP、IM | —（v1 无对外接口） | 12 | 6 |
+| K | 管理后台（React） | 运营页面、监控、关停开关状态 / 动态覆盖、产品分析、读审计、防呆交互、评测中心 | M1-6、M3-3、M3-6、M3-9、M3-10、M4-10 | 10 | 2 |
 | L | 客户端 Flutter | 登录、KB、聊天、总结、我的、i18n、暗色、断线、推送、升级检查、系统分享、防呆交互与草稿 | M1-7、M2-14、M2-15、M3-11 | 13 | 4 |
-| M | 平台技术与运维 | 队列、Qdrant、存储、可观测、CI、可复现构建、备份与恢复演练、演示数据、数据库连接池与超时、k8s、幂等、不停服重建、公平队列、配置自检、可选规模组件、多区域 | M1-1、M1-2、M1-8、M2-6、M2-9、M2-12、M3-7、M4-2…M4-9、M4-11 | 20 | 3 |
+| M | 平台技术与运维 | 队列、Qdrant、存储、可观测、CI、E2E、发布自动化、可复现构建、备份与恢复演练、公开状态页、演示数据、数据库连接池与超时、k8s、幂等、不停服重建、公平队列、配置自检、可选规模组件、多区域 | M1-1、M1-2、M1-8、M2-6、M2-9、M2-12、M3-7、M4-2…M4-9、M4-11、M4-12、M4-13 | 21 | 3 |
 | N | 安全与合规 | 令牌隔离、登录日志、审计脱敏、端口、TLS、密钥、外发链接、敏感操作二次验证、隐私合规、内容安全 / 滥用处置、合规 | M1-2、M1-4、M2-3、M2-11、M2-12、M3-11、M4-1、M4-3、M4-8 | 9 | 10 |
 
 > 状态标记：`[ ]` 未开始 · `[x]` 完成。v1.1 任务可整体作为 v1.1 里程碑执行；v2 任务按主题分批评估。
@@ -44,6 +44,7 @@
 | V11-A-05 | 新设备登录邮件提醒 | 登录成功且 `app_login_log` 中该 user+UA/IP 前缀 30 天内首次出现 → 向已验证邮箱发提醒（发信走 V11-J-08，按 V11-J-10 偏好；异步、失败不阻断登录） | V11-A-01, V11-A-03, V11-J-08 | 首次新设备产生一封提醒；同设备再次登录不重复发；关闭安全类邮件偏好后不发 |
 | V11-A-06 | 密码策略强化 | 注册 / 改密 / 重置 / 管理员重置共用一个 `validate_password`：长度 8–1024、拒绝常见弱密码表（内置 Top 弱口令与「等于用户名」等），错误码 `auth.weak_password`；不改动 argon2id | M4-7 | 弱密码注册 / 改密返回 400 `auth.weak_password`；正常密码通过；既有测试密码不受影响 |
 | V11-A-07 | 注册控制（开放 / 仅邀请 / 关闭 + 邮箱域名单） | `[app_auth]` 增 `registration_mode`（`open` / `invite_only` / `closed`，默认 open；管理后台系统设置可改并持久化）、`email_domains_allow` / `email_domains_deny`（逗号分隔，有邮箱时校验）；`POST /api/v1/app/auth/register` 按模式校验（`invite_only` 必须携带有效邀请 token / 邀请码；`closed` 返回 403 `auth.registration_closed`；域名不符返回 400 `auth.email_domain_denied`）；`GET /api/v1/app/meta` 增 `registration:{mode, domains_hint}`；管理后台系统设置页（注册模式、域名名单、写审计）；Flutter 注册页按模式隐藏表单 / 提示邀请制 | M4-7, V11-L-11 | 三种模式行为符合预期；invite_only 带有效邀请可注册、无邀请被拒；域名名单生效；meta 与 Flutter 注册页联动；后台修改即时生效并写审计 |
+| V11-A-08 | 最小企业安全包（OIDC SSO + 强制 MFA + 审计外送） | 面向企业客户的可选 MVP（按客户需求触发；不触发时保留 V2-A-01 / V2-A-02 / V2-N-04 的完整 v2 路线）：企业组织配置 OIDC SSO（authorization code + PKCE、JWKS 轮换、邮箱域 / claim 映射、可选自动预配成员，角色只读映射）；组织策略可强制成员 TOTP MFA（复用管理后台 TOTP 实现与备用码，登录 / 注册后完成绑定，未绑定不可进入组织资源）；审计 / 登录 / 管理操作日志支持 Syslog over TLS 或 Webhook 外送 SIEM（字段白名单与脱敏沿用 V11-N-01，失败本地缓冲重试）；管理后台配置页（密钥掩码 / 轮换 / 测试连接）与 Flutter / Web 登录入口；写审计，配置与实现文档 | V11-A-01, V11-A-03, V11-N-01, V11-N-07 | mock OIDC（JWKS / 授权码）登录成功并映射组织角色；未授权用户无法加入；强制 MFA 开启后未绑定成员被引导绑定且无备用码不能解绑；审计事件可按配置外送且日志不含正文 / 密钥 / token；跨组织隔离；文档含 OIDC / Syslog 配置与回退方式 |
 
 ### v2 任务
 
@@ -328,6 +329,7 @@
 | V11-J-09 | 业务邮件通知事件 | 接入事件（均按 V11-J-10 偏好与已验证邮箱过滤、发信走 V11-J-08）：解析失败 `doc.failed` → 上传者（文档标题 / 原因 / 知识库 / 提示）；异步总结完成 `summary.done` → 发起人（总结标题 + 200 字预览）；配额预警（V11-I-03）→ org owner/admin；新设备登录（V11-A-05）→ 本人；成员加入（可选）→ org admin；每类模板 zh/en；只发给相关 org 的用户 | V11-J-08, V11-A-01, V11-J-07 | 分别触发上述事件 → mock SMTP 收到对应邮件；关闭偏好或邮箱未验证不发；解析失败只通知上传者，不通知同组织其他人；模板内容不含其他租户信息 |
 | V11-J-10 | 通知偏好设置 | 新表 `notify_preference`（user_id + category 唯一：`security` / `ingest` / `summary` / `quota` / `org`，`email_enabled`、`in_app_enabled`）；默认值：security / ingest / quota / org 邮件开、summary 邮件关（站内均开）；`GET/PUT /api/v1/app/me/notify-preferences`；`user_account.lang`（`zh` / `en`，默认 `zh`，Flutter 语言切换同步写入）决定邮件模板语言；Flutter 我的 → 通知设置页 | V11-J-08 | 关闭某一类邮件后该类事件不发邮件但站内通知照发；偏好持久化；非法 category 400；`lang=en` 时收到英文模板 |
 | V11-J-11 | API Key 调用日志与统计 | `usage_log` 增可空 `api_key_id`；`/api/open/*` 与 `/v1/*` 请求经中间件记录 `api_key_id`；新增 `api_key_usage_daily`（或 `usage_daily` 增 api_key_id 维度）按日汇总请求数 / token / 错误数；`GET /api/v1/app/orgs/{id}/api-keys/{key_id}/stats` 与 `GET /api/v1/api-keys/stats`；管理后台开放平台页（V11-K-02）按 Key 展示调用量 / token / 错误率 / 最近调用；请求日志不落请求体 | V11-J-02 | 用 Key 调用 retrieve / chat 后统计按 Key 累加；撤销 Key 后不再增长；跨组织不可见；日志无请求体明文 |
+| V11-J-12 | OpenAPI SDK、示例代码与契约回归 | 从既有 apidoc / OpenAPI 规格导出稳定机器可读文件 `docs/openapi.json`（或由 CI 生成并归档）；生成或维护最小 TS/JS SDK（可手写薄客户端 + 类型）与 curl / Postman 集合，覆盖认证、KB 检索、问答、文档上传、分享 / 管理 API；CI 契约测试比对实际路由 / 状态码 / 字段与规格（路由表 drift 自动失败）并检查弃用标记；文档站增加「API 接入示例」页；示例不包含真实密钥 / 内部地址 | V11-J-01, M4-5, M4-8 | OpenAPI 文件合法且与路由回归一致；改动路由未更新规格时 CI 失败；示例脚本可在测试环境跑通检索 / 问答 / 上传；无真实凭据；文档入口可访问 |
 
 ### v2 任务
 
@@ -361,6 +363,7 @@
 | V11-K-07 | 管理后台防呆交互规范与组件 | 抽出 React 通用防呆组件 / hooks 并接入全部管理页：`ConfirmDangerDialog`（展示目标名称 + hashid、影响摘要、默认焦点「取消」、危险按钮红色、可配置输入目标名称确认）、`useDoubleSubmitGuard`（提交中禁用 + loading，防连点）、`useUnsavedChangesGuard`（表单脏检查，路由离开 / 关闭确认）、字段级错误与滚动到首个错误、`SecretOnceDialog`（明文密钥 / token 仅展示一次，勾选「已保存」才可关闭，默认掩码可点按 15 秒自动隐藏）、403 `auth.reauth_required` 弹密码框重试（V11-N-07）；批量表选中时显示数量；覆盖租户 / 用户 / 知识库 / 模型 / 任务 / API Key / Webhook / 分享 / 外部源等页面 | M3-10, V11-N-07 | 危险操作必须经确认框且目标名称可见；连续点击只发一次请求；有未保存修改离开被拦截；密钥不出现在普通列表 / 表单回显中；reauth 弹窗重试成功；组件单测与页面冒烟通过 |
 | V11-K-08 | 关停开关与运维状态运营页 | 管理后台新增「运维状态」页（权限码 `system:ops:list`）与只读 API `GET /api/v1/ops/status`：展示 `[features]` 各关停开关当前生效值、来源（默认 / 配置文件 / 环境变量覆盖）、`[app_auth] registration_mode`、`[queue] worker_enabled`；聚合 `/api/v1/ready` 依赖健康、`backup_verify` 最近校验结果、最近失败任务与队列长度（复用 V11-K-03 数据源）；明确提示修改配置后需重启生效，不在本任务承诺免重启动态切换；所有连接串 / 密钥 / token 掩码，不返回敏感值；写读取审计（复用 V11-K-05 规则）；接入 V11-K-07 防呆组件与菜单种子 | M4-2, M4-3, M4-5 | 修改配置并重启后页面值随实际配置变化；依赖故障时对应项显示异常；`registration_mode` / `worker_enabled` 正确展示；无权限 403；响应不含密钥 / 连接串；读取写审计；菜单种子包含权限码 |
 | V11-K-09 | 产品事件埋点与激活漏斗 | 轻量产品分析：在服务端关键动作写入 `product_event` / 日聚合表 `product_event_daily`（事件：register / login / create_kb / submit_document / ingest_complete / retrieval_test / chat_ask / chat_answer / feedback / summary_done / share_created / api_key_created；只记 org_id / user_id / 事件枚举 / 时间 / 结果计数，不记文档正文、问题正文或密钥）；`GET /api/v1/analytics/funnel?from&to&group_by` 返回注册 → 建库 → 首次入库 → 首次检索 → 首次问答 → 反馈漏斗与留存概览；管理后台「产品分析」只读页与 CSV 导出；事件表按保留期清理（复用 V11-N-01）；隐私友好：组织可在设置中关闭产品事件统计（基础审计除外），文档说明采集边界 | M3-7, M3-8, M4-2, V11-F-16 | 完成关键动作后漏斗计数增加且与样本一致；不记录消息 / 文档正文与密钥；按租户隔离（跨组织 403/404）；关闭采集后不再写事件；导出 CSV 转义正确；保留清理任务生效 |
+| V11-K-10 | 运行时功能开关动态覆盖（审计 + 过期） | 在 V11-K-08 只读状态页基础上增加受限动态覆盖：新表 `feature_override`（name、enabled、reason、expires_at、created_by、created_at、revoked_at）；`GET /api/v1/ops/features` 返回配置值与覆盖值 / 来源 / 过期时间；`PUT /api/v1/ops/features/{name}`（白名单开关名，校验 reason 与 expires_at ≤ 7 天，需 `system:ops:edit` 权限 + `X-Sudo-Token`，写审计）与 `DELETE` 撤销；生效顺序：默认 → 配置文件 → 未过期 override；Redis 短 TTL 缓存 / 失效广播使多副本在 ≤5s 内一致；Redis / DB 异常时安全回退到配置文件值并记录告警；管理后台开关页支持一键紧急止血与撤销；不改写配置文件 | V11-K-08, V11-M-01, V11-N-07 | 覆盖后目标入口立即（≤5s）返回 503 `feature.disabled`；到期自动恢复配置值；撤销立即恢复；非白名单 / 无权限 / 无 sudo 被拒并审计；多副本一致；Redis 故障回退配置值且有告警；审计记录操作者 / 原因 / 过期时间 |
 
 ### v2 任务
 
@@ -436,6 +439,7 @@
 | V11-M-20 | 可复现构建与依赖锁文件治理 | 重新评估 v1.1.1「锁文件不入库」策略并给出明确方案（二选一）：A. 将 `Cargo.lock`、`app/pubspec.lock` 纳入版本控制（与已入库的 `admin/web/pnpm-lock.yaml` 一致），发布分支归档锁文件；B. 维持不入库但在 CI 以固定工具链生成并归档锁文件与校验和，发布镜像必须带锁构建；固定 `rust-toolchain.toml` / Node（corepack）/ Flutter 版本；CI 使用 `cargo build --locked`、`pnpm install --frozen-lockfile`、可复现的 `flutter pub get`；接入 SBOM 与依赖审计（V11-N-05）并记录在 `docs/deploy.md` / `CONTRIBUTING.md`；构建同 commit 两次的依赖清单一致 | M4-8 | 在干净环境按文档执行 CI 同款命令可构建且依赖版本固定；`Cargo.lock` / `pubspec.lock` 缺失或被篡改时 CI 失败并提示；两次构建生成的依赖 / SBOM 对比一致；文档写明锁文件策略与恢复方法 |
 | V11-M-21 | 备份恢复演练自动化与 SLO/RTO/RPO 运行手册 | 新增 `scripts/backup/restore-drill.sh`（或管理命令）：在隔离目录 / 独立库中从最新 MySQL dump 恢复（附 binlog PITR 示例）、解压 uploads 备份（或从 S3/oss 拉取）、按 V11-M-05 清单重建 Qdrant 索引、拉起 server/worker 后执行行数 / 校验和 / 关键表抽样与检索测试冒烟；输出演练报告（耗时、校验结果、失败项）并支持 `--fail-on-error` 非零退出；可手动触发或按季度定时任务执行，失败触发 V11-M-01 告警；扩展 `docs/operations.md`（或独立 runbook 文档）明确 SLO / RTO / RPO、故障分级、告警阈值、恢复步骤与季度演练清单 | V11-M-05, V11-M-01, V11-M-09 | 在隔离环境运行脚本可从备份恢复出可登录、可检索、可问答的实例；报告记录 RTO 与校验结果；故意损坏备份时演练失败并告警；文档包含 SLO / RTO / RPO 与恢复步骤；不影响生产数据 |
 | V11-M-22 | 示例知识库与新手引导演示数据 | 新增 `scripts/demo/seed-demo.sh` 或 `bee_admin seed demo`（默认只在显式命令 / 非生产配置下运行）：幂等创建演示账号 / 演示组织 / 知识库与若干示例文档（Markdown、QA 对、笔记等，不依赖外网抓取）、示例检索问题；`--reset` 需显式确认后清理重建；与 V11-M-11 的 Mock Provider 配合，实现开箱可跑「建库 → 入库 → 检索测试 → 问答 → 总结」；Flutter / 管理后台首次使用引导提示（可为静态引导卡片）与 docs/README 快速开始引用；不写入真实密钥 / 客户数据；验收脚本覆盖幂等、重置确认与生产禁用提示 | M4-3, M4-5, V11-M-11 | 全新单机环境按文档执行演示数据命令后可使用演示账号登录并完成检索 / 问答 / 总结（Mock 或真实模型）；重复执行不产生重复数据；`--reset` 未确认不执行；生产配置默认禁用并告警；仓库内无真实凭证 |
+| V11-M-23 | 公开状态页、事故响应与支持入口 | 公开 `/status` 页面（静态 / 服务端渲染，缓存快照，不依赖管理后台登录）：展示当前整体可用性、依赖健康摘要（MySQL / Redis / Qdrant / 对象存储，脱敏不含连接串）、维护窗口与事故记录（计划 / 进行中 / 已恢复）；管理后台维护状态公告与事故记录（标题、级别、影响范围、更新时间、状态，写审计）；支持入口（支持邮箱 / issue 链接 / 反馈表单配置）；服务异常时状态页仍可由轻量静态快照返回；`docs/incident-runbook.md`（或扩展 operations.md）定义事故分级、响应流程、对内 / 对外通告模板与复盘模板；与 V11-M-01 告警 / V11-M-21 演练联动 | V11-M-01, V11-M-21, V11-K-03 | `/status` 不登录可读且仅含脱敏摘要；维护 / 事故发布后公开页可见、恢复后标为已恢复；管理后台公告操作写审计；不泄露内部主机 / 密钥 / 错误栈；服务降级时页面有可读兜底；支持入口链接可配置 |
 
 > 说明：SSE 断线续传的 Redis 事件缓冲与 `Last-Event-ID` 读取在 V11-F-11 内实现（M 节点不再单列）。
 
@@ -489,7 +493,7 @@
 ## 与既有文档的对应
 
 - **v1 全部任务**：见 [development-plan.md](development-plan.md) 与 [tasks.md](tasks.md) 的 M1–M4（本文 v1 映射列出的 M 编号即其任务；gap-review 的 v1 补充已并入对应 M 任务）。
-- **v1.1 全部任务**：本文各模块 v1.1 表（共 138 个任务）；总清单见 [tasks.md](tasks.md) 的 v1.1 节。
+- **v1.1 全部任务**：本文各模块 v1.1 表（共 142 个任务）；总清单见 [tasks.md](tasks.md) 的 v1.1 节。
 - **v2 全部任务**：本文各模块 v2 表（共 67 个任务）；总清单见 [tasks.md](tasks.md) 的 v2 节。
 - **可选规模组件评估**（Elasticsearch/OpenSearch、ClickHouse、消息中间件 NATS）：见 [scale-infrastructure.md](scale-infrastructure.md)（对应 V11-E-05、V11-I-04、V11-M-12、V11-M-13）。
 - **需求来源**：[gap-review.md](gap-review.md)（缺口复核）、[feature-inventory.md](feature-inventory.md)（市场盘点）、[feature-aggregation.md](feature-aggregation.md)（三家聚合）。

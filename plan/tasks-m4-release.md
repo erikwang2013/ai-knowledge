@@ -561,3 +561,99 @@ Expected: 单测与既有集成测试通过；并发压测下无未归还连接�
 git add admin/src admin/conf deploy docs/operations.md
 git commit -m "fix: harden database pool timeouts, deadlock retry and error mapping"
 ```
+
+---
+
+### Task M4-12: 端到端（E2E）关键路径回归
+
+**Files:**
+- Create: `e2e/admin/`（Playwright 配置与用例：`playwright.config.ts`、`tests/*.spec.ts`）
+- Create: `app/integration_test/`（Flutter integration_test 关键路径）
+- Modify: `admin/web/package.json`（加入 E2E 脚本与 devDependencies，后续任务才安装依赖）
+- Modify: `.github/workflows/ci.yml`（M4-8 产出，加入 E2E job 或夜间 job）
+- Create: `docs/e2e.md`（运行方式、环境准备、失败产物与维护约定）
+
+**Interfaces:**
+- Consumes: 单机 compose（M4-3）或测试环境；管理后台登录、模型管理、租户 / 平台用户、知识库 / 文档 / 分块、任务 / 用量 / 仪表盘页面（M3-10）；Flutter 注册 / 登录、组织、知识库、提交、检索测试、聊天 / 总结（M3-11）；mock 模型提供方（M3 测试 mock 或 V11-M-11）。
+- Produces:
+  - **管理后台 Playwright 回归**：登录 → 新建 / 测试供应商与模型（用测试 mock provider，不访问外网）→ 租户 / 平台用户列表与禁用 / 恢复 → 知识库 / 文档 / 分块查看 → 任务队列 / 用量 / 仪表盘页面；断言统一信封错误提示、权限码控制（无权限按钮/页面不可见）与关键响应不含明文密钥。
+  - **Flutter integration_test**：注册 / 登录 → 建库 → 提交笔记 / QA / 小文件 → 等待 mock worker 完成 → 检索测试 → 聊天流式回答与引用展示 → 文档总结 → 会话历史与退出登录；使用 `integration_test` + `flutter test integration_test`（Linux/macOS runner 或 Android 模拟器按环境二选一，文档写明）。
+  - CI：E2E 在独立 job 或 nightly 运行；失败保存截图 / 日志 / 请求记录（trace）并返回非零退出；对外部模型、SMTP、对象存储的依赖全部使用本地 mock / 临时目录，不读取真实密钥。
+  - 发布门禁：`M4-7` 发布前必须通过管理后台关键链路 E2E；Flutter integration 至少通过注册 → 建库 → 入库 → 检索 → 问答主链（或记录环境不支持的原因为已知限制）。
+
+- [ ] **Step 1: 准备测试环境与数据隔离**
+
+- 提供 `e2e` 专用 compose profile 或测试脚本：使用独立数据库 / Redis db / Qdrant collection，启动前清空测试数据；mock provider 返回确定性向量与 SSE 回答；测试账号 fixture 幂等创建。
+
+- [ ] **Step 2: 编写 Playwright 用例**
+
+- 覆盖登录失败 / 锁定提示（验证码可配关闭）、模型管理 CRUD 与连通性测试（mock）、租户 / 平台用户列表与状态切换、知识库 / 文档 / 分块页面、任务队列与用量页；测试使用角色权限账号验证 403 页面与按钮隐藏。
+- 选择器优先 `data-testid` 或可访问名称，避免依赖脆弱 CSS；截图与 trace 仅保存在 CI 临时产物，不入库。
+
+- [ ] **Step 3: 编写 Flutter integration_test**
+
+- 以 mock 模型与本地测试对象存储跑通主链；断言 SSE 引用卡片、停止生成、错误提示、统一 loading / 防重复提交与退出登录清理本地 token；不依赖外网。
+
+- [ ] **Step 4: 接入 CI 并验证**
+
+```bash
+cd e2e/admin && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium && pnpm test
+cd app && flutter test integration_test
+```
+
+Expected: 关键用例通过；故意破坏一个断言时非零退出并保留失败产物；文档记录环境限制。
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add e2e app/integration_test admin/web/package.json docs/e2e.md .github/workflows/ci.yml
+git commit -m "test: add admin and Flutter E2E regression suites"
+```
+
+---
+
+### Task M4-13: 发布自动化流水线
+
+**Files:**
+- Create: `scripts/release.sh`（本地 / CI 共用的发布入口，默认干跑）
+- Create/Modify: `.github/workflows/release.yml`（tag 触发或手动触发；构建镜像、生成校验和、创建/更新 GitHub Release）
+- Modify: `admin/build.rs` / `Dockerfile` 版本注入保持 `APP_VERSION` / `BRA_VERSION` 一致
+- Create: `CHANGELOG.md`（由发布脚本按约定生成或校正；已有模板则更新）
+- Modify: `docs/release-checklist.md`（M4-7 产出）与 `deploy/README.md`
+
+**Interfaces:**
+- Consumes: `M4-7` 发布检查清单与 `M4-8` CI；镜像构建（`Dockerfile`、`admin/web/Dockerfile`）；版本号约定（v1.4.0 为 v1 GA，之后按 milestone / patch）。
+- Produces:
+  - `scripts/release.sh [--dry-run] [--version vX.Y.Z] [--skip-tests]`：
+    - 校验工作区干净、分支与 tag 不存在、版本号格式合法、`APP_VERSION` 与 `admin/web/package.json` 等版本字段一致；
+    - 默认先跑发布检查（或要求 CI 全绿信号）并在 `--dry-run` 下只输出将对 CHANGELOG / tag / release 做什么，不写文件、不推远端；
+    - 正式执行时生成 / 更新 `CHANGELOG.md`、创建附注 tag、构建或触发镜像构建、生成 `sha256sum` 校验清单、调用 `gh release create`（支持 `--draft` / `--prerelease`），并打印可回滚步骤；
+    - 不把任何 token / 密钥写入日志或产物。
+  - GitHub Actions `release.yml`：支持 `workflow_dispatch`（version / draft）与 tag push；执行测试门禁、多架构或单架构镜像构建、校验和、GitHub Release 附件；使用最小权限 `contents: write` / packages 权限并固定 action 版本。
+
+- [ ] **Step 1: 实现 release.sh 与干跑验证**
+
+- 以参数化 `--version v1.4.0` 运行 `--dry-run`，断言不修改工作区、不创建 tag；版本格式非法 / 工作区脏 / tag 已存在时非零退出并给出清晰错误。
+- 用临时 git 仓库 fixture（或 shell 单测）验证 CHANGELOG 生成、校验和输出与回滚提示。
+
+- [ ] **Step 2: 实现 release workflow 与权限收敛**
+
+- workflow 中 `permissions` 仅保留 `contents: write`（如需推镜像则 `packages: write`）；所有 action 固定版本/commit；echo 与日志不打印 secrets；发布前跑 `M4-8` 的 CI 门禁。
+- 在 README / docs 写明发布步骤、权限要求、私有仓库或自定义 registry 的配置方式。
+
+- [ ] **Step 3: 验证**
+
+```bash
+bash -n scripts/release.sh
+./scripts/release.sh --dry-run --version v1.4.0
+python3 -c "import yaml; yaml.safe_load(open('.github/workflows/release.yml')); print('workflow yaml ok')"
+```
+
+Expected: 干跑输出完整发布计划且工作区无变化；YAML 合法；文档与 `docs/release-checklist.md` 一致。
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add scripts/release.sh .github/workflows/release.yml CHANGELOG.md docs/release-checklist.md deploy/README.md
+git commit -m "chore: add automated release pipeline and verification"
+```
