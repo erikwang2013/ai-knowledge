@@ -431,6 +431,8 @@ pub async fn register(
     headers: HeaderMap,
     AppJson(body): AppJson<AuthBody>,
 ) -> Result<Json<Value>, ApiError> {
+    crate::feature::ensure(state.cfg.features.platform_users_enabled, "platform_users_enabled")?;
+    crate::feature::ensure(state.cfg.features.platform_register_enabled, "platform_register_enabled")?;
     match state.cfg.app_auth().registration_mode.as_str() {
         "closed" => {
             return Err(ApiError::Coded {
@@ -557,6 +559,8 @@ pub async fn login(
     headers: HeaderMap,
     AppJson(body): AppJson<AuthBody>,
 ) -> Result<Json<Value>, ApiError> {
+    crate::feature::ensure(state.cfg.features.platform_users_enabled, "platform_users_enabled")?;
+    crate::feature::ensure(state.cfg.features.platform_login_enabled, "platform_login_enabled")?;
     let username = body.username.trim().to_string();
     if username.is_empty() || body.password.is_empty() {
         return Err(ApiError::BadRequest("用户名和密码不能为空".into()));

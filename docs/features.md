@@ -1,6 +1,6 @@
 # ai-knowledge 功能说明
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.1）；M3 剩余（问答与总结）、M4 为规划（本文档描述 v1 功能范围与后续规划）
+> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.2）；M3 剩余（问答与总结）、M4 为规划（本文档描述 v1 功能范围与后续规划）
 > 配套：[项目规划](planning.md) · [项目架构](architecture.md)
 
 ![功能地图](diagrams/features.svg)
@@ -100,7 +100,7 @@
 - 仪表盘计数扩展（租户、用户、知识库、文档、今日问答、用量趋势）
 - 复用现有：统一 `{code, msg, data}` 信封与错误码 `err`、`hid.rs` 的 hashids 短 ID、RBAC 菜单 + 按钮权限、部门数据权限、审计日志、系统配置、定时任务、附件中心、导出中心
 
-### 8.1 运维与数据治理（v1.3.1 加固）
+### 8.1 运维与数据治理（v1.3.1 / v1.3.2 加固）
 
 | 能力 | 说明 |
 |---|---|
@@ -110,7 +110,7 @@
 | 表增长治理 | `log_retention`（90 天）、`usage_log_clean`（`[usage] retain_days` 默认 180 天，`erik_usage_daily` 长期汇总）、`kb_job_clean`（`[queue] job_retain_days` 默认 30 天，仅清终态）、`export_clean`、附件/头像孤儿清理；`parse_cache` / 对象孤儿由删除补偿与 worker 清扫兜底 |
 | 监控 | `/metrics` 除 HTTP 指标外输出 `db_table_size_bytes` / `db_table_rows_est`（Prometheus，60s 缓存）；运维文档见 [operations.md](operations.md) |
 | 表前缀 | 全部数据库表统一 `erik_` 前缀；启动迁移自动把旧无前缀表 RENAME 为 `erik_*` 并保留数据 |
-| 业务关停开关 | `[features]`：平台 API 总开关 + 组织创建/加入/管理、KB 写、文档提交、文件上传、URL 提交、QA/笔记提交、检索测试、模型管理、模型连通性测试子开关；关停返回 503 `feature.disabled`（读接口保留）。`[app_auth] registration_mode` 控制注册（open / invite_only / closed）；`[queue] worker_enabled` 控制 worker 消费；详见 [operations.md](operations.md) |
+| 业务关停开关 | `[features]`：平台 API 总开关 + 管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册 + 组织创建/加入/管理、KB 写、文档提交、文件上传、URL 提交、QA/笔记提交、检索测试、模型管理、模型连通性测试子开关；关停返回 503 `feature.disabled`（读接口保留；单账号禁用在管理员 / 平台用户状态接口）。`[app_auth] registration_mode` 控制注册（open / invite_only / closed）；`[queue] worker_enabled` 控制 worker 消费；详见 [operations.md](operations.md) |
 
 ## 9. Flutter 客户端
 

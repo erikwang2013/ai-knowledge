@@ -90,6 +90,16 @@ pub struct AppAuthConf {
 pub struct FeaturesConf {
     /// 平台用户 API 总开关（`/api/v1/app/*` 全部 503；管理后台不受影响）。
     pub platform_api_enabled: bool,
+    /// 管理后台登录开关（默认 true）：false 时 POST /api/v1/auth/login 503（已有会话不受影响）。
+    pub admin_login_enabled: bool,
+    /// 非超级管理员关停：false 时非超管不能登录且已有 token 立即 503；超管不受影响。
+    pub admin_non_super_enabled: bool,
+    /// 平台用户关停：false 时平台用户不能登录/注册且已有平台 token 立即 503；管理后台不受影响。
+    pub platform_users_enabled: bool,
+    /// 平台登录开关（默认 true）：false 时 POST /api/v1/app/auth/login 503（已有会话不受影响）。
+    pub platform_login_enabled: bool,
+    /// 平台注册开关（默认 true）：false 时 POST /api/v1/app/auth/register 503（与 registration_mode 叠加）。
+    pub platform_register_enabled: bool,
     /// 创建企业组织（POST /api/v1/app/orgs）。
     pub platform_org_create_enabled: bool,
     /// 凭邀请码加入组织（POST /api/v1/app/orgs/join）。
@@ -118,6 +128,11 @@ impl Default for FeaturesConf {
     fn default() -> Self {
         Self {
             platform_api_enabled: true,
+            admin_login_enabled: true,
+            admin_non_super_enabled: true,
+            platform_users_enabled: true,
+            platform_login_enabled: true,
+            platform_register_enabled: true,
             platform_org_create_enabled: true,
             platform_org_join_enabled: true,
             platform_org_manage_enabled: true,
@@ -464,6 +479,11 @@ impl AppConfig {
 
         let features = FeaturesConf {
             platform_api_enabled: flag("features", "platform_api_enabled", true)?,
+            admin_login_enabled: flag("features", "admin_login_enabled", true)?,
+            admin_non_super_enabled: flag("features", "admin_non_super_enabled", true)?,
+            platform_users_enabled: flag("features", "platform_users_enabled", true)?,
+            platform_login_enabled: flag("features", "platform_login_enabled", true)?,
+            platform_register_enabled: flag("features", "platform_register_enabled", true)?,
             platform_org_create_enabled: flag("features", "platform_org_create_enabled", true)?,
             platform_org_join_enabled: flag("features", "platform_org_join_enabled", true)?,
             platform_org_manage_enabled: flag("features", "platform_org_manage_enabled", true)?,

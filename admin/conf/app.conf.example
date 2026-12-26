@@ -211,6 +211,16 @@ allow_loopback_fetch = false
 # 管理后台运营能力不受影响；平台用户 API 总开关关闭时 /api/v1/app/* 全部 503）。
 # 平台用户 API 总开关（维护模式）
 platform_api_enabled = true
+# 管理后台登录开关（false 时 /api/v1/auth/login 返回 503；已有会话不受影响）
+admin_login_enabled = true
+# 非超级管理员关停（false 时非超管不能登录，已有非超管 token 请求立即 503；超管不受影响）
+admin_non_super_enabled = true
+# 平台用户关停（false 时平台用户不能登录/注册，已有平台 token 请求立即 503；管理后台不受影响）
+platform_users_enabled = true
+# 平台登录开关（false 时 /api/v1/app/auth/login 返回 503；已有会话不受影响）
+platform_login_enabled = true
+# 平台注册开关（false 时 /api/v1/app/auth/register 返回 503；与 [app_auth] registration_mode 叠加）
+platform_register_enabled = true
 # 创建企业组织
 platform_org_create_enabled = true
 # 凭邀请码加入组织

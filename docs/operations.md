@@ -1,6 +1,6 @@
 # 运维：备份、恢复与数据增长治理
 
-> 适用版本：v1.3.1+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
+> 适用版本：v1.3.2+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
 
 ## 1. 数据丢失防护与恢复
 
@@ -106,11 +106,16 @@ ORDER BY (data_length + index_length) DESC;
 
 `[features]` 下的开关全部默认 `true`；置 `false` 后对应入口返回 **503**，统一信封：
 `{"code":503,"err":"feature.disabled","args":{"feature":"<开关名>"},"msg":"功能已暂时关闭：<开关名>"}`。
-关停只拦写入/入口，**读接口与已存数据保留**；管理后台运营能力不受平台总开关影响。修改配置后重启 server 生效（`worker_enabled` 需重启 worker）。
+关停只拦写入/入口，**读接口与已存数据保留**；管理后台运营能力不受平台总开关影响。登录 / 注册开关只拦新登录或新注册请求，已有会话不受影响；`admin_non_super_enabled` 与 `platform_users_enabled` 同时校验已有 token（非超管 / 平台用户请求立即 503），超级管理员与管理后台不受影响。修改配置后重启 server 生效（`worker_enabled` 需重启 worker）。
 
 | 开关 | 作用范围 |
 |---|---|
 | `[features] platform_api_enabled` | 平台用户 API 总开关：`/api/v1/app/*` 全部 503（维护模式）；管理后台 `/api/v1/*` 与 `/health` 不受影响 |
+| `[features] admin_login_enabled` | 管理后台登录开关：false 时 `POST /api/v1/auth/login` 503（已有会话不受影响） |
+| `[features] admin_non_super_enabled` | 非超级管理员关停：false 时非超管不能登录，且已有非超管 token 请求立即 503；超级管理员不受影响 |
+| `[features] platform_users_enabled` | 平台用户关停：false 时平台用户不能登录/注册，且已有平台 token 请求立即 503；管理后台不受影响 |
+| `[features] platform_login_enabled` | 平台登录开关：false 时 `POST /api/v1/app/auth/login` 503（已有会话不受影响） |
+| `[features] platform_register_enabled` | 平台注册开关：false 时 `POST /api/v1/app/auth/register` 503（与 `registration_mode` 叠加） |
 | `[features] platform_org_create_enabled` | 创建企业组织（POST `/api/v1/app/orgs`） |
 | `[features] platform_org_join_enabled` | 凭邀请码加入组织（POST `/api/v1/app/orgs/join`） |
 | `[features] platform_org_manage_enabled` | 组织管理写操作：邀请码 / 成员角色 / 组织设置 |
@@ -132,4 +137,6 @@ ORDER BY (data_length + index_length) DESC;
 - 通知设置（`notify.webhook_enabled` / `notify.smtp_enabled` / `notify.email_notice_enabled`）；
 - `[auth] captcha` / `[app_auth] captcha` / `[auth] captcha_trajectory`；
 - `[app_auth] rate_*=0` 或 `[auth] max_fail=0`：关闭对应限流/锁定；
+- 单个账号关停：管理后台 `PUT /api/v1/admins/{id}/status`（禁用管理员，`token_version` 自增且停用登录设备）与 `PUT /api/v1/app-users/{id}/status`（禁用平台用户，下一次请求即 401）；超级管理员不能禁用自己或其他超管；
+- 单个平台用户改密/重置密码：`PUT /api/v1/app-users/{id}/password`（防呆确认用户名，`token_version` 自增使旧 token 失效）；
 - `[apidoc] enabled`：接口文档站开关。

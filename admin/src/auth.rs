@@ -134,6 +134,9 @@ impl FromRequestParts<AppState> for Auth {
         if admin.status != 1 || admin.token_version != claims.ver {
             return Err(ApiError::Unauthorized);
         }
+        if admin.is_super != 1 && !state.cfg.features.admin_non_super_enabled {
+            return Err(crate::feature::disabled("admin_non_super_enabled"));
+        }
 
         // 设备闸门（项 7）：token 带了设备 id 就得是本人**在用**的设备。
         // 被踢的设备（status=0）在这里断掉，下一次请求 401 —— 与 token_version 的
