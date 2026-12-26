@@ -23,6 +23,7 @@ use super::kb_shared as shared;
 
 const MAX_CHUNK_CHARS: usize = 100_000;
 const MAX_HEADING_CHARS: usize = 1024;
+const MAX_RETRIEVE_TOP_K: usize = 100;
 
 fn chunk_not_found() -> ApiError {
     shared::coded(StatusCode::NOT_FOUND, "chunk.not_found", "分块不存在")
@@ -236,7 +237,8 @@ pub async fn update_chunk(
     let (chunk, doc) = load_chunk_doc(&state, chunk_id).await?;
     let org_id = shared::row_i64(&doc, "org_id");
     super::require_admin(&state, &auth.0, org_id).await?;
-    if body.expected_content_hash != shared::row_str(&chunk, "content_hash") {
+    let prev_hash = shared::row_str(&chunk, "content_hash");
+    if body.expected_content_hash != prev_hash {
         return Err(version_conflict());
     }
     validate_content(&body.content)?;
@@ -245,20 +247,25 @@ pub async fn update_chunk(
     }
     let content_hash = shared::md5_hex(&body.content);
     let token_count = estimate_tokens(&body.content) as i32;
-    state
+    // CAS：SELECT 与 UPDATE 之间若被并发改过，content_hash 不再匹配 → 0 行 → 409
+    let affected = state
         .db
         .execute(
             "UPDATE kb_chunk SET content = ?, content_hash = ?, token_count = ?, \
-             updated_at = NOW() WHERE id = ?",
+             updated_at = NOW() WHERE id = ? AND content_hash = ?",
             &[
                 DbValue::from(body.content.as_str()),
                 DbValue::from(content_hash.as_str()),
                 DbValue::from(token_count),
                 DbValue::from(chunk_id),
+                DbValue::from(prev_hash),
             ],
         )
         .await
         .map_err(ApiError::from)?;
+    if affected == 0 {
+        return Err(version_conflict());
+    }
     enqueue_reembed(&state, org_id, chunk_id, &content_hash).await?;
     let row = load_chunk(&state, chunk_id).await?;
     Ok(ok(chunk_json(&row)))
@@ -266,8 +273,7 @@ pub async fn update_chunk(
 
 #[derive(Deserialize)]
 pub struct SetEnabledBody {
-    /// 接口层统一用布尔（请求与响应一致），库内落 0/1。
-    #[serde(default)]
+    /// 接口层统一用布尔（请求与响应一致），库内落 0/1；必填，缺字段 400。
     pub enabled: bool,
 }
 
@@ -398,6 +404,13 @@ pub async fn retrieve_test(
     cfg.validate().map_err(|e| {
         shared::coded(StatusCode::BAD_REQUEST, "retrieval.invalid_config", &e)
     })?;
+    if cfg.top_k > MAX_RETRIEVE_TOP_K {
+        return Err(shared::coded(
+            StatusCode::BAD_REQUEST,
+            "retrieval.invalid_config",
+            "top_k 不能超过 100",
+        ));
+    }
     let kb = KnowledgeBase::query()
         .filter_eq("id", kb_id)
         .map_err(ApiError::from)?

@@ -113,7 +113,7 @@ pub fn statements() -> Vec<&'static str> {
            kb_id BIGINT NOT NULL,
            doc_id BIGINT NOT NULL,
            ordinal INT NOT NULL DEFAULT 0,
-           content TEXT NOT NULL,
+           content MEDIUMTEXT NOT NULL,
            token_count INT NOT NULL DEFAULT 0,
            heading_path VARCHAR(1024) NOT NULL DEFAULT '',
            enabled TINYINT NOT NULL DEFAULT 1,

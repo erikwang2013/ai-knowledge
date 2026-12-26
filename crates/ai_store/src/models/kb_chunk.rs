@@ -12,7 +12,7 @@ pub struct KbChunk {
     pub kb_id: i64,
     pub doc_id: i64,
     pub ordinal: i32,
-    #[bee(sql_type = "TEXT")]
+    #[bee(sql_type = "MEDIUMTEXT")]
     pub content: String,
     pub token_count: i32,
     #[bee(sql_type = "VARCHAR(1024)")]

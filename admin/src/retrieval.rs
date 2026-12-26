@@ -99,7 +99,7 @@ pub async fn hybrid_search_kb(
         .next()
         .ok_or_else(|| ApiError::internal("嵌入服务未返回查询向量"))?;
 
-    let limit = (cfg.top_k * 4).max(20);
+    let limit = cfg.top_k.saturating_mul(4).max(20);
     let filter = SearchFilter {
         org_id: kb.org_id,
         kb_ids: vec![kb.id],

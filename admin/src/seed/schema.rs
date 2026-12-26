@@ -17,6 +17,8 @@ pub async fn migrate(db: &Pool) -> Result<(), OrmError> {
     for ddl in ai_store::schema::statements() {
         db.execute(ddl, &[]).await?;
     }
+    // kb_chunk.content 旧库是 TEXT（65535 字节，放不下 100000 字符的合法分块）
+    ensure_chunk_content_width(db).await?;
 
     // 1) 复合主键/复合唯一键的表：上游 migrate 只建单列主键，表达不了，走裸 DDL。
     //    必须建在 sync 之前：否则 sync 先建出一张没有复合约束的表，IF NOT EXISTS 就再补不上。
@@ -160,6 +162,29 @@ async fn ensure_encrypted_width(db: &Pool) -> Result<(), OrmError> {
         tracing::info!("列宽迁移：{table}.{column} 由 {current} 改为 {want}（要放密文）");
         db.execute(&ddl, &[]).await?;
     }
+    Ok(())
+}
+
+/// 幂等改宽 `kb_chunk.content` 到 MEDIUMTEXT：已是目标类型就跳过。
+/// 接口允许 100000 字符（UTF-8 中文约 3 字节/字），旧库 TEXT 的 65535 字节上限会报 1406。
+async fn ensure_chunk_content_width(db: &Pool) -> Result<(), OrmError> {
+    let rows = db
+        .query(
+            "SELECT column_type AS ty FROM information_schema.columns \
+             WHERE table_schema = DATABASE() AND table_name = 'kb_chunk' AND column_name = 'content'",
+            &[],
+        )
+        .await?;
+    let Some(current) = rows.first().and_then(|r| r.get("ty")).and_then(|v| v.as_str()) else {
+        tracing::warn!("查不到 kb_chunk.content 的列类型，跳过列宽检查");
+        return Ok(());
+    };
+    if current.eq_ignore_ascii_case("mediumtext") {
+        return Ok(());
+    }
+    tracing::info!("列宽迁移：kb_chunk.content 由 {current} 改为 MEDIUMTEXT");
+    db.execute("ALTER TABLE kb_chunk MODIFY COLUMN content MEDIUMTEXT NOT NULL", &[])
+        .await?;
     Ok(())
 }
 

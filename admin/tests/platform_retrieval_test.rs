@@ -102,6 +102,11 @@ async fn chunk_management_and_retrieve_test() {
     let (s, v) = call(&c, Method::POST, &rt_url, Some(&tok_alice), Some(json!({"query": "测试查询"}))).await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(ids(&v), vec![chunk_a_hash.clone(), chunk_b_hash.clone()], "恢复后 A 回到首位: {v}");
+    // enabled 必填：缺字段 → 400 且不改库
+    let (s, v) = call(&c, Method::PUT, &chunk_a_enabled, Some(&tok_alice), Some(json!({}))).await;
+    assert_eq!(s, 400, "缺 enabled 字段应 400: {v}");
+    let en: i8 = sqlx::query_scalar("SELECT enabled FROM kb_chunk WHERE id = ?").bind(CHUNK_A).fetch_one(&pool).await.unwrap();
+    assert_eq!(en, 1, "缺字段不应把分块禁用");
 
     // 4. 防呆：过期 expected_content_hash → 409 chunk.version_conflict，不写库不入队
     let old_b_hash = md5_hex(CONTENT_B);
@@ -188,6 +193,38 @@ async fn chunk_management_and_retrieve_test() {
     assert_eq!(jobs[0].0, 0);
     assert_eq!(jobs[0].1, format!("chunk:{new_chunk_num}:{new_chunk_hash}"));
 
+    // 6b. 边界：70000 ASCII 字符（>65535 字节、≤100000 字符）POST/PUT 均应落库（MEDIUMTEXT）
+    let big_a = "a".repeat(70_000);
+    let (s, v) = call(&c, Method::POST, &chunks_url, Some(&tok_alice), Some(json!({"content": big_a}))).await;
+    assert_eq!(s, 200, "70000 字符 POST 应成功: {v}");
+    assert_eq!(v["data"]["content"].as_str().map(str::len), Some(70_000));
+    let big_hash = md5_hex(&big_a);
+    assert_eq!(v["data"]["content_hash"], big_hash.as_str());
+    assert_eq!(v["data"]["token_count"], estimate_tokens(&big_a) as i64);
+    let big_id = dec_id(v["data"]["id"].as_str().unwrap());
+    let (stored, stored_hash, stored_tokens): (String, String, i32) =
+        sqlx::query_as("SELECT content, content_hash, token_count FROM kb_chunk WHERE id = ?")
+            .bind(big_id).fetch_one(&pool).await.unwrap();
+    assert_eq!(stored.len(), 70_000, "70000 字符应完整落库");
+    assert_eq!(stored, big_a);
+    assert_eq!(stored_hash, big_hash);
+    assert_eq!(stored_tokens, estimate_tokens(&big_a) as i32);
+    let big_b = "b".repeat(70_000);
+    let big_b_hash = md5_hex(&big_b);
+    let big_url = api(&base, &format!("/chunks/{}", enc_id(big_id as u64)));
+    let (s, v) = call(
+        &c, Method::PUT, &big_url, Some(&tok_alice),
+        Some(json!({"content": big_b, "expected_content_hash": big_hash})),
+    ).await;
+    assert_eq!(s, 200, "70000 字符 PUT 应成功: {v}");
+    assert_eq!(v["data"]["content_hash"], big_b_hash.as_str());
+    let stored: String = sqlx::query_scalar("SELECT content FROM kb_chunk WHERE id = ?")
+        .bind(big_id).fetch_one(&pool).await.unwrap();
+    assert_eq!(stored.len(), 70_000);
+    assert_eq!(stored, big_b);
+    let (s, v) = call(&c, Method::DELETE, &big_url, Some(&tok_alice), None).await;
+    assert_eq!(s, 200, "清理 70000 字符分块: {v}");
+
     // 7. 删除分块：先删 Qdrant 点再删行，检索不再命中
     assert!(qdrant_chunk_points(&c, &qurl, CHUNK_B).await >= 1, "删除前 B 应有点");
     let (s, v) = call(&c, Method::DELETE, &chunk_b_url, Some(&tok_alice), None).await;
@@ -253,6 +290,8 @@ async fn chunk_management_and_retrieve_test() {
         json!({"query": "   "}),
         json!({"query": "测试查询", "config_override": 5}),
         json!({"query": "测试查询", "config_override": {"top_k": 0}}),
+        json!({"query": "测试查询", "top_k": 101}),
+        json!({"query": "测试查询", "config_override": {"top_k": 101}}),
     ] {
         let (s, v) = call(&c, Method::POST, &rt_url, Some(&tok_alice), Some(body)).await;
         assert_eq!(s, 400, "非法检索参数: {v}");
