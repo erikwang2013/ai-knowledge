@@ -17,7 +17,7 @@ mod tests;
 
 pub use gate::{Busy, run, run_holding};
 
-use retention::{attach_orphan_clean, avatar_orphan_clean, log_retention};
+use retention::{attach_orphan_clean, avatar_orphan_clean, kb_job_clean, log_retention, usage_log_clean};
 use crate::models::{Admin, Attachment, Job, JobLog};
 use crate::state::AppState;
 use bee_orm::Model;
@@ -44,6 +44,18 @@ pub const JOBS: &[JobSpec] = &[
         run: |s| Box::pin(log_retention(s)),
     },
     JobSpec {
+        code: "usage_log_clean",
+        name: "用量明细清理",
+        interval_secs: 86400,
+        run: |s| Box::pin(usage_log_clean(s)),
+    },
+    JobSpec {
+        code: "kb_job_clean",
+        name: "任务历史清理",
+        interval_secs: 86400,
+        run: |s| Box::pin(kb_job_clean(s)),
+    },
+    JobSpec {
         code: "avatar_orphan_clean",
         name: "头像孤儿清理",
         interval_secs: 86400,
@@ -63,7 +75,19 @@ pub const JOBS: &[JobSpec] = &[
         code: "db_backup",
         name: "数据库备份",
         interval_secs: 86400,
-        run: |s| Box::pin(crate::backup::run(s)),
+        run: |s| Box::pin(crate::backup::db_backup_job(s)),
+    },
+    JobSpec {
+        code: "uploads_backup",
+        name: "上传目录备份",
+        interval_secs: 86400,
+        run: |s| Box::pin(crate::backup::uploads_backup_job(s)),
+    },
+    JobSpec {
+        code: "backup_verify",
+        name: "备份校验",
+        interval_secs: 86400,
+        run: |s| Box::pin(crate::backup::verify_job(s)),
     },
     // 异步导出（项 4）：执行体在 crate::export。每分钟一趟，发起后最迟一分钟跑完；
     // 单独一个清理任务（每天）删过期文件与记录
@@ -130,7 +154,7 @@ async fn tick_once(state: &AppState) {
         Ok(qs) => qs,
         Err(e) => return tracing::warn!("构造任务查询失败: {e}"),
     };
-    let jobs = match qs.all(&state.db).await {
+    let jobs = match qs.order_by("id ASC").all(&state.db).await {
         Ok(v) => v,
         Err(e) => return tracing::warn!("查询到期任务失败: {e}"),
     };

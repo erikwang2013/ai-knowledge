@@ -15,6 +15,7 @@
 | 生命周期 | 文档状态机（pending → parsing → indexing → ready / failed）与异步任务生命周期（queued → running → done / failed，含锁、退避、回收、死信、版本守卫） | [lifecycle.svg](diagrams/lifecycle.svg) |
 | [使用的技术](technology.md) | 选型原则、后端框架、数据与检索、AI 网关、复用的 erikwang2013 crates、客户端、部署工程、不选清单 | [diagrams/technology.svg](diagrams/technology.svg) |
 | [项目宠物 · 明眸](pet.md) | 项目宠物明眸的形象设定、五种状态、十二种表情、中英文图集资产与替换约定 | [pet/mingmou-onduty.svg](../assets/pet/zh/mingmou-onduty.svg) |
+| [运维与数据治理](operations.md) | 备份/恢复/PITR、Webhook 失败告警、保留策略、表增长监控与按 org_id 分库分表路线 | — |
 
 ## 设计输入
 

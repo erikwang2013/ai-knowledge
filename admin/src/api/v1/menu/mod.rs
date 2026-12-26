@@ -286,7 +286,7 @@ pub async fn remove(
     if children > 0 {
         return Err(ApiError::BadRequest("请先删除子菜单".into()));
     }
-    let used = state.db.count_refs("role_menu", "menu_id", id).await.map_err(ApiError::from)?;
+    let used = state.db.count_refs("erik_role_menu", "menu_id", id).await.map_err(ApiError::from)?;
     if used > 0 {
         return Err(ApiError::BadRequest("该菜单已被角色引用".into()));
     }

@@ -176,7 +176,7 @@ pub(super) async fn model_counts(
 ) -> Result<std::collections::HashMap<i64, i64>, ApiError> {
     let rows = state
         .db
-        .query("SELECT provider_id, COUNT(*) AS cnt FROM llm_model GROUP BY provider_id", &[])
+        .query("SELECT provider_id, COUNT(*) AS cnt FROM erik_llm_model GROUP BY provider_id", &[])
         .await
         .map_err(ApiError::from)?;
     Ok(rows

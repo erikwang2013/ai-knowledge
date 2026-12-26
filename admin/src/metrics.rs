@@ -13,7 +13,8 @@
 //! - 指标是**进程内**的：多实例部署时各算各的，聚合由抓取端（Prometheus）做。
 //! - 不进 apidoc 文档站（接口清单只管 `/api/v1` 业务接口）。
 
-use axum::extract::{MatchedPath, Request};
+use crate::state::AppState;
+use axum::extract::{MatchedPath, Request, State};
 use axum::http::header;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -21,6 +22,8 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, RwLock};
 use std::time::Instant;
+
+mod db;
 
 /// 进程启动时间（Unix 秒）。`main` 里 [`init`] 主动 force 一次，记的是**进程启动**
 /// 而不是「第一个请求」的时刻；万一忘了调，首次读取也会取到当时的时间，不会输出 0。
@@ -161,13 +164,13 @@ pub async fn metrics_mw(req: Request, next: Next) -> Response {
     resp
 }
 
-/// `GET /metrics`。文本格式 0.0.4（Prometheus 抓取端按这个 content-type 解析；
-/// 不带的话它按老式 "text/plain" 也能认，但显式写上更稳）。
-pub async fn endpoint() -> impl IntoResponse {
-    (
-        [(header::CONTENT_TYPE, "text/plain; version=0.0.4")],
-        render(),
-    )
+/// `GET /metrics`。文本格式 0.0.4（Prometheus 抓取端按这个 content-type 解析）；
+/// 除进程内请求指标外附带数据库表占用（60s 缓存），用于监控表增长与拆分时机。
+pub async fn endpoint(State(state): State<AppState>) -> impl IntoResponse {
+    let stats = db::db_table_stats(&state).await;
+    let mut body = render();
+    db::append_db_metrics(&mut body, &stats);
+    ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], body)
 }
 
 /// 快照里单个路由模板的一组值：同一把闸内一次抄出，字段之间天然同刻。

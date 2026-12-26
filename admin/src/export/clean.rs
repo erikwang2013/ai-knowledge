@@ -42,7 +42,7 @@ pub async fn clean(state: AppState) -> Result<String, String> {
         }
         state
             .db
-            .execute("DELETE FROM export_task WHERE id = ?", &[Value::from(task.id)])
+            .execute("DELETE FROM erik_export_task WHERE id = ?", &[Value::from(task.id)])
             .await
             .map_err(|e| format!("删过期导出 {} 失败: {e}", task.id))?;
         rows += 1;

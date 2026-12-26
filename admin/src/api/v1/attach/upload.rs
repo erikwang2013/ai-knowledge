@@ -315,7 +315,7 @@ pub(crate) async fn sum_size(state: &AppState, admin_id: i64) -> Result<u64, Api
     let rows = state
         .db
         .query(
-            "SELECT CAST(COALESCE(SUM(size), 0) AS SIGNED) AS total FROM attachment \
+            "SELECT CAST(COALESCE(SUM(size), 0) AS SIGNED) AS total FROM erik_attachment \
              WHERE admin_id = ?",
             &[DbValue::from(admin_id)],
         )

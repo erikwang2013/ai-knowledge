@@ -92,8 +92,12 @@ fn orphan_guard_only_collects_settled_files() {
 #[test]
 fn registry_codes_are_unique_and_looked_up() {
     assert!(spec("log_retention").is_some());
+    assert!(spec("usage_log_clean").is_some());
+    assert!(spec("kb_job_clean").is_some());
     assert!(spec("avatar_orphan_clean").is_some());
     assert!(spec("db_backup").is_some());
+    assert!(spec("uploads_backup").is_some());
+    assert!(spec("backup_verify").is_some());
     assert!(spec("export_run").is_some());
     assert!(spec("export_clean").is_some());
     assert!(spec("device_clean").is_some());

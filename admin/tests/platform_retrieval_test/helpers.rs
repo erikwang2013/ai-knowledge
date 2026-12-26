@@ -94,7 +94,7 @@ pub async fn setup_retrieval() -> Option<(RetrievalEnv, Server, String)> {
 
     let base_url = format!("http://127.0.0.1:{mock_port}");
     sqlx::query(
-        "INSERT INTO llm_provider (id, name, kind, base_url, api_key_enc, enabled, config, \
+        "INSERT INTO erik_llm_provider (id, name, kind, base_url, api_key_enc, enabled, config, \
          created_at, updated_at) VALUES (?, 'mock', 'openai_compatible', ?, '', 1, '{}', NOW(), NOW())",
     )
     .bind(PROVIDER_ID)
@@ -103,7 +103,7 @@ pub async fn setup_retrieval() -> Option<(RetrievalEnv, Server, String)> {
     .await
     .unwrap();
     sqlx::query(
-        "INSERT INTO llm_model (id, provider_id, model_name, kind, dimension, context_length, \
+        "INSERT INTO erik_llm_model (id, provider_id, model_name, kind, dimension, context_length, \
          max_output, is_default, enabled, created_at, updated_at) \
          VALUES (?, ?, 'emb-test', 'embedding', 4, 0, 0, 1, 1, NOW(), NOW())",
     )
@@ -117,7 +117,7 @@ pub async fn setup_retrieval() -> Option<(RetrievalEnv, Server, String)> {
     q.ensure_collection(EMBED_MODEL, 4).await.expect("ensure collection");
 
     sqlx::query(
-        "INSERT INTO knowledge_base (id, org_id, name, description, embedding_model_id, \
+        "INSERT INTO erik_knowledge_base (id, org_id, name, description, embedding_model_id, \
          chunk_config, status, created_by, created_at, updated_at) \
          VALUES (?, ?, '检索库', '', ?, '{}', 1, 0, NOW(), NOW())",
     )
@@ -128,7 +128,7 @@ pub async fn setup_retrieval() -> Option<(RetrievalEnv, Server, String)> {
     .await
     .unwrap();
     sqlx::query(
-        "INSERT INTO kb_document (id, org_id, kb_id, title, source_type, source_key, source_uri, \
+        "INSERT INTO erik_kb_document (id, org_id, kb_id, title, source_type, source_key, source_uri, \
          content_md5, mime, size, status, error, chunk_count, token_count, version, created_by, \
          created_at, updated_at) \
          VALUES (?, ?, ?, ?, 'note', '', '', ?, 'text/plain; charset=utf-8', 0, 3, '', 2, 0, 1, 0, NOW(), NOW())",
@@ -143,7 +143,7 @@ pub async fn setup_retrieval() -> Option<(RetrievalEnv, Server, String)> {
     .unwrap();
     for (id, ordinal, content, heading) in [(CHUNK_A, 0, CONTENT_A, "第一章"), (CHUNK_B, 1, CONTENT_B, "")] {
         sqlx::query(
-            "INSERT INTO kb_chunk (id, org_id, kb_id, doc_id, ordinal, content, token_count, \
+            "INSERT INTO erik_kb_chunk (id, org_id, kb_id, doc_id, ordinal, content, token_count, \
              heading_path, enabled, content_hash, created_at, updated_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, NOW(), NOW())",
         )
@@ -207,7 +207,7 @@ pub async fn chunk_jobs(
     chunk_id: i64,
 ) -> Vec<(i8, String, String, Option<String>)> {
     sqlx::query_as(
-        "SELECT status, idempotency_key, payload, stream_entry_id FROM kb_job \
+        "SELECT status, idempotency_key, payload, stream_entry_id FROM erik_kb_job \
          WHERE ref_id = ? AND kind = 'chunk_reembed' ORDER BY id ASC",
     )
     .bind(chunk_id)

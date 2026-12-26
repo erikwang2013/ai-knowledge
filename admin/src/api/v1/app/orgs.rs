@@ -282,7 +282,7 @@ pub async fn create_org(
     conn.begin().await.map_err(ApiError::from)?;
     let result: Result<(), ApiError> = async {
         conn.execute(
-            "INSERT INTO org (id, kind, name, owner_user_id, status, monthly_token_quota, \
+            "INSERT INTO erik_org (id, kind, name, owner_user_id, status, monthly_token_quota, \
              default_chat_model_id, default_retrieval_config, created_at, updated_at) \
              VALUES (?, 1, ?, ?, 1, 0, 0, ?, ?, ?)",
             &[
@@ -296,7 +296,7 @@ pub async fn create_org(
         )
         .await?;
         conn.execute(
-            "INSERT INTO org_member (id, org_id, user_id, role, created_at) \
+            "INSERT INTO erik_org_member (id, org_id, user_id, role, created_at) \
              VALUES (?, ?, ?, 'owner', ?)",
             &[
                 DbValue::from(member_id),
@@ -374,7 +374,7 @@ pub async fn create_invite(
         let res = state
             .db
             .execute(
-                "INSERT INTO org_invite (id, org_id, code, role, created_by, expires_at, \
+                "INSERT INTO erik_org_invite (id, org_id, code, role, created_by, expires_at, \
                  used_count, max_uses, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, ?)",
                 &[
                     DbValue::from(invite_id),
@@ -479,7 +479,7 @@ pub async fn revoke_invite(
     state
         .db
         .execute(
-            "UPDATE org_invite SET status = 0 WHERE id = ? AND org_id = ?",
+            "UPDATE erik_org_invite SET status = 0 WHERE id = ? AND org_id = ?",
             &[DbValue::from(invite_id), DbValue::from(org_id)],
         )
         .await
@@ -538,7 +538,7 @@ pub async fn join_org(
     let result: Result<bool, ApiError> = async {
         let affected = conn
             .execute(
-                "UPDATE org_invite SET used_count = used_count + 1 \
+                "UPDATE erik_org_invite SET used_count = used_count + 1 \
                  WHERE id = ? AND status = 1 \
                  AND (expires_at IS NULL OR expires_at > ?) \
                  AND (max_uses = 0 OR used_count < max_uses)",
@@ -549,7 +549,7 @@ pub async fn join_org(
             return Ok(false);
         }
         conn.execute(
-            "INSERT INTO org_member (id, org_id, user_id, role, created_at) \
+            "INSERT INTO erik_org_member (id, org_id, user_id, role, created_at) \
              VALUES (?, ?, ?, ?, ?)",
             &[
                 DbValue::from(member_id),
@@ -617,8 +617,8 @@ pub async fn list_members(
         .db
         .query(
             "SELECT m.user_id AS id, m.role AS role, u.username AS username, \
-             u.nickname AS nickname FROM org_member m \
-             LEFT JOIN user_account u ON u.id = m.user_id \
+             u.nickname AS nickname FROM erik_org_member m \
+             LEFT JOIN erik_user_account u ON u.id = m.user_id \
              WHERE m.org_id = ? ORDER BY m.id ASC",
             &[DbValue::from(org_id)],
         )
@@ -675,13 +675,13 @@ pub async fn update_member(
     let outcome: Result<String, ApiError> = async {
         // 锁组织行串行化同组织的成员变更，防止并发把最后一个 owner 降级
         conn.query(
-            "SELECT id FROM org WHERE id = ? FOR UPDATE",
+            "SELECT id FROM erik_org WHERE id = ? FOR UPDATE",
             &[DbValue::from(org_id)],
         )
         .await?;
         let rows = conn
             .query(
-                "SELECT role FROM org_member WHERE org_id = ? AND user_id = ?",
+                "SELECT role FROM erik_org_member WHERE org_id = ? AND user_id = ?",
                 &[DbValue::from(org_id), DbValue::from(target_user_id)],
             )
             .await?;
@@ -699,7 +699,7 @@ pub async fn update_member(
         if old_role == "owner" {
             let owners = conn
                 .query(
-                    "SELECT COUNT(*) AS c FROM org_member WHERE org_id = ? AND role = 'owner'",
+                    "SELECT COUNT(*) AS c FROM erik_org_member WHERE org_id = ? AND role = 'owner'",
                     &[DbValue::from(org_id)],
                 )
                 .await?
@@ -712,7 +712,7 @@ pub async fn update_member(
             }
         }
         conn.execute(
-            "UPDATE org_member SET role = ? WHERE org_id = ? AND user_id = ?",
+            "UPDATE erik_org_member SET role = ? WHERE org_id = ? AND user_id = ?",
             &[
                 DbValue::from(new_role.to_string()),
                 DbValue::from(org_id),
@@ -764,13 +764,13 @@ pub async fn remove_member(
     conn.begin().await.map_err(ApiError::from)?;
     let outcome: Result<String, ApiError> = async {
         conn.query(
-            "SELECT id FROM org WHERE id = ? FOR UPDATE",
+            "SELECT id FROM erik_org WHERE id = ? FOR UPDATE",
             &[DbValue::from(org_id)],
         )
         .await?;
         let rows = conn
             .query(
-                "SELECT role FROM org_member WHERE org_id = ? AND user_id = ?",
+                "SELECT role FROM erik_org_member WHERE org_id = ? AND user_id = ?",
                 &[DbValue::from(org_id), DbValue::from(target_user_id)],
             )
             .await?;
@@ -788,7 +788,7 @@ pub async fn remove_member(
         if old_role == "owner" {
             let owners = conn
                 .query(
-                    "SELECT COUNT(*) AS c FROM org_member WHERE org_id = ? AND role = 'owner'",
+                    "SELECT COUNT(*) AS c FROM erik_org_member WHERE org_id = ? AND role = 'owner'",
                     &[DbValue::from(org_id)],
                 )
                 .await?
@@ -801,7 +801,7 @@ pub async fn remove_member(
             }
         }
         conn.execute(
-            "DELETE FROM org_member WHERE org_id = ? AND user_id = ?",
+            "DELETE FROM erik_org_member WHERE org_id = ? AND user_id = ?",
             &[DbValue::from(org_id), DbValue::from(target_user_id)],
         )
         .await?;
@@ -895,7 +895,7 @@ pub async fn update_settings(
     state
         .db
         .execute(
-            "UPDATE org SET default_chat_model_id = ?, default_retrieval_config = ?, \
+            "UPDATE erik_org SET default_chat_model_id = ?, default_retrieval_config = ?, \
              updated_at = ? WHERE id = ?",
             &[
                 DbValue::from(model_id),

@@ -39,7 +39,7 @@ async fn trigger_and_wait(
 
 async fn insert_stale_job(pool: &sqlx::MySqlPool, id: i64, payload: &str, key: &str) {
     sqlx::query(
-        "INSERT INTO kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
+        "INSERT INTO erik_kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
          idempotency_key, next_attempt_at, stream_entry_id, created_at, updated_at) \
          VALUES (?, 1, 'ingest', 55, 0, 0, '', ?, ?, NULL, NULL, \
          NOW() - INTERVAL 3 MINUTE, NOW() - INTERVAL 3 MINUTE)",
@@ -109,7 +109,7 @@ async fn requeue_stuck_queued_end_to_end() {
     assert_eq!(job.attempts, 0);
 
     let (stream_entry_id, age): (Option<String>, i64) = sqlx::query_as(
-        "SELECT stream_entry_id, TIMESTAMPDIFF(SECOND, updated_at, NOW()) FROM kb_job WHERE id = ?",
+        "SELECT stream_entry_id, TIMESTAMPDIFF(SECOND, updated_at, NOW()) FROM erik_kb_job WHERE id = ?",
     )
     .bind(stale)
     .fetch_one(&pool)
@@ -127,7 +127,7 @@ async fn requeue_stuck_queued_end_to_end() {
     // (b) 未超时 / 已有 stream_entry_id / 延迟重投中的行都不扫
     let fresh = common::new_row_id();
     sqlx::query(
-        "INSERT INTO kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
+        "INSERT INTO erik_kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
          idempotency_key, next_attempt_at, stream_entry_id, created_at, updated_at) \
          VALUES (?, 1, 'ingest', 56, 0, 0, '', '{\"doc_id\":56}', 'doc:56:v1', NULL, NULL, NOW(), NOW())",
     )
@@ -137,7 +137,7 @@ async fn requeue_stuck_queued_end_to_end() {
     .unwrap();
     let with_entry = common::new_row_id();
     sqlx::query(
-        "INSERT INTO kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
+        "INSERT INTO erik_kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
          idempotency_key, next_attempt_at, stream_entry_id, created_at, updated_at) \
          VALUES (?, 1, 'ingest', 57, 0, 0, '', '{\"doc_id\":57}', 'doc:57:v1', NULL, 'existing-entry', \
          NOW() - INTERVAL 3 MINUTE, NOW() - INTERVAL 3 MINUTE)",
@@ -148,7 +148,7 @@ async fn requeue_stuck_queued_end_to_end() {
     .unwrap();
     let delayed = common::new_row_id();
     sqlx::query(
-        "INSERT INTO kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
+        "INSERT INTO erik_kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
          idempotency_key, next_attempt_at, stream_entry_id, created_at, updated_at) \
          VALUES (?, 1, 'ingest', 58, 0, 0, '', '{\"doc_id\":58}', 'doc:58:v1', \
          NOW() + INTERVAL 10 MINUTE, NULL, NOW() - INTERVAL 3 MINUTE, NOW() - INTERVAL 3 MINUTE)",
@@ -162,7 +162,7 @@ async fn requeue_stuck_queued_end_to_end() {
     assert_eq!(status, 1, "补偿任务应成功: {msg}");
     assert_eq!(msg, "补偿入队 0 条");
     let fresh_ok: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM kb_job WHERE id = ? AND stream_entry_id IS NULL AND next_attempt_at IS NULL",
+        "SELECT COUNT(*) FROM erik_kb_job WHERE id = ? AND stream_entry_id IS NULL AND next_attempt_at IS NULL",
     )
     .bind(fresh)
     .fetch_one(&pool)
@@ -170,7 +170,7 @@ async fn requeue_stuck_queued_end_to_end() {
     .unwrap();
     assert_eq!(fresh_ok, 1, "未超时的新行不应被扫");
     let entry_ok: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM kb_job WHERE id = ? AND stream_entry_id = 'existing-entry'",
+        "SELECT COUNT(*) FROM erik_kb_job WHERE id = ? AND stream_entry_id = 'existing-entry'",
     )
     .bind(with_entry)
     .fetch_one(&pool)
@@ -178,7 +178,7 @@ async fn requeue_stuck_queued_end_to_end() {
     .unwrap();
     assert_eq!(entry_ok, 1, "已有 stream_entry_id 的行不应被扫");
     let delayed_ok: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM kb_job WHERE id = ? AND stream_entry_id IS NULL AND next_attempt_at IS NOT NULL",
+        "SELECT COUNT(*) FROM erik_kb_job WHERE id = ? AND stream_entry_id IS NULL AND next_attempt_at IS NOT NULL",
     )
     .bind(delayed)
     .fetch_one(&pool)
@@ -205,7 +205,7 @@ async fn requeue_stuck_queued_end_to_end() {
     let (status, msg) = trigger_and_wait(&c, &base_c, &token_c, &job_id_c, &pool).await;
     assert_eq!(status, 0, "Redis 不可达时补偿任务应失败: {msg}");
     let untouched: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM kb_job WHERE id = ? AND stream_entry_id IS NULL AND next_attempt_at IS NULL AND status = 0",
+        "SELECT COUNT(*) FROM erik_kb_job WHERE id = ? AND stream_entry_id IS NULL AND next_attempt_at IS NULL AND status = 0",
     )
     .bind(stale_c)
     .fetch_one(&pool)

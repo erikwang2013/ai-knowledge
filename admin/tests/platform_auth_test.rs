@@ -95,9 +95,9 @@ async fn register_login_me_logout_and_revocation() {
 
     // 登录日志：成功与失败都要留痕
     let pool = sqlx::MySqlPool::connect(&dsn).await.unwrap();
-    let ok: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM app_login_log WHERE username='alice' AND status=1")
+    let ok: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_app_login_log WHERE username='alice' AND status=1")
         .fetch_one(&pool).await.unwrap();
-    let fail: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM app_login_log WHERE username='alice' AND status=0 AND reason='wrong_password'")
+    let fail: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_app_login_log WHERE username='alice' AND status=0 AND reason='wrong_password'")
         .fetch_one(&pool).await.unwrap();
     assert!(ok >= 2 && fail >= 1, "ok={ok} fail={fail}");
 

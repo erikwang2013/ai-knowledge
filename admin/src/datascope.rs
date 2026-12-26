@@ -46,7 +46,7 @@ impl DataScope {
     /// 日志类（登录记录/操作日志）专用，条件都作用在 `admin_id` 上：
     /// 部门 → `admin_id IN (该部门下的管理员)`（参数化子查询）。
     /// 同上，值同样是内联的整数字面量（见 [`DataScope::condition`] 的说明）。
-    /// 这里有个子查询 `admin_id IN (SELECT id FROM admin WHERE dept_id IN (...))`：
+    /// 这里有个子查询 `admin_id IN (SELECT id FROM erik_admin WHERE dept_id IN (...))`：
     /// 上游的 `filter_in` 只收**值列表**，表达不了子查询，所以保留子查询形态。
     pub fn admin_id_condition(&self) -> Option<String> {
         if self.all {
@@ -55,7 +55,7 @@ impl DataScope {
         let mut parts: Vec<String> = Vec::new();
         if !self.dept_ids.is_empty() {
             parts.push(format!(
-                "admin_id IN (SELECT id FROM admin WHERE dept_id IN ({}))",
+                "admin_id IN (SELECT id FROM erik_admin WHERE dept_id IN ({}))",
                 int_list(&self.dept_ids)
             ));
         }
@@ -310,7 +310,7 @@ pub async fn ensure_roles_added_grantable(
     new_ids: &[i64],
 ) -> Result<(), ApiError> {
     let current = db
-        .get_relations("admin_role", ("admin_id", admin_id), "role_id")
+        .get_relations("erik_admin_role", ("admin_id", admin_id), "role_id")
         .await
         .map_err(ApiError::from)?;
     let added: Vec<i64> = dedup_ids(new_ids.to_vec())
@@ -337,7 +337,7 @@ pub async fn roles_grantable(auth: &Auth, db: &Pool, roles: &[Role]) -> Result<V
 /// 角色当前生效的权限码（口径同 `Auth` 装载：role_menu → 启用菜单的非空 perm）。
 async fn role_perms(db: &Pool, role_id: i64) -> Result<HashSet<String>, ApiError> {
     let menu_ids = db
-        .get_relations("role_menu", ("role_id", role_id), "menu_id")
+        .get_relations("erik_role_menu", ("role_id", role_id), "menu_id")
         .await
         .map_err(ApiError::from)?;
     if menu_ids.is_empty() {
@@ -392,7 +392,7 @@ pub async fn from_roles(
             4 => scope.self_only = true,
             5 => {
                 let ids = db
-                    .get_relations("role_dept", ("role_id", role.id), "dept_id")
+                    .get_relations("erik_role_dept", ("role_id", role.id), "dept_id")
                     .await
                     .map_err(ApiError::from)?;
                 scope.dept_ids.extend(ids);

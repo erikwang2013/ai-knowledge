@@ -159,7 +159,7 @@ pub async fn menus(State(state): State<AppState>, auth: Auth) -> Result<Json<Val
             ids.extend(
                 state
                     .db
-                    .get_relations("role_menu", ("role_id", rid), "menu_id")
+                    .get_relations("erik_role_menu", ("role_id", rid), "menu_id")
                     .await
                     .map_err(ApiError::from)?,
             );
@@ -240,7 +240,7 @@ pub async fn update_profile(
     state
         .db
         .execute(
-            "UPDATE admin SET nickname = ?, email = ?, phone = ?, updated_at = ? WHERE id = ?",
+            "UPDATE erik_admin SET nickname = ?, email = ?, phone = ?, updated_at = ? WHERE id = ?",
             &[
                 DbValue::from(body.nickname),
                 DbValue::from(email),

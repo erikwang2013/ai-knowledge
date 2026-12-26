@@ -201,7 +201,7 @@ pub async fn set_status(
     state
         .db
         .execute(
-            "UPDATE org SET status = ?, updated_at = ? WHERE id = ?",
+            "UPDATE erik_org SET status = ?, updated_at = ? WHERE id = ?",
             &[DbValue::from(body.status), DbValue::from(now()), DbValue::from(id)],
         )
         .await
@@ -241,7 +241,7 @@ pub async fn set_quota(
     state
         .db
         .execute(
-            "UPDATE org SET monthly_token_quota = ?, updated_at = ? WHERE id = ?",
+            "UPDATE erik_org SET monthly_token_quota = ?, updated_at = ? WHERE id = ?",
             &[
                 DbValue::from(body.monthly_token_quota),
                 DbValue::from(now()),

@@ -226,7 +226,7 @@ async fn recover_running_jobs(ctx: &Arc<WorkerCtx>, redis: &mut ConnectionManage
     let rows = match ctx
         .db
         .query(
-            "SELECT * FROM kb_job WHERE status = 1 AND updated_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE)",
+            "SELECT * FROM erik_kb_job WHERE status = 1 AND updated_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE)",
             &[],
         )
         .await
@@ -247,7 +247,7 @@ async fn recover_running_jobs(ctx: &Arc<WorkerCtx>, redis: &mut ConnectionManage
                 if let Err(e) = ctx
                     .db
                     .execute(
-                        "UPDATE kb_job SET status = 0, stream_entry_id = ?, updated_at = NOW() WHERE id = ? AND status = 1",
+                        "UPDATE erik_kb_job SET status = 0, stream_entry_id = ?, updated_at = NOW() WHERE id = ? AND status = 1",
                         &[Value::from(entry_id.as_str()), Value::from(job.id)],
                     )
                     .await
@@ -292,7 +292,7 @@ async fn reclaim_jobs(
         let rows = match ctx
             .db
             .query(
-                "SELECT COUNT(*) AS c FROM kb_job WHERE id = ? AND next_attempt_at IS NOT NULL AND next_attempt_at > NOW()",
+                "SELECT COUNT(*) AS c FROM erik_kb_job WHERE id = ? AND next_attempt_at IS NOT NULL AND next_attempt_at > NOW()",
                 &[Value::from(job.id)],
             )
             .await

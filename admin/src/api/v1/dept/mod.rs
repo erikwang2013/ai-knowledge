@@ -278,7 +278,7 @@ pub async fn remove(
     // 先清角色-部门关联，避免留下指向已删除部门的悬挂脏行
     state
         .db
-        .del_relations("role_dept", "dept_id", id)
+        .del_relations("erik_role_dept", "dept_id", id)
         .await
         .map_err(ApiError::from)?;
     Dept::query()

@@ -229,9 +229,9 @@ pub async fn type_remove(
     conn.begin().await.map_err(ApiError::from)?;
     let result = async {
         let items_deleted = conn
-            .execute("DELETE FROM dict_item WHERE type_code = ?", &[DbValue::from(t.code.as_str())])
+            .execute("DELETE FROM erik_dict_item WHERE type_code = ?", &[DbValue::from(t.code.as_str())])
             .await?;
-        conn.execute("DELETE FROM dict_type WHERE id = ?", &[DbValue::from(t.id)]).await?;
+        conn.execute("DELETE FROM erik_dict_type WHERE id = ?", &[DbValue::from(t.id)]).await?;
         Ok::<u64, OrmError>(items_deleted)
     }
     .await;

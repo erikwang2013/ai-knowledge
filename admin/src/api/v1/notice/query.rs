@@ -42,7 +42,7 @@ pub(crate) async fn fetch_notice_page(
     let (where_sql, mut params) = notice_filter(q);
     let total = state
         .db
-        .query(&format!("SELECT COUNT(*) AS n FROM notice{where_sql}"), &params)
+        .query(&format!("SELECT COUNT(*) AS n FROM erik_notice{where_sql}"), &params)
         .await
         .map_err(ApiError::from)?
         .first()
@@ -53,7 +53,7 @@ pub(crate) async fn fetch_notice_page(
     let offset = page.saturating_sub(1).saturating_mul(size);
     params.push(DbValue::from(size as i64));
     params.push(DbValue::from(offset as i64));
-    let sql = format!("SELECT {columns} FROM notice{where_sql} ORDER BY id DESC LIMIT ? OFFSET ?");
+    let sql = format!("SELECT {columns} FROM erik_notice{where_sql} ORDER BY id DESC LIMIT ? OFFSET ?");
     let rows = state.db.query(&sql, &params).await.map_err(ApiError::from)?;
     Ok((rows, total))
 }

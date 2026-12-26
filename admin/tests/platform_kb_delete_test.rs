@@ -43,7 +43,7 @@ async fn kb_delete_cleanup_and_shared_resources() {
     let d_u_id = v["data"]["id"].as_str().unwrap().to_string();
     let d_u = dec_id(&d_u_id);
     let md5_u = md5_hex(content_u);
-    sqlx::query("UPDATE kb_document SET status = 3 WHERE id = ?").bind(d_u).execute(&pool).await.unwrap();
+    sqlx::query("UPDATE erik_kb_document SET status = 3 WHERE id = ?").bind(d_u).execute(&pool).await.unwrap();
     insert_chunk(&pool, org_a_num, kb_del_num, d_u, 0, "del-h1").await;
     insert_chunk(&pool, org_a_num, kb_del_num, d_u, 1, "del-h2").await;
     let parsed_u = format!("parsed/{org_a_num}/{md5_u}.md");
@@ -57,8 +57,8 @@ async fn kb_delete_cleanup_and_shared_resources() {
     assert!(object_path(&format!("raw/{org_a_num}/{md5_u}.txt")).exists());
     let (s, v) = call(&c, Method::DELETE, &api(&base, &format!("/documents/{d_u_id}")), Some(&tok_a), None).await;
     assert_eq!(s, 200, "{v}");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_chunk WHERE doc_id = ?", &[d_u]).await, 0);
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document WHERE id = ?", &[d_u]).await, 0);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_chunk WHERE doc_id = ?", &[d_u]).await, 0);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document WHERE id = ?", &[d_u]).await, 0);
     assert_eq!(parse_cache_count(&pool, org_a_num, &md5_u).await, 0);
     assert_eq!(qdrant_count(&c, &qurl, EMB1, org_a_num, kb_del_num).await, 0);
     assert_eq!(r_exists(&mut rconn, &emb_key1).await, 0, "Redis emb 缓存应删除");
@@ -95,7 +95,7 @@ async fn kb_delete_cleanup_and_shared_resources() {
     assert_eq!(parse_cache_count(&pool, org_a_num, &md5_s).await, 1);
     assert!(object_path(&format!("raw/{org_a_num}/{md5_s}.txt")).exists(), "共享 raw 对象应保留");
     assert!(object_path(&parsed_s).exists(), "共享 parsed 对象应保留");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document WHERE id = ?", &[*s2]).await, 1);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document WHERE id = ?", &[*s2]).await, 1);
     let (s, v) = call(&c, Method::DELETE, &api(&base, &format!("/documents/{s2_id}")), Some(&tok_a), None).await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(parse_cache_count(&pool, org_a_num, &md5_s).await, 0);
@@ -120,12 +120,12 @@ async fn kb_delete_cleanup_and_shared_resources() {
     let (s, v) = call(&c, Method::DELETE, &api(&base_qd, &format!("/documents/{d_down_id}")), Some(&tok_a), None).await;
     assert_eq!(s, 500, "{v}");
     assert!(v["err"].as_str().is_some_and(|e| !e.is_empty()), "{v}");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document WHERE id = ?", &[d_down]).await, 1, "Qdrant 失败不应删文档");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_chunk WHERE doc_id = ?", &[d_down]).await, 1, "Qdrant 失败不应删分块");
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document WHERE id = ?", &[d_down]).await, 1, "Qdrant 失败不应删文档");
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_chunk WHERE doc_id = ?", &[d_down]).await, 1, "Qdrant 失败不应删分块");
     assert_eq!(qdrant_count(&c, &qurl, EMB1, org_a_num, kb_del_num).await, 1);
     let (s, v) = call(&c, Method::DELETE, &api(&base, &format!("/documents/{d_down_id}")), Some(&tok_a), None).await;
     assert_eq!(s, 200, "{v}");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document WHERE id = ?", &[d_down]).await, 0);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document WHERE id = ?", &[d_down]).await, 0);
     assert_eq!(qdrant_count(&c, &qurl, EMB1, org_a_num, kb_del_num).await, 0);
 
     // 9d. 删库确认 + 共享资源保留 + Qdrant 点清理 / Redis 缓存清理
@@ -186,18 +186,18 @@ async fn kb_delete_cleanup_and_shared_resources() {
         assert_eq!(s, 400, "{label}: {v}");
         assert_eq!(v["err"], "kb.confirm_mismatch", "{label}: {v}");
     }
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM knowledge_base WHERE id = ?", &[kb_kdel_num]).await, 1);
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_chunk WHERE kb_id = ?", &[kb_kdel_num]).await, 2);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_knowledge_base WHERE id = ?", &[kb_kdel_num]).await, 1);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_chunk WHERE kb_id = ?", &[kb_kdel_num]).await, 2);
     let (s, v) = call(&c, Method::DELETE, &kb_kdel_path, Some(&tok_b), Some(json!({"confirm_name": "删库测试"}))).await;
     assert_eq!(s, 403, "{v}");
     assert_eq!(v["err"], "org.role_denied", "{v}");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM knowledge_base WHERE id = ?", &[kb_kdel_num]).await, 1);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_knowledge_base WHERE id = ?", &[kb_kdel_num]).await, 1);
     let (s, v) = call(&c, Method::DELETE, &kb_kdel_path, Some(&tok_a), Some(json!({"confirm_name": "删库测试"}))).await;
     assert_eq!(s, 200, "{v}");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM knowledge_base WHERE id = ?", &[kb_kdel_num]).await, 0);
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document WHERE kb_id = ?", &[kb_kdel_num]).await, 0);
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_chunk WHERE kb_id = ?", &[kb_kdel_num]).await, 0);
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document WHERE kb_id = ?", &[kb_kdel2_num]).await, 1);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_knowledge_base WHERE id = ?", &[kb_kdel_num]).await, 0);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document WHERE kb_id = ?", &[kb_kdel_num]).await, 0);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_chunk WHERE kb_id = ?", &[kb_kdel_num]).await, 0);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document WHERE kb_id = ?", &[kb_kdel2_num]).await, 1);
     assert_eq!(parse_cache_count(&pool, org_a_num, &md5_ks).await, 1);
     assert_eq!(parse_cache_count(&pool, org_a_num, &md5_ku).await, 0);
     assert!(!object_path(&format!("raw/{org_a_num}/{md5_ku}.txt")).exists(), "独有 raw 应删");
@@ -245,8 +245,8 @@ async fn kb_delete_cleanup_and_shared_resources() {
     )
     .await;
     assert_eq!(s, 500, "{v}");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM knowledge_base WHERE id = ?", &[kb_qdown_num]).await, 1);
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_chunk WHERE kb_id = ?", &[kb_qdown_num]).await, 1);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_knowledge_base WHERE id = ?", &[kb_qdown_num]).await, 1);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_chunk WHERE kb_id = ?", &[kb_qdown_num]).await, 1);
     assert_eq!(qdrant_count(&c, &qurl, EMB1, org_a_num, kb_qdown_num).await, 1);
     let (s, v) = call(
         &c,
@@ -257,8 +257,8 @@ async fn kb_delete_cleanup_and_shared_resources() {
     )
     .await;
     assert_eq!(s, 200, "{v}");
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM knowledge_base WHERE id = ?", &[kb_qdown_num]).await, 0);
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_chunk WHERE kb_id = ?", &[kb_qdown_num]).await, 0);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_knowledge_base WHERE id = ?", &[kb_qdown_num]).await, 0);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_chunk WHERE kb_id = ?", &[kb_qdown_num]).await, 0);
     assert_eq!(qdrant_count(&c, &qurl, EMB1, org_a_num, kb_qdown_num).await, 0);
 
     drop(server);

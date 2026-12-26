@@ -29,6 +29,7 @@ Submit documents (PDF, Word, Excel, PPT, Markdown, TXT, HTML, CSV), web pages, Q
 - **Operations and quotas** (M3 planned): per-call token usage, organization monthly quotas, admin console (tenants, users, knowledge bases, job queue, usage, dashboard).
 - **Clients** (Flutter M1/M2: sign in, orgs, knowledge bases, submission, chunk management, retrieval test): Flutter (Android / iOS) for end users; React admin console for platform operators.
 - **Security and reliability** (v1.3.0): login / signup / captcha / API rate limits (Redis-shared, `[app_auth] rate_*` and Redis admin login lockout); AES-256-GCM encryption of sensitive fields and model API keys; upload allowlist and URL SSRF guard; queue retry backoff / DLQ / version guards; embedding cache TTL jitter, singleflight lock and corrupt-value self-heal; model calls with 60s timeout, retry backoff, concurrency and Redis rate limit; nginx edge rate limits.
+- **Operations & data governance** (v1.3.0+): built-in `db_backup` (mysqldump + `.sha256`), `uploads_backup` (uploads tar.gz + `.sha256`) and `backup_verify` (existence / non-empty / digest / freshness / mirror; failures emit Webhook `backup.failed`); compose separates `backups-data` / `backups-mirror-data` volumes and enables MySQL ROW binlog for PITR; retention jobs `usage_log_clean` and `kb_job_clean` bound table growth; `/metrics` exposes database table sizes / row estimates; all tables use the `erik_` prefix with automatic legacy RENAME migration; see [docs/operations.md](docs/operations.md).
 
 ## Feature map
 
@@ -129,7 +130,7 @@ docker compose down                      # stop and keep data volumes
 >
 > Without a running worker, submitted documents stay `pending` and never become `ready`.
 
-See [deploy/README.md](deploy/README.md) for service ports, environment variables, upgrades / backups / reset, worker notes, and troubleshooting; for the full configuration reference see [admin/conf/app.conf.example](admin/conf/app.conf.example).
+See [deploy/README.md](deploy/README.md) for service ports, environment variables, upgrades / backups / reset, worker notes, and troubleshooting; backup/restore, retention and data growth governance are covered in [docs/operations.md](docs/operations.md); for the full configuration reference see [admin/conf/app.conf.example](admin/conf/app.conf.example).
 
 ### Option B: Run from source (development)
 
@@ -203,6 +204,7 @@ The current release (v1.3.0) provides accounts, organizations, members, invite c
 | [docs/technical-architecture.md](docs/technical-architecture.md) | Technical architecture: crate layout, data model, async queue, RAG core, model gateway, concurrency and security |
 | [docs/request-flows.md](docs/request-flows.md) | Request flows: login/auth, knowledge ingestion, retrieval testing, Q&A SSE, summaries, admin requests |
 | [docs/technology.md](docs/technology.md) | Technology choices: where each technology is used, why, and which crates are reused |
+| [docs/operations.md](docs/operations.md) | Operations & data governance: backup / restore / PITR, mirror and verification, retention cleanup jobs, table growth monitoring and sharding roadmap |
 | [docs/README.md](docs/README.md) | Documentation index and SVG diagram inventory |
 | [docs/pet.md](docs/pet.md) | Project pet Mingmou: design, five states, twelve expressions, asset inventory, replacement conventions |
 | [Design doc](docs/superpowers/specs/2026-12-21-ai-knowledge-platform-design.md) | Full platform design (data model, API boundaries, settled decisions) |
@@ -215,7 +217,8 @@ ai-knowledge/
 │   ├── src/api/v1/app/        # Platform user APIs: auth / orgs / models / kbs / documents / chunks / upload / retrieval
 │   ├── src/api/v1/            # Admin APIs (model management / tenants / app users / roles / menus / jobs / audit / config / notify, ...)
 │   ├── src/{auth,app_auth,crypto,hid,job_queue,llm_gate,retrieval,url_fetch,security_scan}.rs
-│   ├── src/jobs/              # Built-in jobs (incl. kb_requeue_stuck compensation)
+│   ├── src/jobs/              # Built-in jobs (backup / retention cleanup / scheduler / kb_requeue_stuck)
+│   ├── src/backup/            # DB & uploads backup, sha256 checksum, mirror and verification job
 │   ├── tests/                 # Platform and admin integration tests (rate limits / ingest / retrieval / security / isolation)
 │   └── web/                   # React 19 + Ant Design 6 admin console (Vite 8; includes /kb/model model management)
 ├── crates/

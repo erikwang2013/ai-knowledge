@@ -65,7 +65,7 @@ pub async fn stats(State(state): State<AppState>, _auth: Auth) -> Result<Json<Va
             "SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS d, \
                     COUNT(CASE WHEN status = 1 THEN 1 END) AS ok, \
                     COUNT(CASE WHEN status = 0 THEN 1 END) AS fail \
-             FROM login_log WHERE created_at >= ? GROUP BY d",
+             FROM erik_login_log WHERE created_at >= ? GROUP BY d",
             &[DbValue::from(start)],
         )
         .await

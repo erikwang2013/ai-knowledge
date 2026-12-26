@@ -59,3 +59,5 @@ pub const KEY_EMAIL_NOTICE_ENABLED: &str = "notify.email_notice_enabled";
 /// 事件名（webhook 请求体里的 `event`）。
 pub const EVENT_NOTICE_PUBLISHED: &str = "notice.published";
 pub const EVENT_ACCOUNT_LOCKED: &str = "account.locked";
+/// 备份 / 备份校验任务失败（`db_backup` / `uploads_backup` / `backup_verify`）。
+pub const EVENT_BACKUP_FAILED: &str = "backup.failed";

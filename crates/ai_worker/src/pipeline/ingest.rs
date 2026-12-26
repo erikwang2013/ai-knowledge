@@ -45,7 +45,7 @@ pub async fn run(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
         return Ok(());
     }
     let updated = ctx.db.execute(
-        "UPDATE kb_document SET status = 1, error = '', updated_at = NOW() \
+        "UPDATE erik_kb_document SET status = 1, error = '', updated_at = NOW() \
          WHERE id = ? AND version = ? AND status IN (0, 1, 2)",
         &[Value::from(doc.id), Value::from(expected_version)],
     ).await.map_err(|e| JobError::Retry(format!("更新文档为解析中失败: {e}")))?;
@@ -137,7 +137,7 @@ async fn run_inner(
     let updated = ctx
         .db
         .execute(
-            "UPDATE kb_document SET status = 2, chunk_count = ?, updated_at = NOW() WHERE id = ? AND version = ? AND status IN (1, 2)",
+            "UPDATE erik_kb_document SET status = 2, chunk_count = ?, updated_at = NOW() WHERE id = ? AND version = ? AND status IN (1, 2)",
             &[
                 Value::from(new_chunks.len() as i64),
                 Value::from(doc.id),
@@ -218,7 +218,7 @@ async fn run_inner(
     let updated = ctx
         .db
         .execute(
-            "UPDATE kb_document SET status = 3, error = '', chunk_count = ?, token_count = ?, updated_at = NOW() WHERE id = ? AND version = ? AND status IN (1, 2)",
+            "UPDATE erik_kb_document SET status = 3, error = '', chunk_count = ?, token_count = ?, updated_at = NOW() WHERE id = ? AND version = ? AND status IN (1, 2)",
             &[
                 Value::from(new_chunks.len() as i64),
                 Value::from(total_tokens),
@@ -279,7 +279,7 @@ async fn obtain_markdown(ctx: &WorkerCtx, doc: &DocRow) -> Result<String, JobErr
         .map_err(|e| JobError::Retry(format!("生成解析缓存 ID 失败: {e}")))?;
     ctx.db
         .execute(
-            "INSERT INTO parse_cache (id, org_id, content_md5, parsed_object_key, status, parser_version, error, created_at, updated_at) \
+            "INSERT INTO erik_parse_cache (id, org_id, content_md5, parsed_object_key, status, parser_version, error, created_at, updated_at) \
 VALUES (?, ?, ?, ?, 1, 1, '', NOW(), NOW()) \
 ON DUPLICATE KEY UPDATE parsed_object_key = VALUES(parsed_object_key), status = 1, parser_version = 1, error = '', updated_at = NOW()",
             &[
@@ -375,13 +375,13 @@ async fn replace_chunk_rows(
         .map_err(|e| JobError::Retry(format!("开启分块事务失败: {e}")))?;
     let res: Result<(), bee_orm::OrmError> = async {
         conn.execute(
-            "DELETE FROM kb_chunk WHERE org_id = ? AND doc_id = ?",
+            "DELETE FROM erik_kb_chunk WHERE org_id = ? AND doc_id = ?",
             &[Value::from(doc.org_id), Value::from(doc.id)],
         )
         .await?;
         for c in chunks {
             conn.execute(
-                "INSERT INTO kb_chunk (id, org_id, kb_id, doc_id, ordinal, content, token_count, heading_path, enabled, content_hash, created_at, updated_at) \
+                "INSERT INTO erik_kb_chunk (id, org_id, kb_id, doc_id, ordinal, content, token_count, heading_path, enabled, content_hash, created_at, updated_at) \
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, NOW(), NOW())",
                 &[
                     Value::from(c.id),
@@ -567,7 +567,7 @@ async fn cleanup_attempt(ctx: &WorkerCtx, doc: &DocRow, model_id: i64, ids: &[i6
         if let Err(e) = ctx
             .db
             .execute(
-                "DELETE FROM kb_chunk WHERE id = ? AND doc_id = ?",
+                "DELETE FROM erik_kb_chunk WHERE id = ? AND doc_id = ?",
                 &[Value::from(id), Value::from(doc.id)],
             )
             .await

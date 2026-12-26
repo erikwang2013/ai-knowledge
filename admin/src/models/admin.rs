@@ -3,7 +3,7 @@ use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "admin")]
+#[bee(table = "erik_admin")]
 pub struct Admin {
     /// 主键由代码给（雪花发号，见 `AppState::next_id`）：没有 `#[bee(auto)]`，
     /// insert 时把 id 一起写进去；对外 JSON 里是 hashids 短串。

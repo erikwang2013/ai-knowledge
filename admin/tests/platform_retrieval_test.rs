@@ -88,7 +88,7 @@ async fn chunk_management_and_retrieve_test() {
     let (s, v) = call(&c, Method::PUT, &chunk_a_enabled, Some(&tok_alice), Some(json!({"enabled": false}))).await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["data"]["enabled"], false);
-    let en: i8 = sqlx::query_scalar("SELECT enabled FROM kb_chunk WHERE id = ?").bind(CHUNK_A).fetch_one(&pool).await.unwrap();
+    let en: i8 = sqlx::query_scalar("SELECT enabled FROM erik_kb_chunk WHERE id = ?").bind(CHUNK_A).fetch_one(&pool).await.unwrap();
     assert_eq!(en, 0);
     let (s, v) = call(&c, Method::POST, &rt_url, Some(&tok_alice), Some(json!({"query": "测试查询"}))).await;
     assert_eq!(s, 200, "{v}");
@@ -96,7 +96,7 @@ async fn chunk_management_and_retrieve_test() {
     let (s, v) = call(&c, Method::PUT, &chunk_a_enabled, Some(&tok_alice), Some(json!({"enabled": true}))).await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["data"]["enabled"], true);
-    let en: i8 = sqlx::query_scalar("SELECT enabled FROM kb_chunk WHERE id = ?").bind(CHUNK_A).fetch_one(&pool).await.unwrap();
+    let en: i8 = sqlx::query_scalar("SELECT enabled FROM erik_kb_chunk WHERE id = ?").bind(CHUNK_A).fetch_one(&pool).await.unwrap();
     assert_eq!(en, 1);
     let (s, v) = call(&c, Method::POST, &rt_url, Some(&tok_alice), Some(json!({"query": "测试查询"}))).await;
     assert_eq!(s, 200, "{v}");
@@ -104,7 +104,7 @@ async fn chunk_management_and_retrieve_test() {
     // enabled 必填：缺字段 → 400 且不改库
     let (s, v) = call(&c, Method::PUT, &chunk_a_enabled, Some(&tok_alice), Some(json!({}))).await;
     assert_eq!(s, 400, "缺 enabled 字段应 400: {v}");
-    let en: i8 = sqlx::query_scalar("SELECT enabled FROM kb_chunk WHERE id = ?").bind(CHUNK_A).fetch_one(&pool).await.unwrap();
+    let en: i8 = sqlx::query_scalar("SELECT enabled FROM erik_kb_chunk WHERE id = ?").bind(CHUNK_A).fetch_one(&pool).await.unwrap();
     assert_eq!(en, 1, "缺字段不应把分块禁用");
 
     // 4. 防呆：过期 expected_content_hash → 409 chunk.version_conflict，不写库不入队
@@ -116,7 +116,7 @@ async fn chunk_management_and_retrieve_test() {
     assert_eq!(s, 409, "{v}");
     assert_eq!(v["err"], "chunk.version_conflict", "{v}");
     let (content, chash): (String, String) =
-        sqlx::query_as("SELECT content, content_hash FROM kb_chunk WHERE id = ?").bind(CHUNK_B).fetch_one(&pool).await.unwrap();
+        sqlx::query_as("SELECT content, content_hash FROM erik_kb_chunk WHERE id = ?").bind(CHUNK_B).fetch_one(&pool).await.unwrap();
     assert_eq!((content.as_str(), chash.as_str()), (CONTENT_B, old_b_hash.as_str()), "冲突时内容不得变化");
     assert_eq!(chunk_jobs(&pool, CHUNK_B).await.len(), 0, "冲突不得入队");
 
@@ -132,7 +132,7 @@ async fn chunk_management_and_retrieve_test() {
     assert_eq!(v["data"]["content_hash"], new_b_hash.as_str());
     assert_eq!(v["data"]["token_count"], estimate_tokens(new_b_content) as i64);
     let (content, chash, tokens): (String, String, i32) =
-        sqlx::query_as("SELECT content, content_hash, token_count FROM kb_chunk WHERE id = ?")
+        sqlx::query_as("SELECT content, content_hash, token_count FROM erik_kb_chunk WHERE id = ?")
             .bind(CHUNK_B).fetch_one(&pool).await.unwrap();
     assert_eq!(content, new_b_content);
     assert_eq!(chash, new_b_hash);
@@ -202,7 +202,7 @@ async fn chunk_management_and_retrieve_test() {
     assert_eq!(v["data"]["token_count"], estimate_tokens(&big_a) as i64);
     let big_id = dec_id(v["data"]["id"].as_str().unwrap());
     let (stored, stored_hash, stored_tokens): (String, String, i32) =
-        sqlx::query_as("SELECT content, content_hash, token_count FROM kb_chunk WHERE id = ?")
+        sqlx::query_as("SELECT content, content_hash, token_count FROM erik_kb_chunk WHERE id = ?")
             .bind(big_id).fetch_one(&pool).await.unwrap();
     assert_eq!(stored.len(), 70_000, "70000 字符应完整落库");
     assert_eq!(stored, big_a);
@@ -217,7 +217,7 @@ async fn chunk_management_and_retrieve_test() {
     ).await;
     assert_eq!(s, 200, "70000 字符 PUT 应成功: {v}");
     assert_eq!(v["data"]["content_hash"], big_b_hash.as_str());
-    let stored: String = sqlx::query_scalar("SELECT content FROM kb_chunk WHERE id = ?")
+    let stored: String = sqlx::query_scalar("SELECT content FROM erik_kb_chunk WHERE id = ?")
         .bind(big_id).fetch_one(&pool).await.unwrap();
     assert_eq!(stored.len(), 70_000);
     assert_eq!(stored, big_b);
@@ -228,7 +228,7 @@ async fn chunk_management_and_retrieve_test() {
     assert!(qdrant_chunk_points(&c, &qurl, CHUNK_B).await >= 1, "删除前 B 应有点");
     let (s, v) = call(&c, Method::DELETE, &chunk_b_url, Some(&tok_alice), None).await;
     assert_eq!(s, 200, "{v}");
-    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM kb_chunk WHERE id = ?")
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_kb_chunk WHERE id = ?")
         .bind(CHUNK_B).fetch_one(&pool).await.unwrap();
     assert_eq!(left, 0, "分块行应删除");
     assert_eq!(qdrant_chunk_points(&c, &qurl, CHUNK_B).await, 0, "Qdrant 点应删除");
@@ -261,7 +261,7 @@ async fn chunk_management_and_retrieve_test() {
         assert_eq!(v["err"], "org.role_denied", "{v}");
     }
     let (content, chash): (String, String) =
-        sqlx::query_as("SELECT content, content_hash FROM kb_chunk WHERE id = ?").bind(CHUNK_A).fetch_one(&pool).await.unwrap();
+        sqlx::query_as("SELECT content, content_hash FROM erik_kb_chunk WHERE id = ?").bind(CHUNK_A).fetch_one(&pool).await.unwrap();
     assert_eq!((content.as_str(), chash.as_str()), (CONTENT_A, current_a_hash.as_str()), "越权写不得生效");
 
     // 9. 参数校验：非法 hashid 400；未知资源 404；空 query / 非法 override 400
@@ -298,12 +298,12 @@ async fn chunk_management_and_retrieve_test() {
 
     // 10. 嵌入模型未启用 → 400 kb.embedding_model_invalid，且不调用上游
     let hits_before = llm_hits.load(std::sync::atomic::Ordering::SeqCst);
-    sqlx::query("UPDATE llm_model SET enabled = 0 WHERE id = ?").bind(EMBED_MODEL).execute(&pool).await.unwrap();
+    sqlx::query("UPDATE erik_llm_model SET enabled = 0 WHERE id = ?").bind(EMBED_MODEL).execute(&pool).await.unwrap();
     let (s, v) = call(&c, Method::POST, &rt_url, Some(&tok_alice), Some(json!({"query": "测试查询"}))).await;
     assert_eq!(s, 400, "{v}");
     assert_eq!(v["err"], "kb.embedding_model_invalid", "{v}");
     assert_eq!(llm_hits.load(std::sync::atomic::Ordering::SeqCst), hits_before, "模型停用不应调用上游");
-    sqlx::query("UPDATE llm_model SET enabled = 1 WHERE id = ?").bind(EMBED_MODEL).execute(&pool).await.unwrap();
+    sqlx::query("UPDATE erik_llm_model SET enabled = 1 WHERE id = ?").bind(EMBED_MODEL).execute(&pool).await.unwrap();
 
     drop(server);
     cleanup(&c, &qurl, &mut rconn).await;

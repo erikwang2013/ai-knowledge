@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// 通知公告。已读关系在 `notice_read`（复合主键，建表走裸 DDL，本模块按裸 SQL 读写）。
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "notice")]
+#[bee(table = "erik_notice")]
 pub struct Notice {
     #[bee(pk)]
     #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]

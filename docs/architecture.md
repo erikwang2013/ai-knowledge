@@ -23,12 +23,13 @@
 平台有两类彻底分离的身份：
 
 1. **平台管理员**：沿用 bee-rust-admin 的 `admin` 身份、菜单 + 按钮级权限码、部门数据权限、审计日志；登录 React 管理后台。
-2. **平台用户**（企业和个人）：在 Flutter 客户端注册登录；数据在 `user_account` 表；不登录管理后台。
+2. **平台用户**（企业和个人）：在 Flutter 客户端注册登录；数据在 `erik_user_account` 表；不登录管理后台。
 
 租户模型：
 
-- `org`：`kind = personal | enterprise`。注册即自动拥有一个个人组织；可创建企业组织（成为 owner），或凭邀请码加入企业组织。
-- `org_member`：org_id + user_id + role（`owner` / `admin` / `member`）。
+- `erik_org`：`kind = personal | enterprise`。注册即自动拥有一个个人组织；可创建企业组织（成为 owner），或凭邀请码加入企业组织。
+- `erik_org_member`：org_id + user_id + role（`owner` / `admin` / `member`）。
+- 数据库表统一使用 `erik_` 前缀（管理后台表 `erik_admin` / `erik_role` / `erik_menu` / `erik_dept` 等，平台表 `erik_user_account` / `erik_knowledge_base` / `erik_kb_chunk` 等）；旧库启动时自动改名迁移。
 - 知识库属于组织；所有知识相关表带 `org_id`，所有查询强制按 org 过滤；Qdrant 检索在 payload 上用 `org_id` / `kb_id` / `enabled` 过滤。
 - 个人、企业之间严格隔离；平台管理员只能通过管理后台 API 跨租户查看。
 
@@ -37,9 +38,9 @@
 平台用户   ──► Flutter 客户端 ──► 用户 API（org_id 隔离）
                                       │
                          org(personal | enterprise)
-                          ├── org_member (owner / admin / member)
-                          ├── org_invite（邀请码）
-                          └── knowledge_base ──► kb_document ──► kb_chunk
+                          ├── erik_org_member (owner / admin / member)
+                          ├── erik_org_invite（邀请码）
+                          └── erik_knowledge_base ──► erik_kb_document ──► erik_kb_chunk
 ```
 
 ## 3. 仓库与模块结构
@@ -94,6 +95,13 @@ React Admin ─┘                └─► ai_worker ────┼─► Redi
 - **上游保护**：嵌入批量 + 内容哈希缓存；按供应商并发信号量与 Redis 令牌桶（跨副本）；超时 / 重试退避 / 熔断。
 - **容量口径**：支撑千万级注册用户 / 亿级文档与分块存量；瓶颈在模型推理与嵌入吞吐，用队列、批量、限流、缓存和配额兜住；不承诺同时千万对话连接。
 - **可选规模组件（v1.1，默认关闭，compose profile / 配置启用）**：全文检索 Elasticsearch / OpenSearch（`keyword_backend = es`，全局搜索 / 会话搜索 / 高亮 / 关键词通道；优先复用 `bee_search` 驱动）；分析型存储 ClickHouse（用量明细、看板与计费聚合；配额检查仍读 MySQL）；事件总线 NATS JetStream（领域事件扇出 / 回放 / DLQ，默认仍 Redis Streams）。v1 必选栈保持 MySQL + Redis + Qdrant + oss。详见开发分支 `dev` 的 `plan/scale-infrastructure.md`。
+
+### 4.4 备份与数据治理
+
+- **备份范围**：MySQL（`db_backup`，每日 `mysqldump --single-transaction` + `.sha256`）、上传目录（`uploads_backup`，tar.gz + `.sha256`）、配置密钥（`.env` / `app.conf` 含 `ENCRYPT_KEY` / `HASHIDS_SALT`，单独加密备份）；Qdrant 为派生向量可按 `erik_kb_chunk` 重建，Redis 为缓存/队列。
+- **镜像与校验**：`[backup] mirror_dir` 复制第二份并校验；compose 拆分 `backups-data` / `backups-mirror-data`；`backup_verify` 每日校验存在/非空/sha256/时效/镜像，失败触发 Webhook `backup.failed`；MySQL 开启 ROW binlog 支持 PITR。
+- **保留策略**：`log_retention`（日志 90 天）、`usage_log_clean`（用量明细默认 180 天，`erik_usage_daily` 长期汇总）、`kb_job_clean`（终态任务默认 30 天）、导出清理与孤儿对象/附件/头像清理。
+- **表前缀与扩容**：全部表 `erik_` 前缀，启动自动迁移旧表；`/metrics` 暴露数据库表大小/行数估计；数据继续增长时按「归档/分区 → 垂直拆库/读写分离 → 按 `org_id` 分片」演进（详见 [operations.md](operations.md)）。
 
 ## 5. 安全架构
 

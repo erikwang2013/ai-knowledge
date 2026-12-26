@@ -4,7 +4,7 @@
 //! 集成测试又是「一文件一 `#[tokio::test]`」（cargo 串行跑二进制，CI 可整包跑）。
 //!
 //! **时间敏感的地方一律不赌时序**：
-//! - 「取消在批间生效」用 `LOCK TABLES login_log WRITE` 把执行者冻在**取数那一步**
+//! - 「取消在批间生效」用 `LOCK TABLES erik_login_log WRITE` 把执行者冻在**取数那一步**
 //!   （表级写锁挡别的会话的读），于是「已认领、第一批还没写」是确定的现场，不是 sleep 猜的；
 //! - 「并发上限 2」用同一把锁：3 个任务只可能 2 个被认领（第 3 个在等额度，连认领都没发生）；
 //! - 「进度递增」不做「运行中抓到中间值」的断言（那才是赌博），钉的是**跨批不变量**：
@@ -54,7 +54,7 @@ async fn sync_csv(c: &reqwest::Client, url: String, token: &str) -> Vec<u8> {
 
 /// 任务的四元现场：状态 / 行数 / 进度 / 提示。
 async fn snapshot(pool: &sqlx::MySqlPool, id: i64) -> (i8, i64, i64, String) {
-    sqlx::query_as("SELECT status, row_count, progress_rows, msg FROM export_task WHERE id = ?")
+    sqlx::query_as("SELECT status, row_count, progress_rows, msg FROM erik_export_task WHERE id = ?")
         .bind(id)
         .fetch_one(pool)
         .await
@@ -112,7 +112,7 @@ fn finals_of(id: i64) -> Vec<std::path::PathBuf> {
 async fn wait_cancel_settled(pool: &sqlx::MySqlPool, id: i64) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
     loop {
-        let fp: String = sqlx::query_scalar("SELECT file_path FROM export_task WHERE id = ?")
+        let fp: String = sqlx::query_scalar("SELECT file_path FROM erik_export_task WHERE id = ?")
             .bind(id)
             .fetch_one(pool)
             .await
@@ -144,7 +144,7 @@ async fn wait_part(id: i64) {
 
 /// 认领中的行数（`LOCK TABLES` 期间它们卡在取数那一步）。
 async fn count_running(pool: &sqlx::MySqlPool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM export_task WHERE status = 1")
+    sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE status = 1")
         .fetch_one(pool)
         .await
         .unwrap()
@@ -198,7 +198,7 @@ async fn bulk_login_logs(pool: &sqlx::MySqlPool, username: &str, n: i64, at: chr
     let at = at.format("%Y-%m-%d %H:%M:%S").to_string();
     for _ in 0..(n / 1000) {
         let mut sql = String::from(
-            "INSERT INTO login_log (id, admin_id, username, ip, user_agent, status, msg, created_at) VALUES ",
+            "INSERT INTO erik_login_log (id, admin_id, username, ip, user_agent, status, msg, created_at) VALUES ",
         );
         for i in 0..1000 {
             if i > 0 {
@@ -238,7 +238,7 @@ async fn export_cancel_progress_and_heartbeat() {
     assert_eq!((status, prog), (4, 0), "取消 = 置 4，进度停在 0（还没跑过）: {msg}");
     assert_eq!(msg, "已取消", "{msg}");
     let fin: Option<chrono::NaiveDateTime> =
-        sqlx::query_scalar("SELECT finished_at FROM export_task WHERE id = ?").bind(id1).fetch_one(&pool).await.unwrap();
+        sqlx::query_scalar("SELECT finished_at FROM erik_export_task WHERE id = ?").bind(id1).fetch_one(&pool).await.unwrap();
     assert!(fin.is_some(), "取消也要盖完成时刻，列表上那两列才不空着");
 
     // 重复取消 → 409（请求没毛病，是行已经结束了）
@@ -278,12 +278,12 @@ async fn export_cancel_progress_and_heartbeat() {
     assert_eq!(st, 403, "别人的任务不能取消: {v}");
 
     // ── 2. 取消在**批间**生效（把执行者冻在取数那一步，不靠 sleep 猜）──
-    // `LOCK TABLES login_log WRITE` 会顶住执行者的取数 SELECT（表级写锁挡别的会话的读），
+    // `LOCK TABLES erik_login_log WRITE` 会顶住执行者的取数 SELECT（表级写锁挡别的会话的读），
     // 而认领与心跳/进度回写都写在 export_task 上 —— 锁只冻住「取数」，冻不住认领。
     // 于是「已认领、第一批还没写」是个**确定**的现场。
     // `raw_sql` 而不是 `query`：LOCK/UNLOCK TABLES 走不了预处理协议（1295），必须用文本协议。
     let mut lock = pool.acquire().await.unwrap();
-    sqlx::raw_sql("LOCK TABLES login_log WRITE").execute(&mut *lock).await.expect("锁表（要 root + 会话上没有活跃事务）");
+    sqlx::raw_sql("LOCK TABLES erik_login_log WRITE").execute(&mut *lock).await.expect("锁表（要 root + 会话上没有活跃事务）");
     let (st, t2) = call(&c, Method::POST, url(EXP), Some(&admin), Some(json!({"kind": "login-log"}))).await;
     assert_eq!(st, 200, "{t2}");
     let id2 = common::dec_id(&common::as_id(&t2["data"]["id"]));
@@ -297,7 +297,7 @@ async fn export_cancel_progress_and_heartbeat() {
     let (status, _, _, _) = wait_status(&pool, id2, &[1]).await;
     assert_eq!(status, 1, "被锁顶住的任务停在「执行中」");
     let (hb, started): (Option<chrono::NaiveDateTime>, Option<chrono::NaiveDateTime>) =
-        sqlx::query_as("SELECT heartbeat_at, started_at FROM export_task WHERE id = ?")
+        sqlx::query_as("SELECT heartbeat_at, started_at FROM erik_export_task WHERE id = ?")
             .bind(id2).fetch_one(&pool).await.unwrap();
     assert!(hb.is_some() && hb >= started, "运行中就该有心跳（判活只看它，M1）: {hb:?} / {started:?}");
     let (_, _, prog2, _) = snapshot(&pool, id2).await;
@@ -316,7 +316,7 @@ async fn export_cancel_progress_and_heartbeat() {
     let (status, rows2, prog2b, msg2) = snapshot(&pool, id2).await;
     assert_eq!((status, rows2, prog2b), (4, 0, 0), "执行者收手后行仍停在 4，终态没被改写: {msg2}");
     assert_eq!(msg2, "已取消", "{msg2}");
-    let fp: String = sqlx::query_scalar("SELECT file_path FROM export_task WHERE id = ?")
+    let fp: String = sqlx::query_scalar("SELECT file_path FROM erik_export_task WHERE id = ?")
         .bind(id2).fetch_one(&pool).await.unwrap();
     assert!(fp.is_empty(), "取消的行不该指着一个不存在的文件: {fp:?}");
 
@@ -330,7 +330,7 @@ async fn export_cancel_progress_and_heartbeat() {
     std::fs::write(&fake3, b"x").unwrap();
     // 现场：认领于 1 小时前、心跳在刚刚（= 跑了一小时还活着的任务），且**已经过期** ——
     // 过期是故意的：让「收不收 .part」只由心跳决定，别被 expire_at 提前挡住
-    sqlx::query("UPDATE export_task SET status = 1, started_at = ?, heartbeat_at = ?, expire_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET status = 1, started_at = ?, heartbeat_at = ?, expire_at = ? WHERE id = ?")
         .bind(old).bind(fresh).bind(past).bind(id3)
         .execute(&pool).await.unwrap();
     let before = common::last_log_id(&pool, "export_run").await;
@@ -348,7 +348,7 @@ async fn export_cancel_progress_and_heartbeat() {
     assert!(exists(&fake3), "清理也不许收活任务的半份（M1）: {fake3}");
 
     // 心跳断了（> 600s）才轮到重跑：恢复机制没被这次改动顺手改掉
-    sqlx::query("UPDATE export_task SET heartbeat_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET heartbeat_at = ? WHERE id = ?")
         .bind(old).bind(id3)
         .execute(&pool).await.unwrap();
     common::trigger(&c, &base, &run_id, &admin).await;
@@ -379,7 +379,7 @@ async fn export_cancel_progress_and_heartbeat() {
     assert_eq!((status4, rows4), (2, 6000), "两批取完，行数不多不少: {msg4}");
     assert_eq!(prog4, 6000, "跑完的进度 = 行数（列不许留 0 或半截值）: {msg4}");
     let (hb4, started4): (Option<chrono::NaiveDateTime>, Option<chrono::NaiveDateTime>) =
-        sqlx::query_as("SELECT heartbeat_at, started_at FROM export_task WHERE id = ?")
+        sqlx::query_as("SELECT heartbeat_at, started_at FROM erik_export_task WHERE id = ?")
             .bind(id4).fetch_one(&pool).await.unwrap();
     assert!(hb4.is_some() && hb4 >= started4, "批界的 beat 刷新过心跳: {hb4:?} / {started4:?}");
     let (st, bytes) = download(&c, url(&format!("{EXP}/{}/download", sid(&t4))), &admin).await;
@@ -401,7 +401,7 @@ async fn export_cancel_progress_and_heartbeat() {
     let (jstatus, jmsg, _) = common::wait_job_log(&pool, "export_clean", before).await;
     assert_eq!(jstatus, 1, "{jmsg}");
     assert!(!exists(&fake5), "取消行的孤儿 .part 要被收走: {fake5}");
-    let n5: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM export_task WHERE id = ?")
+    let n5: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(id5).fetch_one(&pool).await.unwrap();
     assert_eq!(n5, 1, "没过期的取消记录留着（用户还看得见自己取消过什么）");
 
@@ -417,7 +417,7 @@ async fn export_cancel_progress_and_heartbeat() {
     let fake6_gen = format!("{OUT}/{id6}.20261017120000000000.csv");
     std::fs::write(&fake6, b"x").unwrap();
     std::fs::write(&fake6_gen, b"x").unwrap();
-    sqlx::query("UPDATE export_task SET expire_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET expire_at = ? WHERE id = ?")
         .bind(past).bind(id6).execute(&pool).await.unwrap();
     let before = common::last_log_id(&pool, "export_clean").await;
     common::trigger(&c, &base, &clean_id, &admin).await;
@@ -425,7 +425,7 @@ async fn export_cancel_progress_and_heartbeat() {
     assert_eq!(jstatus, 1, "{jmsg}");
     assert!(!exists(&fake6), "取消行的孤儿旧命名成品也要清: {fake6}");
     assert!(!exists(&fake6_gen), "取消行的孤儿代次成品也要清: {fake6_gen}");
-    let n6: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM export_task WHERE id = ?")
+    let n6: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(id6).fetch_one(&pool).await.unwrap();
     assert_eq!(n6, 0, "过期的取消记录连记录一起清（老 clean 的名单里没有 4，会永远删不掉）");
 
@@ -433,7 +433,7 @@ async fn export_cancel_progress_and_heartbeat() {
     // 没有上限的话三个都会认领（认领只写 export_task，表锁挡不住）；有上限时第 3 个还在
     // 等额度 —— 连认领都没发生，所以它必须还是「待处理」，盘上也不该有它的 .part。
     let mut lock = pool.acquire().await.unwrap();
-    sqlx::raw_sql("LOCK TABLES login_log WRITE").execute(&mut *lock).await.unwrap();
+    sqlx::raw_sql("LOCK TABLES erik_login_log WRITE").execute(&mut *lock).await.unwrap();
     let mut ids = Vec::new();
     for _ in 0..3 {
         let (st, t) = call(&c, Method::POST, url(EXP), Some(&admin), Some(json!({"kind": "login-log"}))).await;
@@ -449,10 +449,10 @@ async fn export_cancel_progress_and_heartbeat() {
     while count_running(&pool).await < 2 && tokio::time::Instant::now() < deadline {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    let running: Vec<i64> = sqlx::query_scalar("SELECT id FROM export_task WHERE status = 1")
+    let running: Vec<i64> = sqlx::query_scalar("SELECT id FROM erik_export_task WHERE status = 1")
         .fetch_all(&pool).await.unwrap();
     assert_eq!(running.len(), 2, "并发上限 2：第 3 个必须还在等额度（认领都没发生）");
-    let waiting: Vec<i64> = sqlx::query_scalar("SELECT id FROM export_task WHERE status = 0")
+    let waiting: Vec<i64> = sqlx::query_scalar("SELECT id FROM erik_export_task WHERE status = 0")
         .fetch_all(&pool).await.unwrap();
     assert_eq!(waiting.len(), 1, "排队那一个还是待处理: {waiting:?}");
     assert!(parts_of(waiting[0]).is_empty(), "没认领就不该碰盘: {:?}", parts_of(waiting[0]));

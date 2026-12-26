@@ -62,9 +62,9 @@ async fn v16_job_notice_features() {
     assert!(menu(&tree, "system:job:remove").is_none(), "job 不该有删除按钮: {tree}");
 
     // ── 任务列表：来自代码注册表的幂等补齐 ─────────────────────
-    let (st, v) = call(&c, Method::GET, api("/jobs"), Some(&admin), None).await;
+    let (st, v) = call(&c, Method::GET, api("/jobs?size=100"), Some(&admin), None).await;
     assert_eq!(st, 200, "任务列表: {v}");
-    assert_eq!(v["data"]["total"], 9, "内置任务（代码注册表补齐）: {v}");
+    assert_eq!(v["data"]["total"], 13, "内置任务（代码注册表补齐）: {v}");
     let jobs = v["data"]["list"].as_array().unwrap();
     let job_by_code = |code: &str| {
         jobs.iter()
@@ -100,7 +100,7 @@ async fn v16_job_notice_features() {
     let avatar_runs = job_log_count(&pool, "avatar_orphan_clean").await;
     assert!(avatar_runs > before, "手动触发写一条 job_log（启动 tick 不算）: {before} → {avatar_runs}");
     let last: Option<String> =
-        sqlx::query_scalar("SELECT last_msg FROM job WHERE code = 'avatar_orphan_clean'")
+        sqlx::query_scalar("SELECT last_msg FROM erik_job WHERE code = 'avatar_orphan_clean'")
             .fetch_one(&pool)
             .await
             .unwrap();
@@ -109,7 +109,7 @@ async fn v16_job_notice_features() {
     // 库里残留的旧 code：不可手动触发（409），避免点到已下线的任务
     let ghost = common::new_row_id();
     sqlx::query(
-        "INSERT INTO job (id, name, code, cron, status, last_msg, created_at, updated_at) \
+        "INSERT INTO erik_job (id, name, code, cron, status, last_msg, created_at, updated_at) \
          VALUES (?, '幽灵任务', 'ghost_job', '60', 1, '', NOW(), NOW())",
     )
     .bind(ghost)
@@ -122,7 +122,7 @@ async fn v16_job_notice_features() {
     assert!(v["msg"].as_str().unwrap_or("").contains("未在代码中注册"), "{v}");
     assert_eq!(v["err"], "job.not_registered", "{v}");
     assert_eq!(v["args"]["code"], "ghost_job", "args.code 是 code 原始值: {v}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM job_log WHERE job_code = 'ghost_job'")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_job_log WHERE job_code = 'ghost_job'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -145,7 +145,7 @@ async fn v16_job_notice_features() {
     let (st, v) = call(&c, Method::PUT, api(&format!("/jobs/{retention_id}")), Some(&admin),
         Some(json!({"cron": "2", "status": 1}))).await;
     assert_eq!(st, 200, "改间隔为 2 秒: {v}");
-    let (_st, v) = call(&c, Method::GET, api("/jobs"), Some(&admin), None).await;
+    let (_st, v) = call(&c, Method::GET, api("/jobs?size=100"), Some(&admin), None).await;
     let j = v["data"]["list"]
         .as_array()
         .unwrap()
@@ -163,7 +163,7 @@ async fn v16_job_notice_features() {
         after = job_log_count(&pool, "log_retention").await;
     }
     assert!(after > before, "调度循环没跑：等 40 秒后 job_log 仍只有 {before} 条");
-    let (st, v) = call(&c, Method::GET, api("/jobs"), Some(&admin), None).await;
+    let (st, v) = call(&c, Method::GET, api("/jobs?size=100"), Some(&admin), None).await;
     assert_eq!(st, 200, "{v}");
     let j = v["data"]["list"].as_array().unwrap().iter().find(|j| j["id"] == json!(retention_id)).unwrap();
     assert_eq!(j["last_status"], 1, "调度跑的也写状态: {j}");
@@ -196,7 +196,7 @@ async fn v16_job_notice_features() {
     // ── 头像孤儿清理的行为（4b：判定从「文件名是不是纯数字」改成「有没有被引用」）──
     let dir = std::path::Path::new("target/test-uploads/avatar");
     std::fs::create_dir_all(dir.join("202610")).unwrap();
-    let admin_id = sqlx::query_scalar::<_, i64>("SELECT id FROM admin WHERE username = 'admin'")
+    let admin_id = sqlx::query_scalar::<_, i64>("SELECT id FROM erik_admin WHERE username = 'admin'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -213,7 +213,7 @@ async fn v16_job_notice_features() {
     let legacy_name = format!("{admin_id}.png");
     std::fs::write(dir.join(&legacy_name), b"x").unwrap();
     age_file(&legacy_name);
-    sqlx::query("UPDATE admin SET avatar = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_admin SET avatar = ? WHERE id = ?")
         .bind("/api/v1/avatar/legacy-short-id")
         .bind(admin_id)
         .execute(&pool)
@@ -247,7 +247,7 @@ async fn v16_job_notice_features() {
     // 新形态：列里是插件的 saved_path → 它指向的成品留着；老路径那个文件随之失去引用 → 删
     let saved_hash = "d41d8cd98f00b204e9800998ecf8427e";
     std::fs::write(dir.join("202610").join(format!("{saved_hash}.png")), b"x").unwrap();
-    sqlx::query("UPDATE admin SET avatar = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_admin SET avatar = ? WHERE id = ?")
         .bind(format!("avatar_202610_{saved_hash}.png"))
         .bind(admin_id)
         .execute(&pool)
@@ -278,7 +278,7 @@ async fn v16_job_notice_features() {
     }))).await;
     assert_eq!(st, 200, "发公告: {v}");
     let n1 = common::as_id(&v["data"]["id"]);
-    let n1_published: chrono::NaiveDateTime = sqlx::query_scalar("SELECT published_at FROM notice WHERE id = ?")
+    let n1_published: chrono::NaiveDateTime = sqlx::query_scalar("SELECT published_at FROM erik_notice WHERE id = ?")
         .bind(common::dec_id(&n1))
         .fetch_one(&pool)
         .await
@@ -290,7 +290,7 @@ async fn v16_job_notice_features() {
     }))).await;
     assert_eq!(st, 200, "存草稿: {v}");
     let n2 = common::as_id(&v["data"]["id"]);
-    let n2_published: Option<chrono::NaiveDateTime> = sqlx::query_scalar("SELECT published_at FROM notice WHERE id = ?")
+    let n2_published: Option<chrono::NaiveDateTime> = sqlx::query_scalar("SELECT published_at FROM erik_notice WHERE id = ?")
         .bind(common::dec_id(&n2))
         .fetch_one(&pool)
         .await
@@ -353,7 +353,7 @@ async fn v16_job_notice_features() {
     assert_eq!(st, 200, "标记已读: {v}");
     let (st, v) = call(&c, Method::POST, api(&format!("/notices/{n1}/read")), Some(&plain), None).await;
     assert_eq!(st, 200, "重复标记仍 200（幂等）: {v}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notice_read WHERE notice_id = ? AND admin_id <> 0")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_notice_read WHERE notice_id = ? AND admin_id <> 0")
         .bind(common::dec_id(&n1))
         .fetch_one(&pool)
         .await
@@ -395,7 +395,7 @@ async fn v16_job_notice_features() {
         "title": "草稿箱", "content": "想好了", "status": 1,
     }))).await;
     assert_eq!(st, 200, "发布草稿: {v}");
-    let first_publish: chrono::NaiveDateTime = sqlx::query_scalar("SELECT published_at FROM notice WHERE id = ?")
+    let first_publish: chrono::NaiveDateTime = sqlx::query_scalar("SELECT published_at FROM erik_notice WHERE id = ?")
         .bind(common::dec_id(&n2))
         .fetch_one(&pool)
         .await
@@ -409,7 +409,7 @@ async fn v16_job_notice_features() {
         "title": "草稿箱", "content": "想好了", "status": 0,
     }))).await;
     assert_eq!(st, 200, "撤回: {v}");
-    let withdrawn: Option<chrono::NaiveDateTime> = sqlx::query_scalar("SELECT published_at FROM notice WHERE id = ?")
+    let withdrawn: Option<chrono::NaiveDateTime> = sqlx::query_scalar("SELECT published_at FROM erik_notice WHERE id = ?")
         .bind(common::dec_id(&n2))
         .fetch_one(&pool)
         .await
@@ -419,7 +419,7 @@ async fn v16_job_notice_features() {
         "title": "草稿箱", "content": "想好了", "status": 1,
     }))).await;
     assert_eq!(st, 200, "再发布: {v}");
-    let republished: chrono::NaiveDateTime = sqlx::query_scalar("SELECT published_at FROM notice WHERE id = ?")
+    let republished: chrono::NaiveDateTime = sqlx::query_scalar("SELECT published_at FROM erik_notice WHERE id = ?")
         .bind(common::dec_id(&n2))
         .fetch_one(&pool)
         .await
@@ -435,7 +435,7 @@ async fn v16_job_notice_features() {
     // ── 未读分页：total 是未读总数，不是 list.length ─────────────
     for i in 0..52 {
         sqlx::query(
-            "INSERT INTO notice (id, title, content, status, created_by, published_at, created_at, updated_at) \
+            "INSERT INTO erik_notice (id, title, content, status, created_by, published_at, created_at, updated_at) \
              VALUES (?, ?, '批量公告', 1, ?, NOW(), NOW(), NOW())",
         )
         .bind(common::new_row_id())
@@ -466,7 +466,7 @@ async fn v16_job_notice_features() {
     assert!(!ids.contains(&first_id), "读过的必须从列表消失: {ids:?}");
 
     // ── 删除：同一事务里清 notice_read ──────────────────────────
-    let before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notice_read WHERE notice_id = ?")
+    let before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_notice_read WHERE notice_id = ?")
         .bind(common::dec_id(&n1))
         .fetch_one(&pool)
         .await
@@ -474,7 +474,7 @@ async fn v16_job_notice_features() {
     assert_eq!(before, 1, "n1 有一条已读记录（上面标的）");
     let (st, v) = call(&c, Method::DELETE, api(&format!("/notices/{n1}")), Some(&admin), None).await;
     assert_eq!(st, 200, "删公告: {v}");
-    let after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notice_read WHERE notice_id = ?")
+    let after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_notice_read WHERE notice_id = ?")
         .bind(common::dec_id(&n1))
         .fetch_one(&pool)
         .await
@@ -487,7 +487,7 @@ async fn v16_job_notice_features() {
 
     // 删公告的动作要进审计（module=notice，动作有中文名）
     let n: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM audit_log WHERE module = 'notice' AND action = '删除公告'",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE module = 'notice' AND action = '删除公告'",
     )
     .fetch_one(&pool)
     .await
@@ -495,7 +495,7 @@ async fn v16_job_notice_features() {
     // 4 = 普通用户被 403 拒 + 删除成功 + 重复删 404 + 删不存在的 404（失败写操作也留痕）
     assert_eq!(n, 4, "删公告全部留痕: {n}");
     let n: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM audit_log WHERE module = 'job' AND action = '手动执行定时任务'",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE module = 'job' AND action = '手动执行定时任务'",
     )
     .fetch_one(&pool)
     .await

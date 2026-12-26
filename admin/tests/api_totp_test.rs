@@ -65,7 +65,7 @@ fn code(secret: &str) -> String {
 /// 绑定/设备/踢人这些行为，不是重放（重放有 api_totp_replay_test 专门钉住），所以每回
 /// 要再登一次之前把登录账本清掉，免得被当重放拒了。
 async fn forget_step(pool: &sqlx::MySqlPool) {
-    sqlx::query("UPDATE admin SET totp_last_step = NULL WHERE username = 'admin'")
+    sqlx::query("UPDATE erik_admin SET totp_last_step = NULL WHERE username = 'admin'")
         .execute(pool)
         .await
         .unwrap();
@@ -190,7 +190,7 @@ async fn totp_bind_login_and_kick_devices() {
     assert!(svg.contains("<svg xmlns") && svg.ends_with("</svg>"), "二维码是 SVG: {svg}");
 
     // 密钥落库必须是**密文**（项 7 硬口径①）：库里的值既不是明文，也不含明文子串
-    let db_secret: String = sqlx::query_scalar("SELECT totp_secret FROM admin WHERE username = 'admin'")
+    let db_secret: String = sqlx::query_scalar("SELECT totp_secret FROM erik_admin WHERE username = 'admin'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -217,7 +217,7 @@ async fn totp_bind_login_and_kick_devices() {
         .clone();
     assert_eq!(setup_row["changes"], "", "密钥接口不产生变更摘要: {setup_row}");
     let leak: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM audit_log WHERE changes LIKE ? OR msg LIKE ? OR path LIKE ?",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE changes LIKE ? OR msg LIKE ? OR path LIKE ?",
     )
     .bind(format!("%{secret}%"))
     .bind(format!("%{secret}%"))
@@ -350,8 +350,8 @@ async fn totp_bind_login_and_kick_devices() {
     assert_eq!(list.len(), 2, "重新登录生成新的设备行（旧行已停用）: {list:?}");
     // 只看 admin 自己的行（另一个管理员 totpother 也有一台设备，别把它算进来）
     let active: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM admin_login_device WHERE status = 1 \
-         AND admin_id = (SELECT id FROM admin WHERE username = 'admin')",
+        "SELECT COUNT(*) FROM erik_admin_login_device WHERE status = 1 \
+         AND admin_id = (SELECT id FROM erik_admin WHERE username = 'admin')",
     )
     .fetch_one(&pool)
     .await
@@ -368,14 +368,14 @@ async fn totp_bind_login_and_kick_devices() {
     assert_eq!(st, 200, "再登一台设备: {v}");
     let token_d = v["data"]["token"].as_str().unwrap().to_string();
     let new_dev_id: i64 = sqlx::query_scalar(
-        "SELECT id FROM admin_login_device WHERE user_agent = 'totp-dev-D' AND status = 1 \
+        "SELECT id FROM erik_admin_login_device WHERE user_agent = 'totp-dev-D' AND status = 1 \
          ORDER BY id DESC LIMIT 1",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
     let stale = chrono::Local::now().naive_local() - chrono::Duration::hours(1);
-    sqlx::query("UPDATE admin_login_device SET last_active_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_admin_login_device SET last_active_at = ? WHERE id = ?")
         .bind(stale)
         .bind(new_dev_id)
         .execute(&pool)
@@ -384,7 +384,7 @@ async fn totp_bind_login_and_kick_devices() {
     let (st, _) = profile(&d, &base, &token_d).await;
     assert_eq!(st, 200, "触发一次请求");
     let touched: chrono::NaiveDateTime =
-        sqlx::query_scalar("SELECT last_active_at FROM admin_login_device WHERE id = ?")
+        sqlx::query_scalar("SELECT last_active_at FROM erik_admin_login_device WHERE id = ?")
             .bind(new_dev_id)
             .fetch_one(&pool)
             .await
@@ -416,7 +416,7 @@ async fn totp_bind_login_and_kick_devices() {
     assert_eq!(st, 200, "解绑: {v}");
     let (_, v) = profile(&a, &base, &token_a2).await;
     assert_eq!(v["data"]["user"]["totp_enabled"], false, "解绑后 profile 报 false: {v}");
-    let db_secret: String = sqlx::query_scalar("SELECT totp_secret FROM admin WHERE username = 'admin'")
+    let db_secret: String = sqlx::query_scalar("SELECT totp_secret FROM erik_admin WHERE username = 'admin'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -428,7 +428,7 @@ async fn totp_bind_login_and_kick_devices() {
     // 换发的 token 必须挂到一台**新落的设备行**上：原样签回 dv=0 的话这台设备永远
     // 不出现在列表里（踢不掉），而且循环调用 logout-others 能一直续期。
     let (admin_id, ver): (i64, i32) =
-        sqlx::query_as("SELECT id, token_version FROM admin WHERE username = 'admin'")
+        sqlx::query_as("SELECT id, token_version FROM erik_admin WHERE username = 'admin'")
             .fetch_one(&pool)
             .await
             .unwrap();
@@ -458,7 +458,7 @@ async fn totp_bind_login_and_kick_devices() {
 
     // 负控②：登录日志里也不能出现明文密钥（UA / 备注都会落这张表）
     let leak: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM login_log WHERE user_agent LIKE ? OR msg LIKE ?",
+        "SELECT COUNT(*) FROM erik_login_log WHERE user_agent LIKE ? OR msg LIKE ?",
     )
     .bind(format!("%{secret}%"))
     .bind(format!("%{secret}%"))

@@ -6,7 +6,7 @@
 /// 全部新表的建表 DDL（幂等）。
 pub fn statements() -> Vec<&'static str> {
     vec![
-        "CREATE TABLE IF NOT EXISTS user_account (
+        "CREATE TABLE IF NOT EXISTS erik_user_account (
            id BIGINT NOT NULL,
            username VARCHAR(64) NOT NULL DEFAULT '',
            password_hash VARCHAR(255) NOT NULL DEFAULT '',
@@ -19,7 +19,7 @@ pub fn statements() -> Vec<&'static str> {
            PRIMARY KEY (id),
            UNIQUE KEY uk_user_username (username)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS org (
+        "CREATE TABLE IF NOT EXISTS erik_org (
            id BIGINT NOT NULL,
            kind TINYINT NOT NULL DEFAULT 0,
            name VARCHAR(128) NOT NULL DEFAULT '',
@@ -33,7 +33,7 @@ pub fn statements() -> Vec<&'static str> {
            PRIMARY KEY (id),
            KEY idx_org_owner (owner_user_id)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS org_member (
+        "CREATE TABLE IF NOT EXISTS erik_org_member (
            id BIGINT NOT NULL,
            org_id BIGINT NOT NULL,
            user_id BIGINT NOT NULL,
@@ -43,7 +43,7 @@ pub fn statements() -> Vec<&'static str> {
            UNIQUE KEY uk_org_member (org_id, user_id),
            KEY idx_org_member_user (user_id)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS org_invite (
+        "CREATE TABLE IF NOT EXISTS erik_org_invite (
            id BIGINT NOT NULL,
            org_id BIGINT NOT NULL,
            code VARCHAR(64) NOT NULL DEFAULT '',
@@ -57,7 +57,7 @@ pub fn statements() -> Vec<&'static str> {
            PRIMARY KEY (id),
            UNIQUE KEY uk_org_invite_code (code)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS app_login_log (
+        "CREATE TABLE IF NOT EXISTS erik_app_login_log (
            id BIGINT NOT NULL,
            user_id BIGINT NOT NULL DEFAULT 0,
            username VARCHAR(64) NOT NULL DEFAULT '',
@@ -69,7 +69,7 @@ pub fn statements() -> Vec<&'static str> {
            PRIMARY KEY (id),
            KEY idx_app_login_username (username, created_at)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS knowledge_base (
+        "CREATE TABLE IF NOT EXISTS erik_knowledge_base (
            id BIGINT NOT NULL,
            org_id BIGINT NOT NULL,
            name VARCHAR(255) NOT NULL DEFAULT '',
@@ -83,7 +83,7 @@ pub fn statements() -> Vec<&'static str> {
            PRIMARY KEY (id),
            KEY idx_kb_org (org_id)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS kb_document (
+        "CREATE TABLE IF NOT EXISTS erik_kb_document (
            id BIGINT NOT NULL,
            org_id BIGINT NOT NULL,
            kb_id BIGINT NOT NULL,
@@ -106,7 +106,7 @@ pub fn statements() -> Vec<&'static str> {
            KEY idx_kb_doc_kb (kb_id, status),
            KEY idx_kb_doc_hash (kb_id, content_md5)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS kb_chunk (
+        "CREATE TABLE IF NOT EXISTS erik_kb_chunk (
            id BIGINT NOT NULL,
            org_id BIGINT NOT NULL,
            kb_id BIGINT NOT NULL,
@@ -123,7 +123,7 @@ pub fn statements() -> Vec<&'static str> {
            KEY idx_chunk_doc (doc_id, ordinal),
            KEY idx_chunk_org_kb (org_id, kb_id)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS parse_cache (
+        "CREATE TABLE IF NOT EXISTS erik_parse_cache (
            id BIGINT NOT NULL,
            org_id BIGINT NOT NULL,
            content_md5 VARCHAR(32) NOT NULL DEFAULT '',
@@ -136,7 +136,7 @@ pub fn statements() -> Vec<&'static str> {
            PRIMARY KEY (id),
            UNIQUE KEY uk_parse_cache_org_md5 (org_id, content_md5)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS kb_job (
+        "CREATE TABLE IF NOT EXISTS erik_kb_job (
            id BIGINT NOT NULL,
            org_id BIGINT NOT NULL,
            kind VARCHAR(16) NOT NULL DEFAULT '',
@@ -155,7 +155,7 @@ pub fn statements() -> Vec<&'static str> {
            KEY idx_job_kind_ref (kind, ref_id),
            KEY idx_job_org_status (org_id, status)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS llm_provider (
+        "CREATE TABLE IF NOT EXISTS erik_llm_provider (
            id BIGINT NOT NULL,
            name VARCHAR(128) NOT NULL DEFAULT '',
            kind VARCHAR(32) NOT NULL DEFAULT '',
@@ -167,7 +167,7 @@ pub fn statements() -> Vec<&'static str> {
            updated_at DATETIME NOT NULL,
            PRIMARY KEY (id)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS llm_model (
+        "CREATE TABLE IF NOT EXISTS erik_llm_model (
            id BIGINT NOT NULL,
            provider_id BIGINT NOT NULL,
            model_name VARCHAR(255) NOT NULL DEFAULT '',
@@ -183,7 +183,7 @@ pub fn statements() -> Vec<&'static str> {
            KEY idx_llm_model_provider (provider_id),
            KEY idx_llm_model_kind (kind, enabled)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS usage_daily (
+        "CREATE TABLE IF NOT EXISTS erik_usage_daily (
            id BIGINT NOT NULL,
            org_id BIGINT NOT NULL,
            stat_date VARCHAR(10) NOT NULL DEFAULT '',
@@ -195,7 +195,7 @@ pub fn statements() -> Vec<&'static str> {
            PRIMARY KEY (id),
            UNIQUE KEY uk_usage_daily (org_id, stat_date, model_id, kind)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS usage_log (
+        "CREATE TABLE IF NOT EXISTS erik_usage_log (
            id BIGINT NOT NULL,
            org_id BIGINT NOT NULL,
            user_id BIGINT NOT NULL DEFAULT 0,

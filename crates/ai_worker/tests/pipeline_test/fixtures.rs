@@ -112,7 +112,7 @@ pub async fn insert_doc(
     env.ctx
         .db
         .execute(
-            "INSERT INTO kb_document (id, org_id, kb_id, title, source_type, source_key, source_uri, \
+            "INSERT INTO erik_kb_document (id, org_id, kb_id, title, source_type, source_key, source_uri, \
              content_md5, mime, size, status, error, chunk_count, token_count, version, created_by, \
              created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '', 0, 0, 1, ?, NOW(), NOW())",
             &[
@@ -168,7 +168,7 @@ pub async fn insert_parse_cache(env: &TestEnv, md5: &str, parsed_key: &str, stat
     env.ctx
         .db
         .execute(
-            "INSERT INTO parse_cache (id, org_id, content_md5, parsed_object_key, status, \
+            "INSERT INTO erik_parse_cache (id, org_id, content_md5, parsed_object_key, status, \
              parser_version, error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, '', NOW(), NOW()) \
              ON DUPLICATE KEY UPDATE parsed_object_key = VALUES(parsed_object_key), \
              status = VALUES(status), updated_at = NOW()",
@@ -215,7 +215,7 @@ pub async fn rewrite_doc_source(env: &TestEnv, doc_id: i64, content: &str) -> St
     env.ctx
         .db
         .execute(
-            "UPDATE kb_document SET source_key = ?, content_md5 = ?, size = ?, updated_at = NOW() WHERE id = ?",
+            "UPDATE erik_kb_document SET source_key = ?, content_md5 = ?, size = ?, updated_at = NOW() WHERE id = ?",
             &[
                 Value::from(key.as_str()),
                 Value::from(md5.as_str()),
@@ -232,7 +232,7 @@ pub async fn bump_doc_version(env: &TestEnv, doc_id: i64) -> i64 {
     env.ctx
         .db
         .execute(
-            "UPDATE kb_document SET version = version + 1, status = 0, error = '', updated_at = NOW() WHERE id = ?",
+            "UPDATE erik_kb_document SET version = version + 1, status = 0, error = '', updated_at = NOW() WHERE id = ?",
             &[Value::from(doc_id)],
         )
         .await
@@ -285,7 +285,7 @@ pub async fn insert_job_row(env: &TestEnv, job: &Job) {
     env.ctx
         .db
         .execute(
-            "INSERT INTO kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
+            "INSERT INTO erik_kb_job (id, org_id, kind, ref_id, status, attempts, error, payload, \
              idempotency_key, next_attempt_at, stream_entry_id, created_at, updated_at) \
              VALUES (?, ?, ?, ?, 0, ?, '', ?, ?, NULL, NULL, NOW(), NOW())",
             &[
@@ -318,7 +318,7 @@ pub async fn enqueue_job(env: &TestEnv, job: &Job) -> String {
     env.ctx
         .db
         .execute(
-            "UPDATE kb_job SET stream_entry_id = ?, updated_at = NOW() WHERE id = ?",
+            "UPDATE erik_kb_job SET stream_entry_id = ?, updated_at = NOW() WHERE id = ?",
             &[Value::from(entry_id.as_str()), Value::from(job.id)],
         )
         .await

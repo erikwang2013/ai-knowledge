@@ -66,7 +66,7 @@ async fn kb_crud_acl_submit_retry_reindex() {
     assert_eq!(v["data"]["id"], kb_a.as_str());
 
     // 2. 非法嵌入模型 / 非法 chunk_config / 空名称 / 缺 org_id → 400 且不落库
-    let kb_before = db_count(&pool, "SELECT COUNT(*) FROM knowledge_base", &[]).await;
+    let kb_before = db_count(&pool, "SELECT COUNT(*) FROM erik_knowledge_base", &[]).await;
     let missing_model = enc_id(999_999_999u64);
     for bad_model in [chat_id.as_str(), missing_model.as_str(), emb_off_id.as_str()] {
         let (s, v) = call(
@@ -96,7 +96,7 @@ async fn kb_crud_acl_submit_retry_reindex() {
         let (s, v) = call(&c, Method::POST, &api(&base, "/kbs"), Some(&tok_a), Some(body)).await;
         assert_eq!(s, 400, "{v}");
     }
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM knowledge_base", &[]).await, kb_before);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_knowledge_base", &[]).await, kb_before);
 
     // 3. 非成员 B 访问 → 404；未知 kb/doc → 404 kb.not_found / doc.not_found
     for (method, path, body) in [
@@ -158,7 +158,7 @@ async fn kb_crud_acl_submit_retry_reindex() {
     assert_eq!(std::fs::read_to_string(&raw_note).unwrap(), note_content);
     assert_eq!(xlen(&mut rconn).await, xlen0 + 1, "入队应新增 1 条 stream 消息");
     let (jstatus, jkind, jkey, jpayload, jentry): (i8, String, String, String, Option<String>) = sqlx::query_as(
-        "SELECT status, kind, idempotency_key, payload, stream_entry_id FROM kb_job \
+        "SELECT status, kind, idempotency_key, payload, stream_entry_id FROM erik_kb_job \
          WHERE ref_id = ? ORDER BY id DESC LIMIT 1",
     )
     .bind(note_num)
@@ -221,7 +221,7 @@ async fn kb_crud_acl_submit_retry_reindex() {
     let qa_obj: Value = serde_json::from_slice(&std::fs::read(&raw_qa).unwrap()).unwrap();
     assert_eq!(qa_obj, json!({"question": question, "answer": answer}));
     let (_, _, jkey, _, jentry): (i8, String, String, String, Option<String>) = sqlx::query_as(
-        "SELECT status, kind, idempotency_key, payload, stream_entry_id FROM kb_job WHERE ref_id = ?",
+        "SELECT status, kind, idempotency_key, payload, stream_entry_id FROM erik_kb_job WHERE ref_id = ?",
     )
     .bind(qa_num)
     .fetch_one(&pool)
@@ -261,7 +261,7 @@ async fn kb_crud_acl_submit_retry_reindex() {
 
     // 6. 同 KB 同内容重复提交 → 409 kb.duplicate_document，不新增文档/任务，不动对象
     let jobs_before = total_jobs(&pool).await;
-    let docs_before = db_count(&pool, "SELECT COUNT(*) FROM kb_document WHERE kb_id = ?", &[kb_a_num]).await;
+    let docs_before = db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document WHERE kb_id = ?", &[kb_a_num]).await;
     let (s, v) = call(
         &c,
         Method::POST,
@@ -273,7 +273,7 @@ async fn kb_crud_acl_submit_retry_reindex() {
     assert_eq!(s, 409, "{v}");
     assert_eq!(v["err"], "kb.duplicate_document", "{v}");
     assert_eq!(total_jobs(&pool).await, jobs_before);
-    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM kb_document WHERE kb_id = ?", &[kb_a_num]).await, docs_before);
+    assert_eq!(db_count(&pool, "SELECT COUNT(*) FROM erik_kb_document WHERE kb_id = ?", &[kb_a_num]).await, docs_before);
     assert!(raw_note.exists(), "重复提交不应删掉已有对象");
 
     // 7. retry 非 failed → 400 doc.not_ready；成员无 reindex 权限；admin reindex 版本 +1 并新增任务

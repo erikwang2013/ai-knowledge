@@ -232,7 +232,7 @@ async fn notice_summary_detail_and_status() {
     .await;
     assert_eq!(st, 200, "发布草稿: {v}");
     let first_publish: chrono::NaiveDateTime =
-        sqlx::query_scalar("SELECT published_at FROM notice WHERE id = ?")
+        sqlx::query_scalar("SELECT published_at FROM erik_notice WHERE id = ?")
             .bind(common::dec_id(&n2))
             .fetch_one(&pool)
             .await
@@ -258,7 +258,7 @@ async fn notice_summary_detail_and_status() {
     .await;
     assert_eq!(st, 200, "取消发布: {v}");
     let withdrawn: Option<chrono::NaiveDateTime> =
-        sqlx::query_scalar("SELECT published_at FROM notice WHERE id = ?")
+        sqlx::query_scalar("SELECT published_at FROM erik_notice WHERE id = ?")
             .bind(common::dec_id(&n2))
             .fetch_one(&pool)
             .await
@@ -283,7 +283,7 @@ async fn notice_summary_detail_and_status() {
     .await;
     assert_eq!(st, 200, "再发布: {v}");
     let republished: Option<chrono::NaiveDateTime> =
-        sqlx::query_scalar("SELECT published_at FROM notice WHERE id = ?")
+        sqlx::query_scalar("SELECT published_at FROM erik_notice WHERE id = ?")
             .bind(common::dec_id(&n2))
             .fetch_one(&pool)
             .await
@@ -302,7 +302,7 @@ async fn notice_summary_detail_and_status() {
 
     // 状态接口与 update 一样进审计（module=notice）：403 + 发布 + 撤回 + 再发布 + 404
     let n: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM audit_log WHERE module = 'notice' AND action = '修改公告状态'",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE module = 'notice' AND action = '修改公告状态'",
     )
     .fetch_one(&pool)
     .await

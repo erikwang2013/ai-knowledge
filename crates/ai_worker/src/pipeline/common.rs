@@ -127,7 +127,7 @@ pub struct EmbedModel {
 pub async fn load_doc(ctx: &WorkerCtx, doc_id: i64) -> Result<Option<DocRow>, JobError> {
     let rows = ctx
         .db
-        .query("SELECT * FROM kb_document WHERE id = ?", &[Value::from(doc_id)])
+        .query("SELECT * FROM erik_kb_document WHERE id = ?", &[Value::from(doc_id)])
         .await
         .map_err(|e| JobError::Retry(format!("查询文档失败: {e}")))?;
     let Some(row) = rows.first() else { return Ok(None) };
@@ -148,7 +148,7 @@ pub async fn load_doc(ctx: &WorkerCtx, doc_id: i64) -> Result<Option<DocRow>, Jo
 pub async fn load_kb(ctx: &WorkerCtx, kb_id: i64) -> Result<Option<KbRow>, JobError> {
     let rows = ctx
         .db
-        .query("SELECT * FROM knowledge_base WHERE id = ?", &[Value::from(kb_id)])
+        .query("SELECT * FROM erik_knowledge_base WHERE id = ?", &[Value::from(kb_id)])
         .await
         .map_err(|e| JobError::Retry(format!("查询知识库失败: {e}")))?;
     let Some(row) = rows.first() else { return Ok(None) };
@@ -161,7 +161,7 @@ pub async fn load_kb(ctx: &WorkerCtx, kb_id: i64) -> Result<Option<KbRow>, JobEr
 pub async fn load_chunk(ctx: &WorkerCtx, chunk_id: i64) -> Result<Option<ChunkRow>, JobError> {
     let rows = ctx
         .db
-        .query("SELECT * FROM kb_chunk WHERE id = ?", &[Value::from(chunk_id)])
+        .query("SELECT * FROM erik_kb_chunk WHERE id = ?", &[Value::from(chunk_id)])
         .await
         .map_err(|e| JobError::Retry(format!("查询分块失败: {e}")))?;
     let Some(row) = rows.first() else { return Ok(None) };
@@ -183,7 +183,7 @@ pub async fn load_parse_cache(
     let rows = ctx
         .db
         .query(
-            "SELECT * FROM parse_cache WHERE org_id = ? AND content_md5 = ?",
+            "SELECT * FROM erik_parse_cache WHERE org_id = ? AND content_md5 = ?",
             &[Value::from(org_id), Value::from(content_md5)],
         )
         .await
@@ -199,7 +199,7 @@ pub async fn load_parse_cache(
 pub async fn load_embed_config(ctx: &WorkerCtx, model_id: i64) -> Result<EmbedModel, JobError> {
     let rows = ctx
         .db
-        .query("SELECT * FROM llm_model WHERE id = ?", &[Value::from(model_id)])
+        .query("SELECT * FROM erik_llm_model WHERE id = ?", &[Value::from(model_id)])
         .await
         .map_err(|e| JobError::Retry(format!("查询嵌入模型失败: {e}")))?;
     let Some(model) = rows.first() else {
@@ -218,7 +218,7 @@ pub async fn load_embed_config(ctx: &WorkerCtx, model_id: i64) -> Result<EmbedMo
 
     let prows = ctx
         .db
-        .query("SELECT * FROM llm_provider WHERE id = ?", &[Value::from(provider_id)])
+        .query("SELECT * FROM erik_llm_provider WHERE id = ?", &[Value::from(provider_id)])
         .await
         .map_err(|e| JobError::Retry(format!("查询模型供应商失败: {e}")))?;
     let Some(provider) = prows.first() else {

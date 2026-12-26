@@ -146,7 +146,7 @@ impl FromRequestParts<AppState> for Auth {
         let is_super = admin.is_super == 1;
         let role_ids = state
             .db
-            .get_relations("admin_role", ("admin_id", admin.id), "role_id")
+            .get_relations("erik_admin_role", ("admin_id", admin.id), "role_id")
             .await
             .map_err(ApiError::from)?;
 
@@ -168,7 +168,7 @@ impl FromRequestParts<AppState> for Auth {
             for rid in roles.iter().filter(|r| r.status == 1).map(|r| r.id) {
                 let ids = state
                     .db
-                    .get_relations("role_menu", ("role_id", rid), "menu_id")
+                    .get_relations("erik_role_menu", ("role_id", rid), "menu_id")
                     .await
                     .map_err(ApiError::from)?;
                 menu_ids.extend(ids);
@@ -255,7 +255,7 @@ pub(crate) async fn revoke_sessions(
         match new_password {
             Some(password) => {
                 conn.execute(
-                    "UPDATE admin SET password = ?, token_version = token_version + 1, \
+                    "UPDATE erik_admin SET password = ?, token_version = token_version + 1, \
                      updated_at = ? WHERE id = ?",
                     &[
                         DbValue::from(password),
@@ -267,7 +267,7 @@ pub(crate) async fn revoke_sessions(
             }
             None => {
                 conn.execute(
-                    "UPDATE admin SET token_version = token_version + 1, updated_at = ? \
+                    "UPDATE erik_admin SET token_version = token_version + 1, updated_at = ? \
                      WHERE id = ?",
                     &[DbValue::from(updated_at), DbValue::from(admin_id)],
                 )
@@ -278,7 +278,7 @@ pub(crate) async fn revoke_sessions(
             // 当前设备保持 status=1：换发的 token 还挂在它上面
             Some(keep) => {
                 conn.execute(
-                    "UPDATE admin_login_device SET status = 0 \
+                    "UPDATE erik_admin_login_device SET status = 0 \
                      WHERE admin_id = ? AND status = 1 AND id <> ?",
                     &[DbValue::from(admin_id), DbValue::from(keep)],
                 )
@@ -286,7 +286,7 @@ pub(crate) async fn revoke_sessions(
             }
             None => {
                 conn.execute(
-                    "UPDATE admin_login_device SET status = 0 \
+                    "UPDATE erik_admin_login_device SET status = 0 \
                      WHERE admin_id = ? AND status = 1",
                     &[DbValue::from(admin_id)],
                 )
@@ -295,7 +295,7 @@ pub(crate) async fn revoke_sessions(
         }
         let rows = conn
             .query(
-                "SELECT token_version FROM admin WHERE id = ?",
+                "SELECT token_version FROM erik_admin WHERE id = ?",
                 &[DbValue::from(admin_id)],
             )
             .await?;
@@ -370,7 +370,7 @@ async fn touch_device(state: &AppState, key: (i64, i64), last: chrono::NaiveDate
     if now.signed_duration_since(last) < chrono::Duration::minutes(ACTIVE_INTERVAL_MINUTES) {
         return;
     }
-    let sql = "UPDATE admin_login_device SET last_active_at = ? WHERE id = ?";
+    let sql = "UPDATE erik_admin_login_device SET last_active_at = ? WHERE id = ?";
     if let Err(e) = state.db.execute(sql, &[DbValue::from(now), DbValue::from(key.1)]).await {
         tracing::warn!("刷新设备活跃时间失败 (id={}): {e}", key.1);
         return;
@@ -406,6 +406,12 @@ mod tests {
             job_enabled: true,
             backup_dir: String::new(),
             backup_keep: 7,
+            backup_mirror_dir: String::new(),
+            backup_uploads: true,
+            backup_verify: true,
+            backup_verify_max_age_hours: 30,
+            usage_log_retain_days: 180,
+            kb_job_retain_days: 30,
             export_retain_days: 7,
             attach_quota_mb: 200,
             security_scan: None,

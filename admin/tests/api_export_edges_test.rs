@@ -49,7 +49,7 @@ fn dt(secs_from_now: i64) -> String {
 /// 直接插一条 export_task（跳过接口）：要造的行恰恰是接口造不出来的那种。
 async fn insert_task(pool: &sqlx::MySqlPool, id: i64, admin_id: i64, username: &str, kind: &str) {
     sqlx::query(
-        "INSERT INTO export_task \
+        "INSERT INTO erik_export_task \
          (id, admin_id, username, kind, params, status, file_path, row_count, file_size, progress_rows, msg, \
           created_at, started_at, finished_at, expire_at) \
          VALUES (?, ?, ?, ?, '{}', 0, '', 0, 0, 0, '', ?, NULL, NULL, ?)",
@@ -67,7 +67,7 @@ async fn insert_task(pool: &sqlx::MySqlPool, id: i64, admin_id: i64, username: &
 
 /// 行现状：(status, msg)。
 async fn task_state(pool: &sqlx::MySqlPool, id: i64) -> (i8, String) {
-    sqlx::query_as::<_, (i8, String)>("SELECT status, msg FROM export_task WHERE id = ?")
+    sqlx::query_as::<_, (i8, String)>("SELECT status, msg FROM erik_export_task WHERE id = ?")
         .bind(id)
         .fetch_one(pool)
         .await
@@ -166,7 +166,7 @@ async fn export_run_fails_closed_and_indexes_exist() {
     }
 
     // ── T4：两条索引（SHOW INDEX 实测）──
-    let rows = sqlx::query("SHOW INDEX FROM export_task")
+    let rows = sqlx::query("SHOW INDEX FROM erik_export_task")
         .fetch_all(&pool)
         .await
         .expect("SHOW INDEX 能跑");
@@ -215,7 +215,7 @@ async fn export_run_fails_closed_and_indexes_exist() {
         std::fs::write(p, b"x").unwrap();
     }
     insert_task(&pool, ID_DELETE, me, "admin", "login-log").await;
-    sqlx::query("UPDATE export_task SET status = 2, file_path = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET status = 2, file_path = ? WHERE id = ?")
         .bind(keep[0].to_string_lossy().to_string())
         .bind(ID_DELETE)
         .execute(&pool)
@@ -233,7 +233,7 @@ async fn export_run_fails_closed_and_indexes_exist() {
     for p in &keep {
         assert!(!p.exists(), "删任务要把成品全收走（file_path + 各代次 + 旧名）: {}", p.display());
     }
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM export_task WHERE id = ?")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(ID_DELETE)
         .fetch_one(&pool)
         .await
@@ -249,7 +249,7 @@ async fn export_run_fails_closed_and_indexes_exist() {
         std::fs::write(p, b"x").unwrap();
     }
     insert_task(&pool, ID_DELETE_EMPTY, me, "admin", "login-log").await;
-    sqlx::query("UPDATE export_task SET status = 2, file_path = '' WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET status = 2, file_path = '' WHERE id = ?")
         .bind(ID_DELETE_EMPTY)
         .execute(&pool)
         .await
@@ -266,7 +266,7 @@ async fn export_run_fails_closed_and_indexes_exist() {
     for p in &keep_empty {
         assert!(!p.exists(), "file_path 为空也要按名字约定收走: {}", p.display());
     }
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM export_task WHERE id = ?")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(ID_DELETE_EMPTY)
         .fetch_one(&pool)
         .await
@@ -279,7 +279,7 @@ async fn export_run_fails_closed_and_indexes_exist() {
     let blocker = exp_dir.join(format!("{ID_BLOCKED}.manual"));
     std::fs::create_dir_all(&blocker).unwrap();
     insert_task(&pool, ID_BLOCKED, me, "admin", "login-log").await;
-    sqlx::query("UPDATE export_task SET status = 2, file_path = ?, expire_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_export_task SET status = 2, file_path = ?, expire_at = ? WHERE id = ?")
         .bind(blocker.to_string_lossy().to_string())
         .bind(dt(-60))
         .bind(ID_BLOCKED)
@@ -299,7 +299,7 @@ async fn export_run_fails_closed_and_indexes_exist() {
     common::trigger(&c, &base, &clean_id, &admin).await;
     let (status, msg, _) = common::wait_job_log(&pool, "export_clean", mark).await;
     assert_eq!(status, 1, "单行删不掉不影响整轮任务: {msg}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM export_task WHERE id = ?")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(ID_BLOCKED)
         .fetch_one(&pool)
         .await
@@ -312,7 +312,7 @@ async fn export_run_fails_closed_and_indexes_exist() {
     common::trigger(&c, &base, &clean_id, &admin).await;
     let (status, msg, _) = common::wait_job_log(&pool, "export_clean", mark).await;
     assert_eq!(status, 1, "重试这一轮: {msg}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM export_task WHERE id = ?")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(ID_BLOCKED)
         .fetch_one(&pool)
         .await

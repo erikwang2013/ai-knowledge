@@ -115,7 +115,7 @@ async fn attach_list_hides_draft_notice_title() {
         (common::dec_id(&draft), "draft.png"),
     ] {
         sqlx::query(
-            "INSERT INTO attachment \
+            "INSERT INTO erik_attachment \
              (id, name, ext, mime, size, sha256, stored_path, admin_id, entity_type, entity_id, sort, created_at, updated_at) \
              VALUES (?, ?, 'png', 'image/png', 1, REPEAT('a', 64), 'attach_x_a.png', ?, 'notice', ?, 0, NOW(), NOW())",
         )

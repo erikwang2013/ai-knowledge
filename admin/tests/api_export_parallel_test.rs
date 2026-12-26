@@ -2,7 +2,7 @@
 //!
 //! 现有跨批对照只覆盖「一个任务跑 6000 行」；这里钉的是两个任务**同时**在跑：
 //! 同一 kind（login-log）不同筛选各 6000 行（> `csv::BATCH` 5000，各自都要分两批），
-//! `LOCK TABLES login_log WRITE` 把两个执行者一起冻在取数那一步 —— 现场可见两份按
+//! `LOCK TABLES erik_login_log WRITE` 把两个执行者一起冻在取数那一步 —— 现场可见两份按
 //! **任务 id 分开**的 `.part`（代次段之后各自一份，没有共享文件）。解锁后各自跑完，
 //! 两份产物必须分别与**自己筛选条件**的同步导出逐字节一致：错写/交叉都会在这里露馅。
 //!
@@ -56,7 +56,7 @@ async fn bulk_login_logs(pool: &sqlx::MySqlPool, username: &str, n: i64, at: chr
     let at = at.format("%Y-%m-%d %H:%M:%S").to_string();
     for _ in 0..(n / 1000) {
         let mut sql = String::from(
-            "INSERT INTO login_log (id, admin_id, username, ip, user_agent, status, msg, created_at) VALUES ",
+            "INSERT INTO erik_login_log (id, admin_id, username, ip, user_agent, status, msg, created_at) VALUES ",
         );
         for i in 0..1000 {
             if i > 0 {
@@ -92,7 +92,7 @@ async fn wait_part(id: i64) {
 }
 
 async fn snapshot(pool: &sqlx::MySqlPool, id: i64) -> (i8, i64, i64, String) {
-    sqlx::query_as("SELECT status, row_count, progress_rows, msg FROM export_task WHERE id = ?")
+    sqlx::query_as("SELECT status, row_count, progress_rows, msg FROM erik_export_task WHERE id = ?")
         .bind(id)
         .fetch_one(pool)
         .await
@@ -173,7 +173,7 @@ async fn parallel_exports_match_their_own_sync_exports_byte_for_byte() {
 
     // ── 冻住取数：两个执行者同时被认领，盘上各一份 .part ──
     let mut lock = pool.acquire().await.unwrap();
-    sqlx::raw_sql("LOCK TABLES login_log WRITE").execute(&mut *lock).await.expect("锁表");
+    sqlx::raw_sql("LOCK TABLES erik_login_log WRITE").execute(&mut *lock).await.expect("锁表");
     let before = common::last_log_id(&pool, "export_run").await;
     common::trigger(&c, &base, &run_id, &admin).await;
     let (jstatus, jmsg, _) = common::wait_job_log(&pool, "export_run", before).await;

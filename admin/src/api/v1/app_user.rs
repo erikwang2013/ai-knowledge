@@ -137,7 +137,7 @@ pub async fn list(
     let (where_sql, mut params) = app_user_filter(&q);
     let total = state
         .db
-        .query(&format!("SELECT COUNT(*) AS n FROM user_account{where_sql}"), &params)
+        .query(&format!("SELECT COUNT(*) AS n FROM erik_user_account{where_sql}"), &params)
         .await
         .map_err(ApiError::from)?
         .first()
@@ -148,7 +148,7 @@ pub async fn list(
     params.push(DbValue::from(size as i64));
     params.push(DbValue::from(offset as i64));
     let sql = format!(
-        "SELECT id, username, nickname, status, last_login_at, created_at FROM user_account\
+        "SELECT id, username, nickname, status, last_login_at, created_at FROM erik_user_account\
          {where_sql} ORDER BY id DESC LIMIT ? OFFSET ?"
     );
     let rows = state.db.query(&sql, &params).await.map_err(ApiError::from)?;
@@ -191,7 +191,7 @@ pub async fn set_status(
     state
         .db
         .execute(
-            "UPDATE user_account SET status = ?, updated_at = ? WHERE id = ?",
+            "UPDATE erik_user_account SET status = ?, updated_at = ? WHERE id = ?",
             &[DbValue::from(body.status), DbValue::from(now()), DbValue::from(id)],
         )
         .await
@@ -240,7 +240,7 @@ pub async fn reset_password(
     state
         .db
         .execute(
-            "UPDATE user_account SET password_hash = ?, token_version = token_version + 1, \
+            "UPDATE erik_user_account SET password_hash = ?, token_version = token_version + 1, \
              updated_at = ? WHERE id = ?",
             &[DbValue::from(password_hash), DbValue::from(now()), DbValue::from(id)],
         )

@@ -94,7 +94,7 @@ async fn login(c: &reqwest::Client, base: &str, user: &str, pass: &str, code: Op
 
 /// 库里的账本值（NULL = 没记过 = 下一枚码随便用）。
 async fn ledger(pool: &sqlx::MySqlPool) -> Option<i64> {
-    sqlx::query_scalar("SELECT totp_last_step FROM admin WHERE username = 'admin'")
+    sqlx::query_scalar("SELECT totp_last_step FROM erik_admin WHERE username = 'admin'")
         .fetch_one(pool)
         .await
         .unwrap()
@@ -151,7 +151,7 @@ async fn totp_code_is_single_use_per_step() {
     );
 
     // ── 4. 同一枚码再用一次（另一台设备/截了码的人）→ 拒 ──
-    let devs_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM admin_login_device")
+    let devs_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_admin_login_device")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -160,7 +160,7 @@ async fn totp_code_is_single_use_per_step() {
     assert_eq!(v["err"], "auth.totp_replayed", "{v}");
     assert!(v["data"]["token"].is_null(), "被拒的重放不能发 token: {v}");
     assert_eq!(ledger(&pool).await, Some(n1), "被拒的重放不改账本");
-    let devs_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM admin_login_device")
+    let devs_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_admin_login_device")
         .fetch_one(&pool)
         .await
         .unwrap();

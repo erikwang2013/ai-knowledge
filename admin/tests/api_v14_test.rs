@@ -53,7 +53,7 @@ async fn v14_backend_features() {
     // 未匹配路径上的写操作仍被审计留痕（兜底挂在审计中间件之内）
     let (st, _v) = call(&c, Method::POST, api("/nope/none"), None, Some(json!({}))).await;
     assert_eq!(st, 404, "未知路径的 POST 也回信封");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM audit_log WHERE path = '/api/v1/nope/none'")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_audit_log WHERE path = '/api/v1/nope/none'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -66,7 +66,7 @@ async fn v14_backend_features() {
     assert_eq!(v["msg"], "用户名或密码错误", "与密码错误同一句提示，不泄露用户是否存在: {v}");
     assert_eq!(v["err"], "auth.bad_credentials", "{v}");
     let n: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM login_log WHERE username = 'ghost_none' AND msg = '用户不存在'",
+        "SELECT COUNT(*) FROM erik_login_log WHERE username = 'ghost_none' AND msg = '用户不存在'",
     )
     .fetch_one(&pool)
     .await
@@ -103,16 +103,16 @@ async fn v14_backend_features() {
     }
     for chunk in values.chunks(500) {
         sqlx::query(&format!(
-            "INSERT INTO login_log (id, admin_id, username, ip, user_agent, status, msg, created_at) VALUES {}",
+            "INSERT INTO erik_login_log (id, admin_id, username, ip, user_agent, status, msg, created_at) VALUES {}",
             chunk.join(",")
         ))
         .execute(&pool)
         .await
         .unwrap();
     }
-    let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login_log").fetch_one(&pool).await.unwrap();
+    let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_login_log").fetch_one(&pool).await.unwrap();
     let (min_id, max_id): (i64, i64) =
-        sqlx::query_as("SELECT MIN(id), MAX(id) FROM login_log").fetch_one(&pool).await.unwrap();
+        sqlx::query_as("SELECT MIN(id), MAX(id) FROM erik_login_log").fetch_one(&pool).await.unwrap();
 
     let lines = csv_lines(&c, api("/login-logs/export"), &admin).await;
     assert_eq!(lines[0], "ID,用户名,IP,User-Agent,结果,详情,时间", "表头");
@@ -139,7 +139,7 @@ async fn v14_backend_features() {
     // ── A4 日志保留策略（[log] retain_days 默认 90）──────────
     // 各插一条过期行（2000 年）；清理在进程启动时跑，重启一个进程来触发（不真等 24 小时）
     sqlx::query(
-        "INSERT INTO login_log (id, admin_id, username, ip, user_agent, status, msg, created_at) \
+        "INSERT INTO erik_login_log (id, admin_id, username, ip, user_agent, status, msg, created_at) \
          VALUES (?, 1, 'old-login', '1.1.1.1', '', 1, '', '2000-01-01 00:00:00')",
     )
     .bind(common::new_row_id())
@@ -148,7 +148,7 @@ async fn v14_backend_features() {
     .unwrap();
     sqlx::query(
         // changes 是 TEXT 列（MySQL 的 TEXT 不能带 DEFAULT），裸 INSERT 必须显式带上
-        "INSERT INTO audit_log (id, admin_id, username, module, action, method, path, status, msg, changes, duration_ms, ip, created_at) \
+        "INSERT INTO erik_audit_log (id, admin_id, username, module, action, method, path, status, msg, changes, duration_ms, ip, created_at) \
          VALUES (?, 1, 'admin', 'other', '老记录', 'POST', '/api/v1/x', 0, '', '', 1, '1.1.1.1', '2000-01-01 00:00:00')",
     )
     .bind(common::new_row_id())
@@ -160,12 +160,12 @@ async fn v14_backend_features() {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         let old_login: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM login_log WHERE created_at < '2000-01-02'")
+            sqlx::query_scalar("SELECT COUNT(*) FROM erik_login_log WHERE created_at < '2000-01-02'")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
         let old_audit: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM audit_log WHERE created_at < '2000-01-02'")
+            sqlx::query_scalar("SELECT COUNT(*) FROM erik_audit_log WHERE created_at < '2000-01-02'")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
@@ -180,7 +180,7 @@ async fn v14_backend_features() {
     }
 
     // 保留窗口内的行一条都不能少（上面刚塞的 5001 行还在）
-    let kept: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login_log").fetch_one(&pool).await.unwrap();
+    let kept: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_login_log").fetch_one(&pool).await.unwrap();
     assert_eq!(kept, total, "窗口内的日志必须原样保留: {kept} != {total}");
 
     // 触发清理的那个进程也要是能用的

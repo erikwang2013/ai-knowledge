@@ -49,7 +49,7 @@ fn dept_csv(rows: usize) -> String {
 }
 
 async fn dept_count(pool: &sqlx::MySqlPool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM dept WHERE name LIKE '压测行%'")
+    sqlx::query_scalar("SELECT COUNT(*) FROM erik_dept WHERE name LIKE '压测行%'")
         .fetch_one(pool)
         .await
         .unwrap()

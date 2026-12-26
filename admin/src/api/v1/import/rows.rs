@@ -213,7 +213,7 @@ pub(crate) async fn write_all<'a>(
                 insert_tx(&mut conn, &row).await.map_err(|e| conflict(e, "用户名已存在"))?;
                 for rid in role_ids {
                     conn.execute(
-                        "INSERT INTO admin_role (admin_id, role_id) VALUES (?, ?)",
+                        "INSERT INTO erik_admin_role (admin_id, role_id) VALUES (?, ?)",
                         &[Value::from(row.id), Value::from(*rid)],
                     )
                     .await

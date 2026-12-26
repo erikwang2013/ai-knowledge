@@ -22,6 +22,58 @@ pub(super) async fn log_retention(state: AppState) -> Result<String, String> {
     Ok(format!("{logs}；{relations}"))
 }
 
+/// `usage_log_clean`：按 `[usage] retain_days` 分批清理过期 LLM 用量明细；
+/// `usage_daily` 日汇总长期保留。0 = 永久保留。
+pub(super) async fn usage_log_clean(state: AppState) -> Result<String, String> {
+    let days = state.cfg.usage_log_retain_days;
+    if days <= 0 {
+        return Ok("usage.retain_days=0（永久保留），跳过用量明细清理".into());
+    }
+    let cutoff = crate::retention::cutoff(days, crate::util::now());
+    let mut total = 0i64;
+    loop {
+        let n = state
+            .db
+            .execute(
+                "DELETE FROM erik_usage_log WHERE created_at < ? LIMIT 5000",
+                &[bee_orm::Value::from(cutoff.as_str())],
+            )
+            .await
+            .map_err(|e| format!("清理 usage_log 失败: {e}"))?;
+        total += n as i64;
+        if n < 5000 {
+            break;
+        }
+    }
+    Ok(format!("清理过期用量明细 {total} 条（保留 {days} 天）"))
+}
+
+/// `kb_job_clean`：按 `[queue] job_retain_days` 分批清理终态（status=2 完成 / 3 失败）
+/// 的旧任务记录；queued / running 一律不碰。0 = 永久保留。
+pub(super) async fn kb_job_clean(state: AppState) -> Result<String, String> {
+    let days = state.cfg.kb_job_retain_days;
+    if days <= 0 {
+        return Ok("queue.job_retain_days=0（永久保留），跳过任务历史清理".into());
+    }
+    let cutoff = crate::retention::cutoff(days, crate::util::now());
+    let mut total = 0i64;
+    loop {
+        let n = state
+            .db
+            .execute(
+                "DELETE FROM erik_kb_job WHERE status IN (2, 3) AND updated_at < ? LIMIT 5000",
+                &[bee_orm::Value::from(cutoff.as_str())],
+            )
+            .await
+            .map_err(|e| format!("清理 kb_job 失败: {e}"))?;
+        total += n as i64;
+        if n < 5000 {
+            break;
+        }
+    }
+    Ok(format!("清理过期任务记录 {total} 条（保留 {days} 天，仅终态）"))
+}
+
 /// 删悬挂关联行 + 修正指向已删部门的 `admin.dept_id`（见 [`log_retention`] 的说明）。
 async fn relation_orphan_clean(state: &AppState) -> Result<String, String> {
     // 与配置写串行：清理运行时不能有新的授权/建人落库，否则「查到孤儿→删除」之间
@@ -29,19 +81,19 @@ async fn relation_orphan_clean(state: &AppState) -> Result<String, String> {
     let _config = crate::config_lock::lock().await;
     let deletes = [
         (
-            "admin_role",
-            "DELETE ar FROM admin_role ar LEFT JOIN `role` r ON r.id = ar.role_id \
+            "erik_admin_role",
+            "DELETE ar FROM erik_admin_role ar LEFT JOIN `erik_role` r ON r.id = ar.role_id \
              WHERE r.id IS NULL",
         ),
         (
-            "role_menu",
-            "DELETE rm FROM role_menu rm LEFT JOIN `role` r ON r.id = rm.role_id \
-             LEFT JOIN menu m ON m.id = rm.menu_id WHERE r.id IS NULL OR m.id IS NULL",
+            "erik_role_menu",
+            "DELETE rm FROM erik_role_menu rm LEFT JOIN `erik_role` r ON r.id = rm.role_id \
+             LEFT JOIN erik_menu m ON m.id = rm.menu_id WHERE r.id IS NULL OR m.id IS NULL",
         ),
         (
-            "role_dept",
-            "DELETE rd FROM role_dept rd LEFT JOIN `role` r ON r.id = rd.role_id \
-             LEFT JOIN dept d ON d.id = rd.dept_id WHERE r.id IS NULL OR d.id IS NULL",
+            "erik_role_dept",
+            "DELETE rd FROM erik_role_dept rd LEFT JOIN `erik_role` r ON r.id = rd.role_id \
+             LEFT JOIN erik_dept d ON d.id = rd.dept_id WHERE r.id IS NULL OR d.id IS NULL",
         ),
     ];
     let mut counts = Vec::with_capacity(deletes.len());
@@ -57,7 +109,7 @@ async fn relation_orphan_clean(state: &AppState) -> Result<String, String> {
     let admins = state
         .db
         .execute(
-            "UPDATE admin a LEFT JOIN dept d ON d.id = a.dept_id \
+            "UPDATE erik_admin a LEFT JOIN erik_dept d ON d.id = a.dept_id \
              SET a.dept_id = 0 WHERE a.dept_id <> 0 AND d.id IS NULL",
             &[],
         )

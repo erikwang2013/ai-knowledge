@@ -16,7 +16,7 @@ const BATCH: i64 = 5000;
 /// （踢出之后用户再没拿这台设备露过面）。文档与台账都按这个口径写。
 /// 条件里的 `status = 0` 是安全线：在用的设备行（status=1）是登录凭据的一部分
 /// （token 里带着它的 id），删了等于把在线的人直接踢下线 —— 本任务只清**已踢**的留痕。
-const DEVICE_TABLE: &str = "admin_login_device";
+const DEVICE_TABLE: &str = "erik_admin_login_device";
 const DEVICE_WHERE: &str = "status = 0 AND last_active_at < ?";
 
 /// 保留窗口 → cutoff 时间串：`created_at < cutoff` 即过期。
@@ -50,7 +50,7 @@ pub async fn purge_all(db: &Pool, retain_days: i64) -> i64 {
     let cutoff = cutoff(retain_days, crate::util::now());
     let mut total = 0;
     // job_log 也按这个窗口清（并入 log_retention），否则执行记录无限涨
-    for (table, col) in [("login_log", "created_at"), ("audit_log", "created_at"), ("job_log", "started_at")] {
+    for (table, col) in [("erik_login_log", "created_at"), ("erik_audit_log", "created_at"), ("erik_job_log", "started_at")] {
         match purge_before(db, table, col, &cutoff).await {
             Ok(n) => {
                 total += n as i64;

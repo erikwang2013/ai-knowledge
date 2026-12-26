@@ -2,7 +2,7 @@ use bee_orm::Model;
 
 /// LLM 用量日汇总（唯一键 `(org_id, stat_date, model_id, kind)`）。
 #[derive(Model, Clone, Debug)]
-#[bee(table = "usage_daily")]
+#[bee(table = "erik_usage_daily")]
 pub struct UsageDaily {
     #[bee(pk)]
     pub id: i64,

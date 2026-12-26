@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 /// `KINDS` 注册表，经 `spec()` 查；与定时任务同一套样式：能往库里写导出语句就是任意读库），这张表只放
 /// 「谁要的 / 什么筛选条件 / 跑到哪了 / 文件在哪 / 什么时候过期」。
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "export_task")]
+#[bee(table = "erik_export_task")]
 pub struct ExportTask {
     #[bee(pk)]
     #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]

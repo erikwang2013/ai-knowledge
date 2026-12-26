@@ -68,7 +68,7 @@ async fn load_chunk(state: &AppState, chunk_id: i64) -> Result<Row, ApiError> {
     let rows = state
         .db
         .query(
-            "SELECT * FROM kb_chunk WHERE id = ?",
+            "SELECT * FROM erik_kb_chunk WHERE id = ?",
             &[DbValue::from(chunk_id)],
         )
         .await
@@ -124,7 +124,7 @@ pub async fn list_chunks(
     let total_rows = state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM kb_chunk WHERE doc_id = ?",
+            "SELECT COUNT(*) AS c FROM erik_kb_chunk WHERE doc_id = ?",
             &[DbValue::from(doc_id)],
         )
         .await
@@ -132,7 +132,7 @@ pub async fn list_chunks(
     let rows = state
         .db
         .query(
-            "SELECT * FROM kb_chunk WHERE doc_id = ? ORDER BY ordinal ASC, id ASC \
+            "SELECT * FROM erik_kb_chunk WHERE doc_id = ? ORDER BY ordinal ASC, id ASC \
              LIMIT ? OFFSET ?",
             &[
                 DbValue::from(doc_id),
@@ -182,7 +182,7 @@ pub async fn create_chunk(
     let max_rows = state
         .db
         .query(
-            "SELECT COALESCE(MAX(ordinal), -1) AS m FROM kb_chunk WHERE doc_id = ?",
+            "SELECT COALESCE(MAX(ordinal), -1) AS m FROM erik_kb_chunk WHERE doc_id = ?",
             &[DbValue::from(doc_id)],
         )
         .await
@@ -193,7 +193,7 @@ pub async fn create_chunk(
     state
         .db
         .execute(
-            "INSERT INTO kb_chunk (id, org_id, kb_id, doc_id, ordinal, content, token_count, \
+            "INSERT INTO erik_kb_chunk (id, org_id, kb_id, doc_id, ordinal, content, token_count, \
              heading_path, enabled, content_hash, created_at, updated_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
             &[
@@ -217,7 +217,7 @@ pub async fn create_chunk(
         if let Err(de) = state
             .db
             .execute(
-                "DELETE FROM kb_chunk WHERE id = ?",
+                "DELETE FROM erik_kb_chunk WHERE id = ?",
                 &[DbValue::from(chunk_id)],
             )
             .await
@@ -268,7 +268,7 @@ pub async fn update_chunk(
     let affected = state
         .db
         .execute(
-            "UPDATE kb_chunk SET content = ?, content_hash = ?, token_count = ?, \
+            "UPDATE erik_kb_chunk SET content = ?, content_hash = ?, token_count = ?, \
              updated_at = NOW() WHERE id = ? AND content_hash = ?",
             &[
                 DbValue::from(body.content.as_str()),
@@ -288,7 +288,7 @@ pub async fn update_chunk(
         if let Err(de) = state
             .db
             .execute(
-                "UPDATE kb_chunk SET content = ?, content_hash = ?, token_count = ?, updated_at = ? \
+                "UPDATE erik_kb_chunk SET content = ?, content_hash = ?, token_count = ?, updated_at = ? \
                  WHERE id = ? AND content_hash = ?",
                 &[
                     DbValue::from(prev_content.as_str()),
@@ -345,7 +345,7 @@ pub async fn set_chunk_enabled(
     state
         .db
         .execute(
-            "UPDATE kb_chunk SET enabled = ?, updated_at = NOW() WHERE id = ?",
+            "UPDATE erik_kb_chunk SET enabled = ?, updated_at = NOW() WHERE id = ?",
             &[DbValue::from(enabled), DbValue::from(chunk_id)],
         )
         .await
@@ -381,7 +381,7 @@ pub async fn delete_chunk(
     state
         .db
         .execute(
-            "DELETE FROM kb_chunk WHERE id = ?",
+            "DELETE FROM erik_kb_chunk WHERE id = ?",
             &[DbValue::from(chunk_id)],
         )
         .await

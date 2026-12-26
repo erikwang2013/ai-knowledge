@@ -137,7 +137,7 @@ pub async fn hybrid_search_kb(
         let placeholders = vec!["?"; ids.len()].join(",");
         let sql = format!(
             "SELECT c.id, c.doc_id, c.content, c.heading_path, COALESCE(d.title, '') AS doc_title \
-             FROM kb_chunk c LEFT JOIN kb_document d ON d.id = c.doc_id \
+             FROM erik_kb_chunk c LEFT JOIN erik_kb_document d ON d.id = c.doc_id \
              WHERE c.org_id = ? AND c.kb_id = ? AND c.enabled = 1 AND c.id IN ({placeholders})"
         );
         let mut binds: Vec<DbValue> = vec![DbValue::from(kb.org_id), DbValue::from(kb.id)];

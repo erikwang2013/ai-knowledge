@@ -111,7 +111,7 @@ pub(crate) async fn row_labels(
         // 只取展示要用的三列：content 单行最大 64KB，列表拿标题/状态不该把它整列读出来。
         // 占位符个数来自内部 id 列表，id 本身仍走绑定参数，没有拼接用户输入。
         let placeholders = vec!["?"; notice_ids.len()].join(", ");
-        let sql = format!("SELECT id, title, status FROM notice WHERE id IN ({placeholders})");
+        let sql = format!("SELECT id, title, status FROM erik_notice WHERE id IN ({placeholders})");
         let params = crate::api::ids_to_values(&notice_ids);
         for row in state.db.query(&sql, &params).await.map_err(ApiError::from)? {
             if let (Some(id), Some(title), Some(status)) = (
@@ -409,7 +409,7 @@ pub async fn remove(
     let row = load(&state, &id).await?;
     ensure_writable(&state, &auth, &row).await?;
 
-    crate::api::delete_by_ids(&state, "attachment", &[row.id]).await?;
+    crate::api::delete_by_ids(&state, "erik_attachment", &[row.id]).await?;
 
     // S2（批次 E）：这里**只删行，不删文件**。原先的「数一遍还有没有别的行引用、没人引用
     // 就立刻删文件」有个窗口：删行与删文件之间，同一份内容正在被别的会话重传/引用

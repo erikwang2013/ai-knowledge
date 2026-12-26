@@ -67,7 +67,7 @@ async fn count_ready_docs(state: &AppState, org_id: i64, kb_id: i64) -> Result<i
     let rows = state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM kb_document WHERE org_id = ? AND kb_id = ? AND status = 3",
+            "SELECT COUNT(*) AS c FROM erik_kb_document WHERE org_id = ? AND kb_id = ? AND status = 3",
             &[DbValue::from(org_id), DbValue::from(kb_id)],
         )
         .await
@@ -79,7 +79,7 @@ async fn count_chunks(state: &AppState, org_id: i64, kb_id: i64) -> Result<i64, 
     let rows = state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM kb_chunk WHERE org_id = ? AND kb_id = ?",
+            "SELECT COUNT(*) AS c FROM erik_kb_chunk WHERE org_id = ? AND kb_id = ?",
             &[DbValue::from(org_id), DbValue::from(kb_id)],
         )
         .await
@@ -100,7 +100,7 @@ pub async fn list_kbs(
     let rows = state
         .db
         .query(
-            "SELECT * FROM knowledge_base WHERE org_id = ? ORDER BY id ASC",
+            "SELECT * FROM erik_knowledge_base WHERE org_id = ? ORDER BY id ASC",
             &[DbValue::from(q.org_id)],
         )
         .await
@@ -134,7 +134,7 @@ pub async fn create_kb(
     state
         .db
         .execute(
-            "INSERT INTO knowledge_base (id, org_id, name, description, embedding_model_id, \
+            "INSERT INTO erik_knowledge_base (id, org_id, name, description, embedding_model_id, \
              chunk_config, status, created_by, created_at, updated_at) \
              VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
             &[
@@ -194,7 +194,7 @@ pub async fn update_kb(
     state
         .db
         .execute(
-            "UPDATE knowledge_base SET name = ?, description = ?, updated_at = NOW() WHERE id = ?",
+            "UPDATE erik_knowledge_base SET name = ?, description = ?, updated_at = NOW() WHERE id = ?",
             &[
                 DbValue::from(name),
                 DbValue::from(description),
@@ -269,7 +269,7 @@ pub async fn update_kb_config(
     state
         .db
         .execute(
-            "UPDATE knowledge_base SET embedding_model_id = ?, chunk_config = ?, updated_at = NOW() \
+            "UPDATE erik_knowledge_base SET embedding_model_id = ?, chunk_config = ?, updated_at = NOW() \
              WHERE id = ?",
             &[
                 DbValue::from(new_model),
@@ -307,7 +307,7 @@ pub async fn delete_kb(
     let doc_rows = state
         .db
         .query(
-            "SELECT id, content_md5, source_key FROM kb_document WHERE org_id = ? AND kb_id = ?",
+            "SELECT id, content_md5, source_key FROM erik_kb_document WHERE org_id = ? AND kb_id = ?",
             &[DbValue::from(org_id), DbValue::from(kb_id)],
         )
         .await
@@ -315,7 +315,7 @@ pub async fn delete_kb(
     let chunk_rows = state
         .db
         .query(
-            "SELECT content_hash FROM kb_chunk WHERE org_id = ? AND kb_id = ?",
+            "SELECT content_hash FROM erik_kb_chunk WHERE org_id = ? AND kb_id = ?",
             &[DbValue::from(org_id), DbValue::from(kb_id)],
         )
         .await
@@ -355,7 +355,7 @@ pub async fn delete_kb(
         let others = state
             .db
             .query(
-                "SELECT COUNT(*) AS c FROM kb_document \
+                "SELECT COUNT(*) AS c FROM erik_kb_document \
                  WHERE org_id = ? AND content_md5 = ? AND kb_id <> ?",
                 &[
                     DbValue::from(org_id),
@@ -369,7 +369,7 @@ pub async fn delete_kb(
             let pc = state
                 .db
                 .query(
-                    "SELECT parsed_object_key FROM parse_cache WHERE org_id = ? AND content_md5 = ?",
+                    "SELECT parsed_object_key FROM erik_parse_cache WHERE org_id = ? AND content_md5 = ?",
                     &[DbValue::from(org_id), DbValue::from(md5.as_str())],
                 )
                 .await
@@ -390,7 +390,7 @@ pub async fn delete_kb(
         let others = state
             .db
             .query(
-                "SELECT COUNT(*) AS c FROM kb_document WHERE source_key = ? AND kb_id <> ?",
+                "SELECT COUNT(*) AS c FROM erik_kb_document WHERE source_key = ? AND kb_id <> ?",
                 &[DbValue::from(key.as_str()), DbValue::from(kb_id)],
             )
             .await
@@ -404,23 +404,23 @@ pub async fn delete_kb(
     conn.begin().await.map_err(ApiError::from)?;
     let result: Result<(), ApiError> = async {
         conn.execute(
-            "DELETE FROM kb_chunk WHERE org_id = ? AND kb_id = ?",
+            "DELETE FROM erik_kb_chunk WHERE org_id = ? AND kb_id = ?",
             &[DbValue::from(org_id), DbValue::from(kb_id)],
         )
         .await?;
         conn.execute(
-            "DELETE FROM kb_document WHERE org_id = ? AND kb_id = ?",
+            "DELETE FROM erik_kb_document WHERE org_id = ? AND kb_id = ?",
             &[DbValue::from(org_id), DbValue::from(kb_id)],
         )
         .await?;
         conn.execute(
-            "DELETE FROM knowledge_base WHERE id = ? AND org_id = ?",
+            "DELETE FROM erik_knowledge_base WHERE id = ? AND org_id = ?",
             &[DbValue::from(kb_id), DbValue::from(org_id)],
         )
         .await?;
         for md5 in &parse_md5s {
             conn.execute(
-                "DELETE FROM parse_cache WHERE org_id = ? AND content_md5 = ?",
+                "DELETE FROM erik_parse_cache WHERE org_id = ? AND content_md5 = ?",
                 &[DbValue::from(org_id), DbValue::from(md5.as_str())],
             )
             .await?;

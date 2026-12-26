@@ -155,8 +155,10 @@ pub async fn reset_db(dsn: &str) {
         "attachment", "admin_login_device", "admin_backup_code", "notify_delivery", "admin",
         "sys_config", "user_account", "org", "org_member", "org_invite", "app_login_log",
         "knowledge_base", "kb_document", "kb_chunk", "parse_cache", "llm_provider", "llm_model",
-        "usage_daily", "usage_log", "kb_job",
+        "usage_daily", "usage_log", "kb_job", "admin_email_phone_backup",
     ] {
+        // 同时清掉旧无前缀表（v1.3.0 前 / 表迁移测试残留），避免被启动迁移误改名回灌。
+        sqlx::query(&format!("DROP TABLE IF EXISTS erik_{t}")).execute(&pool).await.unwrap();
         sqlx::query(&format!("DROP TABLE IF EXISTS {t}")).execute(&pool).await.unwrap();
     }
 }
@@ -215,7 +217,7 @@ pub async fn trigger(c: &reqwest::Client, base: &str, job_id: &str, token: &str)
 
 /// 某任务在 `job_log` 里的最大记录 id：用「比它大」判断这一趟产生了新记录。
 pub async fn last_log_id(pool: &sqlx::MySqlPool, code: &str) -> i64 {
-    sqlx::query_scalar("SELECT COALESCE(MAX(id), 0) FROM job_log WHERE job_code = ?")
+    sqlx::query_scalar("SELECT COALESCE(MAX(id), 0) FROM erik_job_log WHERE job_code = ?")
         .bind(code)
         .fetch_one(pool)
         .await
@@ -228,7 +230,7 @@ pub async fn wait_job_log(pool: &sqlx::MySqlPool, code: &str, after_id: i64) -> 
     let deadline = tokio::time::Instant::now() + Duration::from_secs(180);
     loop {
         let row: Option<(i8, String, i64)> = sqlx::query_as(
-            "SELECT status, msg, duration_ms FROM job_log WHERE job_code = ? AND id > ? ORDER BY id LIMIT 1",
+            "SELECT status, msg, duration_ms FROM erik_job_log WHERE job_code = ? AND id > ? ORDER BY id LIMIT 1",
         )
         .bind(code)
         .bind(after_id)

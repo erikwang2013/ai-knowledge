@@ -139,7 +139,7 @@ pub(crate) async fn load_kb(state: &AppState, kb_id: i64) -> Result<Row, ApiErro
     let rows = state
         .db
         .query(
-            "SELECT * FROM knowledge_base WHERE id = ?",
+            "SELECT * FROM erik_knowledge_base WHERE id = ?",
             &[DbValue::from(kb_id)],
         )
         .await
@@ -151,7 +151,7 @@ pub(crate) async fn load_doc(state: &AppState, doc_id: i64) -> Result<Row, ApiEr
     let rows = state
         .db
         .query(
-            "SELECT * FROM kb_document WHERE id = ?",
+            "SELECT * FROM erik_kb_document WHERE id = ?",
             &[DbValue::from(doc_id)],
         )
         .await
@@ -220,7 +220,7 @@ pub(crate) async fn validate_embedding_model(state: &AppState, model_id: i64) ->
     let rows = state
         .db
         .query(
-            "SELECT id FROM llm_model WHERE id = ? AND kind = 'embedding' AND enabled = 1",
+            "SELECT id FROM erik_llm_model WHERE id = ? AND kind = 'embedding' AND enabled = 1",
             &[DbValue::from(model_id)],
         )
         .await
@@ -282,7 +282,7 @@ pub(crate) async fn delete_parsed_if_unreferenced(state: &AppState, key: &str) {
     match state
         .db
         .query(
-            "SELECT COUNT(*) AS c FROM parse_cache WHERE parsed_object_key = ?",
+            "SELECT COUNT(*) AS c FROM erik_parse_cache WHERE parsed_object_key = ?",
             &[DbValue::from(key)],
         )
         .await
@@ -300,7 +300,7 @@ pub(crate) async fn mark_doc_failed(state: &AppState, doc_id: i64) {
     if let Err(e) = state
         .db
         .execute(
-            "UPDATE kb_document SET status = 4, error = ?, updated_at = NOW() WHERE id = ?",
+            "UPDATE erik_kb_document SET status = 4, error = ?, updated_at = NOW() WHERE id = ?",
             &[DbValue::from("任务入队失败"), DbValue::from(doc_id)],
         )
         .await
@@ -328,7 +328,7 @@ pub(crate) async fn reindex_ready_docs(
     let rows = state
         .db
         .query(
-            "SELECT id, version FROM kb_document WHERE org_id = ? AND kb_id = ? AND status = 3 \
+            "SELECT id, version FROM erik_kb_document WHERE org_id = ? AND kb_id = ? AND status = 3 \
              ORDER BY id ASC",
             &[DbValue::from(org_id), DbValue::from(kb_id)],
         )
@@ -341,7 +341,7 @@ pub(crate) async fn reindex_ready_docs(
         state
             .db
             .execute(
-                "UPDATE kb_document SET version = ?, status = 0, error = '', updated_at = NOW() \
+                "UPDATE erik_kb_document SET version = ?, status = 0, error = '', updated_at = NOW() \
                  WHERE id = ?",
                 &[DbValue::from(new_version), DbValue::from(doc_id)],
             )
@@ -363,7 +363,7 @@ pub(crate) async fn reindex_ready_docs(
                 if let Err(me) = state
                     .db
                     .execute(
-                        "UPDATE kb_document SET status = 4, error = ?, updated_at = NOW() \
+                        "UPDATE erik_kb_document SET status = 4, error = ?, updated_at = NOW() \
                          WHERE id = ? AND version = ?",
                         &[
                             DbValue::from("任务入队失败"),

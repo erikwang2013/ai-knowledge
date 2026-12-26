@@ -326,7 +326,7 @@ async fn v18_avatar_chunked_upload() {
     assert_eq!(r.bytes().await.unwrap().as_ref(), png.as_slice());
 
     // ── saved_path 指向的文件没了（被清理任务/手工删）→ 404，不是 500 ──
-    sqlx::query("UPDATE admin SET avatar = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_admin SET avatar = ? WHERE id = ?")
         .bind(format!("avatar_202610_{}.png", "0123456789abcdef".repeat(4))) // 形态合法、文件不存在
         .bind(admin_num)
         .execute(&pool)
@@ -339,7 +339,7 @@ async fn v18_avatar_chunked_upload() {
     let legacy_name = format!("{admin_num}.png");
     let legacy_path = std::path::Path::new("target/test-uploads/avatar").join(&legacy_name);
     std::fs::write(&legacy_path, &png).unwrap();
-    sqlx::query("UPDATE admin SET avatar = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_admin SET avatar = ? WHERE id = ?")
         .bind(format!("/api/v1/avatar/{admin_id}")) // 4b 之前列里存的就是这种 URL（无扩展名）
         .bind(admin_num)
         .execute(&pool)
@@ -410,7 +410,7 @@ async fn v18_avatar_chunked_upload() {
     assert_eq!(r.status(), 404, "查不到管理员 → 404");
 
     // 行在、但没头像 → 404（给个必然 404 的地址不如让前端显示占位）
-    sqlx::query("UPDATE admin SET avatar = '' WHERE id = ?")
+    sqlx::query("UPDATE erik_admin SET avatar = '' WHERE id = ?")
         .bind(admin_num)
         .execute(&pool)
         .await

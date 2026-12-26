@@ -297,7 +297,7 @@ async fn v15_dict_features() {
     // ── 导出：BOM + 表头 + 行数与库一致（筛选与列表同源）──
     let lines = csv_lines(&c, api("/dict-items/export?type_code=user_sex"), &admin).await;
     assert_eq!(lines[0], "ID,类型编码,标签,值,排序,状态,备注,创建时间", "表头: {}", lines[0]);
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dict_item WHERE type_code = 'user_sex'")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_dict_item WHERE type_code = 'user_sex'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -308,7 +308,7 @@ async fn v15_dict_features() {
     assert_eq!(lines.len(), 4, "status=1 只剩 3 行 + 表头: {lines:?}");
 
     // ── 级联删除：删类型连带删它的项，别处不受影响 ────────────
-    let before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dict_item WHERE type_code = 'user_sex'")
+    let before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_dict_item WHERE type_code = 'user_sex'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -316,12 +316,12 @@ async fn v15_dict_features() {
     let (st, v) = call(&c, Method::DELETE, api(&format!("/dicts/{sex_id}")), Some(&admin), None).await;
     assert_eq!(st, 200, "删类型: {v}");
     assert_eq!(v["data"]["items_deleted"], 3, "级联删除的项数: {v}");
-    let after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dict_item WHERE type_code = 'user_sex'")
+    let after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_dict_item WHERE type_code = 'user_sex'")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_eq!(after, 0, "级联后该类型无残留项");
-    let kept: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dict_item WHERE type_code = 'order_status'")
+    let kept: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_dict_item WHERE type_code = 'order_status'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -338,12 +338,12 @@ async fn v15_dict_features() {
     assert_eq!(st, 200, "删项: {v}");
     let (st, v) = call(&c, Method::DELETE, api(&format!("/dict-items/{order_item_id}")), Some(&admin), None).await;
     assert_eq!(st, 404, "重复删 404: {v}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dict_item").fetch_one(&pool).await.unwrap();
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_dict_item").fetch_one(&pool).await.unwrap();
     assert_eq!(n, 0, "级联 + 手动删之后字典项归零: {n}");
 
     // 删类型的操作要进审计（module=dict，动作有中文名）
     let n: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM audit_log WHERE module = 'dict' AND action = '删除字典类型'",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE module = 'dict' AND action = '删除字典类型'",
     )
     .fetch_one(&pool)
     .await
@@ -358,7 +358,7 @@ async fn v15_dict_features() {
     let admin2 = common::login(&base2, "admin", "admin123").await.expect("重启后登录");
     let (st, v) = call(&c, Method::GET, format!("{base2}/api/v1/menus/tree"), Some(&admin2), None).await;
     assert_eq!(st, 200, "{v}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM menu WHERE perm = 'system:dict:list'")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_menu WHERE perm = 'system:dict:list'")
         .fetch_one(&pool)
         .await
         .unwrap();

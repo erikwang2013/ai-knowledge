@@ -45,7 +45,7 @@ async fn call(
 /// 扫描留痕的行（按 id 升序）：`(status, msg)`。
 async fn scan_rows(pool: &sqlx::MySqlPool, path: &str) -> Vec<(i8, String)> {
     sqlx::query_as(
-        "SELECT status, msg FROM audit_log WHERE action = '安全扫描命中' AND path = ? ORDER BY id",
+        "SELECT status, msg FROM erik_audit_log WHERE action = '安全扫描命中' AND path = ? ORDER BY id",
     )
     .bind(path)
     .fetch_all(pool)
@@ -55,7 +55,7 @@ async fn scan_rows(pool: &sqlx::MySqlPool, path: &str) -> Vec<(i8, String)> {
 
 /// 该路径上「非扫描」的审计行数（= `audit_mw` 写的那种），用来证明中间件的层级顺序。
 async fn audit_rows(pool: &sqlx::MySqlPool, path: &str) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM audit_log WHERE action <> '安全扫描命中' AND path = ?")
+    sqlx::query_scalar("SELECT COUNT(*) FROM erik_audit_log WHERE action <> '安全扫描命中' AND path = ?")
         .bind(path)
         .fetch_one(pool)
         .await
@@ -63,7 +63,7 @@ async fn audit_rows(pool: &sqlx::MySqlPool, path: &str) -> i64 {
 }
 
 async fn notice_count(pool: &sqlx::MySqlPool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM notice").fetch_one(pool).await.unwrap()
+    sqlx::query_scalar("SELECT COUNT(*) FROM erik_notice").fetch_one(pool).await.unwrap()
 }
 
 #[tokio::test]

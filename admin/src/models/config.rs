@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 /// 而 bee_orm 拼 SQL **不加引号标识符** —— 列名撞保留字是语法错误，
 /// 不是转义问题。Rust / JSON 字段仍是 `key` / `group`（`#[bee(column = …)]` 映射）。
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "sys_config")]
+#[bee(table = "erik_sys_config")]
 pub struct SysConfig {
     #[bee(pk)]
     #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]

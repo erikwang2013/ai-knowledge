@@ -142,9 +142,9 @@ async fn claim(state: &AppState, task: &ExportTask) -> Result<Option<NaiveDateTi
 /// 唯一会一起写的地方，认领之后的行一定带着一位「还活着」的证据。
 pub(super) fn claim_sql(status: i8) -> &'static str {
     if status == 0 {
-        "UPDATE export_task SET status = 1, started_at = ?, heartbeat_at = ?, progress_rows = 0 WHERE id = ? AND status = 0"
+        "UPDATE erik_export_task SET status = 1, started_at = ?, heartbeat_at = ?, progress_rows = 0 WHERE id = ? AND status = 0"
     } else {
-        "UPDATE export_task SET status = 1, started_at = ?, heartbeat_at = ?, progress_rows = 0 WHERE id = ? AND status = 1 AND started_at < ?"
+        "UPDATE erik_export_task SET status = 1, started_at = ?, heartbeat_at = ?, progress_rows = 0 WHERE id = ? AND status = 1 AND started_at < ?"
     }
 }
 
@@ -153,7 +153,7 @@ pub(super) fn claim_sql(status: i8) -> &'static str {
 /// 执行者重新认领（token 变了）的行都命中 0 行，0 行就是「别再干了」的信号，不额外
 /// 多一次 SELECT。单独成函数同 `claim_sql`：谓词钉在单测里。
 pub(super) fn beat_sql() -> &'static str {
-    "UPDATE export_task SET progress_rows = ?, heartbeat_at = ? WHERE id = ? AND status = 1 AND started_at = ?"
+    "UPDATE erik_export_task SET progress_rows = ?, heartbeat_at = ? WHERE id = ? AND status = 1 AND started_at = ?"
 }
 
 /// 回写进度 / 心跳；`false` = 这行已经不归我们了（被取消、被删或被接管），批间就该收手。
@@ -321,7 +321,7 @@ impl Drop for PartFile {
 /// 文件路径/大小与终态**同一次写**（不再单独 UPDATE），清理与下载都以行为准。
 /// 同 `claim_sql` 的理由，谓词钉在单测里。
 pub(super) fn finish_sql() -> &'static str {
-    "UPDATE export_task SET status = ?, row_count = ?, file_size = ?, file_path = ?, finished_at = ?, msg = ?, progress_rows = ? WHERE id = ? AND status = 1 AND started_at = ?"
+    "UPDATE erik_export_task SET status = ?, row_count = ?, file_size = ?, file_path = ?, finished_at = ?, msg = ?, progress_rows = ? WHERE id = ? AND status = 1 AND started_at = ?"
 }
 
 /// 写终态（成功/失败都走这里）。返回「这一写有没有命中」（谓词 `status = 1` 且 token 相符）。
@@ -375,7 +375,7 @@ async fn owner_scope(state: &AppState, admin_id: i64) -> Result<DataScope, Strin
     }
     let ids = state
         .db
-        .get_relations("admin_role", ("admin_id", admin_id), "role_id")
+        .get_relations("erik_admin_role", ("admin_id", admin_id), "role_id")
         .await
         .map_err(|e| format!("查发起人角色失败: {e}"))?;
     let roles: Vec<Role> = if ids.is_empty() {

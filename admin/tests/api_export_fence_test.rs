@@ -42,12 +42,12 @@ async fn stale_executor_is_fenced_and_new_claim_produces_full_file() {
 
     // ── 布置现场：旧执行者（执行中、20 分钟无心跳）+ 旧代次半份 ──
     let old_seen = dt(-1200);
-    let admin_id: i64 = sqlx::query_scalar("SELECT id FROM admin WHERE username = 'admin'")
+    let admin_id: i64 = sqlx::query_scalar("SELECT id FROM erik_admin WHERE username = 'admin'")
         .fetch_one(&pool)
         .await
         .unwrap();
     sqlx::query(
-        "INSERT INTO export_task \
+        "INSERT INTO erik_export_task \
          (id, admin_id, username, kind, params, status, file_path, row_count, file_size, progress_rows, \
           msg, created_at, started_at, heartbeat_at, finished_at, expire_at) \
          VALUES (?, ?, 'admin', 'login-log', '{}', 1, '', 0, 0, 8000, '', ?, ?, ?, NULL, ?)",
@@ -86,7 +86,7 @@ async fn stale_executor_is_fenced_and_new_claim_produces_full_file() {
     let mut done = None;
     for _ in 0..200 {
         let row: (i8, i64, String, i64) = sqlx::query_as(
-            "SELECT status, started_at > ?, file_path, row_count FROM export_task WHERE id = ?",
+            "SELECT status, started_at > ?, file_path, row_count FROM erik_export_task WHERE id = ?",
         )
         .bind(&old_seen)
         .bind(ID)

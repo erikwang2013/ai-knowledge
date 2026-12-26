@@ -34,7 +34,7 @@ async fn insert_task(
     file_path: &str,
 ) {
     sqlx::query(
-        "INSERT INTO export_task \
+        "INSERT INTO erik_export_task \
          (id, admin_id, username, kind, params, status, file_path, row_count, file_size, progress_rows, msg, \
           created_at, started_at, finished_at, expire_at) \
          VALUES (?, 1, 'admin', 'audit-log', '{}', ?, ?, 0, 0, 0, '', ?, ?, NULL, ?)",
@@ -124,7 +124,7 @@ async fn export_clean_collects_orphaned_part_files_only() {
         assert!(!part(id).exists(), "{why} → .part 收走 [{id}]: {msg}");
     }
     assert!(!done_csv.exists(), "过期已完成行的 .csv 照旧删（老口径不变）: {msg}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM export_task WHERE id = ?")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_export_task WHERE id = ?")
         .bind(ID_DONE)
         .fetch_one(&pool)
         .await
@@ -136,7 +136,7 @@ async fn export_clean_collects_orphaned_part_files_only() {
     assert!(part(ID_PENDING).exists(), "待处理的行，别抢在它开跑前拆文件: {msg}");
     assert!(dir.join("abc.csv.part").exists(), "名字不是 {{id}}.csv.part 的一律不碰: {msg}");
     assert!(dir.join("readme.txt").exists(), "非导出文件一律不碰: {msg}");
-    let stale_row: (i8, String) = sqlx::query_as("SELECT status, msg FROM export_task WHERE id = ?")
+    let stale_row: (i8, String) = sqlx::query_as("SELECT status, msg FROM erik_export_task WHERE id = ?")
         .bind(ID_STALE)
         .fetch_one(&pool)
         .await

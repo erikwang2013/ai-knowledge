@@ -37,6 +37,22 @@ url = http://qdrant:6333
 driver = local
 dir = /app/uploads/kb
 
+[log]
+retain_days = 90
+
+[usage]
+retain_days = 180
+
+[backup]
+# 备份目录 / 镜像目录分别挂载为独立命名卷 backups-data 与 backups-mirror-data（compose）。
+# 生产建议把 backups-mirror-data 改为绑定挂载到另一块磁盘 / 网络存储 / 同步目录。
+dir = /app/backups
+mirror_dir = /app/backups-mirror
+keep = 7
+uploads = true
+verify = true
+verify_max_age_hours = 30
+
 [queue]
 stream = kb:jobs
 group = kb-workers
@@ -47,6 +63,7 @@ reclaim_idle_ms = 900000
 max_inflight_per_org = 2
 retry_backoff_secs = 5,30,120
 stream_trim_secs = 86400
+job_retain_days = 30
 
 [rag]
 top_k = 6

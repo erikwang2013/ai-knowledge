@@ -24,7 +24,7 @@ pub async fn record_usage(
     conn.begin().await.map_err(|e| format!("开启事务失败: {e}"))?;
     let result: Result<(), bee_orm::OrmError> = async {
         conn.execute(
-            "INSERT INTO usage_log (id, org_id, user_id, model_id, kind, prompt_tokens, \
+            "INSERT INTO erik_usage_log (id, org_id, user_id, model_id, kind, prompt_tokens, \
              completion_tokens, ref_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             &[
                 Value::from(log_id),
@@ -40,7 +40,7 @@ pub async fn record_usage(
         )
         .await?;
         conn.execute(
-            "INSERT INTO usage_daily (id, org_id, stat_date, model_id, kind, requests, \
+            "INSERT INTO erik_usage_daily (id, org_id, stat_date, model_id, kind, requests, \
              prompt_tokens, completion_tokens) VALUES (?, ?, ?, ?, ?, 1, ?, ?) \
              ON DUPLICATE KEY UPDATE requests = requests + 1, \
              prompt_tokens = prompt_tokens + VALUES(prompt_tokens), \

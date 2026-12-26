@@ -263,7 +263,7 @@ async fn doc_deleted_during_embedding_cleans_attempt_chunks_and_points() {
     // 模拟管理员删除文档（先删文档行）
     env.ctx
         .db
-        .execute("DELETE FROM kb_document WHERE id = ?", &[bee_orm::Value::from(doc_id)])
+        .execute("DELETE FROM erik_kb_document WHERE id = ?", &[bee_orm::Value::from(doc_id)])
         .await
         .expect("删除文档行");
 

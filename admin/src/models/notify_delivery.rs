@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// Webhook 投递失败账本（F4-3）：**成功不落行**，只记失败与终态。
 /// `payload` 是实际发出的 JSON 体原文（重投原样再发；签名每投按当前时间戳现算）。
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "notify_delivery")]
+#[bee(table = "erik_notify_delivery")]
 pub struct NotifyDelivery {
     #[bee(pk)]
     pub id: i64,

@@ -177,7 +177,7 @@ pub async fn login(
     let affected = state
         .db
         .execute(
-            "UPDATE admin SET last_login_at = ?, last_login_ip = ?, updated_at = ? \
+            "UPDATE erik_admin SET last_login_at = ?, last_login_ip = ?, updated_at = ? \
              WHERE id = ? AND status = 1 AND token_version = ?",
             &[
                 DbValue::from(ts),

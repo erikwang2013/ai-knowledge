@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// 定时任务。任务体在 `crate::jobs` 里代码注册（不落库：界面能写脚本就是 RCE），
 /// 这张表只管调度参数（间隔/开关）与上次执行结果。
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "job")]
+#[bee(table = "erik_job")]
 pub struct Job {
     #[bee(pk)]
     #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]
@@ -38,7 +38,7 @@ pub struct Job {
 /// `job_code` 的复合索引 `idx_code_time(job_code, started_at)` 走 `seed::migrate` 的裸 DDL
 /// （syncdb 只建单列索引）。
 #[derive(Model, Serialize, Deserialize, Clone, Debug)]
-#[bee(table = "job_log")]
+#[bee(table = "erik_job_log")]
 pub struct JobLog {
     #[bee(pk)]
     #[serde(serialize_with = "crate::hid::ser_id", deserialize_with = "crate::hid::de_id")]

@@ -203,7 +203,7 @@ async fn org_members_invites_settings_and_roles() {
     assert_eq!(s, 200, "{v}");
     // 审计：平台用户写操作记 app:<username>（admin_id=0），不被匿名采样丢弃
     let (actor, admin_id, changes): (String, i64, String) = sqlx::query_as(
-        "SELECT username, admin_id, changes FROM audit_log \
+        "SELECT username, admin_id, changes FROM erik_audit_log \
          WHERE method = 'PUT' AND path = ? ORDER BY id DESC LIMIT 1",
     )
     .bind(format!("/api/v1/app/orgs/{org_id}/members/{id_b}"))
@@ -296,7 +296,7 @@ async fn org_members_invites_settings_and_roles() {
     assert_eq!(s, 200, "{v}");
     let expired_code = v["data"]["code"].as_str().unwrap().to_string();
     let past = chrono::Local::now().naive_local() - chrono::Duration::hours(1);
-    sqlx::query("UPDATE org_invite SET expires_at = ? WHERE code = ?")
+    sqlx::query("UPDATE erik_org_invite SET expires_at = ? WHERE code = ?")
         .bind(past)
         .bind(&expired_code)
         .execute(&pool)
@@ -375,7 +375,7 @@ async fn org_members_invites_settings_and_roles() {
     assert_eq!(s, 200, "max_uses=0 第二次: {v}");
     // 审计：join 摘要带 joined_org/role，且此时同 IP 已超 20 次写操作仍未被匿名采样丢弃
     let (actor, changes): (String, String) = sqlx::query_as(
-        "SELECT username, changes FROM audit_log \
+        "SELECT username, changes FROM erik_audit_log \
          WHERE path = '/api/v1/app/orgs/join' ORDER BY id DESC LIMIT 1",
     )
     .fetch_one(&pool)
@@ -455,7 +455,7 @@ async fn org_members_invites_settings_and_roles() {
 
     // 落库的是合并后的完整对象
     let stored: String =
-        sqlx::query_scalar("SELECT default_retrieval_config FROM org WHERE id = ?")
+        sqlx::query_scalar("SELECT default_retrieval_config FROM erik_org WHERE id = ?")
             .bind(org_num)
             .fetch_one(&pool)
             .await
@@ -497,7 +497,7 @@ async fn org_members_invites_settings_and_roles() {
         "非法配置不得覆盖已存值: {v}"
     );
     let stored_after: String =
-        sqlx::query_scalar("SELECT default_retrieval_config FROM org WHERE id = ?")
+        sqlx::query_scalar("SELECT default_retrieval_config FROM erik_org WHERE id = ?")
             .bind(org_num)
             .fetch_one(&pool)
             .await
@@ -732,7 +732,7 @@ async fn org_members_invites_settings_and_roles() {
     assert_eq!(s, 200, "{v}");
     // 审计：后续（晚于 20 次写入）的角色变更仍落库且带 old/new 摘要
     let (actor, changes): (String, String) = sqlx::query_as(
-        "SELECT username, changes FROM audit_log \
+        "SELECT username, changes FROM erik_audit_log \
          WHERE method = 'PUT' AND path = ? AND status = 1 ORDER BY id DESC LIMIT 1",
     )
     .bind(format!("/api/v1/app/orgs/{org_id}/members/{_id_e}"))

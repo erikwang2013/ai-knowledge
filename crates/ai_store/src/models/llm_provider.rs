@@ -3,7 +3,7 @@ use chrono::NaiveDateTime;
 
 /// LLM 供应商。
 #[derive(Model, Clone, Debug)]
-#[bee(table = "llm_provider")]
+#[bee(table = "erik_llm_provider")]
 pub struct LlmProvider {
     #[bee(pk)]
     pub id: i64,

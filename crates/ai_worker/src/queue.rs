@@ -117,7 +117,7 @@ pub async fn enqueue_due_delayed<C: ConnectionLike>(
 ) -> Result<usize, QueueError> {
     let rows = pool
         .query(
-            "SELECT * FROM kb_job WHERE status = 0 AND next_attempt_at IS NOT NULL \
+            "SELECT * FROM erik_kb_job WHERE status = 0 AND next_attempt_at IS NOT NULL \
              AND next_attempt_at <= NOW() ORDER BY id LIMIT 100",
             &[],
         )
@@ -131,7 +131,7 @@ pub async fn enqueue_due_delayed<C: ConnectionLike>(
         match enqueue(conn, stream, &job).await {
             Ok(entry_id) => {
                 pool.execute(
-                    "UPDATE kb_job SET stream_entry_id = ?, next_attempt_at = NULL, \
+                    "UPDATE erik_kb_job SET stream_entry_id = ?, next_attempt_at = NULL, \
                      updated_at = NOW() WHERE id = ? AND status = 0",
                     &[DbValue::from(entry_id.as_str()), DbValue::from(job.id)],
                 )
@@ -265,7 +265,7 @@ impl QueueConsumer {
             // next_attempt_at 用 DB 时钟算，与同条 UPDATE 里的 updated_at = NOW() 同一帧
             let next_attempt_at = db_now(pool).await? + Duration::seconds(delay as i64);
             pool.execute(
-                "UPDATE kb_job SET attempts = ?, status = 0, error = ?, next_attempt_at = ?, \
+                "UPDATE erik_kb_job SET attempts = ?, status = 0, error = ?, next_attempt_at = ?, \
                  updated_at = NOW() WHERE id = ?",
                 &[
                     DbValue::from(attempts_new as i32),
@@ -280,7 +280,7 @@ impl QueueConsumer {
         } else {
             let dead_job = Job { attempts: attempts_new, ..job.clone() };
             pool.execute(
-                "UPDATE kb_job SET attempts = ?, status = 3, error = ?, updated_at = NOW() WHERE id = ?",
+                "UPDATE erik_kb_job SET attempts = ?, status = 3, error = ?, updated_at = NOW() WHERE id = ?",
                 &[
                     DbValue::from(attempts_new as i32),
                     DbValue::from(error),

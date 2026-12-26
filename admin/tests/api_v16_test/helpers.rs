@@ -72,7 +72,7 @@ pub(super) async fn start_server_conf(extra: &str) -> (common::Server, String) {
 }
 
 pub(super) async fn job_log_count(pool: &sqlx::MySqlPool, code: &str) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM job_log WHERE job_code = ?")
+    sqlx::query_scalar("SELECT COUNT(*) FROM erik_job_log WHERE job_code = ?")
         .bind(code)
         .fetch_one(pool)
         .await
@@ -92,10 +92,10 @@ pub(super) async fn restart_reapplies_seed_idempotently(
     let (st, v) = call(&c, Method::GET, format!("{base2}/api/v1/menus/tree"), Some(&admin2), None).await;
     assert_eq!(st, 200, "{v}");
     assert!(menu(&v["data"], "system:job:list").is_some(), "重启后菜单还在: {v}");
-    let (st, v) = call(&c, Method::GET, format!("{base2}/api/v1/jobs"), Some(&admin2), None).await;
+    let (st, v) = call(&c, Method::GET, format!("{base2}/api/v1/jobs?size=100"), Some(&admin2), None).await;
     assert_eq!(st, 200, "{v}");
-    assert_eq!(v["data"]["total"], 10, "补的是缺的：9 个内置 + 库里原有的 ghost_job，不被删也不重复补: {v}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM job WHERE code = 'log_retention'")
+    assert_eq!(v["data"]["total"], 14, "补的是缺的：13 个内置 + 库里原有的 ghost_job，不被删也不重复补: {v}");
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_job WHERE code = 'log_retention'")
         .fetch_one(pool)
         .await
         .unwrap();
@@ -114,9 +114,9 @@ pub(super) async fn disabled_scheduler_still_allows_manual_run(
     let (_server3, base3) = start_server_conf("[job]\nenabled = false").await;
     let admin3 = common::login(&base3, "admin", "admin123").await.expect("关定时后登录");
     let api3 = |p: &str| format!("{base3}/api/v1{p}");
-    let (st, v) = call(&c, Method::GET, api3("/jobs"), Some(&admin3), None).await;
+    let (st, v) = call(&c, Method::GET, api3("/jobs?size=100"), Some(&admin3), None).await;
     assert_eq!(st, 200, "{v}");
-    assert_eq!(v["data"]["total"], 9, "补齐不受开关影响（运维要能看到任务）: {v}");
+    assert_eq!(v["data"]["total"], 13, "补齐不受开关影响（运维要能看到任务）: {v}");
     let rid = common::as_id(
         &v["data"]["list"].as_array().unwrap().iter()
             .find(|j| j["code"] == "log_retention").unwrap()["id"],
@@ -125,7 +125,7 @@ pub(super) async fn disabled_scheduler_still_allows_manual_run(
     tokio::time::sleep(Duration::from_secs(5)).await;
     let n = job_log_count(pool, "log_retention").await;
     assert_eq!(n, 0, "[job] enabled=false 时循环不该启动，实际跑了 {n} 次");
-    let last: Option<chrono::NaiveDateTime> = sqlx::query_scalar("SELECT last_run_at FROM job WHERE code = 'log_retention'")
+    let last: Option<chrono::NaiveDateTime> = sqlx::query_scalar("SELECT last_run_at FROM erik_job WHERE code = 'log_retention'")
         .fetch_one(pool)
         .await
         .unwrap();

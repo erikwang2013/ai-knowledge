@@ -51,14 +51,14 @@ async fn webhook_signs_failures_persist_and_retry() {
     let v: Value = serde_json::from_str(&raw).unwrap();
     assert_eq!(v["data"]["webhook_secret_set"], true, "只回已设置标记: {v}");
 
-    let stored: String = sqlx::query_scalar("SELECT value FROM sys_config WHERE config_key = 'notify.webhook_secret'")
+    let stored: String = sqlx::query_scalar("SELECT value FROM erik_sys_config WHERE config_key = 'notify.webhook_secret'")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_ne!(stored, SECRET, "落库不能是明文");
     assert!(!stored.contains(SECRET), "密文不能含明文: {stored}");
     assert!(stored.len() > SECRET.len(), "密文应长于明文");
-    let public: i8 = sqlx::query_scalar("SELECT is_public FROM sys_config WHERE config_key = 'notify.webhook_secret'")
+    let public: i8 = sqlx::query_scalar("SELECT is_public FROM erik_sys_config WHERE config_key = 'notify.webhook_secret'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -66,7 +66,7 @@ async fn webhook_signs_failures_persist_and_retry() {
 
     // 审计只记「改过」，且全文无密钥（看的是上面那次带密钥的保存）
     let changes: String = sqlx::query_scalar(
-        "SELECT changes FROM audit_log WHERE path LIKE '%/notify/config' AND method = 'PUT' ORDER BY id DESC LIMIT 1",
+        "SELECT changes FROM erik_audit_log WHERE path LIKE '%/notify/config' AND method = 'PUT' ORDER BY id DESC LIMIT 1",
     )
     .fetch_one(&pool)
     .await
@@ -75,7 +75,7 @@ async fn webhook_signs_failures_persist_and_retry() {
     assert_eq!(changes["webhook_secret"]["changed"], true, "{changes}");
     assert_eq!(changes["webhook_secret"]["old"], Value::Null, "不能记旧值: {changes}");
     let leaked: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM audit_log WHERE changes LIKE ? OR msg LIKE ? OR path LIKE ?",
+        "SELECT COUNT(*) FROM erik_audit_log WHERE changes LIKE ? OR msg LIKE ? OR path LIKE ?",
     )
     .bind(format!("%{SECRET}%"))
     .bind(format!("%{SECRET}%"))
@@ -106,7 +106,7 @@ async fn webhook_signs_failures_persist_and_retry() {
     assert_eq!(st, 200);
     let (_, raw) = call(&c, Method::GET, api("/notify/config"), Some(&token), None).await;
     assert!(raw.contains("\"webhook_secret_set\":false"), "空串要清空: {raw}");
-    let empty: String = sqlx::query_scalar("SELECT value FROM sys_config WHERE config_key = 'notify.webhook_secret'")
+    let empty: String = sqlx::query_scalar("SELECT value FROM erik_sys_config WHERE config_key = 'notify.webhook_secret'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -173,7 +173,7 @@ async fn webhook_signs_failures_persist_and_retry() {
     assert_eq!(hook.count(), before + 4, "首发 + 3 次重投 = 4 个请求: {}", hook.count());
 
     // 任务注册：种子里的间隔是 300 秒（每 5 分钟）
-    let cron: String = sqlx::query_scalar("SELECT cron FROM job WHERE code = 'notify_retry'")
+    let cron: String = sqlx::query_scalar("SELECT cron FROM erik_job WHERE code = 'notify_retry'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -183,7 +183,7 @@ async fn webhook_signs_failures_persist_and_retry() {
     let old_id = common::new_row_id();
     let old_time = chrono::Utc::now().naive_utc() - chrono::Duration::days(31);
     sqlx::query(
-        "INSERT INTO notify_delivery (id, event, payload, status, attempts, next_at, msg, created_at) \
+        "INSERT INTO erik_notify_delivery (id, event, payload, status, attempts, next_at, msg, created_at) \
          VALUES (?, 'notice.published', '{\"event\":\"notice.published\"}', 'failed', 4, NULL, '旧账本', ?)",
     )
     .bind(old_id)
@@ -193,7 +193,7 @@ async fn webhook_signs_failures_persist_and_retry() {
     .unwrap();
     let msg = run_retry(&c, &base, &pool, &token).await;
     assert!(msg.contains("清理过期记录 1 条"), "30 天前的账本要清掉: {msg}");
-    let old_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notify_delivery WHERE id = ?")
+    let old_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_notify_delivery WHERE id = ?")
         .bind(old_id)
         .fetch_one(&pool)
         .await
@@ -202,7 +202,7 @@ async fn webhook_signs_failures_persist_and_retry() {
 
     // ── 7. 发送时 DNS 封禁：链路本地 = 终态失败，不投递、不重投 ──
     // 保存时校验只看字面量；这里绕过接口直接改库，模拟「域名或字面量被改成内网」。
-    sqlx::query("UPDATE sys_config SET value = 'http://169.254.169.254/latest/meta-data' WHERE config_key = 'notify.webhook_url'")
+    sqlx::query("UPDATE erik_sys_config SET value = 'http://169.254.169.254/latest/meta-data' WHERE config_key = 'notify.webhook_url'")
         .execute(&pool)
         .await
         .unwrap();
@@ -221,7 +221,7 @@ async fn webhook_signs_failures_persist_and_retry() {
     assert!(msg.contains("重投 0 条"), "终态行不该被重投: {msg}");
     assert_eq!(hook.count(), before, "重投也不许打内网");
     let rows: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM notify_delivery WHERE payload LIKE '%DNS 终态验收%'",
+        "SELECT COUNT(*) FROM erik_notify_delivery WHERE payload LIKE '%DNS 终态验收%'",
     )
     .fetch_one(&pool)
     .await
@@ -242,7 +242,7 @@ async fn webhook_signs_failures_persist_and_retry() {
     let past_b = chrono::Utc::now().naive_utc() - chrono::Duration::seconds(10);
     for (id, title, at) in [(ra, "领取竞争A", past_a), (rb, "领取竞争B", past_b)] {
         sqlx::query(
-            "INSERT INTO notify_delivery (id, event, payload, status, attempts, next_at, msg, created_at) \
+            "INSERT INTO erik_notify_delivery (id, event, payload, status, attempts, next_at, msg, created_at) \
              VALUES (?, 'notice.published', ?, 'pending', 1, ?, '手工造', ?)",
         )
         .bind(id)
@@ -257,7 +257,7 @@ async fn webhook_signs_failures_persist_and_retry() {
     }
     hook.delay_ms(2000);
     let before = hook.count();
-    let job_id: i64 = sqlx::query_scalar("SELECT id FROM job WHERE code = 'notify_retry'")
+    let job_id: i64 = sqlx::query_scalar("SELECT id FROM erik_job WHERE code = 'notify_retry'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -265,7 +265,7 @@ async fn webhook_signs_failures_persist_and_retry() {
     common::trigger(&c, &base, &common::enc_id(job_id as u64), &token).await;
     wait_until("A 先到达", || hook.count() >= before + 1).await;
     let other_claim = (chrono::Local::now() + chrono::Duration::minutes(10)).naive_local();
-    sqlx::query("UPDATE notify_delivery SET next_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_notify_delivery SET next_at = ? WHERE id = ?")
         .bind(other_claim)
         .bind(rb)
         .execute(&pool)
@@ -314,10 +314,10 @@ async fn webhook_signs_failures_persist_and_retry() {
 
     // 密钥不出现在任何落库文本里（审计 / 登录日志 / 任务日志 / 投递账本）
     let leaked: i64 = sqlx::query_scalar(
-        "SELECT (SELECT COUNT(*) FROM audit_log WHERE changes LIKE ? OR msg LIKE ? OR path LIKE ?) \
-              + (SELECT COUNT(*) FROM login_log WHERE msg LIKE ?) \
-              + (SELECT COUNT(*) FROM job_log WHERE msg LIKE ?) \
-              + (SELECT COUNT(*) FROM notify_delivery WHERE payload LIKE ? OR msg LIKE ?)",
+        "SELECT (SELECT COUNT(*) FROM erik_audit_log WHERE changes LIKE ? OR msg LIKE ? OR path LIKE ?) \
+              + (SELECT COUNT(*) FROM erik_login_log WHERE msg LIKE ?) \
+              + (SELECT COUNT(*) FROM erik_job_log WHERE msg LIKE ?) \
+              + (SELECT COUNT(*) FROM erik_notify_delivery WHERE payload LIKE ? OR msg LIKE ?)",
     )
     .bind(format!("%{SECRET}%"))
     .bind(format!("%{SECRET}%"))

@@ -92,7 +92,7 @@ pub async fn mark_job_running(ctx: &WorkerCtx, job_id: i64) -> Result<bool, JobE
     let affected = ctx
         .db
         .execute(
-            "UPDATE kb_job SET status = 1, updated_at = NOW() WHERE id = ? AND status IN (0, 1)",
+            "UPDATE erik_kb_job SET status = 1, updated_at = NOW() WHERE id = ? AND status IN (0, 1)",
             &[Value::from(job_id)],
         )
         .await
@@ -107,7 +107,7 @@ pub async fn mark_job_running(ctx: &WorkerCtx, job_id: i64) -> Result<bool, JobE
 pub async fn mark_job_done(ctx: &WorkerCtx, job_id: i64) -> Result<(), JobError> {
     ctx.db
         .execute(
-            "UPDATE kb_job SET status = 2, error = '', updated_at = NOW() WHERE id = ?",
+            "UPDATE erik_kb_job SET status = 2, error = '', updated_at = NOW() WHERE id = ?",
             &[Value::from(job_id)],
         )
         .await
@@ -118,7 +118,7 @@ pub async fn mark_job_done(ctx: &WorkerCtx, job_id: i64) -> Result<(), JobError>
 pub async fn mark_job_failed(ctx: &WorkerCtx, job_id: i64, msg: &str) -> Result<(), JobError> {
     ctx.db
         .execute(
-            "UPDATE kb_job SET status = 3, error = ?, updated_at = NOW() WHERE id = ?",
+            "UPDATE erik_kb_job SET status = 3, error = ?, updated_at = NOW() WHERE id = ?",
             &[Value::from(msg), Value::from(job_id)],
         )
         .await
@@ -129,7 +129,7 @@ pub async fn mark_job_failed(ctx: &WorkerCtx, job_id: i64, msg: &str) -> Result<
 pub async fn job_status(ctx: &WorkerCtx, job_id: i64) -> Result<Option<i64>, JobError> {
     let rows = ctx
         .db
-        .query("SELECT status FROM kb_job WHERE id = ?", &[Value::from(job_id)])
+        .query("SELECT status FROM erik_kb_job WHERE id = ?", &[Value::from(job_id)])
         .await
         .map_err(|e| JobError::Retry(format!("查询任务状态失败: {e}")))?;
     Ok(rows.first().map(|r| row_i64(r, "status")))
@@ -145,7 +145,7 @@ pub async fn job_state(ctx: &WorkerCtx, job_id: i64) -> Result<Option<(i64, bool
     let rows = ctx
         .db
         .query(
-            "SELECT status, next_attempt_at FROM kb_job WHERE id = ?",
+            "SELECT status, next_attempt_at FROM erik_kb_job WHERE id = ?",
             &[Value::from(job_id)],
         )
         .await
@@ -167,7 +167,7 @@ pub async fn on_lock_busy(ctx: &WorkerCtx, job_id: i64) {
             if let Err(e) = ctx
                 .db
                 .execute(
-                    "UPDATE kb_job SET next_attempt_at = DATE_ADD(NOW(), INTERVAL 5 SECOND), \
+                    "UPDATE erik_kb_job SET next_attempt_at = DATE_ADD(NOW(), INTERVAL 5 SECOND), \
                      updated_at = NOW() WHERE id = ? AND status = 0",
                     &[Value::from(job_id)],
                 )
@@ -203,7 +203,7 @@ pub async fn fail_doc_on_dead(ctx: &WorkerCtx, job: &Job, msg: &str) {
     if let Err(e) = ctx
         .db
         .execute(
-            "UPDATE kb_document SET status = 4, error = ?, updated_at = NOW() \
+            "UPDATE erik_kb_document SET status = 4, error = ?, updated_at = NOW() \
              WHERE id = ? AND version = ? AND status IN (1, 2)",
             &[Value::from(msg), Value::from(doc_id), Value::from(version)],
         )
@@ -222,7 +222,7 @@ pub async fn doc_active(
     let rows = ctx
         .db
         .query(
-            "SELECT version, status FROM kb_document WHERE id = ?",
+            "SELECT version, status FROM erik_kb_document WHERE id = ?",
             &[Value::from(doc_id)],
         )
         .await
@@ -241,7 +241,7 @@ pub async fn fail_doc(
     let updated = ctx
         .db
         .execute(
-            "UPDATE kb_document SET status = 4, error = ?, updated_at = NOW() WHERE id = ? AND version = ?",
+            "UPDATE erik_kb_document SET status = 4, error = ?, updated_at = NOW() WHERE id = ? AND version = ?",
             &[Value::from(msg), Value::from(doc_id), Value::from(expected_version)],
         )
         .await
@@ -250,7 +250,7 @@ pub async fn fail_doc(
         let rows = ctx
             .db
             .query(
-                "SELECT version FROM kb_document WHERE id = ?",
+                "SELECT version FROM erik_kb_document WHERE id = ?",
                 &[Value::from(doc_id)],
             )
             .await
@@ -304,7 +304,7 @@ pub fn spawn_heartbeat(ctx: &WorkerCtx, job_id: i64, key: String, token: String)
                 Ok(1) => {
                     if let Err(e) = pool
                         .execute(
-                            "UPDATE kb_job SET updated_at = NOW() WHERE id = ? AND status = 1",
+                            "UPDATE erik_kb_job SET updated_at = NOW() WHERE id = ? AND status = 1",
                             &[Value::from(job_id)],
                         )
                         .await

@@ -195,7 +195,7 @@ pub async fn wait_until(what: &str, mut ok: impl FnMut() -> bool) {
 pub async fn wait_row(pool: &sqlx::MySqlPool, title: &str) {
     let deadline = Instant::now() + Duration::from_secs(15);
     loop {
-        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notify_delivery WHERE payload LIKE ?")
+        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erik_notify_delivery WHERE payload LIKE ?")
             .bind(format!("%{title}%"))
             .fetch_one(pool)
             .await
@@ -212,7 +212,7 @@ pub type Row = (i64, String, i32, Option<chrono::NaiveDateTime>, String);
 
 pub async fn delivery(pool: &sqlx::MySqlPool, title: &str) -> Row {
     sqlx::query_as(
-        "SELECT id, status, attempts, next_at, msg FROM notify_delivery \
+        "SELECT id, status, attempts, next_at, msg FROM erik_notify_delivery \
          WHERE payload LIKE ? ORDER BY id DESC LIMIT 1",
     )
     .bind(format!("%{title}%"))
@@ -224,7 +224,7 @@ pub async fn delivery(pool: &sqlx::MySqlPool, title: &str) -> Row {
 pub async fn make_due(pool: &sqlx::MySqlPool, id: i64) {
     // 测试侧算时间：sqlx 会话时区是 UTC（MySQL NOW() 会差 8 小时）
     let past = chrono::Utc::now().naive_utc() - chrono::Duration::seconds(5);
-    sqlx::query("UPDATE notify_delivery SET next_at = ? WHERE id = ?")
+    sqlx::query("UPDATE erik_notify_delivery SET next_at = ? WHERE id = ?")
         .bind(past)
         .bind(id)
         .execute(pool)
@@ -239,7 +239,7 @@ pub async fn run_retry(
     pool: &sqlx::MySqlPool,
     token: &str,
 ) -> String {
-    let id: i64 = sqlx::query_scalar("SELECT id FROM job WHERE code = 'notify_retry'")
+    let id: i64 = sqlx::query_scalar("SELECT id FROM erik_job WHERE code = 'notify_retry'")
         .fetch_one(pool)
         .await
         .expect("notify_retry 必须被种子注册");

@@ -470,7 +470,7 @@ mod tests {
             &[
                 Target::url("/api/v1/health"),
                 Target::url("1' OR '1'='1"),
-                Target::url("UNION SELECT password FROM admin"),
+                Target::url("UNION SELECT password FROM erik_admin"),
             ],
         )
         .unwrap();

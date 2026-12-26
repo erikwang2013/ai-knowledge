@@ -81,7 +81,7 @@ async fn audit_action_filter_is_exact_and_shared_by_list_clear_export() {
     // 两行「动作甲」（一成功一失败）+ 一行「动作乙」。
     for (action, status) in [("动作甲", 1), ("动作乙", 1), ("动作甲", 0)] {
         sqlx::query(
-            "INSERT INTO audit_log \
+            "INSERT INTO erik_audit_log \
              (id, admin_id, username, module, action, method, path, status, msg, changes, duration_ms, ip, created_at) \
              VALUES (?, 0, 'probe', 'probe', ?, 'POST', '/api/v1/probe', ?, '', '', 1, '127.0.0.1', '2026-01-01 00:00:00')",
         )
