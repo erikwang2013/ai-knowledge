@@ -394,7 +394,7 @@ git commit -m "chore(release): v1.4.0"
   - `web`：`actions/setup-node` + `corepack enable` → `cd admin/web && pnpm install --frozen-lockfile && pnpm test && pnpm build`（仓库使用 pnpm 10，`pnpm-lock.yaml` 已入库）。
   - `flutter`：`subosito/flutter-action`（固定 `flutter-version: 3.47.6`，与本地验证版本一致，避免 stable 漂移引入新弃用告警）→ `cd app && flutter pub get && flutter analyze && flutter test`。
   - `docker`：`docker build -t ai-knowledge:ci .`（验证 Dockerfile 可构建；不 push）。
-- 触发：`push` 到 main / dev 与 `pull_request`；设置 job 超时（rust 60m、web 20m、flutter 30m、docker 45m）与 Docker buildx GHA 缓存，避免慢构建挂死。
+- 触发：`push` 到 main / dev 与 `pull_request`；设置 job 超时（rust 60m、web 20m、flutter 30m、docker 45m）与 Docker buildx GHA 缓存，避免慢构建挂死。`concurrency` 仅对 PR 启用 `cancel-in-progress`，main / dev 的 push 运行保留作为发布证据；记录首次全绿 run 链接。
 - 完成后配置 main 分支保护（branch protection）与 required checks（`rust` / `web` / `flutter` / `docker`），禁止红灯合并；记录首次远端全绿运行链接。
 
 - [ ] **Step 1: 写工作流与 rustfmt 配置**
@@ -684,7 +684,7 @@ git commit -m "chore: add automated release pipeline and verification"
 
 - [ ] **Step 1: 编写 Beta 计划、反馈模板与招募名单**
 
-- 明确试点时间窗、参与角色、环境准备、反馈渠道、退出标准与数据清理步骤；选择 5～10 个试点对象并记录同意范围。
+- 试点招募在可用构建（M4-3）就绪后尽早启动，不等其余开发全部完成；明确试点时间窗、参与角色、环境准备、反馈渠道、退出标准与数据清理步骤；选择 5～10 个试点对象并记录同意范围。
 
 - [ ] **Step 2: 执行试点与每周 Triage**
 
