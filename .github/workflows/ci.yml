@@ -1,17 +1,11 @@
 name: CI
 
+# 仅手动触发（Actions → CI → Run workflow），不随 push / pull_request 自动执行。
 on:
-  push:
-    branches: [main, dev]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.ref }}
-  # 只取消 PR 的旧运行；main / dev 的 push 运行保留，作为发布证据不被后续推送覆盖。
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   rust:
