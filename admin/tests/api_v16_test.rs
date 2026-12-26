@@ -65,7 +65,7 @@ async fn v16_job_notice_features() {
     // ── 任务列表：来自代码注册表的幂等补齐 ─────────────────────
     let (st, v) = call(&c, Method::GET, api("/jobs"), Some(&admin), None).await;
     assert_eq!(st, 200, "任务列表: {v}");
-    assert_eq!(v["data"]["total"], 8, "内置任务（代码注册表补齐）: {v}");
+    assert_eq!(v["data"]["total"], 9, "内置任务（代码注册表补齐）: {v}");
     let jobs = v["data"]["list"].as_array().unwrap();
     let job_by_code = |code: &str| {
         jobs.iter()
@@ -75,6 +75,7 @@ async fn v16_job_notice_features() {
     };
     let retention = job_by_code("log_retention");
     let avatar_job = job_by_code("avatar_orphan_clean");
+    let _ = job_by_code("kb_requeue_stuck");
     assert_eq!(retention["name"], "日志清理", "{v}");
     assert_eq!(retention["cron"], "86400", "默认间隔 24 小时: {v}");
     assert_eq!(retention["status"], 1, "默认启用: {v}");

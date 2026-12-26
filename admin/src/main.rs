@@ -11,7 +11,9 @@ mod datascope;
 mod error;
 mod export;
 mod hid;
+mod job_queue;
 mod jobs;
+mod llm_gate;
 mod log_gate;
 mod metrics;
 mod models;
@@ -19,10 +21,12 @@ mod notify;
 mod redis_ext;
 mod relations;
 mod retention;
+mod retrieval;
 mod seed;
 mod security_scan;
 mod state;
 mod totp;
+mod url_fetch;
 mod util;
 
 use axum::response::IntoResponse;
@@ -184,6 +188,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 构造失败在这里就炸：与 encrypt_key 一个态度，不让进程带着半吊子状态跑。
     let aether = api::avatar::build_runtime(&cfg)?;
 
+    // 知识库文档分片上传的运行时（上传根 = `[storage] dir`，与头像上传根分开）。
+    let kb_aether = api::v1::app::upload::build_kb_runtime(&cfg)?;
+
     // 请求安全扫描器（阶段 5a，security-rust 的 32 个检测器）。构造要编译 32 组正则，
     // 进程内建一次共享；拦截阈值在 `[security] scan`（默认 off = 只报告不拦截）。
     let scanner = std::sync::Arc::new(security_rust::Scanner::default());
@@ -196,13 +203,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app_jwt = std::sync::Arc::new(
         app_auth::build_app_jwt(&cfg).map_err(|e| format!("初始化平台 JWT 失败: {e}"))?,
     );
-    let app_captcha = api::app::build_captcha(&cfg);
-    let app_throttle = api::app::app_throttle(&cfg)?;
+    let app_captcha = api::v1::app::build_captcha(&cfg);
+    let app_throttle = api::v1::app::app_throttle(&cfg)?;
     let (app_captcha_ip_throttle, app_captcha_global_throttle) =
-        api::app::captcha_throttles(&cfg)
+        api::v1::app::captcha_throttles(&cfg)
             .map_err(|e| format!("初始化平台验证码限流失败: {e}"))?;
 
-    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, redis_cell };
+    // 对象存储与 Qdrant（M2-10）：存储初始化失败拒绝启动；Qdrant 只构造客户端不探测。
+    let storage: std::sync::Arc<dyn ai_index::storage::ObjectStore> = std::sync::Arc::new(
+        ai_index::storage::LocalStore::new(cfg.storage_dir())
+            .map_err(|e| format!("初始化对象存储失败: {e}"))?,
+    );
+    let qdrant_timeout = std::time::Duration::from_millis(cfg.rag().qdrant_timeout_ms.max(1));
+    let qdrant = ai_index::qdrant::QdrantIndex::with_timeout(cfg.qdrant_url(), qdrant_timeout);
+
+    let state = AppState { db, cfg: std::sync::Arc::new(cfg), throttle, snowflake, jwt, app_jwt, app_captcha, app_throttle, app_captcha_ip_throttle, app_captcha_global_throttle, crypto, captcha, captcha_throttle, totp_throttle, scanner, aether, kb_aether, redis_cell, storage, qdrant };
     let addr = state.cfg.http_addr.clone();
 
     // 内存限流的条目只在写路径顺手清窗口内的失败，桶本身（每个用户名/IP 一个）不会
@@ -236,6 +251,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if purged > 0 {
                     tracing::debug!("清理过期限流条目 {purged} 条");
                 }
+            }
+        });
+    }
+
+    // 平台任务 queued 补偿（M2-9）：启动先补一遍「插 kb_job 后、XADD 前崩溃」遗留的行。
+    // 异步执行、失败只告警 —— Redis 暂时不可达不阻断启动；定时任务 kb_requeue_stuck 也会补跑。
+    {
+        let state = state.clone();
+        tokio::spawn(async move {
+            match job_queue::requeue_stuck_queued(&state, 120, 100).await {
+                Ok(n) if n > 0 => tracing::info!("启动补偿入队 {n} 条平台任务"),
+                Ok(_) => {}
+                Err(e) => tracing::warn!("启动补偿入队失败: {e:?}"),
             }
         });
     }
@@ -432,25 +460,50 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         // 平台用户（M1-4）：独立账号体系，路由面 /api/v1/app；鉴权用 AppAuth（非后台 Auth）
         .ns("/api/v1/app", |ns| {
-            ns.get("/captcha/new", api::app::captcha_new)
-                .post("/auth/register", api::app::register)
-                .post("/auth/login", api::app::login)
-                .post("/auth/logout", api::app::logout)
-                .get("/me", api::app::me)
-                .put("/me", api::app::update_me)
-                .put("/me/password", api::app::change_password)
+            ns.get("/captcha/new", api::v1::app::captcha_new)
+                .post("/auth/register", api::v1::app::register)
+                .post("/auth/login", api::v1::app::login)
+                .post("/auth/logout", api::v1::app::logout)
+                .get("/me", api::v1::app::me)
+                .put("/me", api::v1::app::update_me)
+                .put("/me/password", api::v1::app::change_password)
                 // 组织 / 成员 / 邀请码 / 组织设置（M1-5）
-                .get("/orgs", api::app::list_orgs)
-                .post("/orgs", api::app::create_org)
-                .post("/orgs/join", api::app::join_org)
-                .get("/orgs/{org_id}/invites", api::app::list_invites)
-                .post("/orgs/{org_id}/invites", api::app::create_invite)
-                .delete("/orgs/{org_id}/invites/{invite_id}", api::app::revoke_invite)
-                .get("/orgs/{org_id}/members", api::app::list_members)
-                .put("/orgs/{org_id}/members/{user_id}", api::app::update_member)
-                .delete("/orgs/{org_id}/members/{user_id}", api::app::remove_member)
-                .get("/orgs/{org_id}/settings", api::app::get_settings)
-                .put("/orgs/{org_id}/settings", api::app::update_settings)
+                .get("/orgs", api::v1::app::list_orgs)
+                .post("/orgs", api::v1::app::create_org)
+                .post("/orgs/join", api::v1::app::join_org)
+                .get("/orgs/{org_id}/invites", api::v1::app::list_invites)
+                .post("/orgs/{org_id}/invites", api::v1::app::create_invite)
+                .delete("/orgs/{org_id}/invites/{invite_id}", api::v1::app::revoke_invite)
+                .get("/orgs/{org_id}/members", api::v1::app::list_members)
+                .put("/orgs/{org_id}/members/{user_id}", api::v1::app::update_member)
+                .delete("/orgs/{org_id}/members/{user_id}", api::v1::app::remove_member)
+                .get("/orgs/{org_id}/settings", api::v1::app::get_settings)
+                .put("/orgs/{org_id}/settings", api::v1::app::update_settings)
+                // 模型列表 / 知识库 / 文档（M2-10）
+                .get("/models", api::v1::app::list_models)
+                .get("/kbs", api::v1::app::list_kbs)
+                .post("/kbs", api::v1::app::create_kb)
+                .get("/kbs/{kb_id}", api::v1::app::get_kb)
+                .put("/kbs/{kb_id}", api::v1::app::update_kb)
+                .delete("/kbs/{kb_id}", api::v1::app::delete_kb)
+                .put("/kbs/{kb_id}/config", api::v1::app::update_kb_config)
+                .post("/kbs/{kb_id}/reindex", api::v1::app::reindex_kb)
+                .get("/kbs/{kb_id}/documents", api::v1::app::list_documents)
+                .post("/kbs/{kb_id}/documents", api::v1::app::submit_document)
+                .get("/documents/{doc_id}", api::v1::app::get_document)
+                .delete("/documents/{doc_id}", api::v1::app::delete_document)
+                .post("/documents/{doc_id}/retry", api::v1::app::retry_document)
+                .post("/documents/{doc_id}/reindex", api::v1::app::reindex_document)
+                // 分块管理与检索测试（M2-13）
+                .get("/documents/{doc_id}/chunks", api::v1::app::list_chunks)
+                .post("/documents/{doc_id}/chunks", api::v1::app::create_chunk)
+                .put("/chunks/{chunk_id}", api::v1::app::update_chunk)
+                .put("/chunks/{chunk_id}/enabled", api::v1::app::set_chunk_enabled)
+                .delete("/chunks/{chunk_id}", api::v1::app::delete_chunk)
+                .post("/kbs/{kb_id}/retrieve-test", api::v1::app::retrieve_test)
+                // 知识库文档分片上传（M2-11）：登录 + 每次请求校验 kb_id 成员身份；不挂插件公开路由
+                .post("/kb-upload/preprocess", api::v1::app::upload::preprocess)
+                .post("/kb-upload/chunk", api::v1::app::upload::chunk)
         })
         // 租户 / 平台用户管理（M1-6）：后台 Auth + 权限码
         .ns("/api/v1/tenants", |ns| {

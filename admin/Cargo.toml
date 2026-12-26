@@ -103,6 +103,9 @@ qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 # 上传的集成测试用得到，但按本仓的规矩**只声明一份**（见下面 dev-dependencies 里
 # hashids 的注释）：测试能直接用普通依赖，两个来源迟早打架。
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "multipart"] }
+# URL 解析与主机判定（M2-11 URL 提交的 SSRF 校验，见 src/url_fetch.rs）。
+# 本来就在依赖树里（reqwest → url），零新增 crate。
+url = "2"
 # SMTP 发信（项 6 的测试邮件）。特性集按 brief 钉死，**不动一个**：
 # - 关默认特性：默认拉 native-tls（要系统 OpenSSL），本仓其他出站连接一律 rustls；
 # - `builder` 给 `Message::builder()`，`hostname` 给 EHLO 的默认域名，`pool` 给连接池；
@@ -117,6 +120,15 @@ lettre = { version = "0.11", default-features = false, features = [
 redis = { version = "0.27", features = ["tokio-comp", "streams", "connection-manager"] }
 # 平台账号与组织表的 DDL（worker 共用，启动时建表）
 ai_store = { path = "../crates/ai_store" }
+# 组织 default_retrieval_config 落库前的解析与约束校验
+ai_core = { path = "../crates/ai_core" }
+# Redis Streams 队列与 kb_job 入队/补偿（M2-9）
+ai_worker = { path = "../crates/ai_worker" }
+# 对象存储与 Qdrant 索引（M2-10）
+ai_index = { path = "../crates/ai_index" }
+ai_llm = { path = "../crates/ai_llm" }
+# 文档 content_md5（hex 小写）
+md-5 = "0.10"
 
 [dev-dependencies]
 # 集成测试直连 MySQL 建库/清表/断言用（src 已不再依赖 sqlx —— 迁移后连裸 SQL

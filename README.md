@@ -6,7 +6,7 @@
 
 Rust（bee-rust 框架）· Flutter 客户端 · React 管理后台（基于 [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)）· 参考 Dify / FastGPT / RAGFlow 取长补短 · Docker 单机与分布式部署。
 
-> 当前状态：M1（骨架与账号）已完成——管理后台与平台用户 API、注册登录、组织/邀请码、Flutter 登录壳、Docker 单机部署；M2–M4（知识入库、检索问答、运营完善）按规划推进，详见下方[文档](#文档)。
+> 当前状态：v1.2.0 —— M1（骨架与账号）与 M2（知识提交与入库）已完成：账号/组织/邀请码、知识库与文档 API、四种知识提交、纯 Rust 解析分块、`ai_worker` 入库流水线（Redis Streams 队列 → 嵌入 → Qdrant）、分块管理与检索测试、Flutter 知识库页面、Docker 单机部署；M3–M4（问答与总结、上线打磨）按规划推进，详见下方[文档](#文档)。
 
 ## 这是什么
 
@@ -48,7 +48,7 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 |---|---|
 | 个人知识库 | 注册即用；手机上上传资料、提问、总结，支持个人组织与企业组织切换 |
 | 企业知识库 | 多租户、成员与邀请码、角色权限、组织级默认模型与检索参数、月度 token 配额 |
-| 私有化部署 | 单机 docker compose 一键起（MySQL / Redis / Qdrant / server / worker / nginx）；同一镜像可水平扩展为分布式多副本 |
+| 私有化部署 | 单机 docker compose 一键起 MySQL / Redis / Qdrant / server / web（nginx），`ai_worker` 随镜像交付（当前需手动启动）；同一镜像可水平扩展为分布式多副本（M4） |
 | 开源二次开发 | Apache-2.0；后端 Rust（bee-rust）+ React 管理后台 + Flutter 客户端；优先复用 erikwang2013 的 crates |
 | 后续扩展（v1.1 / v2） | 对外 API + API Key（含 OpenAI 兼容）、分享链接 / 嵌入 / 海报、标签元数据过滤、父子分块、连接器、OCR 解析、GraphRAG、MCP、工作流 / Agent 等 |
 
@@ -100,6 +100,14 @@ curl -fsS http://127.0.0.1:8081/api/v1/version   # 版本号
 docker compose down                      # 停止并保留数据卷
 ```
 
+> **Worker**：知识入库（解析 → 分块 → 嵌入 → Qdrant）由 `ai_worker` 执行。`ai_worker` 已随服务端镜像构建在 `/app/ai_worker`，但当前单机 compose 尚未把它作为常驻服务启动（计划 M4-3 接入）；需要入库时在 `deploy/` 下另开终端运行：
+>
+> ```bash
+> docker compose run --rm --entrypoint /app/ai_worker server   # 读取同一份 conf/app.conf 与 uploads 卷
+> ```
+>
+> 未运行 worker 时，提交的文档会停留在 `pending` 状态，不会变为 `ready`。
+
 服务端口、环境变量、升级 / 备份 / 重置、worker 与故障排查见 [deploy/README.md](deploy/README.md)；完整配置项说明见 [admin/conf/app.conf.example](admin/conf/app.conf.example)。
 
 ### 方式二：本地源码运行（开发）
@@ -121,10 +129,13 @@ cp admin/conf/app.conf.example admin/conf/app.conf
 BEE_ADMIN_CONF=admin/conf/app.conf cargo run -p bee_admin
 # 首次启动自动建表、写入菜单/权限与初始管理员（账号 admin，密码取 [seed] initial_admin_password）
 
-# 4)（可选）管理后台前端开发服务器（/api 代理到 127.0.0.1:8080）
+# 4) 启动 worker（知识入库：解析 → 分块 → 嵌入 → Qdrant，与 server 共用同一份配置）
+AK_CONF=admin/conf/app.conf cargo run -p ai_worker
+
+# 5)（可选）管理后台前端开发服务器（/api 代理到 127.0.0.1:8080）
 cd admin/web && pnpm install && pnpm dev
 
-# 5)（可选）Flutter 客户端
+# 6)（可选）Flutter 客户端
 cd app && flutter pub get && flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8080
 # Android 模拟器访问宿主机请改用 http://10.0.2.2:8080
 ```
@@ -133,6 +144,8 @@ cd app && flutter pub get && flutter run --dart-define=API_BASE_URL=http://127.0
 
 ```bash
 cargo test -p bee_admin      # 需要 BEE_ADMIN_DB_DSN 指向 *_test 库；未设置时数据库测试自动跳过
+cargo test -p ai_core -p ai_llm   # 纯 Rust 领域库与模型网关测试
+cargo test -p ai_index -p ai_worker  # 需要 Qdrant / MySQL / Redis 测试环境（AK_TEST_* / BEE_ADMIN_DB_DSN）
 cargo check --workspace
 cd app && flutter analyze && flutter test
 ```
@@ -152,9 +165,10 @@ curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
 ```
 
    开启验证码时先 `GET /api/v1/app/captcha/new` 获取 `captcha_id` 与 `image`，将答案作为 `captcha` 随注册/登录请求提交；管理后台登录对应 `GET /api/v1/captcha/new` 与 `POST /api/v1/auth/login`。
-3. **Flutter 客户端**：使用注册账号登录，首页展示个人/企业组织并可切换；知识库上传、检索问答与总结等能力按 M2 / M3 规划逐步开放。
+3. **知识库与知识提交（M2）**：需要先在 `llm_provider` / `llm_model` 表准备已启用的 embedding 模型（模型管理 API 与后台页面随 M3 提供；`GET /api/v1/app/models?org_id=...` 可查询可用模型）。`POST /api/v1/app/kbs` 创建知识库；文件走 `/api/v1/app/kb-upload/preprocess` → `/api/v1/app/kb-upload/chunk` 上传后，调用 `POST /api/v1/app/kbs/{kb_id}/documents`（`source_type=file`）登记，URL / 问答对 / 笔记也通过该接口提交；`POST /api/v1/app/kbs/{kb_id}/retrieve-test` 做检索测试。同时需要 `ai_worker` 在线消费队列。
+4. **Flutter 客户端**：使用注册账号登录，首页展示个人/企业组织并可切换；已提供知识库列表 / 创建 / 详情、文档提交（文件 / URL / 问答对 / 笔记）、文档详情（分块管理）与检索测试；聊天、总结与用量随 M3 开放。
 
-当前版本（M1）已提供账号、组织、成员、邀请码与管理后台租户/平台用户管理 API；知识提交入库、检索问答与总结在后续里程碑提供。
+当前版本（v1.2.0，对应里程碑 M2）提供账号、组织、成员、邀请码与管理后台租户/平台用户 API，以及知识库、文档提交（文件分片 / URL / 问答对 / 笔记）、纯 Rust 解析分块、`ai_worker` 入库流水线、分块管理与检索测试 API 与 Flutter 页面；问答、总结与模型管理后台页面在 M3 提供。
 
 ## 文档
 
@@ -176,10 +190,10 @@ curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
 ai-knowledge/
 ├── admin/                 # Rust 服务端（bee_admin，基于 bee-rust-admin 扩展）+ web/ 管理前端
 ├── crates/
-│   ├── ai_core/           # 解析器、分块、RRF 融合、提示词、引用类型
-│   ├── ai_llm/            # 模型供应商网关（chat 流式 / embedding / rerank）
-│   ├── ai_index/          # Qdrant 适配 + 对象存储适配
-│   └── ai_worker/         # worker 二进制：解析 → 分块 → 嵌入 → 索引；总结 map-reduce
+│   ├── ai_core/           # 解析器（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）、分块、稀疏编码与 RRF、检索配置
+│   ├── ai_llm/            # 模型供应商网关（OpenAI 兼容 embedding 批量；chat 流式 / rerank 随 M3）
+│   ├── ai_index/          # Qdrant 适配 + 对象存储适配（本地卷；S3 随 M4）
+│   └── ai_worker/         # worker 二进制：Redis Streams 队列 + 解析 → 分块 → 嵌入 → 索引（总结 map-reduce 随 M3）
 ├── app/                   # Flutter 客户端（Android / iOS）
 ├── deploy/                # 单机 compose、配置模板与一键启动脚本（服务端 Dockerfile 位于根目录）
 ├── docs/                  # 项目文档与 docs/diagrams/*.svg
@@ -188,7 +202,7 @@ ai-knowledge/
 
 ## 路线图
 
-- **v1**（进行中，M1 已完成）：docker 部署、登录注册、提交知识、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
+- **v1**（进行中，M1、M2 已完成）：docker 部署、登录注册、提交知识、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
 - **v1.1**：标签 / 元数据过滤、父子分块、PDF 页码定位、分享链接 / 嵌入 / 海报、对外 API + API Key + OpenAI 兼容端点、知识库级授权、组织审计、回收站、暗色模式、k8s manifests。
 - **v2**：第三方连接器与批量爬取、OCR / 版面解析可选服务、模板分块、图片 / 音视频、GraphRAG / Wiki / RAPTOR、Agentic 检索、联网搜索、MCP、IM 渠道、SSO / OIDC、文档级 ACL、评测集、Web 用户端、工作流 / Agent。
 

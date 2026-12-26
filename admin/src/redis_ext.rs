@@ -14,7 +14,14 @@ use std::time::Duration;
 
 pub async fn connect(url: &str) -> Result<ConnectionManager, redis::RedisError> {
     let client = redis::Client::open(url)?;
-    ConnectionManager::new(client).await
+    // 默认退避 6 次 × 最长 60s，Redis 不可达时首个请求要挂几分钟；这里只重试 1 次并压
+    // 低延迟上限，快速返回 Err 让调用方降级（如任务入队标失败）。
+    let cfg = redis::aio::ConnectionManagerConfig::new()
+        .set_number_of_retries(1)
+        .set_max_delay(300)
+        .set_connection_timeout(Duration::from_secs(2))
+        .set_response_timeout(Duration::from_secs(5));
+    ConnectionManager::new_with_config(client, cfg).await
 }
 
 /// 单次建连 / 命令的超时上限（与 poster 的 RedisStorage 一致）。

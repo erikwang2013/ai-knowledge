@@ -160,7 +160,7 @@ void main() {
     expect(app.repo.lastCaptchaId, '');
     expect(app.repo.lastCaptcha, '');
     expect(app.session.isAuthenticated, isTrue);
-    expect(find.text('知识库即将上线'), findsOneWidget);
+    expect(find.text('进入知识库'), findsOneWidget);
     expect(find.text('当前组织：alice 的个人空间'), findsOneWidget);
   });
 
@@ -207,7 +207,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.repo.loginCalls, 1);
-    expect(find.text('知识库即将上线'), findsOneWidget);
+    expect(find.text('进入知识库'), findsOneWidget);
   });
 
   testWidgets('register page blocks submit when passwords mismatch', (tester) async {
@@ -233,7 +233,7 @@ void main() {
     expect(app.repo.registerCalls, 1);
     expect(app.repo.lastUsername, 'bob_1');
     expect(app.session.isAuthenticated, isTrue);
-    expect(find.text('知识库即将上线'), findsOneWidget);
+    expect(find.text('进入知识库'), findsOneWidget);
   });
 
   testWidgets('register username taken is shown inline', (tester) async {

@@ -64,9 +64,18 @@ pub struct AppState {
     /// 构造失败**拒绝启动**——别带着半个上传口跑。秒传索引是进程内的：多实例部署下
     /// 各进程各命中各的，只是省流量；重启后第一次上传走完整流程，不影响正确性。
     pub aether: Arc<aetherupload::Runtime>,
+    /// 知识库文档分片上传的运行时（aetherupload-rust 内核 + 进程内秒传表）。
+    ///
+    /// 按 `[storage] dir` 装配（见 `api::v1::app::upload::build_kb_runtime`），
+    /// 构造失败拒绝启动；文件落 `{storage_dir}/kb/...`，与头像上传运行时分开。
+    pub kb_aether: Arc<aetherupload::Runtime>,
     /// Redis 懒连接：首次调用 [`AppState::redis`] 时按 `[redis] url` 建立并缓存在
     /// cell 里；连接失败不缓存（下次请求重试）。服务启动不因 Redis 不可达而失败。
     pub redis_cell: Arc<tokio::sync::OnceCell<redis::aio::ConnectionManager>>,
+    /// 对象存储（raw / parsed 文档对象），按 `[storage]` 构造，失败拒绝启动。
+    pub storage: Arc<dyn ai_index::storage::ObjectStore>,
+    /// Qdrant 索引适配器，按 `[qdrant] url` 构造（启动不探测连通性）。
+    pub qdrant: ai_index::qdrant::QdrantIndex,
 }
 
 impl AppState {

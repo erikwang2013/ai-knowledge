@@ -1,6 +1,6 @@
 # ai-knowledge 使用的技术
 
-> 日期：2026-12-21 · 状态：设计与规划阶段
+> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 已实现（当前版本 v1.2.0）；M3、M4 为规划
 > 配套：[技术架构](technical-architecture.md) · [项目架构](architecture.md) · [设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
 
 ![技术栈总览](diagrams/technology.svg)
@@ -25,6 +25,9 @@
 | bee_cache / bee_kv | Redis 连接封装 | 缓存、验证码 / 限流存储、队列等 |
 | jwt-rust | 用户 JWT 签发与校验 | 带 `token_version` 失效机制 |
 | argon2 | 密码哈希（argon2id） | 与 bee-rust-admin 登录一致 |
+| reqwest 0.12（rustls-tls） | HTTP 客户端 | Qdrant REST、模型供应商 API（embedding / chat）、URL 抓取（M2 已用于 Qdrant / embedding / URL 抓取） |
+| redis 0.27 | Redis 客户端 | `ai_worker` / admin 直接使用：Streams 队列、ConnectionManager、锁与嵌入缓存 |
+| 纯 Rust 解析与分块依赖 | 文档解析 / 分词 / 稀疏编码 | `pdf-extract`（PDF 文本层）、`calamine`（XLSX）、`quick-xml` + `zip`（DOCX / PPTX，含 XML 安全限制）、`scraper` + `html2text`（HTML）、`csv` + `encoding_rs`（CSV / 编码）、`jieba-rs`（中文分词）、`xxhash-rust`（稀疏词哈希）、`md-5`（内容哈希） |
 
 ## 3. 数据与检索
 
@@ -32,7 +35,7 @@
 |---|---|---|
 | MySQL 8.4 | 业务数据真源 | `kb_chunk` 是分块真源；分块检索命中后按 chunk_id 回表取正文；用量、审计、会话都在这里 |
 | Redis 7 | 缓存、任务队列、验证码、限流、令牌桶、用量计数 | 队列使用 **Redis Streams**（消费组 / pending 重试 / 死信）；多副本共享状态全部在 Redis |
-| Qdrant | 向量与混合检索 | 每个嵌入模型一个 collection（维度随模型固定）；dense 向量 + sparse BM25 向量 + payload（org_id / kb_id / doc_id / chunk_id / enabled） |
+| Qdrant | 向量与混合检索 | 每个嵌入模型一个 collection，命名 `emb_{model_id}`（维度随模型固定）；dense 向量 + sparse 向量（jieba 分词 + xxh3 词哈希 + `1 + ln(tf)`）+ payload（org_id / kb_id / doc_id / chunk_id / enabled，5 个 payload 索引）；REST 由 `ai_index` 适配，默认超时 30s、可按 `[rag] qdrant_timeout_ms` 配置 |
 | 对象存储 | 原件与解析产物 | 单机 = 本地磁盘卷（aetherupload 以内容 MD5 命名）；分布式 = 自研 oss（S3 兼容，见下）；aetherupload S3 驱动 |
 | 自研 oss（[erikwang2013/oss](https://github.com/erikwang2013/oss)） | 分布式对象存储服务（S3 兼容，替代 MinIO） | Rust 自研分布式对象存储：S3 API、纠删码 8+4、版本控制、生命周期、SSE、对象锁、STS、桶策略等；Docker 镜像部署（固定 tag `v1.33.0`）；**未发布 crates.io**，作为部署组件通过 S3 协议接入（`ai_index::storage_s3::S3Store` 走 SigV4 + path-style，不依赖其内部 crate） |
 | 可选：Elasticsearch / OpenSearch（v1.1） | 可选全文检索后端（全局文档搜索 / 会话搜索 / 命中高亮 / 混合检索关键词通道） | `RetrievalConfig.keyword_backend = qdrant_sparse`（默认）或 `es`；中文分词 ik / smartcn；优先复用 `bee_search` 的 elasticsearch / opensearch 驱动；不启用时回退 Qdrant sparse + MySQL 关键词 |
@@ -40,20 +43,20 @@
 | 可选：NATS JetStream（v1.1） | 可选事件总线（领域事件扇出、回放、DLQ） | `async-nats` 官方纯 Rust 客户端；`[mq] driver = redis / nats`，默认 Redis Streams；compose profile `mq`；Kafka 仅作文档替代选项 |
 | parse_cache 表 | 同组织同内容解析去重 | 按 (org_id, content_md5) 唯一；分块与向量按 KB 独立 |
 
-检索链路：dense + sparse（BM25，中文分词）→ RRF 融合 → 可选 rerank → top-k + 上下文 token 预算裁剪。
+检索链路：dense + sparse（jieba 中文分词 + xxh3 词哈希 + log TF）→ RRF 融合（`rrf_k` 默认 60，权重来自 `[rag]`）→ 可选 rerank → top-k + 上下文 token 预算裁剪。M2 已实现前两段（检索测试的 dense / sparse 召回 + RRF + 回表）；多 KB 分组、查询改写、rerank 与问答 / 总结随 M3。
 
 ## 4. AI 与模型网关
 
 | 技术 | 用途 | 说明 |
 |---|---|---|
-| `ai_llm`（自研 crate） | 模型供应商统一网关 | chat 流式（SSE 透传 / 转发）、embedding 批量、rerank |
+| `ai_llm`（自研 crate） | 模型供应商统一网关 | M2 已实现 embedding 批量（OpenAI 兼容 / Ollama，单批 32 条）；chat 流式（SSE 透传 / 转发）、rerank 与限流随 M3 |
 | OpenAI 兼容协议 | 主力协议 | 覆盖国内外主流模型与 Ollama 的 `/v1/chat/completions`、`/v1/embeddings` 及常见 rerank 接口 |
 | Anthropic | 单独适配 | 消息与流式事件格式单独处理 |
 | Ollama | 本地模型接入 | 可通过 OpenAI 兼容接口或原生接口 |
 | 查询改写 / 多查询 | 检索增强（请求级开关） | 走 chat 模型 |
 | rerank 模型 | 精排（可选开关） | 组织默认 + 请求覆盖 |
 | SSE | 流式问答与同步总结 | 事件建议 `{type: delta | citation | done | error}`；nginx 关闭 `proxy_buffering` |
-| 纯 Rust 解析器 / 分块（实现时选型） | 文档解析与分块 | PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV；结构感知、QA、表格分块；OCR 放 v2 可选服务 |
+| 纯 Rust 解析器 / 分块 | 文档解析与分块 | PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV（解析依赖见 §2）；结构感知、QA 分块、表格整表 / 按行带表头；PDF 默认上限 2000 页；OCR 放 v2 可选服务 |
 
 模型网关的可靠性设计：超时、重试退避、熔断、按供应商并发信号量 + Redis 令牌桶（跨副本）、取消、用量记账。
 
@@ -80,30 +83,31 @@
 | 技术 | 用途 | 说明 |
 |---|---|---|
 | Flutter 3.x | 最终用户客户端（Android / iOS 为主） | 个人与企业用户、组织管理员；开源主流知识库多为 Web，移动端是差异点 |
-| Riverpod · go_router · dio | 状态管理 / 路由 / 网络 | 实现时可微调 |
+| Riverpod · go_router · dio | 状态管理 / 路由 / 网络 | 已采用（`flutter_riverpod`、`go_router`、`dio`） |
 | flutter_secure_storage | JWT 存储 | |
-| flutter_markdown | 回答渲染 | 做安全渲染（不执行不可信内容） |
-| file_picker · Dart 分片客户端 | 文件上传 | 按 aetherupload 协议 2.0 实现分片 / 续传 / 秒传 |
-| SSE 客户端 | 流式问答 / 总结 | 解析 `delta / citation / done / error` 事件 |
+| flutter_markdown | 回答渲染 | 做安全渲染（不执行不可信内容）；随 M3 聊天页使用 |
+| file_picker · crypto · Dart 分片客户端 | 文件上传 | 按 aetherupload 协议 2.0 实现分片 / 续传 / 秒传；M2 已实现（预检扩展名 / 大小、MD5 计算与分片上传） |
+| SSE 客户端 | 流式问答 / 总结 | 解析 `delta / citation / done / error` 事件；随 M3 |
 | React 19 + TypeScript + Ant Design 6 + Vite 8 | 管理后台 | 沿用 bee-rust-admin 前端，新增租户 / 知识库 / 模型 / 任务 / 用量页面；中英双语 |
 
 ## 7. 部署与工程
 
 | 技术 | 用途 | 说明 |
 |---|---|---|
-| Docker 多阶段构建 | 同一镜像产出 server + worker 两个二进制 + admin web 静态资源 | 两个 compose 服务使用同一镜像不同入口 |
-| docker compose（单机） | 一键起 mysql、redis、qdrant、server、worker、nginx | 对象存储默认本地卷；启动自动建表 / 种子 / 超管 |
-| docker compose（分布式） | server / worker 多副本 + LB；MySQL / Redis / Qdrant 外置集群；自研 oss（S3 兼容） | 无粘性会话；每副本独立 snowflake worker 号；oss 单桶最小权限 AK |
-| nginx | 静态站点、`/api` 反向代理、SSE 优化、TLS | |
-| INI 配置 + 环境变量 | 配置管理 | 新增 `[redis]` `[qdrant]` `[storage]` `[queue]` `[rag]`；LLM 供应商与模型在数据库里维护 |
+| Docker 多阶段构建 | 同一镜像产出 server + worker 两个二进制 + admin web 静态资源 | 两个入口使用同一镜像（当前 compose 只启动 server / web） |
+| docker compose（单机） | 一键起 mysql、redis、qdrant、server、web（nginx） | 对象存储默认本地卷；启动自动建表 / 种子 / 超管；`ai_worker` 随镜像交付，当前需手动启动（`docker compose run --rm --entrypoint /app/ai_worker server`），常驻 worker 服务计划 M4-3 接入 |
+| docker compose（分布式） | server / worker 多副本 + LB；MySQL / Redis / Qdrant 外置集群；自研 oss（S3 兼容） | 规划中（M4）；无粘性会话；每副本独立 snowflake worker 号；oss 单桶最小权限 AK |
+| nginx | 静态站点、`/api` 反向代理、SSE 优化、TLS | 当前 compose 中由 `web` 容器提供 |
+| INI 配置 + 环境变量 | 配置管理 | 新增 `[redis]` `[qdrant]` `[storage]` `[queue]` `[rag]`；server 读 `BEE_ADMIN_CONF`、worker 读 `AK_CONF`（默认同一份 `conf/app.conf`）；LLM 供应商与模型在数据库里维护 |
 | Apache-2.0 | 开源许可 | 视觉资产（bee-rust-admin 宠物 / 图片）不在开源许可内，沿用需保留声明或移除 |
 
-## 8. 实现时再定型的选型（留给开发计划）
+## 8. M2 已定型的选型（原「实现时再定型」）
 
-- 解析 / 分块 / 分词的具体 crate（纯 Rust 优先）与 token 计数口径（中文按字符近似还是 tokenizer）。
-- Qdrant collection 命名与稀疏向量生成方式、RRF 权重与默认 top-k / 阈值。
-- HTTP 客户端、SSE 编码、随机数、时间等通用依赖的具体 crate。
-- Flutter 包选型细节与目录结构。
+- **解析 / 分块 / 分词**：`pdf-extract` / `calamine` / `quick-xml` + `zip` / `scraper` + `html2text` / `csv` / `encoding_rs` / `jieba-rs` / `xxhash-rust`。token 估算口径：CJK 字符按 1 token、其余按 4 字符 ≈ 1 token（`ai_core::chunk::estimate_tokens`）。
+- **Qdrant**：collection 名 `emb_{model_id}`，payload 索引 5 个（org_id / kb_id / doc_id / chunk_id / enabled）；稀疏向量 = jieba 分词 + xxh3 低 31 位词哈希，值 `1 + ln(tf)`；RRF 默认 `rrf_k = 60`、`vector_weight = sparse_weight = 1.0`、`top_k = 6`（均在 `[rag]` 可配）。
+- **通用依赖**：HTTP `reqwest 0.12`（rustls）、JSON `serde` / `serde_json`、Redis `redis 0.27`（Streams + ConnectionManager）、哈希 `md-5` / `xxhash-rust`、错误 `thiserror 2`。
+- **Flutter**：`flutter_riverpod` + `go_router` + `dio` + `flutter_secure_storage` + `file_picker` + `crypto`（M2 已用）；`flutter_markdown` 随 M3 聊天页使用。
+- **留给 M3 / M4**：SSE 编码与流式转发细节、随机数 / 时间依赖（已有 `chrono` / `rand_core`）、chat / rerank 协议适配细节与限流参数、React 管理后台页面选型（沿用 bee-rust-admin 既有栈）。
 
 ## 9. 明确不选
 

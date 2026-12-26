@@ -1,6 +1,6 @@
 # ai-knowledge 业务请求周期
 
-> 日期：2026-12-21 · 状态：设计与规划阶段
+> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 已实现（当前版本 v1.2.0）；M3、M4 为规划
 > 配套：[项目架构](architecture.md) · [技术架构](technical-architecture.md) · [功能说明](features.md)
 
 本文档按「一次业务请求从客户端到落库返回」的顺序，说明平台的主要请求周期。每张图对应一条主链路，文字部分补充失败分支与边界。
@@ -29,7 +29,7 @@
 ![注册登录鉴权请求周期](diagrams/request-auth.svg)
 
 1. Flutter 请求图形验证码 → 服务端用 poster-rust 生成题目（点击 / 旋转 / 滑块随机切）与答案，答案存 Redis（TTL 300s），返回 `captcha_id` + 题目图；该接口本身限流。
-2. Flutter 提交 `/auth/register` 或 `/auth/login`：用户名、密码、验证码答案。
+2. Flutter 提交 `/api/v1/app/auth/register` 或 `/api/v1/app/auth/login`：用户名、密码、验证码答案。
 3. 服务端：验证码校验（一次性）→ security-rust Throttle 限流 → 查 `user_account`。
 4. 注册：argon2id 哈希 + 插入用户 + 创建个人组织（事务）；登录：argon2id 校验，失败计数 / 锁定。
 5. 签发 JWT（jwt-rust，含 uid + `token_version`，exp 7 天），返回 token 与用户信息；Flutter 存 flutter_secure_storage。
@@ -40,9 +40,9 @@
 ## 3. 组织与成员（邀请码）
 
 1. 注册 → 自动获得个人组织（`kind = personal`，角色 owner）。
-2. 创建企业组织：`POST /app/orgs`（`kind = enterprise`）→ 创建者为 owner。
-3. 生成邀请码：owner / admin → `POST /app/orgs/{id}/invites`（角色、有效期）→ 返回邀请码；可撤销。
-4. 加入：用户在 Flutter 输入邀请码 → `POST /app/orgs/join` → 校验有效期与使用限制 → 创建 `org_member`。
+2. 创建企业组织：`POST /api/v1/app/orgs`（`kind = enterprise`）→ 创建者为 owner。
+3. 生成邀请码：owner / admin → `POST /api/v1/app/orgs/{id}/invites`（角色、有效期）→ 返回邀请码；可撤销。
+4. 加入：用户在 Flutter 输入邀请码 → `POST /api/v1/app/orgs/join` → 校验有效期与使用限制 → 创建 `org_member`。
 5. 组织切换：客户端携带所选 `org` 上下文（校验成员身份与角色）；所有知识查询按该 org 隔离。
 6. 角色能力：owner / admin 可管理成员、邀请码、知识库、默认模型与检索参数；member 可提交知识、问答、总结。
 
@@ -57,30 +57,30 @@
 - **问答对**：问题 + 答案直接成为一个块（QA 模式），仍走统一状态机。
 - **笔记**：Markdown / 纯文本，按分块策略切块。
 
-**同步部分（server）**：鉴权 + org 校验 → 限流 / 配额 → 同一 KB 内按 content MD5 查重（重复直接拒绝）→ 写 `kb_document(status=pending)`、原件落对象存储（MD5 命名）→ 入队 Redis Streams（幂等键 = 文档版本）→ 返回 doc id。
+**同步部分（server，M2 已实现）**：鉴权 + org 校验（读要求成员，写要求 owner / admin）→ 同一 KB 内按 content MD5 查重（重复 409 `kb.duplicate_document`）→ 写 `kb_document(status=0)`、原件落对象存储（`{storage_dir}/kb/...`，MD5 命名）→ 写 `kb_job(status=0)` 并 XADD 入队 Redis Streams（幂等键 = 文档版本）→ 返回 doc id。文件经由两条上传接口：`POST /api/v1/app/kb-upload/preprocess`（预检 / 秒传判断）与 `POST /api/v1/app/kb-upload/chunk`（1 MB 分片追加，每条都校验 `kb_id` 成员身份，单文件上限 50 MB、扩展名白名单）；上传只落盘不入库，再调 `POST /api/v1/app/kbs/{kb_id}/documents`（`source_type=file` + `saved_path`）登记并入队。URL 提交在同步阶段抓取（SSRF 防护，2 MB / 10 s 上限）并抽取 Markdown 写解析产物；QA / 笔记直接建文档。入队或入库失败时回滚文档状态并清理无引用对象（`content_md5` 全局引用计数）。
 
-**异步部分（ai_worker）**：
+**异步部分（ai_worker，M2 已实现）**：
 
-1. 消费任务 → 查 `parse_cache(org_id, content_md5)`：同组织同内容已解析过则复用解析产物；否则纯 Rust 解析器解析为规范化 Markdown / 结构块并写 `parse_cache`。
-2. 分块（结构感知 / QA / 表格整表）→ 写 MySQL `kb_chunk`（真源）。
-3. 批量 embedding（`model_id + content_hash` 缓存）→ 写 Qdrant（collection = 嵌入模型，dense + sparse + payload）。
-4. 更新 `kb_document`：`status=ready`、`chunk_count`、`token_count`；任一步失败 → `status=failed` + 可读原因。
+1. 消费任务 → 校验文档 `version` / 状态 → 查 `parse_cache(org_id, content_md5)`：同组织同内容已解析过则复用解析产物；否则纯 Rust 解析器解析为规范化 Markdown / 结构块并写 `parse_cache`。
+2. 分块（结构感知 / QA；表格整表保留、超长按行重复表头）→ 校验文档上限（分块数 / 总 token）→ 写 MySQL `kb_chunk`（真源）。
+3. 批量 embedding（单批 32 条；`{prefix}emb:{model_id}:{content_hash}` Redis 缓存 TTL 7 天；写 `usage_daily` / `usage_log`）→ 写 Qdrant（collection `emb_{model_id}`，dense + sparse + payload）。
+4. 更新 `kb_document`：`status=3`（ready）、`chunk_count`、`token_count`；`Fatal` 错误 → `status=4`（failed）+ 可读原因（重试耗尽的死信任务同样失败文档）。
 
-**失败与边界**：扫描件 PDF 解析不到文本 → 失败原因「需要 OCR，v1 不支持」；失败可重试；重建索引复用 `parse_cache` 重切块 + 重嵌入；分块编辑 / 新增 / 删除 → 单块重嵌入；删除文档 → 删分块与向量，无其他引用时清解析产物与原件。
+**失败与边界**：扫描件 PDF 解析不到文本 → 失败原因「需要 OCR，v1 不支持」；`Retry` 错误按 `[queue] retry_backoff_secs`（5 / 30 / 120 秒）退避重投，超过 `max_retries` 进死信；锁被占用时排队的同名任务 5 秒后延迟重投；running 超时任务由回收扫描（`reclaim_idle_ms`）重置。文档失败可重试（`POST /api/v1/app/documents/{doc_id}/retry`）或重建索引（`POST /api/v1/app/documents/{doc_id}/reindex`）；分块编辑（`PUT /api/v1/app/chunks/{chunk_id}`，带 `expected_content_hash` 并发保护）/ 新增（`POST /api/v1/app/documents/{doc_id}/chunks`）/ 启停（`PUT /api/v1/app/chunks/{chunk_id}/enabled`）/ 删除（`DELETE /api/v1/app/chunks/{chunk_id}`）→ 单块重嵌入或清点；删除文档 → 删分块与向量，无其他引用时清解析产物与原件。
 
 ## 5. 检索测试
 
 ![检索测试请求周期](diagrams/request-retrieval-test.svg)
 
-组织管理员（Flutter）或平台管理员（管理后台）在知识库里输入 query → 鉴权 + org / KB 权限校验 → 可选查询改写 → 按 KB 嵌入模型 embedding → Qdrant 混合检索（dense + sparse，filter org_id / kb_id / enabled）→ MySQL 取启用片段正文 → RRF 融合 →（若启用）rerank → 截断 top-k → 返回片段、分数、来源文档（hashids id）与各阶段耗时。
+**M2 已实现** `POST /api/v1/app/kbs/{kb_id}/retrieve-test`：组织成员在知识库里输入 query → 鉴权 + org / KB 成员校验 → 组织默认检索配置叠加请求 `top_k`（≤100）/ `config_override` 并校验 → 按 KB 嵌入模型 embedding → Qdrant 混合检索（dense + sparse，filter org_id / kb_id / enabled）→ RRF 融合（`rrf_k` / 权重 / 阈值）→ 截断 top-k → MySQL 取启用片段正文与文档标题 → 返回片段、分数、来源文档（hashids id）与 embed / search / fetch / total 耗时。
 
-**边界**：只读接口，不写 Qdrant / MySQL；不调用 chat 模型、不计 token 配额、不落会话记录；无命中时同样返回空结果与耗时；与正式问答共用同一检索内核（`ai_core`）与同一套检索参数。
+**边界**：只读接口，不写 Qdrant / MySQL；不调用 chat 模型、不计 token 配额、不落会话记录；无命中时返回空列表；当前 M2 未接入查询改写与 rerank（随 M3），与正式问答共用 `ai_core` 的稀疏编码 / RRF / 检索配置。
 
-## 6. 问答（SSE 流式）
+## 6. 问答（SSE 流式，M3 规划）
 
 ![问答请求周期](diagrams/request-chat.svg)
 
-1. Flutter 向 `/app/chat/sessions/{id}/messages` 发起请求（`Accept: text/event-stream`）。
+1. Flutter 向 `/api/v1/app/chat/sessions/{id}/messages` 发起请求（`Accept: text/event-stream`）。
 2. server：JWT + org 校验 → 配额 / 限流检查（org 月 token 上限；超额拒绝）。
 3. （可选）查询改写 / 多查询（走 chat 模型，请求级开关）。
 4. 按选中 KB 的嵌入模型分组，每组的模型各算一次查询向量（embedding）。
@@ -95,13 +95,13 @@
 
 **失败分支**：上游失败 / 超时 / 用户取消 → SSE `error`（不记完成、不按失败调用计费）；配额不足 → 请求阶段直接拒绝；无命中 → 默认回答「知识库中没有找到相关内容」，或（知识库允许时）用通用模型回答并标注「非知识库内容」。
 
-## 7. 总结（同步与异步）
+## 7. 总结（同步与异步，M3 规划）
 
 ![总结请求周期](diagrams/request-summary.svg)
 
 1. Flutter 发起总结（选文档或知识库）→ 鉴权 / 配额检查 → 判断估计 token 能否放进上下文预算。
 2. **同步路径（能放进上下文）**：单次生成，SSE 流式返回总结 + 引用；同时写 `summary_task(status=done, result_content, citations)` 以便「总结记录」回看；失败通过 SSE `error` 返回。
-3. **异步路径（大文档 / 多文档 map-reduce）**：写 `summary_task(status=pending)` → 入队 Redis Streams → API 立即返回 `task_id`；Flutter 轮询 `GET /app/summaries/{id}`。
+3. **异步路径（大文档 / 多文档 map-reduce）**：写 `summary_task(status=pending)` → 入队 Redis Streams → API 立即返回 `task_id`；Flutter 轮询 `GET /api/v1/app/summaries/{id}`。
 4. `ai_worker`：map 阶段按分块并发总结（并发上限、逐次记 token 用量）→ reduce 阶段汇总为最终总结 + citations → 写 `summary_task(status=done, progress=100, result_content)`。
 5. Flutter 轮询到 done 展示结果，并在「总结记录」可回看；failed → 看错误原因、可重试。
 
@@ -113,7 +113,9 @@
 
 React 管理后台 → nginx（`/api/` 反代、透传 `X-Real-IP`）→ bee_router → security_scan 中间件（URL 原文 + 解码、头、JSON ≤64KB；默认只报告并记审计，high / critical 且开启拦截时 403）→ Auth 提取器（校验 JWT、`token_version`、账号状态，查管理员 / 角色 / 权限码；无效 401）→ handler 先 `require(权限码)`（缺权限 403，不查库）→ `bee_orm` QuerySet + 数据权限条件 → MySQL → 统一信封返回 → 有副作用的操作写入操作日志（变更摘要）。
 
-**说明**：管理后台跨租户查看与管理知识库、租户、模型、任务、用量；平台用户 API 也走同一套 security_scan 与 Auth 基础能力，但身份与权限模型分开。模型 `api_key` 加密存储，管理端只回掩码。
+**说明**：管理后台跨租户查看与管理知识库、租户、模型、任务、用量（M3 补全页面）；平台用户 API（`/api/v1/app/...`）也走同一套 security_scan 与 Auth 基础能力，但身份与权限模型分开。模型 `api_key` 加密存储，管理端只回掩码。
+
+**M2 已实现的管理能力**：管理后台租户 / 平台用户 API（M1），平台知识库 / 文档 / 分块 / 检索测试 API（`/api/v1/app/...`），以及内置任务 `kb_requeue_stuck`（把卡在 queued 的 `kb_job` 重新入队，默认每 60 秒）。
 
 ## 9. 错误码与状态约定（概要）
 
