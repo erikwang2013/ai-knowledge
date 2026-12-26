@@ -256,6 +256,7 @@ ai-knowledge/
 - The original project pet Mingmou and its assets (`assets/pet/`, `site/assets/img/{zh,en}/pet/`, `site/assets/img/{zh,en}/og.*`, `assets/favicon.svg`) are original works distributed under Apache-2.0 (see [docs/pet.md](docs/pet.md) §5).
 - Visual assets inherited from bee-rust-admin (such as `admin/web/public/keeper*.svg`) are **not open source**; commercial use requires a license, see [ASSETS-LICENSE.md](ASSETS-LICENSE.md).
 - The Flutter client (`app/`) includes a copy of the same license at `app/LICENSE`.
+- **Commercial licensing**: contact [erik@erik.xyz](mailto:erik@erik.xyz).
 ## Build and obfuscation
 
 - **Rust**: `[profile.release]` enables LTO, `codegen-units = 1` and `strip = "symbols"` (unwind kept so worker job-level panic isolation still works).
