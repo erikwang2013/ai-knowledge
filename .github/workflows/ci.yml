@@ -19,7 +19,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      checks: write
     services:
       mysql:
         image: mysql:8.4
@@ -76,6 +75,17 @@ jobs:
           AK_TEST_QDRANT_URL: http://127.0.0.1:6333
         run: cargo test --workspace
 
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Generate lockfile
+        run: cargo generate-lockfile
       - name: Security audit
         uses: rustsec/audit-check@v2.0.0
         with:

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>User guide · ai-knowledge — Sign up, submit knowledge, chat and summarize</title>
-<meta name="description" content="ai-knowledge user guide: sign up and sign in, create a knowledge base, four ways to submit knowledge, parsing and chunking, retrieval test, SSE streaming chat with citations, document and topic summaries, model setup, org quotas and the admin console.">
-<meta name="keywords" content="ai-knowledge user guide, knowledge base usage, upload knowledge, hybrid retrieval, SSE chat, document summary, admin console">
+<title>User guide · ai-knowledge — Sign up, submit knowledge, retrieval test and model setup</title>
+<meta name="description" content="ai-knowledge user guide: sign up and sign in, create a knowledge base, four ways to submit knowledge, parsing and chunking, retrieval test, model setup and admin operations.">
+<meta name="keywords" content="ai-knowledge user guide, knowledge base usage, upload knowledge, hybrid retrieval, retrieval test, model setup, admin console">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
@@ -46,7 +46,6 @@
     <nav class="nav" id="site-nav" aria-label="Main navigation">
       <a href="../index.html">Home</a>
       <a href="../intro.html">Overview</a>
-      <a href="../features.html">Features</a>
       <a href="../releases.html">Releases</a>
       <a href="../install.html">Install</a>
       <a href="../usage.html">Usage</a>
@@ -63,10 +62,10 @@
   <div class="container">
     <p class="eyebrow">User guide</p>
     <h1>From sign-up to answers</h1>
-    <p class="lead">Individuals sign up and go; enterprises invite members from an owner account. End users use the Flutter client; platform operators use the React admin console. In v1.3.2, sections 1–5 and section 8 model configuration (including the admin <code>/kb/model</code> page) are implemented; sections 6–7 (Q&amp;A, summaries), section 9 usage quotas and the remaining admin pages in section 10 arrive with remaining M3 / later milestones.</p>
+    <p class="lead">Individuals sign up and go; enterprises invite members from an owner account. End users use the Flutter client; platform operators use the React admin console. Current release v1.3.3 provides sign up / sign in, orgs &amp; members, knowledge bases, four submission sources, parsing &amp; chunking, retrieval test, model setup and operations governance; Q&amp;A, summaries and usage-quota pages are not available yet.</p>
     <div class="doc-actions">
       <a class="btn" href="install.html">Installation guide first</a>
-      <a class="btn btn--ghost" href="features.html">Feature iterations</a>
+      <a class="btn btn--ghost" href="releases.html">Release notes</a>
     </div>
   </div>
 </section>
@@ -76,9 +75,8 @@
 <table>
 <thead><tr><th>Entry</th><th>For</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><strong>Flutter client</strong> (Android / iOS)</td><td>Individuals, org members</td><td>Available: sign up / in, org switch, knowledge bases, upload / submission, chunk management, retrieval test; chat, summaries and My usage arrive with M3</td></tr>
-<tr><td><strong>React admin console</strong> (bee-rust-admin)</td><td>Platform operators / admins</td><td>Model management (<code>/kb/model</code>: providers / models / presets / base URL and API key / connectivity tests), tenants, users, knowledge bases, job queues, usage, dashboards; reuses RBAC, data scope and audit</td></tr>
-<tr><td><strong>Open API</strong> (v1.1)</td><td>External systems</td><td>API keys + REST API + OpenAI-compatible endpoint</td></tr>
+<tr><td><strong>Flutter client</strong> (Android / iOS)</td><td>Individuals, org members</td><td>Available: sign up / in, org switch, knowledge bases, upload / submission, chunk management, retrieval test; chat, summaries and My usage are not available yet</td></tr>
+<tr><td><strong>React admin console</strong> (bee-rust-admin)</td><td>Platform operators / admins</td><td>Model management (<code>/kb/model</code>: providers / models / presets / base URL and API key / connectivity tests) and platform operations APIs (tenants, platform users, roles, menus, jobs, audit, config); reuses RBAC, data scope and audit</td></tr>
 </tbody>
 </table>
 
@@ -94,14 +92,14 @@
   <figcaption class="diagram-caption">Image captcha → username/password → JWT (token_version) → request auth; enterprise orgs join by invite code.</figcaption>
 </figure>
 
-<h2 id="kb">2. Create a knowledge base (M2)</h2>
+<h2 id="kb">2. Create a knowledge base</h2>
 <ul>
   <li>Pick an org → create a knowledge base: name, description, <strong>embedding model</strong> (sets the vector dimension; one Qdrant collection per embedding model, <code>emb_{model_id}</code>; enabled models come from <code>GET /api/v1/app/models?org_id=…</code>) and chunk config (target tokens, overlap, min / max, strategy).</li>
   <li><strong>Retrieval params</strong> = org defaults (<code>org.default_retrieval_config</code>) + per-request overrides: <code>top_k</code>, <code>rrf_k</code>, <code>vector_weight</code> / <code>sparse_weight</code>, <code>rerank_enabled</code>, <code>rewrite_enabled</code>, <code>max_context_tokens</code>, <code>no_hit_mode</code>.</li>
   <li>Changing the embedding model or chunk config triggers a <strong>full-KB reindex</strong> (all ready documents bump their version and re-enqueue; switching models first clears old collection points).</li>
 </ul>
 
-<h2 id="submit">3. Submit knowledge (four sources, M2)</h2>
+<h2 id="submit">3. Submit knowledge (four sources)</h2>
 <table>
 <thead><tr><th>Source</th><th>Description</th><th>Notes</th></tr></thead>
 <tbody>
@@ -120,53 +118,27 @@
   <figcaption class="diagram-caption">Entry → server validates and enqueues (Redis Streams) → ai_worker parses / chunks / embeds / writes Qdrant → document ready.</figcaption>
 </figure>
 
-<h2 id="chunks">4. Parsing and chunk management (M2)</h2>
+<h2 id="chunks">4. Parsing and chunk management</h2>
 <ul>
   <li>Strategies: <strong>structure-aware chunking</strong> (heading levels / paragraphs, target tokens + overlap, min / max thresholds), <strong>QA chunking</strong>, and <strong>tables</strong> kept whole (or row-wise with header).</li>
-  <li>Scanned PDFs are not OCR'd in v1 (planned for v2) and clearly report “OCR needed, not supported in v1”; per-document caps are <code>max_chunks_per_doc=2000</code> / <code>max_doc_tokens=2000000</code>, and PDFs default to 2000 pages.</li>
+  <li>Scanned PDFs are not OCR'd currently and clearly report “OCR needed, not supported”; per-document caps are <code>max_chunks_per_doc=2000</code> / <code>max_doc_tokens=2000000</code>, and PDFs default to 2000 pages.</li>
   <li>Chunks can be <strong>previewed, enabled / disabled, edited, added or deleted</strong>; text edits trigger <strong>single-chunk re-embedding</strong>; disabled chunks are excluded from retrieval.</li>
   <li>Documents can be <strong>retried</strong> or <strong>reindexed</strong> (re-chunk + re-embed reusing <code>erik_parse_cache</code>).</li>
 </ul>
 
-<h2 id="retrieval-test">5. Retrieval test (M2)</h2>
+<h2 id="retrieval-test">5. Retrieval test</h2>
 <ul>
   <li>Enter a query on the knowledge base page (<code>POST /api/v1/app/kbs/{kb_id}/retrieve-test</code>) to get top chunks, scores, source documents and per-stage timings (embedding / retrieval / fetch text / total); accepts <code>top_k</code> (≤100) and <code>config_override</code>.</li>
   <li><strong>Read-only</strong>: no chat model call, no token quota, no Qdrant / MySQL writes, no session recorded.</li>
-  <li>Shares the same retrieval core as real chat (<code>ai_core</code> hybrid retrieval + RRF) and is meant for tuning top-k, thresholds, weights, rerank and query-rewrite toggles.</li>
-  <li>Permissions: org members can test their own org's KBs; the cross-tenant platform-admin page arrives with M3. The current M2 pipeline is embedding → dense + sparse recall → RRF → MySQL fetch; query rewrite / rerank arrive with M3.</li>
+  <li>Shares the same retrieval core (<code>ai_core</code> hybrid retrieval + RRF) and is meant for tuning top-k, thresholds, weights and rerank toggles.</li>
+  <li>Permissions: org members can test their own org's KBs. The current pipeline is embedding → dense + sparse recall → RRF → MySQL fetch.</li>
 </ul>
 <figure class="diagram-frame">
   <img src="../assets/img/en/diagrams/request-retrieval-test.svg" alt="ai-knowledge retrieval test flow" width="980" height="600" loading="lazy">
   <figcaption class="diagram-caption">Enter a query → auth → optional rewrite / embedding → Qdrant hybrid retrieval → MySQL text → RRF / rerank → return chunks, scores and timings.</figcaption>
 </figure>
 
-<h2 id="chat">6. Asking questions (SSE streaming chat, M3)</h2>
-<ol>
-  <li>Pick one or more knowledge bases → type a question; <code>POST /api/v1/app/chat/sessions/{id}/messages</code> with <code>Accept: text/event-stream</code>.</li>
-  <li>Server pipeline: quota / throttle check → optional query rewrite / multi-query → embedding → Qdrant hybrid retrieval (filter: <code>org_id</code> / <code>kb_id</code> / <code>enabled</code>) → fetch chunk text from MySQL by <code>chunk_id</code> → RRF fusion → optional rerank → top-k + token budget → assemble context (citation ids + content isolation) → upstream streaming generation.</li>
-  <li>SSE events: <code>delta</code> → <code>citation</code> → <code>done</code>; you can <strong>stop generation</strong> at any time (upstream cancelled, no usage recorded).</li>
-  <li>Answers cite <code>[1][2]</code>; click a citation to <strong>view the source passage</strong>. Chat history is saved and can be renamed or deleted.</li>
-  <li><strong>Multi-KB queries</strong>: retrieve per embedding-model group, merge with RRF and rerank once.</li>
-  <li><strong>No-hit fallback</strong>: reply “No relevant content found in the knowledge base” by default; if the KB allows it, fall back to the general model and label the answer “not from the knowledge base”.</li>
-</ol>
-<figure class="diagram-frame">
-  <img src="../assets/img/en/diagrams/request-chat.svg" alt="ai-knowledge chat request sequence: quota check, hybrid retrieval, streaming generation and citations" width="980" height="720" loading="lazy">
-  <figcaption class="diagram-caption">RAG chat: quota check → query rewrite → hybrid retrieval → RRF / rerank → streaming generation → citations → persist and usage.</figcaption>
-</figure>
-
-<h2 id="summary">7. Summaries (M3)</h2>
-<ul>
-  <li><strong>Document summary</strong>: pick documents; <strong>topic summary</strong>: pick knowledge bases + a question (retrieval + generation, same pipeline as chat, sync SSE).</li>
-  <li><strong>Sync path</strong>: estimated tokens fit the context budget → summary + citations stream back in one go; the client shows them immediately, no polling.</li>
-  <li><strong>Async path</strong>: large / many documents → write <code>summary_task(pending)</code> and enqueue → worker <strong>map</strong> (concurrent chunk summaries, token usage per call) → <strong>reduce</strong> (final summary + citations, progress 0–100) → the client polls <code>GET /api/v1/app/summaries/{task_id}</code>; reconnecting only needs a re-poll.</li>
-  <li>Summary history is kept; failures can be retried; cancel / timeout never marks a task done.</li>
-</ul>
-<figure class="diagram-frame">
-  <img src="../assets/img/en/diagrams/request-summary.svg" alt="ai-knowledge summary flow: sync SSE and async map-reduce for large documents" width="980" height="570" loading="lazy">
-  <figcaption class="diagram-caption">Single-doc and small multi-doc summaries stream synchronously; large / many docs go through worker map-reduce into summary_task, polled by the client.</figcaption>
-</figure>
-
-<h2 id="models">8. Model configuration (shipped in v1.3.0)</h2>
+<h2 id="models">6. Model configuration</h2>
 <ul>
   <li><strong>Entry</strong>: the React admin console’s “Model management” page (<code>/kb/model</code>) has “Providers” and “Models” tabs; APIs <code>/api/v1/llm-providers</code> and <code>/api/v1/llm-models</code>; permission codes <code>kb:model:list/add/edit/remove/test</code>.</li>
   <li><strong>Add a provider</strong>: apply a preset for mainstream international and domestic providers (OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, xAI, DeepSeek, Qwen, Zhipu GLM, Kimi, Doubao, MiniMax, Baidu Qianfan, Tencent Hunyuan, SiliconFlow, Baichuan, 01.AI, Ollama, vLLM), or fill in name, protocol (OpenAI-compatible / Anthropic Messages / Ollama), base URL, API key, enabled flag and rate-limit RPS / max concurrency manually.</li>
@@ -177,19 +149,17 @@
   <li><strong>Vector dimensions</strong>: the embedding model’s output dimension defines the Qdrant collection layout; switching embedding models triggers a reindex of that KB; changing the dimension of an unreferenced model requires the old vector collection to be empty.</li>
 </ul>
 
-<h2 id="org">9. Orgs, usage and quotas (members / invite codes in M1; usage quotas in M3)</h2>
+<h2 id="org">7. Organizations and members</h2>
 <ul>
   <li><strong>Members and invite codes</strong>: owner / admin generate invite codes (role and expiry optional); members join by entering the code in Flutter; roles can be changed and members removed.</li>
-  <li><strong>Monthly quota</strong>: each org has a monthly token quota; every chat, embedding (ingestion / re-embedding) and rerank call records usage in <code>erik_usage_daily</code>; over-quota requests are rejected up front.</li>
-  <li><strong>Usage views</strong>: Flutter “My usage” by org and month; the admin usage page aggregates by tenant / user / model.</li>
+  <li><strong>Org settings</strong>: org default chat model (<code>default_chat_model</code>) and default retrieval params; members create and manage knowledge bases inside the org.</li>
 </ul>
 
-<h2 id="admin">10. Admin console (platform operations; model management shipped, remaining pages follow)</h2>
+<h2 id="admin">8. Admin console and operations</h2>
 <ul>
-  <li>Shipped: model management <code>/kb/model</code> (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection).</li>
-  <li>Remaining pages: tenants, users, knowledge bases, documents, chunks, job queue (status / retry), usage and dashboards follow in later milestones.</li>
-  <li>Reuses bee-rust-admin: RBAC menus + button permission codes, department data scope, operation audit (POST / PUT / DELETE auto-logged); scheduled jobs (backup, log retention, notification retry, etc.) are mutually exclusive across replicas via Redis locks.</li>
-  <li><strong>Operations &amp; data governance</strong>: built-in <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> (verification + mirror + Webhook <code>backup.failed</code>), retention jobs <code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code>; <code>/metrics</code> exposes <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>; business kill switches <code>[features]</code> (platform API master switch, admin login / non-super-admin shutdown / platform user shutdown / platform login / platform registration plus org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity test; per-account disable uses the status APIs), <code>registration_mode</code> registration control and <code>worker_enabled</code> worker consumption switch return 503 <code>feature.disabled</code> when off; all tables use the <code>erik_</code> prefix with automatic legacy migration; see <code>docs/operations.md</code> for restore drills and sharding guidance.</li>
+  <li>Available: model management <code>/kb/model</code> (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection).</li>
+  <li>Reuses bee-rust-admin: RBAC menus + button permission codes, department data scope, operation audit (POST / PUT / DELETE auto-logged); built-in jobs for backup, log retention, notification retry, etc.</li>
+  <li><strong>Operations &amp; data governance</strong>: built-in <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> (verification + mirror + Webhook <code>backup.failed</code>), retention jobs <code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code>; <code>/metrics</code> exposes <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>; business kill switches <code>[features]</code> (platform API master switch, admin login / non-super-admin shutdown / platform user shutdown / platform login / platform registration plus org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity test; per-account disable uses the status APIs), <code>registration_mode</code> registration control and <code>worker_enabled</code> worker consumption switch return 503 <code>feature.disabled</code> when off; all tables use the <code>erik_</code> prefix with automatic legacy migration; see <code>docs/operations.md</code> for restore drills.</li>
   <li>IDs in JSON are always hashids strings (invalid strings → 400); responses use the unified envelope <code>{code, msg, data}</code>, with stable business error codes <code>err</code> (+ <code>args</code>) on failure.</li>
 </ul>
 <figure class="diagram-frame">
@@ -197,9 +167,9 @@
   <figcaption class="diagram-caption">Example: KB admin list GET /api/v1/kbs: security_scan → Auth extractor → handler (permission code + data scope) → bee_orm → MySQL → unified envelope + audit.</figcaption>
 </figure>
 
-<h2 id="tips">11. Tips</h2>
+<h2 id="tips">9. Tips</h2>
 <ul>
-  <li>Input limits: chat messages ≤ 8000 characters; retrieval test / summary questions ≤ 2000 characters; chat and summary APIs are rate-limited per user.</li>
+  <li>Input limits: retrieval test questions ≤ 2000 characters; APIs are rate-limited per user.</li>
   <li>After changing chunking or retrieval params, check hits in “Retrieval test” before rebuilding the index.</li>
   <li>Secrets belong only in <code>app.conf</code> (mode 600) or <code>deploy/.env</code> — never commit them; keep <code>ENCRYPT_KEY</code> / <code>HASHIDS_SALT</code> encrypted separately from database backups.</li>
   <li>Check <code>backup_verify</code> results in Jobs → Run history and <code>db_table_size_bytes</code> on <code>/metrics</code> regularly to confirm backup freshness and table growth.</li>
@@ -222,7 +192,6 @@
         <h3>Project</h3>
         <ul class="footer-links">
           <li><a href="../intro.html">Overview</a></li>
-          <li><a href="../features.html">Features</a></li>
           <li><a href="../releases.html">Releases</a></li>
           <li><a href="../index.html#support">Support</a></li>
           <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
@@ -234,7 +203,6 @@
           <li><a href="../install.html">Installation</a></li>
           <li><a href="../usage.html">User guide</a></li>
           <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
-          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/development-plan.md" target="_blank" rel="noopener">Dev plan ↗</a></li>
         </ul>
       </div>
       <div>

@@ -46,7 +46,6 @@
     <nav class="nav" id="site-nav" aria-label="Main navigation">
       <a href="../index.html">Home</a>
       <a href="../intro.html">Overview</a>
-      <a href="../features.html">Features</a>
       <a href="../releases.html">Releases</a>
       <a href="../install.html">Install</a>
       <a href="../usage.html">Usage</a>
@@ -65,7 +64,7 @@
     <h1>An open-source AI knowledge base,<br>built for individuals and enterprises</h1>
     <p class="lead">Turn PDFs, Word files, web pages, Q&amp;A pairs and notes into knowledge you can question: the platform parses, chunks and embeds, and AI answers with citations and summarizes. Rust backend, Flutter client, React admin console, Apache-2.0.</p>
     <div class="doc-actions">
-      <a class="btn" href="features.html">Feature iterations</a>
+      <a class="btn" href="releases.html">Release notes</a>
       <a class="btn btn--ghost" href="install.html">Installation guide</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub repo ↗</a>
     </div>
@@ -84,84 +83,68 @@
 <thead><tr><th>Who</th><th>How they use it</th></tr></thead>
 <tbody>
 <tr><td><strong>Individuals</strong></td><td>Sign up to get a personal org and knowledge base; upload and ask from the Flutter app.</td></tr>
-<tr><td><strong>Enterprises</strong></td><td>Create an enterprise org, invite members with codes, manage owner / admin / member roles; org isolation covers every knowledge query, with org-level default models and monthly token quotas.</td></tr>
-<tr><td><strong>Platform operators</strong></td><td>The React admin console manages tenants, users, model providers, job queues, usage and dashboards; built on bee-rust-admin, reusing RBAC, audit and scheduled jobs.</td></tr>
-<tr><td><strong>Self-hosters</strong></td><td>One <code>docker compose</code> command starts the full single-host stack; the same images scale out to distributed replicas; Apache-2.0 for further development.</td></tr>
+<tr><td><strong>Enterprises</strong></td><td>Create an enterprise org, invite members with codes, manage owner / admin / member roles; org isolation covers every knowledge query, with org-level default models and retrieval params.</td></tr>
+<tr><td><strong>Platform operators</strong></td><td>The React admin console provides model management (<code>/kb/model</code>) and platform operations APIs (tenants, platform users, roles, menus, jobs, audit, config); built on bee-rust-admin, reusing RBAC, audit and scheduled jobs.</td></tr>
+<tr><td><strong>Self-hosters</strong></td><td>Run <code>scripts/install.sh</code> for one-click install, or <code>docker compose</code> manually for the full single-host stack (MySQL / Redis / Qdrant / server / web nginx); Apache-2.0 for further development.</td></tr>
 </tbody>
 </table>
 
 <h2 id="reference">2. What it borrows and aggregates</h2>
-<p>During planning we surveyed the knowledge base market (Dify, FastGPT, RAGFlow, MaxKB, AnythingLLM, Onyx, WeKnora, NotebookLM) and aggregated the best features and implementation approaches. The product does not chase all-in-one workflow orchestration; it makes <strong>reliable ingestion + traceable Q&amp;A + summaries</strong> solid.</p>
+<p>The project draws on knowledge base products in the market (Dify, FastGPT, RAGFlow, MaxKB, AnythingLLM, Onyx, WeKnora, NotebookLM), focusing on reliable ingestion, hybrid retrieval and traceable retrieval flows. It does not chase all-in-one workflow orchestration; it makes <strong>ingestion, parsing/chunking and retrieval</strong> solid.</p>
 <table>
 <thead><tr><th>Reference</th><th>Borrowed features &amp; approach</th><th>How it lands in ai-knowledge</th></tr></thead>
 <tbody>
-<tr><td><strong>Dify</strong></td><td>Knowledge / app operations, model provider management, usage quotas</td><td>Orgs / knowledge bases / model providers / usage quotas; admin console reuses bee-rust-admin RBAC and audit</td></tr>
+<tr><td><strong>Dify</strong></td><td>Knowledge / app operations, model provider management</td><td>Orgs / knowledge bases / model provider management; admin console reuses bee-rust-admin RBAC and audit</td></tr>
 <tr><td><strong>FastGPT</strong></td><td>Hybrid retrieval + hit testing, dataset chunk management</td><td>Dense + BM25 sparse → RRF → rerank; chunk preview / toggle / edit; retrieval test is read-only with no chat model call</td></tr>
-<tr><td><strong>RAGFlow</strong></td><td>Document parsing, structure-aware chunking, citation tracing</td><td>Pure-Rust parsers; structure-aware / QA / table chunking; answers cite [1][2] and link back to source text</td></tr>
-<tr><td><strong>MaxKB / AnythingLLM / Onyx / WeKnora / NotebookLM</strong></td><td>Multi-KB queries, document summaries, open-source self-hosting, mobile-first clients</td><td>Multi-KB retrieval grouped by embedding model; document summaries (map-reduce for large docs) and topic summaries; Flutter 3.x client</td></tr>
+<tr><td><strong>RAGFlow</strong></td><td>Document parsing, structure-aware chunking, citation tracing</td><td>Pure-Rust parsers; structure-aware / QA / table chunking; citation numbering convention and source viewer design</td></tr>
+<tr><td><strong>MaxKB / AnythingLLM / Onyx / WeKnora / NotebookLM</strong></td><td>Open-source self-hosting, mobile-first clients, retrieval &amp; chunk operations</td><td>Flutter 3.x client with mobile submission, chunk management and retrieval test; admin model and operations configuration</td></tr>
 </tbody>
 </table>
-<p>See the full survey and trade-offs in <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/feature-inventory.md" target="_blank" rel="noopener">plan/feature-inventory.md</a> and <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/feature-aggregation.md" target="_blank" rel="noopener">plan/feature-aggregation.md</a>.</p>
 
-<h2 id="map">3. Feature map</h2>
-<figure class="diagram-frame">
-  <img src="../assets/img/en/diagrams/features.svg" alt="ai-knowledge feature map: six feature domains with v1 and v1.1 / v2 plans" width="980" height="760">
-  <figcaption class="diagram-caption">Six feature domains: accounts &amp; orgs, knowledge submission, parsing &amp; chunking, retrieval &amp; Q&amp;A, models &amp; operations, clients &amp; deployment; purple is v1.1, grey is v2.</figcaption>
-</figure>
-
-<h2 id="directions">4. Supported directions</h2>
+<h2 id="directions">3. Supported directions</h2>
 <table>
 <thead><tr><th>Direction</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>Personal knowledge base</td><td>Ready on signup; upload, ask and summarize on mobile; switch between personal and enterprise orgs</td></tr>
-<tr><td>Enterprise knowledge base</td><td>Multi-tenancy, members and invite codes, role permissions, org-level default models and retrieval params, monthly token quotas</td></tr>
-<tr><td>Private deployment</td><td>One-shot single-host docker compose for MySQL / Redis / Qdrant / server / web (nginx); <code>ai_worker</code> ships in the image (started manually for now); the same image scales out to distributed replicas (M4)</td></tr>
+<tr><td>Personal knowledge base</td><td>Ready on signup; upload, manage knowledge bases and chunks, and run retrieval tests on mobile; switch between personal and enterprise orgs</td></tr>
+<tr><td>Enterprise knowledge base</td><td>Multi-tenancy, members and invite codes, role permissions, org isolation, org-level default models and retrieval params</td></tr>
+<tr><td>Private deployment</td><td>Run <code>scripts/install.sh</code> for one-click install, or <code>docker compose</code> manually for MySQL / Redis / Qdrant / server / web (nginx); <code>ai_worker</code> ships in the image (started manually for now)</td></tr>
 <tr><td>Open-source development</td><td>Apache-2.0; Rust backend (bee-rust) + React admin console + Flutter client; reuses erikwang2013 crates first</td></tr>
-<tr><td>Later extensions (v1.1 / v2)</td><td>Open API + API keys (incl. OpenAI-compatible), share links / embeds / posters, tag metadata filters, parent-child chunks, connectors, OCR, GraphRAG, MCP, workflows / agents, and more</td></tr>
 </tbody>
 </table>
 
-<h2 id="architecture">5. Architecture at a glance</h2>
+<h2 id="architecture">4. Architecture at a glance</h2>
 <figure class="diagram-frame">
   <img src="../assets/img/en/diagrams/architecture.svg" alt="ai-knowledge architecture: clients, ingress, application services, data layer and external model services" width="980" height="700" loading="lazy">
   <figcaption class="diagram-caption">Flutter / React → nginx → Rust services (server + worker) → MySQL / Redis / Qdrant / object storage → external model services.</figcaption>
 </figure>
 <ul>
-  <li><strong>server</strong> (<code>bee_admin</code>, stateless replicas): accounts and orgs, KB / document / chunk APIs, retrieval test, model provider / model management and connectivity tests (v1.3.0), chat SSE, summaries, usage quotas and admin APIs (remaining chat and summaries arrive with M3).</li>
-  <li><strong>ai_worker</strong> (replicas): consumes Redis Streams (the <code>kb:jobs</code> consumer group with XAUTOCLAIM retry and DLQ), parses, chunks, embeds and writes indexes (M2); map-reduce for long summaries arrives with M3.</li>
-  <li><strong>Three pure-Rust domain crates</strong>: <code>ai_core</code> (parsing / chunking / sparse encoding / RRF / retrieval config; prompts and citations with M3), <code>ai_llm</code> (model gateway: batched embedding, streaming chat SSE, rerank, Anthropic adapter, retry backoff / concurrency / Redis rate limit, connectivity tests), <code>ai_index</code> (Qdrant + local object storage; S3 with M4).</li>
-  <li><strong>Data layer</strong>: MySQL 8.4 is the source of truth for business data and chunks (all tables use the <code>erik_</code> prefix with automatic legacy migration); Redis 7 handles cache, Streams queue, captcha and throttling; Qdrant stores dense + sparse vectors (one collection per embedding model); object storage keeps originals and parsed output (local volume on a single host; self-developed <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a> (S3-compatible) or cloud S3 when distributed). Backups (DB / uploads archives with checksums, mirror and PITR binlog), retention jobs, business kill switches (<code>[features]</code> platform API / login and registration / account / org / KB / model sub-switches) and <code>/metrics</code> table-size monitoring are documented in <code>docs/operations.md</code>.</li>
+  <li><strong>server</strong> (<code>bee_admin</code>, stateless replicas): accounts and orgs, KB / document / chunk APIs, retrieval test, model provider / model management and connectivity tests, plus admin APIs.</li>
+  <li><strong>ai_worker</strong> (replicas): consumes Redis Streams (the <code>kb:jobs</code> consumer group with XAUTOCLAIM retry and DLQ), parses, chunks, embeds and writes indexes.</li>
+  <li><strong>Three pure-Rust domain crates</strong>: <code>ai_core</code> (parsing / chunking / sparse encoding / RRF / retrieval config), <code>ai_llm</code> (model gateway: batched embedding, streaming chat SSE, rerank, Anthropic adapter, retry backoff / concurrency / Redis rate limit, connectivity tests), <code>ai_index</code> (Qdrant + local object storage).</li>
+  <li><strong>Data layer</strong>: MySQL 8.4 is the source of truth for business data and chunks (all tables use the <code>erik_</code> prefix with automatic legacy migration); Redis 7 handles cache, Streams queue, captcha and throttling; Qdrant stores dense + sparse vectors (one collection per embedding model); object storage keeps originals and parsed output (local volume). Backups (DB / uploads archives with checksums, mirror and PITR binlog), retention jobs, business kill switches (<code>[features]</code> platform API / login and registration / account / org / KB / model sub-switches) and <code>/metrics</code> table-size monitoring are documented in <code>docs/operations.md</code>.</li>
 </ul>
 <figure class="diagram-frame">
   <img src="../assets/img/en/diagrams/technical-architecture.svg" alt="ai-knowledge technical architecture: clients, nginx, Rust services, domain crates, data layer and external services" width="980" height="720" loading="lazy">
   <figcaption class="diagram-caption">Technical architecture: modular monolith (server + worker share one image) + three domain crates ai_core / ai_llm / ai_index.</figcaption>
 </figure>
 
-<h2 id="acceptance">6. v1 scope and acceptance</h2>
-<p>v1 has exactly four acceptance checks: <strong>① Docker deployable; ② sign up / sign in; ③ submit knowledge; ④ get answers from AI.</strong> They are split into four milestones (M1 skeleton &amp; accounts → M2 submission &amp; ingestion → M3 Q&amp;A &amp; summaries → M4 launch polish); each milestone is runnable and demoable. <strong>Current progress (2026-12-26): v1.1.0 (M1), v1.2.0 (M2), v1.3.0 (model management / hardening), v1.3.1 (operations hardening / business kill switches) and v1.3.2 (account / login / registration kill switches) are released; remaining M3 (Q&amp;A and summaries) and M4 (v1.4.0, official v1 release) are in progress.</strong></p>
-<figure class="diagram-frame">
-  <img src="../assets/img/en/diagrams/planning.svg" alt="ai-knowledge roadmap: four v1 milestones, v1.1 first iteration, v2 roadmap and v1 acceptance" width="980" height="740" loading="lazy">
-  <figcaption class="diagram-caption">v1 four milestones → v1.1 first iteration (144 tasks) → v2 roadmap (67 tasks).</figcaption>
-</figure>
+<h2 id="current">5. Current release</h2>
+<p>Current release <strong>v1.3.3</strong> provides: accounts and organizations (sign up / sign in, JWT, invite codes, roles), knowledge submission (file / URL / Q&amp;A pair / note), pure-Rust parsing and chunking, the <code>ai_worker</code> ingestion pipeline, hybrid retrieval and retrieval testing, model provider / model management (<code>/kb/model</code>, mainstream provider presets, AES-256-GCM key encryption, connectivity tests), operations and data governance (verified mirror backups, retention cleanup, <code>/metrics</code>, <code>erik_</code> table prefix, business and login/registration kill switches), and the one-click installer <code>scripts/install.sh</code>.</p>
 
-<h2 id="docs">7. Where the docs live</h2>
+<h2 id="docs">6. Where the docs live</h2>
 <table>
 <thead><tr><th>Location</th><th>Contents</th></tr></thead>
 <tbody>
-<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/planning.md" target="_blank" rel="noopener">docs/planning.md</a></td><td>Project planning: positioning, reference trade-offs, v1 acceptance, M1–M4 milestones, roadmap, risks</td></tr>
-<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/architecture.md" target="_blank" rel="noopener">docs/architecture.md</a></td><td>Architecture: layers, tenant model, repo structure, single-host and distributed deployment, security</td></tr>
-<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/features.md" target="_blank" rel="noopener">docs/features.md</a></td><td>Features: what each module does and where its boundaries are</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">docs/README.md</a></td><td>Documentation index and SVG diagram inventory</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/architecture.md" target="_blank" rel="noopener">docs/architecture.md</a></td><td>Architecture: layers, tenant model, repo structure, deployment and security</td></tr>
 <tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/technical-architecture.md" target="_blank" rel="noopener">docs/technical-architecture.md</a></td><td>Technical architecture: crate split, data model, async queue, RAG core, model gateway, concurrency and security</td></tr>
-<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/request-flows.md" target="_blank" rel="noopener">docs/request-flows.md</a></td><td>Request cycles: auth, ingestion, retrieval test, chat SSE, summaries, admin requests</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/request-flows.md" target="_blank" rel="noopener">docs/request-flows.md</a></td><td>Request cycles: auth, ingestion, retrieval test, admin requests</td></tr>
 <tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/technology.md" target="_blank" rel="noopener">docs/technology.md</a></td><td>Technology: where each piece is used, why it was chosen, which crates are reused</td></tr>
-<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/development-plan.md" target="_blank" rel="noopener">plan/development-plan.md</a></td><td>Development master plan: milestones, task contracts (API / SSE / error codes / tables)</td></tr>
-<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks.md" target="_blank" rel="noopener">plan/tasks.md</a></td><td>Task list (v1 50 + v1.1 144 + v2 67)</td></tr>
-<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/modules.md" target="_blank" rel="noopener">plan/modules.md</a></td><td>Module breakdown (modules A–N)</td></tr>
-<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/traceability.md" target="_blank" rel="noopener">plan/traceability.md</a></td><td>Review suggestion → task traceability matrix</td></tr>
+<tr><td><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/operations.md" target="_blank" rel="noopener">docs/operations.md</a></td><td>Operations &amp; data governance: backup / restore / PITR, retention, metrics and kill switches</td></tr>
 </tbody>
 </table>
 
-<h2 id="license">8. License</h2>
+<h2 id="license">7. License</h2>
 <p>Code is released under <a href="https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0</a>. When extending the admin console from <a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin</a>, note that its pet and image assets are not covered by the open-source license (see its <code>ASSETS-LICENSE.md</code>). For commercial licensing, contact <a href="mailto:erik@erik.xyz">erik@erik.xyz</a>.</p>
 
 </article></div>
@@ -181,7 +164,6 @@
         <h3>Project</h3>
         <ul class="footer-links">
           <li><a href="../intro.html">Overview</a></li>
-          <li><a href="../features.html">Features</a></li>
           <li><a href="../releases.html">Releases</a></li>
           <li><a href="../index.html#support">Support</a></li>
           <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
@@ -193,7 +175,6 @@
           <li><a href="../install.html">Installation</a></li>
           <li><a href="../usage.html">User guide</a></li>
           <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
-          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/development-plan.md" target="_blank" rel="noopener">Dev plan ↗</a></li>
         </ul>
       </div>
       <div>

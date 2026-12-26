@@ -1,6 +1,6 @@
 # ai-knowledge 技术架构
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.2）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点（当前版本 v1.3.3）；M3 剩余、M4 为规划
 > 配套：[项目架构](architecture.md) · [使用的技术说明](technology.md) · [业务请求周期](request-flows.md) · [设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
 
 ![技术架构图](diagrams/technical-architecture.svg)
@@ -176,7 +176,7 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 
 ## 11. 执行顺序与依赖
 
-M1 先搭 workspace、compose 与账号组织；M2 实现 `ai_core` 解析分块 / 稀疏与 RRF + `ai_index` + `ai_llm` embedding + `ai_store` 知识模型 + `ai_worker` 入库流水线与知识库 / 文档 / 分块 / 检索测试 API（已完成，v1.2.0）；v1.3.0 完成 `ai_llm` chat / rerank / Anthropic 流式、模型管理 API 与后台页面、连通性测试、供应商预设与安全可靠性加固；v1.3.1 完成运维与数据治理加固，v1.3.2 补齐登录注册与账号关停开关；M3 剩余实现检索问答、总结与 Flutter 聊天 / 总结；M4 补齐安全、文档与分布式部署验证。详细任务拆分保存在开发分支 `dev` 的 `plan/`。
+M1 先搭 workspace、compose 与账号组织；M2 实现 `ai_core` 解析分块 / 稀疏与 RRF + `ai_index` + `ai_llm` embedding + `ai_store` 知识模型 + `ai_worker` 入库流水线与知识库 / 文档 / 分块 / 检索测试 API（已完成，v1.2.0）；v1.3.0 完成 `ai_llm` chat / rerank / Anthropic 流式、模型管理 API 与后台页面、连通性测试、供应商预设与安全可靠性加固；v1.3.1 完成运维与数据治理加固，v1.3.2 补齐登录注册与账号关停开关，v1.3.3 增加一键安装脚本 `scripts/install.sh` 与安装教程并精简静态站点（仅保留产品、安装、使用与已发布版本记录）；M3 剩余实现检索问答、总结与 Flutter 聊天 / 总结；M4 补齐安全、文档与分布式部署验证。详细任务拆分保存在开发分支 `dev` 的 `plan/`。
 
 ## 12. 备份、保留与数据治理（v1.3.1 / v1.3.2 加固）
 

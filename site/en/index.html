@@ -38,7 +38,7 @@
   "description": "Open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval lets AI answer with citations and summarize documents. Rust + Flutter + React, Docker single-host and distributed deployment.",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "Linux",
-  "softwareVersion": "1.2.0",
+  "softwareVersion": "1.3.3",
   "inLanguage": "en",
   "license": "https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE",
   "codeRepository": "https://github.com/erikwang2013/ai-knowledge",
@@ -73,7 +73,6 @@
     <nav class="nav" id="site-nav" aria-label="Main navigation">
       <a href="../index.html">Home</a>
       <a href="../intro.html">Overview</a>
-      <a href="../features.html">Features</a>
       <a href="../releases.html">Releases</a>
       <a href="../install.html">Install</a>
       <a href="../usage.html">Usage</a>
@@ -104,7 +103,7 @@
             <li class="badge">Flutter 3.x</li>
             <li class="badge badge--cyan">Docker-ready</li>
           </ul>
-          <p class="hero-note">Current release v1.3.2: M1 skeleton &amp; accounts, M2 submission &amp; ingestion, model management and operations hardening (verified mirror backups / retention cleanup / business and login/registration kill switches / erik_ table prefix) are complete; one docker compose command starts the single-host stack.</p>
+          <p class="hero-note">Current release v1.3.3: accounts &amp; orgs, knowledge submission &amp; ingestion, model management and operations hardening (verified mirror backups / retention cleanup / business and login/registration kill switches / erik_ table prefix) are available; one-click install with <code>scripts/install.sh</code> or manual docker compose deployment.</p>
         </div>
         <div class="pet-stage">
           <div class="pet-stage__platform" aria-hidden="true"></div>
@@ -118,8 +117,8 @@
         </div>
       </div>
       <div class="stats">
-        <div class="stat"><b>261</b><span>planned tasks</span></div>
-        <div class="stat"><b>14</b><span>modules</span></div>
+        <div class="stat"><b>4</b><span>submission types</span></div>
+        <div class="stat"><b>9</b><span>core capabilities</span></div>
         <div class="stat"><b>8</b><span>file formats</span></div>
         <div class="stat"><b>12</b><span>Mingmou expressions</span></div>
       </div>
@@ -134,18 +133,18 @@
         <p>It solves a practical problem: <strong>knowledge is scattered across PDFs, Word files, web pages and chat logs — slow to find, slower to answer</strong>. ai-knowledge parses, chunks and embeds all of it into a knowledge base you can question.</p>
         <p>Features and implementation borrow the best from Dify, FastGPT and RAGFlow: FastGPT-style hybrid retrieval and hit testing, RAGFlow-style parsing and chunking, Dify-style knowledge operations. The backend is Rust (<a href="https://github.com/erikwang2013/bee-rust" target="_blank" rel="noopener">bee-rust</a> framework), the admin console extends <a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin</a>, and the client is Flutter.</p>
         <p>Answers are traceable: retrieved text is untrusted data, and <strong>the prompt only asks the model to answer from the given material and cite [1][2]</strong>. When nothing matches, it says “not found” instead of making things up.</p>
-        <p><a href="intro.html">Read the overview</a> · <a href="features.html">See feature iterations</a> · <a href="install.html">Installation guide</a></p>
+        <p><a href="intro.html">Read the overview</a> · <a href="usage.html">Usage guide</a> · <a href="install.html">Installation guide</a></p>
       </div>
       <ul class="fact-list">
         <li class="fact reveal"><span class="fact__icon">01</span><div><h3>Ready for individuals</h3><p>Sign up and get a personal org and knowledge base; upload and ask from the Flutter app.</p></div></li>
         <li class="fact reveal"><span class="fact__icon">02</span><div><h3>Multi-tenant for teams</h3><p>Create an enterprise org, invite members with codes and manage owner / admin / member roles; org isolation covers every knowledge query.</p></div></li>
-        <li class="fact reveal"><span class="fact__icon">03</span><div><h3>Answers with citations</h3><p>Dense vectors + BM25 sparse retrieval, RRF fusion and optional rerank; answers cite [1][2] and link back to the source text.</p></div></li>
-        <li class="fact reveal"><span class="fact__icon">04</span><div><h3>Open source, self-hosted</h3><p>One <code>docker compose</code> starts the full single-host stack; the same images scale out to distributed replicas; Apache-2.0.</p></div></li>
+        <li class="fact reveal"><span class="fact__icon">03</span><div><h3>Hybrid retrieval &amp; retrieval test</h3><p>Dense vectors + BM25 sparse → RRF with an optional rerank gateway; read-only retrieval test returns hits, scores and per-stage timings.</p></div></li>
+        <li class="fact reveal"><span class="fact__icon">04</span><div><h3>Open source, self-hosted</h3><p>Run <code>./scripts/install.sh</code> for one-click install, or <code>docker compose</code> manually for the single-host stack; Apache-2.0.</p></div></li>
       </ul>
     </div>
     <div class="container" style="margin-top:40px">
       <div class="tech-strip" aria-label="Technology stack">
-        <span>Rust 2024</span><span>bee_rust 1.6.2</span><span>axum 0.8</span><span>bee_orm</span><span>MySQL 8.4</span><span>Redis 7</span><span>Qdrant</span><span>Flutter 3.x</span><span>React 19</span><span>Ant Design 6</span><span>OpenAI-compatible</span><span>Anthropic</span><span>Ollama</span><span>Docker</span><span>oss (S3)</span>
+        <span>Rust 2024</span><span>bee_rust 1.6.2</span><span>axum 0.8</span><span>bee_orm</span><span>MySQL 8.4</span><span>Redis 7</span><span>Qdrant</span><span>Flutter 3.x</span><span>React 19</span><span>Ant Design 6</span><span>OpenAI-compatible</span><span>Anthropic</span><span>Ollama</span><span>Docker</span><span>nginx</span>
       </div>
     </div>
   </section>
@@ -153,22 +152,21 @@
   <section class="section section--paper" id="features">
     <div class="container">
       <div class="section-head reveal">
-        <p class="eyebrow">Core capabilities (v1)</p>
-        <h2>Submit, parse, retrieve, chat and summarize in one pipeline</h2>
-        <p class="lead">v1 has exactly four acceptance checks: Docker deployable, sign up / sign in, submit knowledge, and get answers from AI. These modules back them.</p>
+        <p class="eyebrow">Core capabilities</p>
+        <h2>Submit, parse and retrieve in one pipeline</h2>
+        <p class="lead">From submission and chunking to hybrid retrieval, model integration and operations governance, these are the modules available in the current release.</p>
       </div>
       <div class="features">
         <article class="feature reveal"><span class="feature__num">01 / ACCOUNT</span><h3>Accounts &amp; organizations</h3><p>Username + password + image captcha; a personal org is created on signup, enterprise orgs use invite codes and roles; 7-day JWT with token_version revocation.</p><div class="chips"><code>poster-rust</code><code>jwt-rust</code><code>erik_org_member</code></div></article>
         <article class="feature reveal"><span class="feature__num">02 / INGEST</span><h3>Knowledge submission</h3><p>Chunked file upload (resume, MD5 instant upload, magic bytes), web URLs, Q&amp;A pairs and notes; org-wide parse dedupe and duplicate rejection inside a KB.</p><div class="chips"><code>aetherupload-rust</code><code>erik_parse_cache</code><code>erik_kb_document</code></div></article>
         <article class="feature reveal"><span class="feature__num">03 / PARSE</span><h3>Parsing &amp; chunking</h3><p>Pure-Rust parsers; structure-aware / QA / table chunking; preview, toggle, edit, add or delete chunks with single-chunk re-embedding; retry and index rebuild.</p><div class="chips"><code>PDF/DOCX/XLSX/PPTX</code><code>chunk_config</code><code>erik_kb_chunk</code></div></article>
-        <article class="feature reveal"><span class="feature__num">04 / RETRIEVE</span><h3>Hybrid retrieval</h3><p>Dense vectors + BM25 sparse → RRF → optional rerank; multi-KB queries grouped by embedding model; query-rewrite toggle; retrieval test for tuning.</p><div class="chips"><code>Qdrant</code><code>RRF</code><code>rerank</code></div></article>
-        <article class="feature reveal"><span class="feature__num">05 / CHAT</span><h3>Q&amp;A and summaries</h3><p>SSE streaming answers, stop generation, chat history, [1][2] citations with source viewer; document summaries (map-reduce for large docs) and topic summaries; an explicit “not found” fallback.</p><div class="chips"><code>SSE</code><code>citations</code><code>summary_task</code></div></article>
+        <article class="feature reveal"><span class="feature__num">04 / RETRIEVE</span><h3>Hybrid retrieval</h3><p>Dense vectors + BM25 sparse → RRF with an optional rerank gateway; retrieval test tunes top_k / weights / rerank and returns hits, scores and stage timings.</p><div class="chips"><code>Qdrant</code><code>RRF</code><code>rerank</code></div></article>
+        <article class="feature reveal"><span class="feature__num">05 / TEST</span><h3>Retrieval test</h3><p>Enter a query in a knowledge base to see top chunks, scores, source documents and per-stage timings; read-only, no chat model call, sharing the retrieval core.</p><div class="chips"><code>retrieve-test</code><code>RRF</code><code>erik_kb_chunk</code></div></article>
         <article class="feature reveal"><span class="feature__num">06 / MODEL</span><h3>Model gateway</h3><p>Provider / model split (chat / embedding / rerank); presets for mainstream international and domestic providers; admin UI configures base URLs and API keys (AES-256-GCM at rest, masked only), connectivity tests, streaming chat / embedding / rerank.</p><div class="chips"><code>ai_llm</code><code>Anthropic</code><code>Ollama</code><code>/kb/model</code></div></article>
-        <article class="feature reveal"><span class="feature__num">07 / OPS</span><h3>Usage, quotas &amp; operations</h3><p>Per-call token usage and org monthly quotas; platform admins manage tenants, users, knowledge bases, job queues, usage and dashboards; verified mirror backups, retention jobs, <code>/metrics</code> table-size gauges and the <code>erik_</code> table prefix.</p><div class="chips"><code>db_backup</code><code>/metrics</code><code>erik_usage_daily</code></div></article>
-        <article class="feature reveal"><span class="feature__num">08 / CLIENT</span><h3>Flutter client</h3><p>Android / iOS; sign in, org switch, knowledge bases, chunked upload, chunk management and retrieval test are available; chat, summaries and usage arrive with M3; tokens in flutter_secure_storage.</p><div class="chips"><code>Riverpod</code><code>dio</code><code>file_picker</code></div></article>
-        <article class="feature reveal"><span class="feature__num">09 / DEPLOY</span><h3>Deployment &amp; scale</h3><p>One-shot single-host docker compose; distributed replicas (stateless server, workers share a consumer group); local volume by default, self-developed oss (S3-compatible) when distributed.</p><div class="chips"><code>Docker</code><code>nginx</code><code>oss (S3)</code></div></article>
+        <article class="feature reveal"><span class="feature__num">07 / OPS</span><h3>Operations &amp; data governance</h3><p>Verified mirror backups (<code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code>), retention jobs, <code>/metrics</code> table-size gauges, automatic <code>erik_</code> table prefix migration and business / login-registration / account kill switches.</p><div class="chips"><code>db_backup</code><code>/metrics</code><code>erik_</code></div></article>
+        <article class="feature reveal"><span class="feature__num">08 / CLIENT</span><h3>Flutter client</h3><p>Android / iOS; sign in, org switch, knowledge bases, chunked upload, chunk management and retrieval test are available; tokens live in flutter_secure_storage.</p><div class="chips"><code>Riverpod</code><code>dio</code><code>file_picker</code></div></article>
+        <article class="feature reveal"><span class="feature__num">09 / DEPLOY</span><h3>Deployment</h3><p>One-click install with <code>scripts/install.sh</code>, or manual <code>docker compose</code> for the full single-host stack (MySQL / Redis / Qdrant / server / web nginx); one image ships server and ai_worker.</p><div class="chips"><code>Docker</code><code>nginx</code><code>scripts/install.sh</code></div></article>
       </div>
-      <div class="btn-row" style="margin-top:24px"><a class="btn btn--ghost" href="features.html">See the full feature map and iterations →</a></div>
     </div>
   </section>
 
@@ -182,7 +180,6 @@
       <div class="tabs reveal" role="tablist" aria-label="Diagram tabs">
         <button class="tab" type="button" role="tab" id="tab-arch" aria-selected="true" aria-controls="diagram-arch" data-diagram="diagram-arch">Architecture</button>
         <button class="tab" type="button" role="tab" id="tab-tech" aria-selected="false" aria-controls="diagram-tech" data-diagram="diagram-tech" tabindex="-1">Technical architecture</button>
-        <button class="tab" type="button" role="tab" id="tab-chat" aria-selected="false" aria-controls="diagram-chat" data-diagram="diagram-chat" tabindex="-1">Chat SSE</button>
         <button class="tab" type="button" role="tab" id="tab-test" aria-selected="false" aria-controls="diagram-test" data-diagram="diagram-test" tabindex="-1">Retrieval test</button>
       </div>
       <div class="diagram-panel is-active reveal" id="diagram-arch" role="tabpanel" aria-labelledby="tab-arch">
@@ -192,10 +189,6 @@
       <div class="diagram-panel" id="diagram-tech" role="tabpanel" aria-labelledby="tab-tech">
         <div class="diagram-frame"><img src="../assets/img/en/diagrams/technical-architecture.svg" alt="ai-knowledge technical architecture: clients, nginx, Rust services, domain crates, data layer and external services" width="980" height="720" loading="lazy"></div>
         <p class="diagram-caption">Rust modular monolith: server + worker share one image; three pure-Rust domain crates ai_core / ai_llm / ai_index; MySQL is the source of truth for chunks, Qdrant stores dense + sparse vectors.</p>
-      </div>
-      <div class="diagram-panel" id="diagram-chat" role="tabpanel" aria-labelledby="tab-chat">
-        <div class="diagram-frame"><img src="../assets/img/en/diagrams/request-chat.svg" alt="ai-knowledge chat request sequence: quota check, hybrid retrieval, RRF fusion, streaming generation and citations" width="980" height="720" loading="lazy"></div>
-        <p class="diagram-caption">POST …/messages (Accept: text/event-stream): quota / throttle → query rewrite → embedding → Qdrant hybrid retrieval → MySQL text → RRF / rerank → streaming generation → SSE delta / citation / done → persist and usage.</p>
       </div>
       <div class="diagram-panel" id="diagram-test" role="tabpanel" aria-labelledby="tab-test">
         <div class="diagram-frame"><img src="../assets/img/en/diagrams/request-retrieval-test.svg" alt="ai-knowledge retrieval test flow: enter a query, hybrid retrieval, fusion and ranking, no chat model call" width="980" height="600" loading="lazy"></div>
@@ -207,24 +200,21 @@
   <section class="section section--paper" id="timeline">
     <div class="container">
       <div class="section-head reveal">
-        <p class="eyebrow">Feature iterations</p>
-        <h2>From the planning baseline to v1, v1.1 and v2</h2>
-        <p class="lead">Current release v1.3.2: M1 (skeleton &amp; accounts), M2 (submission &amp; ingestion), M3 model management and v1.3.1 / v1.3.2 operations hardening and kill switches are complete and released; v1 is split into 4 milestones with 50 tasks, v1.1 has 144 tasks and v2 has 67 — 261 development tasks in total.</p>
+        <p class="eyebrow">Releases</p>
+        <h2>Released versions</h2>
+        <p class="lead">Current release v1.3.3 adds the one-click installer and install guides on top of accounts, ingestion, model management and operations governance. Below are the released versions.</p>
       </div>
       <ol class="timeline">
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.0.0</span><span class="tl-date">2026-12-21</span></div><h3>Design &amp; planning baseline</h3><p>Positioning and trade-offs, architecture and data model, 6 project docs and 11 SVG diagrams; 242 development tasks (261 after the 2026-12-26/27 review batches), 15 rounds of feature / tech / security gap review and a traceability matrix; bilingual project site launched.</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0 · M1</span><span class="tl-date">2026-12-25 · Skeleton &amp; accounts · 9 tasks</span></div><h3>Repo, deployment skeleton and accounts</h3><p>Cargo workspace, single-host compose (MySQL / Redis / Qdrant), sign up / sign in (image captcha / JWT / throttling), orgs / members / invite codes, Flutter auth shell, single-host Docker deployment.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.3</span><span class="tl-date">2026-12-27 · Latest</span></div><h3>One-click install &amp; docs update</h3><p>Added <code>scripts/install.sh</code>: checks and installs missing dependencies, fetches the repository, calls <code>deploy/compose-up.sh</code> to generate secrets and config, starts the stack and waits for the health check; README and static site add install tutorials, and the site keeps only product, install, usage and released-version information.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.2</span><span class="tl-date">2026-12-26</span></div><h3>Account, login and registration kill switches completed</h3><p>Completes the global <code>[features]</code> switches: <code>admin_login_enabled</code>, <code>admin_non_super_enabled</code>, <code>platform_users_enabled</code>, <code>platform_login_enabled</code> and <code>platform_register_enabled</code>; disabled entries return 503 <code>feature.disabled</code>, reads and stored data remain, and per-account disable uses the admin / platform-user status APIs.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.1</span><span class="tl-date">2026-12-26</span></div><h3>Backups, retention, metrics and kill switches</h3><p>Operations &amp; data governance hardening: <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> verified mirror backups and Webhook <code>backup.failed</code>, compose dual backup volumes and ROW binlog PITR; <code>usage_log_clean</code> / <code>kb_job_clean</code> retention; <code>/metrics</code> table-size gauges; all tables use the <code>erik_</code> prefix with automatic migration. Business kill switches: <code>[features]</code> platform API master switch and org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity test sub-switches, <code>registration_mode</code> registration control, <code>[queue] worker_enabled</code> consumption switch.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.0</span><span class="tl-date">2026-12-26</span></div><h3>Connect mainstream LLMs</h3><p>OpenAI-compatible / Anthropic Messages / Ollama; streaming chat SSE, batched embedding, rerank and connectivity tests; admin <code>/kb/model</code> and APIs to configure provider base URLs, API keys (encrypted at rest, masked) and models, with presets for mainstream providers and reference protection; rate limits, embedding-cache singleflight and security hardening.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.2.0</span><span class="tl-date">2026-12-26</span></div><h3>Knowledge submission &amp; ingestion</h3><p>Knowledge-base / document / chunk APIs, chunked upload (resume / instant upload / magic bytes), URL / Q&amp;A / note submission, pure-Rust parsing (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV) and structure-aware / QA chunking, Redis Streams + <code>ai_worker</code> parse → chunk → embed → Qdrant, chunk management and retrieval test, Flutter KB / submission / chunk / retrieval-test screens.</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.1</span><span class="tl-date">2026-12-25</span></div><h3>Lock files no longer tracked</h3><p>Stop tracking <code>Cargo.lock</code> / <code>app/pubspec.lock</code>; the Dockerfile no longer depends on lock files so fresh clones build directly.</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.2.0 · M2</span><span class="tl-date">2026-12-26 · Submission &amp; ingestion · 15 tasks</span></div><h3>Get knowledge into the base</h3><p>Knowledge-base / document / chunk APIs, chunked upload (resume / instant upload / magic bytes), URL / Q&amp;A / note submission, pure-Rust parsing (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV) and structure-aware / QA chunking, Redis Streams + <code>ai_worker</code> parse → chunk → embed → Qdrant, chunk management and retrieval test, Flutter KB / submission / chunk / retrieval-test screens.</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.0 · M3 models</span><span class="tl-date">2026-12-26</span></div><h3>Connect mainstream LLMs</h3><p>OpenAI-compatible / Anthropic Messages / Ollama; streaming chat SSE, batched embedding, rerank and connectivity tests; admin <code>/kb/model</code> and APIs to configure provider base URLs, API keys (encrypted at rest, masked) and models, with presets for mainstream providers and reference protection; rate limits, embedding-cache singleflight and security hardening.</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.1 · Ops &amp; kill switches</span><span class="tl-date">2026-12-26</span></div><h3>Backups, retention, metrics and kill switches</h3><p>Operations &amp; data governance hardening: <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> verified mirror backups and Webhook <code>backup.failed</code>, compose dual backup volumes and ROW binlog PITR; <code>usage_log_clean</code> / <code>kb_job_clean</code> retention; <code>/metrics</code> table-size gauges; all tables use the <code>erik_</code> prefix with automatic migration. Business kill switches: <code>[features]</code> platform API master switch and org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity test sub-switches (503 <code>feature.disabled</code>), <code>registration_mode</code> registration control, <code>[queue] worker_enabled</code> consumption switch.</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.2 · Account &amp; auth switches</span><span class="tl-date">2026-12-26 · Latest</span></div><h3>Account, login and registration kill switches completed</h3><p>Completes the global <code>[features]</code> switches: <code>admin_login_enabled</code>, <code>admin_non_super_enabled</code> (non-super-admin login and existing tokens return 503; super admins unaffected), <code>platform_users_enabled</code> (platform user login / registration and existing tokens return 503), <code>platform_login_enabled</code> and <code>platform_register_enabled</code> (stacking with <code>registration_mode</code>); disabled entries return 503 <code>feature.disabled</code>, reads and stored data remain, and per-account disable uses the admin / platform-user status APIs.</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">M3 remaining · Q&amp;A and summaries</span><span class="tl-date">Planned · Next milestone</span></div><h3>Let AI answer with citations</h3><p>Wire hybrid retrieval + RRF + rerank into chat, SSE streaming chat with citations, chat history, document / topic summaries, usage quotas and the remaining admin pages.</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.4.0 · M4</span><span class="tl-date">Planned · Launch polish · 9 tasks</span></div><h3>Ship the v1 release</h3><p>Security wrap-up and rate limits on every API, single-host + distributed compose (with long-lived worker and self-developed oss object storage), apidoc and deploy docs, cross-tenant negative tests and load-test baseline.</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">Next iteration</span><span class="tl-date">First batch · 144 tasks · Planned</span></div><h3>More usable, more open</h3><p>Tag / metadata filters, parent-child chunks, PDF page anchors, suggested questions, feedback, share links / posters, Open API + API keys + OpenAI-compatible endpoint, KB-level grants, org audit, trash, dark mode, k8s manifests, domain dictionary / auto tags, Q&amp;A analytics and feedback loop, write-API idempotency keys, zero-downtime reindex, reasoning models, client version check and upgrade prompt, registration controls, KB delete protection and trash, retrieval degradation and circuit breaker, mobile system share intake, provider key pool, index reconcile, ZIP batch import, mobile camera upload, IM group-bot notifications, encoding detection and multi-sheet output, recall/ranking params and HyDE, LibreOffice format conversion, submission review queue, per-KB API key allowlist, non-root container hardening, webhook event IDs, key rotation grace window, three-stack vulnerability scanning, document expiry review, anonymous multi-turn public shares, tag management and prompt templates, follow-up suggestions, async batch jobs, quota reserve / settle, Redis degradation matrix, request ID and panic isolation, backup verification and deletion replay, cache stampede protection, preview sandbox, foolproof interaction and draft protection, step-up re-auth, config self-check and ops guards, secure public-surface defaults and one-time secrets, plus optional scale components ES/OpenSearch, ClickHouse and NATS.</p></li>
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v2.0.0</span><span class="tl-date">Roadmap · 67 tasks</span></div><h3>More knowledge, more entry points</h3><p>Third-party connectors and bulk crawl, OCR, multimodal knowledge, GraphRAG / Wiki / RAPTOR, agentic retrieval, web search, MCP, IM channels, SSO / OIDC, document-level ACL, eval sets, web client, workflows / agents, public read-only KB portal, cross-org KB migration, feedback-driven rerank, mobile security hardening, high-risk operation approval workflow (four-eyes principle).</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.1.0</span><span class="tl-date">2026-12-25</span></div><h3>Foundation, accounts and single-host deployment</h3><p>Cargo workspace, single-host compose (MySQL / Redis / Qdrant), sign up / sign in (image captcha / JWT / throttling), orgs / members / invite codes, Flutter auth shell, single-host Docker deployment.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.0.0</span><span class="tl-date">2026-12-21</span></div><h3>Design &amp; documentation baseline</h3><p>Completed the platform design (data model, API boundaries, settled decisions), project docs and SVG diagrams; launched the bilingual project site.</p></li>
       </ol>
-      <div class="btn-row" style="margin-top:24px"><a class="btn btn--ghost" href="releases.html">See release notes →</a><a class="btn btn--ghost" href="features.html">See feature iterations →</a></div>
+      <div class="btn-row" style="margin-top:24px"><a class="btn btn--ghost" href="releases.html">See release notes →</a></div>
     </div>
   </section>
 
@@ -273,26 +263,26 @@
       <div class="section-head reveal">
         <p class="eyebrow">Quick start</p>
         <h2>One command on a single host, or three manual steps</h2>
-        <p class="lead">First start creates tables and seeds automatically; you need MySQL 8.4, Redis 7, Qdrant and a model service (Anthropic / OpenAI-compatible / Ollama). Current release v1.3.2.</p>
+        <p class="lead">First start creates tables and seeds automatically; you need MySQL 8.4, Redis 7, Qdrant and a model service (Anthropic / OpenAI-compatible / Ollama). Current release v1.3.3.</p>
       </div>
       <div class="quick-grid">
         <div class="quick-card quick-card--steps reveal">
           <h3>Manual path</h3>
           <ol class="steps">
             <li><div><b>Clone the repo</b><br><code>git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git</code></div></li>
-            <li><div><b>Generate config</b><br>Run <code>./compose-up.sh</code> in <code>deploy/</code>: it generates secrets, renders <code>app.conf</code> (0644) and starts MySQL / Redis / Qdrant / server / web.</div></li>
+            <li><div><b>Generate config</b><br>Manual deployment: run <code>./compose-up.sh</code> in <code>deploy/</code> — it generates secrets, renders <code>app.conf</code> (0644) and starts MySQL / Redis / Qdrant / server / web.</div></li>
             <li><div><b>Check health and sign in</b><br>Once <code>curl http://127.0.0.1:8081/api/v1/health</code> returns OK, open the admin console (initial password in <code>deploy/.env</code>); start ingestion with <code>docker compose run --rm --entrypoint /app/ai_worker server</code> in another terminal.</div></li>
           </ol>
           <div class="quick-links"><a class="btn" href="install.html">Full installation guide</a><a class="btn btn--ghost" href="usage.html">User guide</a></div>
         </div>
         <div class="quick-card quick-card--term reveal">
-          <h3>Single-host one-shot</h3>
-          <p>The script generates random secrets and <code>.env</code>, renders config, builds images and starts MySQL / Redis / Qdrant / server / web (nginx); <code>ai_worker</code> ships in the image and is started manually for now.</p>
-          <pre class="terminal"><span class="c"># Single-host deploy (generate secrets → render config → build &amp; start)</span>
-git clone --depth 1   https://github.com/erikwang2013/ai-knowledge.git
-cd ai-knowledge/deploy
-less compose-up.sh &amp;&amp; ./compose-up.sh</pre>
-          <p>Distributed sample (M4 plan): <code>docker compose -f deploy/docker-compose.distributed.yml up -d</code>; object storage switches to self-developed <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a> (S3-compatible).</p>
+          <h3>One-click install (recommended)</h3>
+          <p>On Linux it installs missing dependencies automatically (Docker / Compose v2 / openssl / envsubst, etc.), clones the repository, generates random secrets and config, builds images and starts the full stack, then waits for the health check; <code>ai_worker</code> ships in the image and is started manually for now.</p>
+          <pre class="terminal"><span class="c"># One command (deps → repo → config → build &amp; start → health check)</span>
+curl -fsSL \
+  https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash
+# Or inside an existing checkout:
+./scripts/install.sh</pre>
         </div>
       </div>
     </div>
@@ -334,7 +324,6 @@ less compose-up.sh &amp;&amp; ./compose-up.sh</pre>
         <h3>Project</h3>
         <ul class="footer-links">
           <li><a href="../intro.html">Overview</a></li>
-          <li><a href="../features.html">Features</a></li>
           <li><a href="../releases.html">Releases</a></li>
           <li><a href="../index.html#support">Support</a></li>
           <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
@@ -346,7 +335,6 @@ less compose-up.sh &amp;&amp; ./compose-up.sh</pre>
           <li><a href="../install.html">Installation</a></li>
           <li><a href="../usage.html">User guide</a></li>
           <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
-          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/development-plan.md" target="_blank" rel="noopener">Dev plan ↗</a></li>
         </ul>
       </div>
       <div>

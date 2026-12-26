@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Installation · ai-knowledge — Docker single-host and distributed deployment</title>
-<meta name="description" content="ai-knowledge installation guide: prerequisites, one-shot single-host docker compose deployment, app.conf settings, readiness checks, distributed replicas with self-developed oss object storage, optional scale components, backup / upgrade / security, and static site deployment and performance.">
-<meta name="keywords" content="ai-knowledge install, Docker deployment, docker compose, distributed deployment, oss S3, Qdrant, Redis Streams, knowledge base deployment">
+<title>Installation · ai-knowledge — one-click install and single-host Docker deployment</title>
+<meta name="description" content="ai-knowledge installation guide: one-click install script (dependency checks, config generation, service startup), prerequisites, manual docker compose deployment, app.conf settings, readiness checks, backup / upgrade / security and troubleshooting.">
+<meta name="keywords" content="ai-knowledge install, one-click install, Docker deployment, docker compose, Qdrant, Redis Streams, knowledge base deployment">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
@@ -17,16 +17,16 @@
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
-<meta property="og:title" content="Installation · ai-knowledge — Docker single-host and distributed deployment">
-<meta property="og:description" content="ai-knowledge installation guide: prerequisites, one-shot single-host docker compose deployment, app.conf settings, readiness checks, distributed replicas with self-developed oss object storage, optional scale components, backup / upgrade / security, and static site deployment and performance.">
+<meta property="og:title" content="Installation · ai-knowledge — one-click install and single-host Docker deployment">
+<meta property="og:description" content="ai-knowledge installation guide: one-click install script (dependency checks, config generation, service startup), prerequisites, manual docker compose deployment, app.conf settings, readiness checks, backup / upgrade / security and troubleshooting.">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/en/install.html">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge preview">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Installation · ai-knowledge — Docker single-host and distributed deployment">
-<meta name="twitter:description" content="ai-knowledge installation guide: prerequisites, one-shot single-host docker compose deployment, app.conf settings, readiness checks, distributed replicas with self-developed oss object storage, optional scale components, backup / upgrade / security, and static site deployment and performance.">
+<meta name="twitter:title" content="Installation · ai-knowledge — one-click install and single-host Docker deployment">
+<meta name="twitter:description" content="ai-knowledge installation guide: one-click install script (dependency checks, config generation, service startup), prerequisites, manual docker compose deployment, app.conf settings, readiness checks, backup / upgrade / security and troubleshooting.">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/css/base.css">
@@ -46,7 +46,6 @@
     <nav class="nav" id="site-nav" aria-label="Main navigation">
       <a href="../index.html">Home</a>
       <a href="../intro.html">Overview</a>
-      <a href="../features.html">Features</a>
       <a href="../releases.html">Releases</a>
       <a href="../install.html">Install</a>
       <a href="../usage.html">Usage</a>
@@ -62,11 +61,11 @@
 <section class="doc-hero">
   <div class="container">
     <p class="eyebrow">Installation guide</p>
-    <h1>From a bare machine to answers</h1>
-    <p class="lead">Current release v1.3.2 (M1, M2, model management and operations hardening / login and registration kill switches complete). One docker compose command starts the single-host stack (MySQL / Redis / Qdrant / server / web nginx); <code>ai_worker</code> ships in the image but is started manually for now (see Worker notes in §1). Distributed replica samples arrive with M4. Commands below refer to the <code>deploy/</code> directory in the repository.</p>
+    <h1>From a bare machine to a working knowledge base</h1>
+    <p class="lead">Current release v1.3.3. The one-click installer <code>scripts/install.sh</code> checks and installs missing dependencies, fetches the repository, generates config and starts the single-host stack (MySQL / Redis / Qdrant / server / web nginx), then waits for the health check; <code>ai_worker</code> ships in the image but is started manually for now (see Worker notes in §1).</p>
     <div class="doc-actions">
       <a class="btn" href="index.html#quickstart">Back to quick start</a>
-      <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/tasks-m4-release.md" target="_blank" rel="noopener">Deployment task details ↗</a>
+      <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/scripts/install.sh" target="_blank" rel="noopener">One-click install script ↗</a>
     </div>
   </div>
 </section>
@@ -77,14 +76,39 @@
 <thead><tr><th>Component</th><th>Requirement</th><th>Notes</th></tr></thead>
 <tbody>
 <tr><td>OS</td><td><strong>Linux x86_64 / arm64</strong> (or Docker Desktop)</td><td>Linux recommended for production; Windows / macOS for evaluation only</td></tr>
-<tr><td>Docker</td><td><strong>Docker 24+ with Compose v2</strong></td><td>Both single-host and distributed use compose</td></tr>
+<tr><td>Docker</td><td><strong>Docker 24+ with Compose v2</strong></td><td>The single-host stack runs on docker compose</td></tr>
 <tr><td>Hardware</td><td><strong>Start with 4 cores / 8 GB</strong></td><td>MySQL, Redis, Qdrant, server, web (nginx) and a manually started worker on one host; disk sized for originals + parsed output + vectors</td></tr>
 <tr><td>Model service</td><td><strong>OpenAI-compatible API / Anthropic / Ollama</strong></td><td>chat + embedding required (rerank optional); Ollama works for a local start</td></tr>
 <tr><td>Network</td><td>Pull images and reach model services</td><td>Browsers / the Flutter client only talk to the ports nginx exposes</td></tr>
 </tbody>
 </table>
+<p><strong>About one-click install</strong>: on Linux, <code>scripts/install.sh</code> automatically installs missing <code>git</code> / <code>curl</code> / <code>openssl</code> / <code>envsubst</code> and Docker / Compose v2 (Docker via the official <code>https://get.docker.com</code> script), so a fresh machine can go straight to §1; on macOS / Windows install Docker Desktop and those tools first. Pass <code>--no-deps</code> to disable auto-install and only check.</p>
 
-<h2 id="single">1. Single-host deployment (docker compose)</h2>
+<h2 id="single">1. One-click install (recommended)</h2>
+<p>On Linux (recommended) or macOS, run either of the following:</p>
+<pre><code class="language-bash"># One command (clones into ./ai-knowledge and starts the stack)
+curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash
+
+# Or inside an existing checkout
+git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git
+cd ai-knowledge
+./scripts/install.sh
+</code></pre>
+<p>What the script does:</p>
+<ol>
+  <li><strong>Check / install dependencies</strong>: checks <code>docker</code>, <code>docker compose</code>, <code>openssl</code>, <code>envsubst</code>, <code>curl</code> (plus <code>git</code> in remote mode); on Linux it installs missing base packages with the system package manager and runs Docker's official install script <code>https://get.docker.com</code> when Docker / Compose v2 is missing; if the current user cannot access Docker it runs Docker through <code>sudo</code> for this session and adds the user to the <code>docker</code> group (effective after re-login).</li>
+  <li><strong>Fetch the repository</strong>: inside a checkout it deploys the current directory; when piped from <code>curl</code> it clones into <code>./ai-knowledge</code> (override directory and branch with <code>--dir</code> / <code>--branch</code>; an existing valid repository is reused).</li>
+  <li><strong>Start the stack</strong>: calls <code>deploy/compose-up.sh</code> to generate <code>deploy/.env</code> (random secrets), render <code>deploy/conf/app.conf</code>, and run <code>docker compose up -d --build</code> for MySQL / Redis / Qdrant / server / web (nginx).</li>
+  <li><strong>Readiness check</strong>: polls <code>/api/v1/health</code>, then prints the admin URL and where the initial password is stored.</li>
+</ol>
+<pre><code class="language-bash">./scripts/install.sh --help
+./scripts/install.sh --dir /opt/ai-knowledge --branch main   # remote mode: directory / branch
+./scripts/install.sh --no-deps                               # fail instead of auto-installing missing deps
+</code></pre>
+<p>It listens only on <code>http://127.0.0.1:8081</code> by default; admin username <code>admin</code>, initial password in <code>deploy/.env</code> as <code>INITIAL_ADMIN_PASSWORD</code> (used only on first database creation; change it right after login). The ingestion worker still starts manually; see Worker notes below.</p>
+
+<h3 id="compose-up">1.1 Manual deployment (compose-up.sh)</h3>
+<p>With Docker 24+, Docker Compose v2, <code>openssl</code> and <code>envsubst</code> already installed, you can also run directly under <code>deploy/</code>:</p>
 <pre><code class="language-bash">git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git
 cd ai-knowledge/deploy
 less compose-up.sh &amp;&amp; ./compose-up.sh
@@ -95,7 +119,7 @@ less compose-up.sh &amp;&amp; ./compose-up.sh
 <tbody>
 <tr><td><code>web</code></td><td><code>${HTTP_HOST:-127.0.0.1}:${HTTP_PORT:-8081}</code></td><td>nginx + admin console static assets, <code>/api</code> reverse proxy to server (sole public entry)</td></tr>
 <tr><td><code>server</code></td><td>8080 (internal)</td><td><code>bee_admin</code>: <code>/api/v1/app</code> platform user API, <code>/api/v1</code> admin API, <code>/api/v1/health</code>, <code>/api/v1/version</code></td></tr>
-<tr><td><code>worker</code></td><td>— (manual run)</td><td><code>ai_worker</code>: built into the server image at <code>/app/ai_worker</code>; not yet a long-lived compose service (M4-3), start manually; consumes Redis Streams <code>kb:jobs</code> for parsing / chunking / embedding / indexing (summaries with M3)</td></tr>
+<tr><td><code>worker</code></td><td>— (manual run)</td><td><code>ai_worker</code>: built into the server image at <code>/app/ai_worker</code>; currently not a long-lived compose service, start manually; consumes Redis Streams <code>kb:jobs</code> for parsing / chunking / embedding / indexing</td></tr>
 <tr><td><code>mysql</code></td><td>3306 (internal)</td><td>MySQL 8.4, business data and chunk source of truth (utf8mb4)</td></tr>
 <tr><td><code>redis</code></td><td>6379 (internal)</td><td>Cache, Streams queue, captcha, throttling; AOF on and <code>noeviction</code></td></tr>
 <tr><td><code>qdrant</code></td><td>6333 / 6334 (internal)</td><td>Dense + sparse vectors, one collection per embedding model</td></tr>
@@ -117,15 +141,8 @@ key_prefix = ak:
 url = http://qdrant:6333
 
 [storage]
-# local | s3
 driver = local
 dir = uploads/kb
-# S3 driver (distributed): self-developed oss (S3-compatible) or cloud S3, path-style + SigV4
-# endpoint = http://oss:9000
-# bucket = ai-knowledge
-# access_key = ...
-# secret_key = ...
-# region = us-east-1
 
 [queue]
 stream = kb:jobs
@@ -172,6 +189,7 @@ jwt_secret = change-me-to-another-random-string-of-32-chars
 </ul>
 
 <h2 id="verify">3. Initialization and verification</h2>
+<p>The one-click installer waits for the health check automatically after startup; for a manual deployment run:</p>
 <pre><code class="language-bash"># Health check and version (through web / nginx)
 curl -fsS http://127.0.0.1:8081/api/v1/health   # OK
 curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
@@ -179,58 +197,20 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 <ul>
   <li>First start creates tables and seeds: the initial admin (<code>INITIAL_ADMIN_PASSWORD</code> — change it right after login), menus and permission codes.</li>
   <li><strong>Model setup (v1.3.0)</strong>: sign in to the admin console (initial admin + <code>INITIAL_ADMIN_PASSWORD</code>) → “Model management” (<code>/kb/model</code>) → “Providers” to add a provider (mainstream international and domestic presets available; fill in base URL and API key, encrypted at rest with AES-256-GCM) → “Models” to add models (chat / embedding / rerank; embedding needs a dimension) → click “Test connection” to verify; APIs <code>/api/v1/llm-providers</code> and <code>/api/v1/llm-models</code> are also available.</li>
-  <li>Start <code>ai_worker</code> (see Worker notes in §1). In the Flutter client: sign up → create a KB (pick an embedding model) → upload a document until <code>ready</code> → see hits and scores in retrieval test; Q&amp;A and summaries arrive with remaining M3 milestones.</li>
+  <li>Start <code>ai_worker</code> (see Worker notes in §1). In the Flutter client: sign up → create a KB (pick an embedding model) → upload a document until <code>ready</code> → see hits and scores in retrieval test.</li>
 </ul>
 
-<h2 id="distributed">4. Distributed deployment sample (M4 plan)</h2>
-<p>The sample below is planned for M4 (<code>deploy/docker-compose.distributed.yml</code>, self-developed oss and the S3 storage driver arrive with M4); the v1.3.2 repository does not include those files yet.</p>
-<pre><code class="language-bash">docker compose -f deploy/docker-compose.distributed.yml up -d --build
-</code></pre>
-<table>
-<thead><tr><th>Capability</th><th>Single host</th><th>Distributed</th></tr></thead>
-<tbody>
-<tr><td>server</td><td>1 replica</td><td><code>server-1</code> / <code>server-2</code> replicas: stateless, no sticky sessions; unique snowflake worker id per replica (<code>[app] snowflake_worker</code> / <code>snowflake_dc</code>)</td></tr>
-<tr><td>worker</td><td>1 replica</td><td>Replicas in the same consumer group scale out; XAUTOCLAIM reclaims pending messages, failures go to the DLQ</td></tr>
-<tr><td>Object storage</td><td>Local volume <code>uploads/kb</code></td><td><code>[storage] driver=s3</code>: self-developed <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">oss</a> (S3-compatible, image <code>ai-knowledge-oss:1.33.0</code>) or cloud S3</td></tr>
-<tr><td>Entry</td><td>nginx</td><td>nginx / LB: <code>proxy_buffering off</code> for SSE, 300s read timeout for long-lived streams</td></tr>
-<tr><td>Data layer</td><td>Containers on one host</td><td>Shared MySQL / Redis / Qdrant (can be external); component ports bound to the internal network only</td></tr>
-</tbody>
-</table>
-<p>Key nginx settings for SSE:</p>
-<pre><code class="language-nginx">location /api/ {
-  proxy_pass http://server:8080;
-  proxy_http_version 1.1;
-  proxy_set_header X-Real-IP $remote_addr;
-  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-  proxy_buffering off;
-  proxy_cache off;
-  proxy_read_timeout 300s;
-}
-</code></pre>
-<p><strong>oss setup</strong>: build the <code>ai-knowledge-oss:1.33.0</code> image on the compose host (source <a href="https://github.com/erikwang2013/oss" target="_blank" rel="noopener">github.com/erikwang2013/oss</a>, build from the <code>v1.33.0</code> tag) → sign in to the control plane with <code>OSS_ADMIN_USER</code> / <code>OSS_ADMIN_PASSWORD</code> → create a dedicated access key → create bucket <code>ai-knowledge</code> → write <code>endpoint=http://oss:9000</code>, <code>bucket</code>, <code>access_key</code>, <code>secret_key</code> and <code>region</code> into the rendered <code>[storage]</code> section. oss port 9000 is not published to the host; secrets live only in <code>deploy/.env</code> and the rendered <code>app.conf</code> (0600).</p>
-
-<h2 id="scale">5. Optional scale components</h2>
-<p>Off by default; enable on demand as data volume or concurrency grows (v1.1):</p>
-<table>
-<thead><tr><th>Component</th><th>Purpose</th><th>How to enable</th></tr></thead>
-<tbody>
-<tr><td>Elasticsearch / OpenSearch</td><td>Full-text retrieval (BM25) and highlighting, complementing / replacing the Qdrant sparse path</td><td>Switch the full-text driver to ES / OpenSearch; see <a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/scale-infrastructure.md" target="_blank" rel="noopener">plan/scale-infrastructure.md</a></td></tr>
-<tr><td>ClickHouse</td><td>Usage detail and multi-dimensional aggregation (dashboards / billing / cost centers)</td><td>Enable <code>[analytics]</code>, compose profile <code>analytics</code>; quota checks still read MySQL <code>erik_usage_daily</code></td></tr>
-<tr><td>NATS JetStream</td><td>Event bus (domain events, async decoupling, cross-module notifications)</td><td>Replace the Redis Streams default in <code>ai_bus</code> with the NATS adapter</td></tr>
-</tbody>
-</table>
-
-<h2 id="ops">6. Backup, upgrade and security</h2>
+<h2 id="ops">4. Backup, upgrade and security</h2>
 <ul>
   <li><strong>Backup</strong>: built-in <code>db_backup</code> (mysqldump + <code>.sha256</code>), <code>uploads_backup</code> (uploads tar.gz + <code>.sha256</code>) and <code>backup_verify</code> (checks existence, non-empty, digest, freshness and mirror; failures emit Webhook <code>backup.failed</code>); compose splits backup and mirror into <code>backups-data</code> / <code>backups-mirror-data</code> volumes (bind the mirror volume to a separate disk / offsite storage in production). MySQL enables ROW binlog (7 days) for PITR; back up <code>.env</code> / <code>app.conf</code> (including <code>ENCRYPT_KEY</code>) separately and encrypted. Object storage holds originals and parsed output; Qdrant vectors are derived and can be rebuilt from MySQL <code>erik_kb_chunk</code>; Redis runs with AOF, and after a crash <code>erik_kb_job</code> plus reclaim recover the queue. See <code>docs/operations.md</code> for restore drills and scaling guidance.</li>
   <li><strong>Upgrade</strong>: startup only creates tables / adds columns, never drops columns or changes types; all tables use the <code>erik_</code> prefix and legacy tables are renamed automatically at startup with data preserved; destructive changes need a stop + backup + manual SQL; after upgrading run <code>/api/v1/health</code>, <code>/api/v1/version</code> and a smoke test.</li>
   <li><strong>Business kill switches</strong>: <code>[features]</code> provides a platform API master switch, admin login / non-super-admin shutdown / platform user shutdown / platform login / platform registration, and sub-switches for org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity tests (disabled entries return 503 <code>feature.disabled</code>; reads remain); <code>[app_auth] registration_mode = open | invite_only | closed</code> controls sign-up; <code>[queue] worker_enabled = false</code> stops worker consumption; per-admin / platform-user disable uses the status APIs; see <code>docs/operations.md</code>.</li>
   <li><strong>Retention &amp; growth monitoring</strong>: <code>usage_log_clean</code> removes detail rows older than <code>[usage] retain_days</code> (default 180 days; <code>erik_usage_daily</code> keeps the rollup); <code>kb_job_clean</code> removes only terminal jobs (<code>[queue] job_retain_days</code> default 30 days); <code>log_retention</code> keeps logs 90 days; <code>/metrics</code> exposes <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>; full governance and sharding guidance live in <code>docs/operations.md</code>.</li>
   <li><strong>Logs &amp; connection pool</strong>: all compose services use <code>json-file</code> log rotation (<code>max-size: 100m</code> / <code>max-file: 5</code>); nginx access logs omit the query string and mask token segments in share / verify / reset / invite paths; <code>[db] max_connections</code> sets the MySQL pool limit (default 10, must be &gt; 0).</li>
-  <li><strong>Security</strong>: expose nginx only; bind MySQL / Redis / Qdrant / oss ports to <code>127.0.0.1</code> or the internal network; set Redis <code>requirepass</code>; terminate TLS at a front proxy or your own nginx config; trust only <code>X-Real-IP</code> injected by nginx; never expose object-storage originals publicly; enable NTP clock sync on every node (snowflake IDs depend on the clock).</li>
+  <li><strong>Security</strong>: expose nginx only; bind MySQL / Redis / Qdrant ports to <code>127.0.0.1</code> or the internal network; set Redis <code>requirepass</code>; terminate TLS at a front proxy or your own nginx config; trust only <code>X-Real-IP</code> injected by nginx; never expose object-storage originals publicly; enable NTP clock sync on every node (snowflake IDs depend on the clock).</li>
 </ul>
 
-<h2 id="site">7. This site (static project site) deployment and performance</h2>
+<h2 id="site">5. This site (static project site) deployment and performance</h2>
 <p>This site is fully static (the <code>site/</code> directory in this repository): hand-written HTML, three CSS files, <code>site.js</code> and a lazy-loaded <code>three-bg.js</code> — no framework runtime, no external fonts, no render-blocking third-party scripts. three.js (672 KB) is loaded on demand only on the homepage when <code>#hive-canvas</code> exists and <code>prefers-reduced-motion</code> is not set; the search index <code>search-index.json</code> is requested only when search is opened.</p>
 <p>Deployed at <code>https://package.erik.xyz/ai-knowledge/</code> (English: <code>/ai-knowledge/en/</code>). Copy the contents of <code>site/</code> to <code>/var/www/package/ai-knowledge/</code>; nginx sub-path configuration (in-page links are relative; the 404 pages and the search index base <code>data-base</code> use <code>/ai-knowledge/</code>):</p>
 <pre><code class="language-nginx">server {
@@ -267,14 +247,14 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
 </code></pre>
 <p><strong>About “all responses under 10 ms”</strong>: pages are small (homepage HTML about 32 KB, about 9.5 KB gzipped; CSS about 35 KB total, about 9 KB gzipped) and served directly by nginx via <code>sendfile</code>, so the origin response target is under 10 ms (loopback static files typically take 1–3 ms). What the browser sees also includes network round trips and DNS — put a CDN or HTTP/2 cache layer in front. The config above caches HTML for 5 minutes and static assets for 30 days.</p>
 
-<h2 id="faq">8. Troubleshooting</h2>
+<h2 id="faq">6. Troubleshooting</h2>
 <table>
 <thead><tr><th>Symptom</th><th>Check</th></tr></thead>
 <tbody>
+<tr><td>One-click install fails</td><td>Follow the error printed by the script: package install failures — check sudo / network; Docker daemon unavailable — check <code>sudo systemctl status docker</code>; health check timeout — read <code>docker compose logs server</code>; use <code>--no-deps</code> to skip auto-install and install missing tools manually</td></tr>
 <tr><td><code>/api/v1/health</code> unreachable</td><td>Check whether the server container is healthy (<code>docker compose ps</code>) and read <code>docker compose logs server</code>; dependency connection errors appear in the startup log</td></tr>
 <tr><td>Submitted documents stay pending</td><td>Confirm the manually started <code>ai_worker</code> is running, an enabled embedding model exists in <code>erik_llm_provider</code> / <code>erik_llm_model</code>, and inspect worker logs plus the <code>erik_kb_job</code> table</td></tr>
-<tr><td>Chat answers arrive all at once</td><td>nginx or an intermediate proxy buffered SSE; apply the snippet in section 4</td></tr>
-<tr><td>Scanned PDFs always fail</td><td>v1 has no OCR; the error says “OCR needed, not supported in v1”. Use a text PDF or submit notes instead</td></tr>
+<tr><td>Scanned PDFs always fail</td><td>OCR is not supported currently; the error says “OCR needed, not supported”. Use a text PDF or submit notes instead</td></tr>
 <tr><td>Upload rejected as duplicate</td><td>Same content (MD5) already exists in that KB and is rejected; different KBs can ingest it separately, and parsed output is reused per org via <code>erik_parse_cache</code></td></tr>
 <tr><td>Startup rejected</td><td>Check <code>jwt_secret</code> / <code>app_auth.jwt_secret</code> for placeholders, short values or equality; check <code>ENCRYPT_KEY</code> is 32 bytes</td></tr>
 <tr><td>Snowflake IDs odd or clock off</td><td>Enable NTP on every node; <code>[app] snowflake_worker</code> / <code>snowflake_dc</code> must differ across server / worker processes</td></tr>
@@ -298,7 +278,6 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
         <h3>Project</h3>
         <ul class="footer-links">
           <li><a href="../intro.html">Overview</a></li>
-          <li><a href="../features.html">Features</a></li>
           <li><a href="../releases.html">Releases</a></li>
           <li><a href="../index.html#support">Support</a></li>
           <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
@@ -310,7 +289,6 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
           <li><a href="../install.html">Installation</a></li>
           <li><a href="../usage.html">User guide</a></li>
           <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
-          <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/dev/plan/development-plan.md" target="_blank" rel="noopener">Dev plan ↗</a></li>
         </ul>
       </div>
       <div>

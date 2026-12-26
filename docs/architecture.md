@@ -1,6 +1,6 @@
 # ai-knowledge 项目架构
 
-> 日期：2026-12-21 · 更新：2026-12-26 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.2）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点（当前版本 v1.3.3）；M3 剩余、M4 为规划
 > 配套：[项目规划](planning.md) · [功能说明](features.md) · [技术架构](technical-architecture.md) · [业务请求周期](request-flows.md)
 
 ![项目架构图](diagrams/architecture.svg)
@@ -58,6 +58,7 @@ ai-knowledge/
 │   └── ai_worker/         # worker 二进制：Redis Streams 消费、解析 → 分块 → 嵌入 → 索引（M2）；总结 map-reduce 随 M3
 ├── app/                   # Flutter 客户端（Android / iOS）
 ├── deploy/                # 单机 compose、配置模板与一键启动脚本（服务端 Dockerfile 位于仓库根目录）
+├── scripts/               # 一键安装脚本 install.sh（依赖检查 / 克隆仓库 / 调用 deploy/compose-up.sh）
 ├── docs/                  # 项目文档与 SVG 图
 └── Cargo.toml             # workspace
 ```
@@ -68,7 +69,7 @@ ai-knowledge/
 
 ### 4.1 单机（docker compose）
 
-`docker compose up -d` 拉起：`mysql`、`redis`、`qdrant`、`server`、`web`（nginx + admin web 静态站点）。对象存储默认本地磁盘卷；首次启动自动建表、写种子与超管（沿用 bee-rust-admin 行为）；`compose-up.sh` 负责生成密钥、渲染配置并校验。`ai_worker` 随服务端镜像构建在 `/app/ai_worker`，当前单机 compose 尚未接入常驻 worker 服务（计划 M4-3），需要入库时手动启动（见 `deploy/README.md`）；未运行 worker 时文档停留在 `pending`。
+`docker compose up -d` 拉起：`mysql`、`redis`、`qdrant`、`server`、`web`（nginx + admin web 静态站点）。对象存储默认本地磁盘卷；首次启动自动建表、写种子与超管（沿用 bee-rust-admin 行为）；`scripts/install.sh` 负责依赖准备与一键安装，`compose-up.sh` 负责生成密钥、渲染配置并校验。`ai_worker` 随服务端镜像构建在 `/app/ai_worker`，当前单机 compose 尚未接入常驻 worker 服务（计划 M4-3），需要入库时手动启动（见 `deploy/README.md`）；未运行 worker 时文档停留在 `pending`。
 
 ```
 Flutter App ─┐
