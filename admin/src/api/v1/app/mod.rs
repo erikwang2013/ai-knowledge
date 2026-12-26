@@ -20,6 +20,8 @@ pub mod kbs;
 pub use self::kbs::*;
 pub mod documents;
 pub use self::documents::*;
+pub mod chunks;
+pub use self::chunks::*;
 pub mod upload;
 mod kb_submit;
 

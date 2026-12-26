@@ -13,6 +13,7 @@ mod export;
 mod hid;
 mod job_queue;
 mod jobs;
+mod llm_gate;
 mod log_gate;
 mod metrics;
 mod models;
@@ -20,6 +21,7 @@ mod notify;
 mod redis_ext;
 mod relations;
 mod retention;
+mod retrieval;
 mod seed;
 mod security_scan;
 mod state;
@@ -491,6 +493,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .delete("/documents/{doc_id}", api::v1::app::delete_document)
                 .post("/documents/{doc_id}/retry", api::v1::app::retry_document)
                 .post("/documents/{doc_id}/reindex", api::v1::app::reindex_document)
+                // 分块管理与检索测试（M2-13）
+                .get("/documents/{doc_id}/chunks", api::v1::app::list_chunks)
+                .post("/documents/{doc_id}/chunks", api::v1::app::create_chunk)
+                .put("/chunks/{chunk_id}", api::v1::app::update_chunk)
+                .put("/chunks/{chunk_id}/enabled", api::v1::app::set_chunk_enabled)
+                .delete("/chunks/{chunk_id}", api::v1::app::delete_chunk)
+                .post("/kbs/{kb_id}/retrieve-test", api::v1::app::retrieve_test)
                 // 知识库文档分片上传（M2-11）：登录 + 每次请求校验 kb_id 成员身份；不挂插件公开路由
                 .post("/kb-upload/preprocess", api::v1::app::upload::preprocess)
                 .post("/kb-upload/chunk", api::v1::app::upload::chunk)
