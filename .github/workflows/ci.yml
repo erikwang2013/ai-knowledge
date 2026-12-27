@@ -132,7 +132,7 @@ jobs:
 
   flutter:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -153,6 +153,61 @@ jobs:
       - name: Test
         working-directory: app
         run: flutter test
+
+      - name: Validate mobile network and signing config
+        working-directory: app
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          import plistlib
+          import sys
+
+          main = pathlib.Path("android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          debug = pathlib.Path("android/app/src/debug/AndroidManifest.xml").read_text(encoding="utf-8")
+          gradle = pathlib.Path("android/app/build.gradle.kts").read_text(encoding="utf-8")
+          if "usesCleartextTraffic" in main:
+              sys.exit("release AndroidManifest must not allow cleartext traffic")
+          if 'usesCleartextTraffic="true"' not in debug:
+              sys.exit("debug AndroidManifest must allow local cleartext traffic")
+          if 'signingConfigs.getByName("debug")' in gradle:
+              sys.exit("release build must not use debug signing")
+          if 'signingConfigs.getByName("release")' not in gradle:
+              sys.exit("release signing config missing")
+
+          with open("ios/Runner/Info.plist", "rb") as f:
+              info = plistlib.load(f)
+          ats = info.get("NSAppTransportSecurity", {})
+          if ats.get("NSAllowsArbitraryLoads"):
+              sys.exit("iOS Info.plist must not enable NSAllowsArbitraryLoads")
+          if not ats.get("NSAllowsLocalNetworking"):
+              sys.exit("iOS Info.plist must enable NSAllowsLocalNetworking for local dev")
+          PY
+
+      - name: Build Android debug APK
+        working-directory: app
+        run: flutter build apk --debug
+
+  flutter-ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.6'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        working-directory: app
+        run: flutter pub get
+
+      - name: Build iOS simulator
+        working-directory: app
+        run: flutter build ios --simulator --debug
 
   docker:
     runs-on: ubuntu-latest

@@ -1,6 +1,6 @@
 # ai-knowledge 使用的技术
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.4）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.5）；M3 剩余、M4 为规划
 > 配套：[技术架构](technical-architecture.md) · [项目架构](architecture.md) · [设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
 
 ![技术栈总览](diagrams/technology.svg)
@@ -36,13 +36,13 @@
 | MySQL 8.4 | 业务数据真源 | `erik_kb_chunk` 是分块真源；分块检索命中后按 chunk_id 回表取正文；用量、审计、会话都在这里 |
 | Redis 7 | 缓存、任务队列、验证码、限流、令牌桶、用量计数 | 队列使用 **Redis Streams**（消费组 / pending 重试 / 死信）；多副本共享状态全部在 Redis |
 | Qdrant | 向量与混合检索 | 每个嵌入模型一个 collection，命名 `emb_{model_id}`（维度随模型固定）；dense 向量 + sparse 向量（jieba 分词 + xxh3 词哈希 + `1 + ln(tf)`）+ payload（org_id / kb_id / doc_id / chunk_id / enabled，5 个 payload 索引）；REST 由 `ai_index` 适配，默认超时 30s、可按 `[rag] qdrant_timeout_ms` 配置 |
-| 对象存储 | 原件与解析产物 | 单机 = 本地磁盘卷（aetherupload 以内容 MD5 命名）；分布式 = 自研 oss（S3 兼容，见下）；aetherupload S3 驱动 |
+| 对象存储 | 原件与解析产物 | 单机 = 本地磁盘卷（本地驱动使用异步非阻塞文件 I/O；aetherupload 以内容 MD5 命名）；分布式 = 自研 oss（S3 兼容，见下）；aetherupload S3 驱动 |
 | 自研 oss（[erikwang2013/oss](https://github.com/erikwang2013/oss)） | 分布式对象存储服务（S3 兼容，替代 MinIO） | Rust 自研分布式对象存储：S3 API、纠删码 8+4、版本控制、生命周期、SSE、对象锁、STS、桶策略等；Docker 镜像部署（固定 tag `v1.33.0`）；**未发布 crates.io**，作为部署组件通过 S3 协议接入（`ai_index::storage_s3::S3Store` 走 SigV4 + path-style，不依赖其内部 crate） |
 | 可选：Elasticsearch / OpenSearch（v1.1） | 可选全文检索后端（全局文档搜索 / 会话搜索 / 命中高亮 / 混合检索关键词通道） | `RetrievalConfig.keyword_backend = qdrant_sparse`（默认）或 `es`；中文分词 ik / smartcn；优先复用 `bee_search` 的 elasticsearch / opensearch 驱动；不启用时回退 Qdrant sparse + MySQL 关键词 |
 | 可选：ClickHouse（v1.1） | 可选分析型存储（`usage_events` / `qa_events` 明细、看板、计费、成本中心） | MergeTree 按天分区 + TTL；HTTP `INSERT … FORMAT JSONEachRow` 批量写；优先复用 `bee_search` 的 clickhouse 驱动；`[analytics]` 启用；配额检查仍读 MySQL `erik_usage_daily` |
 | 可选：NATS JetStream（v1.1） | 可选事件总线（领域事件扇出、回放、DLQ） | `async-nats` 官方纯 Rust 客户端；`[mq] driver = redis / nats`，默认 Redis Streams；compose profile `mq`；Kafka 仅作文档替代选项 |
 | erik_parse_cache 表 | 同组织同内容解析去重 | 按 (org_id, content_md5) 唯一；分块与向量按 KB 独立 |
-| 备份与恢复工具 | 数据丢失防护 / PITR | `mysqldump --single-transaction` + `sha2` 生成 `.sha256`；`tar --gzip` 打包上传目录；Webhook 失败告警；compose MySQL 开启 ROW binlog（7 天）；备份目录与镜像目录独立卷；全部表统一 `erik_` 前缀并启动自动 RENAME 迁移 |
+| 备份与恢复工具 | 数据丢失防护 / PITR | `mysqldump --single-transaction` + `sha2` 生成 `.sha256`；`tar --gzip` 打包上传目录；Webhook 失败告警（出站有意允许回环 / 私网目标，仅拦截链路本地 / 未指定地址，任一解析结果命中即拒绝；连接固定到已校验 IP、禁用重定向与环境变量代理，防 DNS 重绑定）；compose MySQL 开启 ROW binlog（7 天）；备份目录与镜像目录独立卷；全部表统一 `erik_` 前缀并启动自动 RENAME 迁移 |
 
 检索链路：dense + sparse（jieba 中文分词 + xxh3 词哈希 + log TF）→ RRF 融合（`rrf_k` 默认 60，权重来自 `[rag]`）→ 可选 rerank → top-k + 上下文 token 预算裁剪。M2 已实现前两段（检索测试的 dense / sparse 召回 + RRF + 回表）；多 KB 分组、查询改写、rerank 接入问答与问答 / 总结随 M3 剩余里程碑（rerank 网关能力已在 v1.3.0 就绪）。
 
@@ -83,13 +83,13 @@
 
 | 技术 | 用途 | 说明 |
 |---|---|---|
-| Flutter 3.x | 最终用户客户端（Android / iOS 为主） | 个人与企业用户、组织管理员；开源主流知识库多为 Web，移动端是差异点 |
+| Flutter 3.x | 最终用户客户端（Android / iOS 为主） | 个人与企业用户、组织管理员；支持运行时配置并持久化 API 接口域名（服务器地址）（Android 发布构建要求 HTTPS，仅 debug / profile 清单允许本地 HTTP 明文；iOS 仅通过 ATS `NSAllowsLocalNetworking` 放行本地网络、不开启任意明文；生产部署应使用 HTTPS）；交互式图形验证码（滑块 / 旋转 / 点击）；开源主流知识库多为 Web，移动端是差异点 |
 | Riverpod · go_router · dio | 状态管理 / 路由 / 网络 | 已采用（`flutter_riverpod`、`go_router`、`dio`） |
 | flutter_secure_storage | JWT 存储 | |
 | flutter_markdown | 回答渲染 | 做安全渲染（不执行不可信内容）；随 M3 聊天页使用 |
 | file_picker · crypto · Dart 分片客户端 | 文件上传 | 按 aetherupload 协议 2.0 实现分片 / 续传 / 秒传；M2 已实现（预检扩展名 / 大小、MD5 计算与分片上传） |
 | SSE 客户端 | 流式问答 / 总结 | 解析 `delta / citation / done / error` 事件；随 M3 |
-| React 19 + TypeScript + Ant Design 6 + Vite 8 | 管理后台 | 沿用 bee-rust-admin 前端，新增租户 / 知识库 / 模型 / 任务 / 用量页面；中英双语 |
+| React 19 + TypeScript + Ant Design 6 + Vite 8 | 管理后台 | 沿用 bee-rust-admin 前端，提供系统管理页面（管理员 / 角色 / 菜单 / 部门 / 日志 / 字典 / 任务 / 公告 / 配置 / 导出 / 通知 / 附件等）、个人中心与模型管理 `/kb/model`；租户 / 平台用户 / 知识库 / 任务 / 用量运营页面随后续里程碑提供；中英双语 |
 
 ## 7. 部署与工程
 

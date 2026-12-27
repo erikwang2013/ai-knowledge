@@ -15,6 +15,11 @@ use bee_orm::Value as DbValue;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+/// QA / 笔记提交内容长度上限（字符数，与 `api::check_len` 同口径）。
+const MAX_QA_QUESTION_CHARS: usize = 2_000;
+const MAX_QA_ANSWER_CHARS: usize = 20_000;
+const MAX_NOTE_CONTENT_CHARS: usize = 100_000;
+
 #[derive(Deserialize)]
 pub struct SubmitDocumentBody {
     #[serde(default)]
@@ -88,6 +93,8 @@ pub async fn submit_document(
             "qa" => {
                 let question = body.question.unwrap_or_default();
                 let answer = body.answer.unwrap_or_default();
+                crate::api::check_len("question", &question, MAX_QA_QUESTION_CHARS)?;
+                crate::api::check_len("answer", &answer, MAX_QA_ANSWER_CHARS)?;
                 if question.trim().is_empty() || answer.trim().is_empty() {
                     return Err(ApiError::BadRequest("问题和答案不能为空".into()));
                 }
@@ -104,6 +111,7 @@ pub async fn submit_document(
             }
             "note" => {
                 let content = body.content.unwrap_or_default();
+                crate::api::check_len("content", &content, MAX_NOTE_CONTENT_CHARS)?;
                 if content.trim().is_empty() {
                     return Err(ApiError::BadRequest("笔记内容不能为空".into()));
                 }

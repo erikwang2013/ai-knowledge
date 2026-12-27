@@ -3,15 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/copyright.dart';
 import 'core/router.dart';
+import 'core/server_config.dart';
 import 'core/session.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final session = Session();
-  await session.load();
+  final serverConfig = ServerConfig();
+  await Future.wait([session.load(), serverConfig.load()]);
   runApp(
     ProviderScope(
-      overrides: [sessionProvider.overrideWithValue(session)],
+      overrides: [
+        sessionProvider.overrideWithValue(session),
+        serverConfigProvider.overrideWithValue(serverConfig),
+      ],
       child: const AiKnowledgeApp(),
     ),
   );

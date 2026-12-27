@@ -41,7 +41,7 @@ fn validate_key(key: &str) -> Result<(), IndexError> {
 impl LocalStore {
     pub fn new(root: impl Into<PathBuf>) -> Result<Self, IndexError> {
         let root = root.into();
-        std::fs::create_dir_all(&root).map_err(|e| IndexError::Io(e.to_string()))?;
+        std::fs::create_dir_all(&root).map_err(io_err)?;
         Ok(Self { root })
     }
 
@@ -51,27 +51,30 @@ impl LocalStore {
     }
 }
 
+fn io_err(e: std::io::Error) -> IndexError {
+    IndexError::Io(e.to_string())
+}
+
 #[async_trait::async_trait]
 impl ObjectStore for LocalStore {
     async fn put(&self, key: &str, bytes: &[u8]) -> Result<(), IndexError> {
         let path = self.path_for(key)?;
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| IndexError::Io(e.to_string()))?;
+            tokio::fs::create_dir_all(parent).await.map_err(io_err)?;
         }
-        std::fs::write(&path, bytes).map_err(|e| IndexError::Io(e.to_string()))
+        tokio::fs::write(&path, bytes).await.map_err(io_err)
     }
 
     async fn get(&self, key: &str) -> Result<Vec<u8>, IndexError> {
         let path = self.path_for(key)?;
-        std::fs::read(&path).map_err(|e| IndexError::Io(e.to_string()))
+        tokio::fs::read(&path).await.map_err(io_err)
     }
 
     async fn delete(&self, key: &str) -> Result<(), IndexError> {
         let path = self.path_for(key)?;
-        std::fs::remove_file(&path).map_err(|e| IndexError::Io(e.to_string()))
+        tokio::fs::remove_file(&path).await.map_err(io_err)
     }
 
-    // shortcut: sync std::fs inside async methods; move to spawn_blocking if large/io-bound workloads appear
     async fn list_prefix(&self, prefix: &str) -> Result<Vec<ObjectMeta>, IndexError> {
         if prefix.starts_with('/') {
             return Err(IndexError::Io(format!("invalid prefix: {prefix}")));
@@ -87,15 +90,16 @@ impl ObjectStore for LocalStore {
         let mut metas = Vec::new();
         let mut stack = vec![start];
         while let Some(dir) = stack.pop() {
-            let entries = match std::fs::read_dir(&dir) {
+            let mut entries = match tokio::fs::read_dir(&dir).await {
                 Ok(entries) => entries,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-                Err(e) => return Err(IndexError::Io(e.to_string())),
+                Err(e) => return Err(io_err(e)),
             };
-            for entry in entries {
-                let entry = entry.map_err(|e| IndexError::Io(e.to_string()))?;
+            while let Some(entry) = entries.next_entry().await.map_err(io_err)? {
                 let path = entry.path();
-                if path.is_dir() {
+                // 与原先 path.is_dir() 同口径（跟随符号链接；读失败按非目录处理）
+                let is_dir = tokio::fs::metadata(&path).await.is_ok_and(|m| m.is_dir());
+                if is_dir {
                     stack.push(path);
                     continue;
                 }
@@ -107,9 +111,7 @@ impl ObjectStore for LocalStore {
                 if !key.starts_with(prefix) {
                     continue;
                 }
-                let meta = entry
-                    .metadata()
-                    .map_err(|e| IndexError::Io(e.to_string()))?;
+                let meta = entry.metadata().await.map_err(io_err)?;
                 metas.push(ObjectMeta {
                     key,
                     size: meta.len(),

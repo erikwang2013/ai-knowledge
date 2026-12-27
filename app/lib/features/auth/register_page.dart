@@ -7,6 +7,7 @@ import '../../core/api_client.dart';
 import 'auth_repository.dart';
 import 'captcha_field.dart';
 import 'login_page.dart';
+import 'server_settings.dart';
 
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
@@ -63,7 +64,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       _error = formError.target == AuthErrorTarget.captcha && !_captcha.enabled
           ? AuthFormError(AuthErrorTarget.general, formError.message)
           : formError;
-      if (formError.target == AuthErrorTarget.captcha) _captchaResetToken++;
+      // 验证码一次性：任何注册失败都可能已消耗服务端的 key，换一张。
+      if (_captcha.enabled || formError.target == AuthErrorTarget.captcha) {
+        _captchaResetToken++;
+      }
     });
   }
 
@@ -93,12 +97,13 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       _applyError(e);
     } catch (_) {
       if (!mounted) return;
-      setState(
-        () => _error = const AuthFormError(
+      setState(() {
+        _error = const AuthFormError(
           AuthErrorTarget.general,
           '网络错误，请检查网络后重试',
-        ),
-      );
+        );
+        if (_captcha.enabled) _captchaResetToken++;
+      });
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -241,6 +246,20 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                       key: const Key('go_login'),
                       onPressed: _submitting ? null : () => context.go('/login'),
                       child: const Text('已有账号？去登录'),
+                    ),
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.center,
+                      child: ServerSettingsButton(
+                        onSaved: () {
+                          if (!mounted) return;
+                          setState(() {
+                            _error = null;
+                            _captcha = const CaptchaInput.disabled();
+                            _captchaResetToken++;
+                          });
+                        },
+                      ),
                     ),
                   ],
                 ),

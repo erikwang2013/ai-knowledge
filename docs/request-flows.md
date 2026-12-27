@@ -1,6 +1,6 @@
 # ai-knowledge 业务请求周期
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.4）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.5）；M3 剩余、M4 为规划
 > 配套：[项目架构](architecture.md) · [技术架构](technical-architecture.md) · [功能说明](features.md)
 
 本文档按「一次业务请求从客户端到落库返回」的顺序，说明平台的主要请求周期。每张图对应一条主链路，文字部分补充失败分支与边界。
@@ -28,7 +28,7 @@
 
 ![注册登录鉴权请求周期](diagrams/request-auth.svg)
 
-1. Flutter 请求图形验证码 → 服务端用 poster-rust 生成题目（点击 / 旋转 / 滑块随机切）与答案，答案存 Redis（TTL 300s），返回 `captcha_id` + 题目图；该接口本身限流。
+1. Flutter 请求图形验证码 → 服务端用 poster-rust 生成题目（点击 / 旋转 / 滑块随机切）与答案，答案存 Redis（TTL 300s），返回 `captcha_id` + 题目图；Flutter 按题目类型渲染滑块 / 旋转 / 点击交互；该接口本身限流。
 2. Flutter 提交 `/api/v1/app/auth/register` 或 `/api/v1/app/auth/login`：用户名、密码、验证码答案。
 3. 服务端：验证码校验（一次性）→ security-rust Throttle 限流 → 查 `erik_user_account`。
 4. 注册：argon2id 哈希 + 插入用户 + 创建个人组织（事务）；登录：argon2id 校验，失败计数 / 锁定。
@@ -44,7 +44,7 @@
 3. 生成邀请码：owner / admin → `POST /api/v1/app/orgs/{id}/invites`（角色、有效期）→ 返回邀请码；可撤销。
 4. 加入：用户在 Flutter 输入邀请码 → `POST /api/v1/app/orgs/join` → 校验有效期与使用限制 → 创建 `erik_org_member`。
 5. 组织切换：客户端携带所选 `org` 上下文（校验成员身份与角色）；所有知识查询按该 org 隔离。
-6. 角色能力：owner / admin 可管理成员、邀请码、知识库、默认模型与检索参数；member 可提交知识、问答、总结。
+6. 角色能力：owner / admin 可管理成员、邀请码、知识库，并可经组织 API 设置默认模型与检索参数（客户端 / 管理后台界面尚未提供）；member 可提交知识、问答、总结。
 
 ## 4. 知识提交与入库
 
@@ -53,9 +53,9 @@
 **提交方式**：
 
 - **文件上传**：aetherupload-rust 协议 2.0 —— 初始化 → 分片追加 → 完成；支持断线续传与 MD5 秒传（同内容跳过传输）、MIME 魔数校验、大小 / 扩展名白名单。Flutter 端实现 Dart 分片客户端；完成后由 server 登记文档并入队。
-- **网页 URL**：server 抓取（SSRF 防护：封私网 / 链路本地地址、DNS 解析后复查、不跟随重定向）→ 正文抽取 → 转 Markdown → 作为文档入队。
-- **问答对**：问题 + 答案直接成为一个块（QA 模式），仍走统一状态机。
-- **笔记**：Markdown / 纯文本，按分块策略切块。
+- **网页 URL**：server 抓取（SSRF 防护：封私网 / 链路本地地址、DNS 解析后复查并把连接固定到已校验 IP 以防 DNS 重绑定、不跟随重定向）→ 正文抽取 → 转 Markdown → 作为文档入队。
+- **问答对**：问题（≤ 2000 字符）+ 答案（≤ 20000 字符）直接成为一个块（QA 模式），仍走统一状态机；超限返回 400。
+- **笔记**：Markdown / 纯文本（≤ 100000 字符），按分块策略切块；超限返回 400。
 
 **同步部分（server，M2 已实现）**：鉴权 + org 校验（读要求成员，写要求 owner / admin）→ 同一 KB 内按 content MD5 查重（重复 409 `kb.duplicate_document`）→ 写 `erik_kb_document(status=0)`、原件落对象存储（`{storage_dir}/kb/...`，MD5 命名）→ 写 `erik_kb_job(status=0)` 并 XADD 入队 Redis Streams（幂等键 = 文档版本）→ 返回 doc id。文件经由两条上传接口：`POST /api/v1/app/kb-upload/preprocess`（预检 / 秒传判断）与 `POST /api/v1/app/kb-upload/chunk`（1 MB 分片追加，每条都校验 `kb_id` 成员身份，单文件上限 50 MB、扩展名白名单）；上传只落盘不入库，再调 `POST /api/v1/app/kbs/{kb_id}/documents`（`source_type=file` + `saved_path`）登记并入队。URL 提交在同步阶段抓取（SSRF 防护，2 MB / 10 s 上限）并抽取 Markdown 写解析产物；QA / 笔记直接建文档。入队或入库失败时回滚文档状态并清理无引用对象（`content_md5` 全局引用计数）。
 
@@ -113,7 +113,7 @@
 
 React 管理后台 → nginx（`/api/` 反代、透传 `X-Real-IP`）→ bee_router → security_scan 中间件（URL 原文 + 解码、头、JSON ≤64KB；默认只报告并记审计，high / critical 且开启拦截时 403）→ Auth 提取器（校验 JWT、`token_version`、账号状态，查管理员 / 角色 / 权限码；无效 401）→ handler 先 `require(权限码)`（缺权限 403，不查库）→ `bee_orm` QuerySet + 数据权限条件 → MySQL → 统一信封返回 → 有副作用的操作写入操作日志（变更摘要）。
 
-**说明**：管理后台跨租户查看与管理知识库、租户、模型、任务、用量（模型管理已交付，其余页面随后续里程碑）；平台用户 API（`/api/v1/app/...`）也走同一套 security_scan 与 Auth 基础能力，但身份与权限模型分开。模型 `api_key` 加密存储，管理端只回掩码。
+**说明**：管理后台跨租户查看与管理知识库、租户、模型、任务、用量（当前 Web 已提供系统管理页面与模型管理 `/kb/model`；租户 / 平台用户 / 知识库 / 用量运营页面尚未提供，租户与平台用户 API 已就绪）；平台用户 API（`/api/v1/app/...`）也走同一套 security_scan 与 Auth 基础能力，但身份与权限模型分开。模型 `api_key` 加密存储，管理端只回掩码。
 
 **已实现的管理能力**：管理后台租户 / 平台用户 API（M1）；平台知识库 / 文档 / 分块 / 检索测试 API（`/api/v1/app/...`）；模型供应商 / 模型管理 API 与后台 `/kb/model` 页面（v1.3.0，权限码 `kb:model:list/add/edit/remove/test`）；内置任务 `kb_requeue_stuck`（把卡在 queued 的 `erik_kb_job` 重新入队，默认每 60 秒）。
 
@@ -128,9 +128,9 @@ React 管理后台 → nginx（`/api/` 反代、透传 `X-Real-IP`）→ bee_rou
 
 ### 8.2 备份、校验与保留任务（v1.3.1）
 
-- 调度：server 内置定时任务循环按 `job.id ASC` 串行执行到期任务（`[job] enabled=true`），同一 code 用 `Busy` 闸互斥；管理后台「定时任务」可手动触发、执行记录落 `job_log`。
+- 调度：server 内置定时任务循环按 `job.id ASC` 串行执行到期任务（`[job] enabled=true`），同一 code 使用 Redis 分布式互斥锁跨 server 实例互斥（多实例不重复执行；Redis 不可用时退回进程内互斥）；管理后台「定时任务」可手动触发（同样受该锁保护）、执行记录落 `job_log`。
 - 备份：`db_backup` 跑 `mysqldump --single-transaction --no-tablespaces` 产出 `backup_<时间>.sql`（0600、`.part` 原子改名、空文件视为失败）并写 `.sha256`；`uploads_backup` 用 `tar --create --gzip` 打包 `upload_dir`（排除 `backups/`、`exports/`、`*.part`）写 `.sha256`；成功后按 `[backup] keep` 清理旧份，配置 `mirror_dir` 时复制并校验镜像副本。
-- 校验：`backup_verify` 校验最新数据库/上传备份存在、非空、sha256 一致、年龄未超过 `verify_max_age_hours` 与镜像副本一致；失败写 `job_log` 并触发 Webhook 事件 `backup.failed`。
+- 校验：`backup_verify` 校验最新数据库/上传备份存在、非空、sha256 一致、年龄未超过 `verify_max_age_hours` 与镜像副本一致；失败写 `job_log` 并触发 Webhook 事件 `backup.failed`；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，解析结果任一命中即拒绝；连接固定到已校验 IP，禁用重定向与环境变量代理，防 DNS 重绑定（网页 URL 抓取仍仅允许公网地址，测试 `[rag] allow_loopback_fetch` 除外）。
 - 保留：`usage_log_clean` 按 `[usage] retain_days`（默认 180，0=永久）分批删 `erik_usage_log`；`kb_job_clean` 按 `[queue] job_retain_days`（默认 30）只删终态（2/3）`erik_kb_job`；`log_retention` 按 `[log] retain_days` 清日志。
 - 表前缀：服务启动 `seed::migrate` 第一步执行 `rename_legacy_tables`，把旧无前缀表（36 张）RENAME 为 `erik_*` 后再建表/补列；新表与新 SQL 一律使用 `erik_` 前缀。
 
@@ -145,7 +145,7 @@ React 管理后台 → nginx（`/api/` 反代、透传 `X-Real-IP`）→ bee_rou
 | 场景 | HTTP / code | 说明 |
 |---|---|---|
 | 成功 | 200 / `{code:0}` | `data` 为业务数据 |
-| 参数 / 无效 ID / 验证码错误 | 400 | 带 `err` 业务错误码 |
+| 参数 / 无效 ID / 验证码错误 / 超长输入 | 400 | 带 `err` 业务错误码；问答对问题 > 2000 / 答案 > 20000、笔记 > 100000 字符 |
 | 未登录 / 令牌失效 | 401 | 重新登录 |
 | 无权限 / 缺权限码 | 403 | 管理后台与平台接口各自校验 |
 | 不存在 | 404 | |
