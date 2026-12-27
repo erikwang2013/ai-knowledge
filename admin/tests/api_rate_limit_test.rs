@@ -43,6 +43,9 @@ async fn fork_server() -> Option<(common::Server, String)> {
         .filter(|v| !v.is_empty())
         .is_none()
     {
+        if common::strict_tests() {
+            panic!("CI / AK_TEST_STRICT 下必须设置 AK_TEST_REDIS_URL，集成测试不允许静默跳过");
+        }
         eprintln!("跳过：未设置 AK_TEST_REDIS_URL");
         return None;
     }

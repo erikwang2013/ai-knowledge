@@ -7,7 +7,18 @@ const MODEL_ID: i64 = 9_000_000_000_000_009_001;
 const DIM: usize = 4;
 
 fn base_url() -> Option<String> {
-    std::env::var("AK_TEST_QDRANT_URL").ok()
+    match std::env::var("AK_TEST_QDRANT_URL")
+        .ok()
+        .filter(|s| !s.is_empty())
+    {
+        Some(v) => Some(v),
+        None => {
+            if std::env::var("CI").is_ok() || std::env::var("AK_TEST_STRICT").is_ok() {
+                panic!("CI / AK_TEST_STRICT 下必须设置 AK_TEST_QDRANT_URL，集成测试不允许静默跳过");
+            }
+            None
+        }
+    }
 }
 
 async fn delete_collection(base: &str, name: &str) {

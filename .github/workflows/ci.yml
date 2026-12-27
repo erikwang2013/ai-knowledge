@@ -67,6 +67,7 @@ jobs:
           BEE_ADMIN_DB_DSN: mysql://root:root@127.0.0.1:3306/bee_admin_test
           AK_TEST_REDIS_URL: redis://127.0.0.1:6379/15
           AK_TEST_QDRANT_URL: http://127.0.0.1:6333
+          AK_TEST_STRICT: "1"
         run: cargo test --workspace
 
   audit:
@@ -84,6 +85,22 @@ jobs:
         uses: rustsec/audit-check@v2.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate static site
+        run: bash scripts/check-site.sh
+
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer mock tests
+        run: bash scripts/test-install.sh
 
   web:
     runs-on: ubuntu-latest

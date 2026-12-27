@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { authApi } from '../api/auth';
-import { TOKEN_KEY } from '../api/client';
+import { TOKEN_KEY, errCodeOf } from '../api/client';
 import type { MenuNode, UserInfo } from '../api/types';
 
 interface AuthState {
@@ -8,11 +8,19 @@ interface AuthState {
   perms: string[];
   menus: MenuNode[];
   ready: boolean;
+  /** 非 401 的加载失败（网络/服务暂不可用）：保留 token，让路由层显示重试而不是登出 */
+  loadFailed: boolean;
   /** 每次 reload 自增，给头像等固定 URL 的资源做缓存失效 */
   version: number;
   logout: () => Promise<void>;
   reload: () => Promise<void>;
   has: (code: string) => boolean;
+}
+
+/** 是否是明确的未认证错误（401 / auth.unauthorized）；网络错误不算。 */
+export function isUnauthorizedError(e: unknown): boolean {
+  const status = (e as { response?: { status?: number } })?.response?.status;
+  return status === 401 || errCodeOf(e) === 'auth.unauthorized';
 }
 
 /** 头像地址固定是 /avatar/{id}，不带版本号换头像后浏览器会一直用旧缓存。 */
@@ -27,13 +35,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [perms, setPerms] = useState<string[]>([]);
   const [menus, setMenus] = useState<MenuNode[]>([]);
   const [ready, setReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [version, setVersion] = useState(0);
 
   const reload = useCallback(async () => {
     if (!localStorage.getItem(TOKEN_KEY)) {
-      setUser(null); setPerms([]); setMenus([]); setReady(true);
+      setUser(null); setPerms([]); setMenus([]); setLoadFailed(false); setReady(true);
       return;
     }
+    setLoadFailed(false);
     try {
       const profile = await authApi.profile();
       const tree = await authApi.menus();
@@ -41,9 +51,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPerms(profile.perms);
       setMenus(tree);
       setVersion((v) => v + 1);
-    } catch {
-      localStorage.removeItem(TOKEN_KEY);
-      setUser(null);
+    } catch (e) {
+      if (isUnauthorizedError(e)) {
+        localStorage.removeItem(TOKEN_KEY);
+        setUser(null);
+        setPerms([]);
+        setMenus([]);
+      } else {
+        // 网络抖动 / 服务暂不可用：保留 token，交给 RequireAuth 显示重试
+        setLoadFailed(true);
+      }
     } finally {
       setReady(true);
     }
@@ -58,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try { await authApi.logout(); } catch { /* token 已失效也要能退出 */ }
     localStorage.removeItem(TOKEN_KEY);
-    setUser(null); setPerms([]); setMenus([]);
+    setUser(null); setPerms([]); setMenus([]); setLoadFailed(false);
   }, []);
 
   const has = useCallback(
@@ -67,8 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ user, perms, menus, ready, version, logout, reload, has }),
-    [user, perms, menus, ready, version, logout, reload, has],
+    () => ({ user, perms, menus, ready, loadFailed, version, logout, reload, has }),
+    [user, perms, menus, ready, loadFailed, version, logout, reload, has],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

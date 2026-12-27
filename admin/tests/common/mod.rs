@@ -25,6 +25,11 @@ pub fn db_name(dsn: &str) -> &str {
         .unwrap_or("")
 }
 
+/// CI / 显式开启严格模式时，集成测试缺少依赖环境变量必须失败而不是静默跳过。
+pub fn strict_tests() -> bool {
+    std::env::var("CI").is_ok() || std::env::var("AK_TEST_STRICT").is_ok()
+}
+
 pub fn dsn() -> Option<String> {
     match std::env::var("BEE_ADMIN_DB_DSN") {
         Ok(v) if !v.is_empty() => {
@@ -38,6 +43,9 @@ pub fn dsn() -> Option<String> {
             Some(v)
         }
         _ => {
+            if strict_tests() {
+                panic!("CI / AK_TEST_STRICT 下必须设置 BEE_ADMIN_DB_DSN，集成测试不允许静默跳过");
+            }
             eprintln!("跳过：未设置 BEE_ADMIN_DB_DSN");
             None
         }

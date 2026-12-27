@@ -1,6 +1,6 @@
 # 运维：备份、恢复与数据增长治理
 
-> 适用版本：v1.3.3+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
+> 适用版本：v1.3.4+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
 
 ## 1. 数据丢失防护与恢复
 
@@ -144,7 +144,7 @@ ORDER BY (data_length + index_length) DESC;
 ## 4. 日志与数据库连接池
 
 - **容器日志**：单机 compose 为所有服务配置 `logging`（`json-file`，`max-size: 100m` / `max-file: 5`），避免容器日志无限增长；nginx 访问日志使用脱敏格式，不记录 query string，并把 `/share/*`、`/verify`、`/reset`、`/join`、`/api/public/shares/*` 路径中的 token 段替换为 `***`。
-- **数据库连接池**：`[db] max_connections` 设置 MySQL 连接池上限（默认 10，必须 > 0）；连接获取 / 语句超时与死锁（1213 / 1205）重试由 M4-11 继续加固。
+- **数据库连接池**：`[db] max_connections` 设置 server 与 worker 的 MySQL 连接池上限（默认 10，必须 > 0）；连接获取 / 语句超时与死锁（1213 / 1205）重试由 M4-11 继续加固。
 
 ### 4.1 建议初始 SLO / RTO / RPO（单机参考，V11-M-21 落地并可按部署调整）
 

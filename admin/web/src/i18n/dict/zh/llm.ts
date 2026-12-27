@@ -58,4 +58,7 @@ export const llm = {
   'llm.test_fail': '连通失败（{ms} ms）：{msg}',
   'llm.models_required': '请先为该供应商添加模型再测试连通性',
   'llm.provider_required': '请选择供应商',
+  'llm.region_domestic': '国内',
+  'llm.region_local': '本地',
+  'llm.region_international': '国际',
 } as const;

@@ -7,6 +7,9 @@ export const shell = {
   'layout.lang_toggle': '切换语言',
   'layout.lang_zh': '简体中文',
   'layout.lang_en': 'English',
+  'layout.account_menu': '账号菜单',
+  'layout.auth_load_failed': '加载账号信息失败，请检查网络后重试',
+  'layout.retry': '重试',
 
   // ---- 首页 ----
   'dashboard.welcome': '欢迎回来',

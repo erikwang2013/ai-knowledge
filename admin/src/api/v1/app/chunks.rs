@@ -23,6 +23,7 @@ use serde_json::{Map, Value, json};
 const MAX_CHUNK_CHARS: usize = 100_000;
 const MAX_HEADING_CHARS: usize = 1024;
 const MAX_RETRIEVE_TOP_K: usize = 100;
+const MAX_RETRIEVE_QUERY_CHARS: usize = 2000;
 
 fn chunk_not_found() -> ApiError {
     shared::coded(StatusCode::NOT_FOUND, "chunk.not_found", "分块不存在")
@@ -426,6 +427,7 @@ pub async fn retrieve_test(
             "查询内容不能为空",
         ));
     }
+    crate::api::check_len("query", body.query.trim(), MAX_RETRIEVE_QUERY_CHARS)?;
     let org = Org::query()
         .filter_eq("id", org_id)
         .map_err(ApiError::from)?

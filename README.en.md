@@ -6,7 +6,7 @@
 
 Rust (bee-rust framework) · Flutter client · React admin console (based on [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)) · drawing on the best of Dify / FastGPT / RAGFlow · single-host and distributed Docker deployment.
 
-> Current status: v1.3.3 — M1 (foundation and accounts) and M2 (knowledge submission and ingestion) are complete; v1.3.0 added mainstream domestic and international LLM support and admin model management; v1.3.1 completes operations and data governance hardening (DB/uploads backups + checksums + mirror + PITR, usage/job-history retention cleanup, `/metrics` table-size gauges, `erik_` table prefix with automatic migration) and business kill switches (`[features]`, `registration_mode`, `worker_enabled`); v1.3.2 completes global shutdown switches for admin login, non-super admins, platform users, platform login and platform registration; v1.3.3 adds the one-click installer [scripts/install.sh](scripts/install.sh), bilingual install guides, and trims the static site to product overview, install docs, usage guide and released version history. Remaining M3 work (Q&A and summaries) and M4 (launch polish) follow the roadmap; see the [documentation](#documentation) below.
+> Current status: v1.3.4 — M1 (foundation and accounts) and M2 (knowledge submission and ingestion) are complete; v1.3.0 added mainstream domestic and international LLM support and admin model management; v1.3.1 completes operations and data governance hardening (DB/uploads backups + checksums + mirror + PITR, usage/job-history retention cleanup, `/metrics` table-size gauges, `erik_` table prefix with automatic migration) and business kill switches (`[features]`, `registration_mode`, `worker_enabled`); v1.3.2 completes global shutdown switches for admin login, non-super admins, platform users, platform login and platform registration; v1.3.3 adds the one-click installer [scripts/install.sh](scripts/install.sh), bilingual install guides, and trims the static site to product overview, install docs, usage guide and released version history; v1.3.4 fixes the URL-fetch SSRF DNS-rebinding window, enforces a 2000-character retrieval-test limit, adds worker pool / snowflake-node overrides, fixes admin console UX and auth retry, fixes English-site navigation/copy/interactions, and adds static-site and installer tests. Remaining M3 work (Q&A and summaries) and M4 (launch polish) follow the roadmap; see the [documentation](#documentation) below.
 
 ## What is this
 
@@ -118,7 +118,7 @@ cd ai-knowledge
 
 What the script does:
 
-1. Checks `docker` / `docker compose` / `openssl` / `envsubst` / `curl` (plus `git` in remote mode). On Linux, missing base packages are installed with the system package manager; if Docker or Compose v2 is missing it runs Docker's official install script at `https://get.docker.com`; if the current user cannot access Docker it runs Docker commands through `sudo` for this session and adds the user to the `docker` group (effective after re-login).
+1. Checks `docker` / `docker compose` / `openssl` / `envsubst` / `curl` (plus `git` in remote mode). On Linux, missing base packages are installed with the system package manager; if Docker or Compose v2 is missing it runs Docker's official install script at `https://get.docker.com` (override with `AIK_DOCKER_INSTALL_URL`, optionally verify with `AIK_DOCKER_INSTALL_SHA256`); if the current user cannot access Docker it runs Docker commands through `sudo` for this session and adds the user to the `docker` group (effective after re-login).
 2. Uses the current checkout when run inside a repository; when piped from `curl` it clones into `./ai-knowledge` (override with `--dir` / `--branch`).
 3. Calls `deploy/compose-up.sh` to generate random secrets and `deploy/.env`, render `deploy/conf/app.conf`, build images and start MySQL / Redis / Qdrant / server / web (nginx).
 4. Polls the health check and prints the admin URL and where to find the initial password.
@@ -162,7 +162,7 @@ docker compose down                      # stop and keep data volumes
 > **Worker**: knowledge ingestion (parse → chunk → embed → Qdrant) is performed by `ai_worker`. The image includes `/app/ai_worker`, but the single-host compose does not yet run it as a long-lived service (planned in M4-3); start it in another terminal under `deploy/` when you need ingestion:
 >
 > ```bash
-> docker compose run --rm --entrypoint /app/ai_worker server   # uses the same conf/app.conf and uploads volume
+> docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server   # uses the same conf/app.conf and uploads volume
 > ```
 >
 > Without a running worker, submitted documents stay `pending` and never become `ready`.
@@ -204,7 +204,7 @@ cd app && flutter pub get && flutter run --dart-define=API_BASE_URL=http://127.0
 Tests and checks:
 
 ```bash
-cargo test -p bee_admin      # needs BEE_ADMIN_DB_DSN pointing to a *_test database; DB tests skip if unset
+cargo test -p bee_admin      # needs BEE_ADMIN_DB_DSN pointing to a *_test database; skips if unset (fails when CI / AK_TEST_STRICT=1)
 cargo test -p ai_core -p ai_llm   # pure-Rust domain libs and model gateway
 cargo test -p ai_index -p ai_worker  # needs Qdrant / MySQL / Redis test services (AK_TEST_* / BEE_ADMIN_DB_DSN)
 cargo check --workspace
@@ -229,7 +229,7 @@ curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
 3. **Model setup and knowledge bases (M2/M3)**: sign in to the admin console at `http://127.0.0.1:8081` → “Model management (`/kb/model`)” to add a provider (base URL + API key, with presets for mainstream international and domestic providers) and models (chat / embedding / rerank), and test connectivity; `GET /api/v1/app/models?org_id=...` lists enabled models. `POST /api/v1/app/kbs` creates a knowledge base; for files call `/api/v1/app/kb-upload/preprocess` → `/api/v1/app/kb-upload/chunk`, then register the document with `POST /api/v1/app/kbs/{kb_id}/documents` (`source_type=file`); URL / Q&A pair / note submissions use the same endpoint. `POST /api/v1/app/kbs/{kb_id}/retrieve-test` runs a retrieval test. A running `ai_worker` is required to consume the queue.
 4. **Flutter client**: sign in with a registered account; the home page lists your personal/enterprise organizations and lets you switch. Knowledge-base list / create / detail, document submission (file / URL / Q&A / note), document detail (chunk management) and retrieval testing are available; chat, summaries and usage arrive with M3.
 
-The current release (v1.3.3) provides accounts, organizations, members, invite codes, admin tenant/platform-user APIs, mainstream domestic and international model provider / model management (admin `/kb/model` and `/api/v1/llm-providers`, `/api/v1/llm-models` APIs), operations and data governance (verified mirror backups, retention cleanup, metrics, `erik_` table prefix migration) and business kill switches, plus knowledge bases, document submission (chunked file / URL / Q&A / note), pure-Rust parsing and chunking, the `ai_worker` ingestion pipeline, chunk management and retrieval-testing APIs and Flutter screens, and the `scripts/install.sh` one-click installer; Q&A, summaries and the remaining admin pages follow in later milestones.
+The current release (v1.3.4) provides accounts, organizations, members, invite codes, admin tenant/platform-user APIs, mainstream domestic and international model provider / model management (admin `/kb/model` and `/api/v1/llm-providers`, `/api/v1/llm-models` APIs), operations and data governance (verified mirror backups, retention cleanup, metrics, `erik_` table prefix migration) and business kill switches, plus knowledge bases, document submission (chunked file / URL / Q&A / note), pure-Rust parsing and chunking, the `ai_worker` ingestion pipeline, chunk management and retrieval-testing APIs and Flutter screens, and the `scripts/install.sh` one-click installer; Q&A, summaries and the remaining admin pages follow in later milestones.
 
 ## Documentation
 
@@ -273,7 +273,7 @@ ai-knowledge/
 ├── assets/                    # Project pet Mingmou zh/en assets
 ├── deploy/                    # Single-host compose, config template, compose-up.sh and deployment docs
 ├── docs/                      # Project docs + docs/diagrams/*.svg (including en/)
-├── scripts/                   # One-click installer install.sh (dependency checks / clone / compose-up.sh)
+├── scripts/                   # One-click installer install.sh, site check check-site.sh, installer test test-install.sh
 ├── Dockerfile                 # Multi-stage server image (server + worker entrypoints, non-root)
 ├── Cargo.toml                 # Cargo workspace and release profile
 └── README.md                  # Chinese README (English version: README.en.md)
@@ -281,7 +281,7 @@ ai-knowledge/
 
 ## Roadmap
 
-- **v1** (in progress; M1, M2 and v1.3.0–v1.3.3 model management, operations hardening, kill switches and one-click install complete): Docker deployment, registration/login, submitting knowledge, model integration management, AI Q&A and summaries — four milestones M1–M4; see [docs/planning.md](docs/planning.md).
+- **v1** (in progress; M1, M2 and v1.3.0–v1.3.4 model management, operations hardening, kill switches, one-click install and security/UX fixes complete): Docker deployment, registration/login, submitting knowledge, model integration management, AI Q&A and summaries — four milestones M1–M4; see [docs/planning.md](docs/planning.md).
 - **v1.1**: tag / metadata filtering, parent-child chunking, PDF page locations, share links / embeds / posters, external API + API keys + OpenAI-compatible endpoints, knowledge-base-level authorization, organization audit, recycle bin, dark mode, k8s manifests.
 - **v2**: third-party connectors and batch crawling, optional OCR / layout analysis service, template chunking, image / audio-video knowledge, GraphRAG / Wiki / RAPTOR, agentic retrieval, web search, MCP, IM channels, SSO / OIDC, document-level ACL, evaluation sets, web client, workflows / agents.
 

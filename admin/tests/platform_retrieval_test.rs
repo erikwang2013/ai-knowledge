@@ -98,6 +98,15 @@ async fn chunk_management_and_retrieve_test() {
         Method::POST,
         &rt_url,
         Some(&tok_alice),
+        Some(json!({"query": "a".repeat(2001)})),
+    )
+    .await;
+    assert_eq!(s, 400, "query 超过 2000 字符应 400: {v}");
+    let (s, v) = call(
+        &c,
+        Method::POST,
+        &rt_url,
+        Some(&tok_alice),
         Some(json!({"query": "测试查询", "top_k": 1})),
     )
     .await;

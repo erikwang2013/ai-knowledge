@@ -7,6 +7,9 @@ export const shell = {
   'layout.lang_toggle': 'Switch language',
   'layout.lang_zh': '简体中文',
   'layout.lang_en': 'English',
+  'layout.account_menu': 'Account menu',
+  'layout.auth_load_failed': 'Failed to load account info. Check your network and try again.',
+  'layout.retry': 'Retry',
 
   // ---- Dashboard ----
   'dashboard.welcome': 'Welcome back',

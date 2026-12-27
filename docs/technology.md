@@ -1,6 +1,6 @@
 # ai-knowledge 使用的技术
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.3）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.4）；M3 剩余、M4 为规划
 > 配套：[技术架构](technical-architecture.md) · [项目架构](architecture.md) · [设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
 
 ![技术栈总览](diagrams/technology.svg)
@@ -96,7 +96,7 @@
 | 技术 | 用途 | 说明 |
 |---|---|---|
 | Docker 多阶段构建 | 同一镜像产出 server + worker 两个二进制 + admin web 静态资源 | 两个入口使用同一镜像（当前 compose 只启动 server / web） |
-| docker compose（单机） | 一键起 mysql、redis、qdrant、server、web（nginx） | 对象存储默认本地卷；启动自动建表 / 种子 / 超管；`ai_worker` 随镜像交付，当前需手动启动（`docker compose run --rm --entrypoint /app/ai_worker server`），常驻 worker 服务计划 M4-3 接入 |
+| docker compose（单机） | 一键起 mysql、redis、qdrant、server、web（nginx） | 对象存储默认本地卷；启动自动建表 / 种子 / 超管；`ai_worker` 随镜像交付，当前需手动启动（`docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server`），常驻 worker 服务计划 M4-3 接入 |
 | docker compose（分布式） | server / worker 多副本 + LB；MySQL / Redis / Qdrant 外置集群；自研 oss（S3 兼容） | 规划中（M4）；无粘性会话；每副本独立 snowflake worker 号；oss 单桶最小权限 AK |
 | nginx | 静态站点、`/api` 反向代理、SSE 优化、TLS | 当前 compose 中由 `web` 容器提供 |
 | INI 配置 + 环境变量 | 配置管理 | 新增 `[redis]` `[qdrant]` `[storage]` `[queue]` `[rag]`；server 读 `BEE_ADMIN_CONF`、worker 读 `AK_CONF`（默认同一份 `conf/app.conf`）；LLM 供应商与模型在数据库里维护 |

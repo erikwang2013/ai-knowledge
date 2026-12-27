@@ -1,6 +1,6 @@
 # ai-knowledge 项目架构
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点（当前版本 v1.3.3）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点；v1.3.4 修复 SSRF DNS 重绑定、检索长度、worker 配置与管理后台/站点交互问题（当前版本 v1.3.4）；M3 剩余、M4 为规划
 > 配套：[项目规划](planning.md) · [功能说明](features.md) · [技术架构](technical-architecture.md) · [业务请求周期](request-flows.md)
 
 ![项目架构图](diagrams/architecture.svg)
@@ -86,7 +86,7 @@ React Admin ─┘                └─► ai_worker ────┼─► Redi
 - `server` 多副本置于 LB 之后（无状态、无粘性会话；验证码、限流、缓存全部在 Redis）。
 - `worker` 多副本同消费组消费 Redis Streams，水平扩容解析与嵌入吞吐。
 - MySQL（主从/读写分离）、Redis（哨兵/集群）、Qdrant（分片/副本）外置；对象存储使用自研 [oss](https://github.com/erikwang2013/oss)（S3 兼容，替代 MinIO；也可接云 S3）。
-- 每个 `server` / `worker` 副本配置独立的 `snowflake_worker` 号，避免重复 ID。
+- 每个 `server` / `worker` 副本配置独立的 `snowflake_worker` 号，避免重复 ID；worker 可用 `AK_SNOWFLAKE_WORKER` / `AK_SNOWFLAKE_DC` 环境变量覆盖配置（默认单机 worker 命令使用 `AK_SNOWFLAKE_WORKER=2`）。
 - SSE 直连：每个 server 副本持有自己的上游连接，不需要跨实例 pub/sub；异步总结结果落库由客户端轮询。
 
 ### 4.3 扩展路径
@@ -108,7 +108,7 @@ React Admin ─┘                └─► ai_worker ────┼─► Redi
 
 - **认证**：argon2id 密码；JWT + `token_version` 失效（改密 / 禁用 / 登出即失效）；注册 / 登录 / 验证码限流；登录记录。
 - **租户隔离**：每条查询强制 org_id 过滤；Qdrant payload 过滤；跨租户访问的负向测试覆盖列表 / 详情 / 上传 / 删除 / 检索 / 引用 / 会话 / 用量。
-- **输入与上传**：`security_scan.rs` 扫描（URL 原文 + 解码、头、JSON ≤64KB，multipart 不扫；默认只报告，高危可拦截）；文件白名单 + 魔数校验 + 大小限制（M2：扩展名白名单、单文件 50 MB、1 MB 分片、`kb_id` 每次校验）；URL 抓取 SSRF 防护（封私网 / 链路本地、DNS 复查并固定校验通过的 IP、不跟随跳转、2 MB / 10 s 上限）。
+- **输入与上传**：`security_scan.rs` 扫描（URL 原文 + 解码、头、JSON ≤64KB，multipart 不扫；默认只报告，高危可拦截）；文件白名单 + 魔数校验 + 大小限制（M2：扩展名白名单、单文件 50 MB、1 MB 分片、`kb_id` 每次校验）；URL 抓取 SSRF 防护（封私网 / 链路本地 / CGNAT / 保留地址，DNS 解析全部校验后把连接钉到已校验 IP，不跟随跳转、2 MB / 10 s 上限）。
 - **提示词与内容**：检索到的正文是不可信数据，置于分隔符内，不作为指令执行；客户端对模型输出做 Markdown 安全渲染。
 - **密钥**：模型 `api_key` AES-256-GCM 加密落库，接口只回末四位掩码，日志不输出。
 - **配额**：组织月度 token 上限；验证码、注册、登录、问答、上传分别限流。

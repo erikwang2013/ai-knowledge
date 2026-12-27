@@ -6,7 +6,7 @@
 
 Rust（bee-rust 框架）· Flutter 客户端 · React 管理后台（基于 [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)）· 参考 Dify / FastGPT / RAGFlow 取长补短 · Docker 单机与分布式部署。
 
-> 当前状态：v1.3.3 —— M1（骨架与账号）与 M2（知识提交与入库）已完成；v1.3.0 增加国内外主流大模型支持与管理后台模型管理；v1.3.1 完成运维与数据治理加固（数据库/上传备份 + 校验 + 镜像 + PITR、用量/任务历史保留清理、`/metrics` 表大小指标、全部表 `erik_` 前缀自动迁移）与业务关停开关（`[features]`、`registration_mode`、`worker_enabled`）；v1.3.2 补齐管理后台登录、非超级管理员、平台用户、平台登录与平台注册全局关停开关；v1.3.3 新增 [scripts/install.sh](scripts/install.sh) 一键安装脚本与中英文安装教程，并精简静态站点内容（仅保留产品介绍、安装文档、使用说明与已发布版本记录）。M3 剩余（问答与总结）与 M4（上线打磨）按规划推进，详见下方[文档](#文档)。
+> 当前状态：v1.3.4 —— M1（骨架与账号）与 M2（知识提交与入库）已完成；v1.3.0 增加国内外主流大模型支持与管理后台模型管理；v1.3.1 完成运维与数据治理加固（数据库/上传备份 + 校验 + 镜像 + PITR、用量/任务历史保留清理、`/metrics` 表大小指标、全部表 `erik_` 前缀自动迁移）与业务关停开关（`[features]`、`registration_mode`、`worker_enabled`）；v1.3.2 补齐管理后台登录、非超级管理员、平台用户、平台登录与平台注册全局关停开关；v1.3.3 新增 [scripts/install.sh](scripts/install.sh) 一键安装脚本与中英文安装教程并精简静态站点；v1.3.4 修复 URL 抓取 SSRF DNS 重绑定窗口、检索测试 2000 字符限制、worker 连接池与雪花节点号覆盖、管理后台交互与认证重试、英文站导航/文案/交互问题，并补齐静态站点检查与安装脚本测试。M3 剩余（问答与总结）与 M4（上线打磨）按规划推进，详见下方[文档](#文档)。
 
 ## 这是什么
 
@@ -118,7 +118,7 @@ cd ai-knowledge
 
 脚本会依次完成：
 
-1. 检查 `docker` / `docker compose` / `openssl` / `envsubst` / `curl`（远程模式还需 `git`）。Linux 下缺少基础包时自动通过系统包管理器安装；缺少 Docker 或 Compose v2 时执行 Docker 官方安装脚本 `https://get.docker.com`；当前用户无权访问 Docker 时临时通过 `sudo` 执行，并把用户加入 `docker` 组（重新登录后生效）。
+1. 检查 `docker` / `docker compose` / `openssl` / `envsubst` / `curl`（远程模式还需 `git`）。Linux 下缺少基础包时自动通过系统包管理器安装；缺少 Docker 或 Compose v2 时执行 Docker 官方安装脚本 `https://get.docker.com`（可用 `AIK_DOCKER_INSTALL_URL` 指定镜像地址、`AIK_DOCKER_INSTALL_SHA256` 校验脚本哈希）；当前用户无权访问 Docker 时临时通过 `sudo` 执行，并把用户加入 `docker` 组（重新登录后生效）。
 2. 在仓库内运行时直接使用当前仓库；通过 `curl` 运行时克隆到 `./ai-knowledge`（可用 `--dir`、`--branch` 指定目录与分支）。
 3. 调用 `deploy/compose-up.sh` 生成随机密钥与 `deploy/.env`、渲染 `deploy/conf/app.conf`、构建镜像并启动 MySQL / Redis / Qdrant / server / web（nginx）。
 4. 轮询健康检查，就绪后输出管理后台地址与初始密码位置。
@@ -162,7 +162,7 @@ docker compose down                      # 停止并保留数据卷
 > **Worker**：知识入库（解析 → 分块 → 嵌入 → Qdrant）由 `ai_worker` 执行。`ai_worker` 已随服务端镜像构建在 `/app/ai_worker`，但当前单机 compose 尚未把它作为常驻服务启动（计划 M4-3 接入）；需要入库时在 `deploy/` 下另开终端运行：
 >
 > ```bash
-> docker compose run --rm --entrypoint /app/ai_worker server   # 读取同一份 conf/app.conf 与 uploads 卷
+> docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server   # 读取同一份 conf/app.conf 与 uploads 卷
 > ```
 >
 > 未运行 worker 时，提交的文档会停留在 `pending` 状态，不会变为 `ready`。
@@ -202,7 +202,7 @@ cd app && flutter pub get && flutter run --dart-define=API_BASE_URL=http://127.0
 测试与检查：
 
 ```bash
-cargo test -p bee_admin      # 需要 BEE_ADMIN_DB_DSN 指向 *_test 库；未设置时数据库测试自动跳过
+cargo test -p bee_admin      # 需要 BEE_ADMIN_DB_DSN 指向 *_test 库；未设置时跳过（CI / AK_TEST_STRICT=1 时缺失即失败）
 cargo test -p ai_core -p ai_llm   # 纯 Rust 领域库与模型网关测试
 cargo test -p ai_index -p ai_worker  # 需要 Qdrant / MySQL / Redis 测试环境（AK_TEST_* / BEE_ADMIN_DB_DSN）
 cargo check --workspace
@@ -227,7 +227,7 @@ curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
 3. **模型配置与知识库/提交（M2/M3）**：登录管理后台 `http://127.0.0.1:8081` →「模型管理（`/kb/model`）」添加供应商（接口地址 + API Key，可选用国内外主流供应商预设）与模型（chat / embedding / rerank）并测试连通性；`GET /api/v1/app/models?org_id=...` 可查询已启用模型。`POST /api/v1/app/kbs` 创建知识库；文件走 `/api/v1/app/kb-upload/preprocess` → `/api/v1/app/kb-upload/chunk` 上传后，调用 `POST /api/v1/app/kbs/{kb_id}/documents`（`source_type=file`）登记，URL / 问答对 / 笔记也通过该接口提交；`POST /api/v1/app/kbs/{kb_id}/retrieve-test` 做检索测试。同时需要 `ai_worker` 在线消费队列。
 4. **Flutter 客户端**：使用注册账号登录，首页展示个人/企业组织并可切换；已提供知识库列表 / 创建 / 详情、文档提交（文件 / URL / 问答对 / 笔记）、文档详情（分块管理）与检索测试；聊天、总结与用量随 M3 开放。
 
-当前版本（v1.3.3）提供账号、组织、成员、邀请码与管理后台租户/平台用户 API、国内外主流模型供应商与模型管理（管理后台 `/kb/model` 与 `/api/v1/llm-providers` 接口）、运维与数据治理能力（备份校验镜像、保留清理、指标、`erik_` 表前缀迁移）与业务关停开关，以及知识库、文档提交（文件分片 / URL / 问答对 / 笔记）、纯 Rust 解析分块、`ai_worker` 入库流水线、分块管理与检索测试 API 与 Flutter 页面，并提供 `scripts/install.sh` 一键安装；问答、总结与管理后台其余页面在后续里程碑提供。
+当前版本（v1.3.4）提供账号、组织、成员、邀请码与管理后台租户/平台用户 API、国内外主流模型供应商与模型管理（管理后台 `/kb/model` 与 `/api/v1/llm-providers` 接口）、运维与数据治理能力（备份校验镜像、保留清理、指标、`erik_` 表前缀迁移）与业务关停开关，以及知识库、文档提交（文件分片 / URL / 问答对 / 笔记）、纯 Rust 解析分块、`ai_worker` 入库流水线、分块管理与检索测试 API 与 Flutter 页面，并提供 `scripts/install.sh` 一键安装；问答、总结与管理后台其余页面在后续里程碑提供。
 
 ## 文档
 
@@ -271,7 +271,7 @@ ai-knowledge/
 ├── assets/                    # 项目宠物「明眸」中英文图集
 ├── deploy/                    # 单机 compose、配置模板、compose-up.sh 与部署文档
 ├── docs/                      # 项目文档 + docs/diagrams/*.svg（含 en/）
-├── scripts/                   # 一键安装脚本 install.sh（依赖检查 / 克隆仓库 / 调用 compose-up.sh）
+├── scripts/                   # 一键安装 install.sh、静态站点检查 check-site.sh、安装脚本测试 test-install.sh
 ├── Dockerfile                 # 服务端多阶段镜像（server + worker 两入口，非 root）
 ├── Cargo.toml                 # Cargo workspace 与 release 构建配置
 └── README.md                  # 中文说明（英文版：README.en.md）
@@ -279,7 +279,7 @@ ai-knowledge/
 
 ## 路线图
 
-- **v1**（进行中，M1、M2 与 v1.3.0–v1.3.3 模型管理、运维加固、关停开关与一键安装已完成）：docker 部署、登录注册、提交知识、模型接入管理、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
+- **v1**（进行中，M1、M2 与 v1.3.0–v1.3.4 模型管理、运维加固、关停开关、一键安装与安全/交互修复已完成）：docker 部署、登录注册、提交知识、模型接入管理、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
 - **v1.1**：标签 / 元数据过滤、父子分块、PDF 页码定位、分享链接 / 嵌入 / 海报、对外 API + API Key + OpenAI 兼容端点、知识库级授权、组织审计、回收站、暗色模式、k8s manifests。
 - **v2**：第三方连接器与批量爬取、OCR / 版面解析可选服务、模板分块、图片 / 音视频、GraphRAG / Wiki / RAPTOR、Agentic 检索、联网搜索、MCP、IM 渠道、SSO / OIDC、文档级 ACL、评测集、Web 用户端、工作流 / Agent。
 

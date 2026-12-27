@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | mysql | `mysql:8.4` | 3306 | `127.0.0.1:${MYSQL_PORT:-3306}` | `mysql-data`（`/var/lib/mysql`） |
 | redis | `redis:7-alpine` | 6379 | `127.0.0.1:${REDIS_PORT:-6379}` | `redis-data`（`/data`，开启 AOF） |
-| qdrant | `qdrant/qdrant:latest` | 6333 / 6334 | `127.0.0.1:${QDRANT_HTTP_PORT:-6333}` / `127.0.0.1:${QDRANT_GRPC_PORT:-6334}` | `qdrant-data`（`/qdrant/storage`） |
+| qdrant | `qdrant/qdrant:v1.12.4` | 6333 / 6334 | `127.0.0.1:${QDRANT_HTTP_PORT:-6333}` / `127.0.0.1:${QDRANT_GRPC_PORT:-6334}` | `qdrant-data`（`/qdrant/storage`） |
 | server | 本地构建 `ai-knowledge-server:${APP_VERSION:-dev}` | 8080 | 不发布宿主机端口 | `uploads-data`（`/app/uploads`）、`backups-data`（`/app/backups`） |
 | web | 本地构建 `ai-knowledge-web:latest`（nginx + 管理后台静态资源） | 80 | `${HTTP_HOST:-127.0.0.1}:${HTTP_PORT:-8081}` | — |
 
@@ -213,12 +213,12 @@ cd deploy
 `ai_worker`（解析 → 分块 → 嵌入 → Qdrant 入库流水线）已在 M2 实现，并随服务端镜像构建在 `/app/ai_worker`。当前单机 compose 尚未把它作为常驻服务启动（`worker` 服务计划在 M4-3 接入）；需要入库时在 `deploy/` 下另开终端运行：
 
 ```bash
-docker compose run --rm --entrypoint /app/ai_worker server
+docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server
 ```
 
 - 它读取与 server 相同的 `conf/app.conf`（默认 `AK_CONF=conf/app.conf`，容器工作目录 `/app`，即挂载的 `/app/conf/app.conf`）和同一个 `uploads-data` 卷。
 - 未运行 worker 时，提交的文档停留在 `pending`（待处理），不会变为 `ready`；停止终端（Ctrl-C）或容器退出后 worker 停止，需要持续入库请自行用 tmux / systemd 托管。
-- 多进程部署时 `[app] snowflake_worker` / `snowflake_dc` 必须与 server 及其他副本不同（雪花 ID 不能重复）；可用 `AK_CONF=/path/to/worker.conf` 指向单独配置。
+- 多进程部署时 `[app] snowflake_worker` / `snowflake_dc` 必须与 server 及其他副本不同（雪花 ID 不能重复）；上面的默认命令用 `AK_SNOWFLAKE_WORKER=2` 覆盖节点号，也可用 `AK_SNOWFLAKE_DC` 或 `AK_CONF=/path/to/worker.conf` 指定独立配置。
 - 入库需要 `erik_llm_provider` / `erik_llm_model` 表中有启用且维度明确的 embedding 模型（模型管理 API 与后台页面随 M3 提供，当前 M2 直接写表预置）。
 
 ### 安全说明

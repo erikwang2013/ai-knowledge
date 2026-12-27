@@ -25,28 +25,40 @@ pub enum UrlFetchError {
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-/// 保留地址：回环 / 私网 / 链路本地 / 唯一本地 / 未指定 / 组播 / 广播。
+/// 保留地址：回环 / 私网 / 链路本地 / 唯一本地 / 未指定 / 组播 / 广播 / CGNAT / 保留与文档段。
 /// IPv4-mapped IPv6（`::ffff:a.b.c.d`）按内嵌 IPv4 判定，避免绕过。
 pub fn is_blocked_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
+            let o = v4.octets();
             v4.is_loopback()
                 || v4.is_private()
                 || v4.is_link_local()
                 || v4.is_unspecified()
                 || v4.is_multicast()
                 || v4.is_broadcast()
+                || (o[0] == 100 && (o[1] & 0xc0) == 64) // 100.64.0.0/10 CGNAT
+                || (o[0] == 192 && o[1] == 0 && o[2] == 0) // 192.0.0.0/24 IETF protocol assignments
+                || (o[0] == 198 && (o[1] == 18 || o[1] == 19)) // 198.18.0.0/15 benchmarking
+                || (o[0] == 192 && o[1] == 0 && o[2] == 2) // 192.0.2.0/24 TEST-NET-1
+                || (o[0] == 198 && o[1] == 51 && o[2] == 100) // 198.51.100.0/24 TEST-NET-2
+                || (o[0] == 203 && o[1] == 0 && o[2] == 113) // 203.0.113.0/24 TEST-NET-3
+                || o[0] >= 240 // 240.0.0.0/4 reserved (includes 255.255.255.255)
         }
         IpAddr::V6(v6) => {
             if let Some(v4) = v6.to_ipv4_mapped() {
                 return is_blocked_ip(IpAddr::V4(v4));
             }
             let first = v6.segments()[0];
+            let second = v6.segments()[1];
             v6.is_loopback()
                 || v6.is_unspecified()
                 || v6.is_multicast()
                 || (first & 0xffc0) == 0xfe80 // fe80::/10 link-local
                 || (first & 0xfe00) == 0xfc00 // fc00::/7 unique-local
+                || (first == 0x2001 && second == 0x0db8) // 2001:db8::/32 documentation
+                || (first == 0x0064 && second == 0xff9b) // 64:ff9b::/96 NAT64
+                || first == 0x2002 // 6to4 (deprecated, may embed IPv4)
         }
     }
 }
@@ -79,6 +91,8 @@ pub async fn fetch_page(url: &str, allow_loopback: bool) -> Result<FetchedPage, 
         .host()
         .ok_or_else(|| UrlFetchError::Blocked("URL 缺少主机名".into()))?;
     let port = parsed.port_or_known_default().unwrap_or(80);
+    // 域名解析通过后把连接钉到选中的已校验 IP，避免 reqwest 二次解析发生 DNS rebinding。
+    let mut pinned: Option<(String, IpAddr)> = None;
     match host {
         Host::Ipv4(v4) => {
             if !allowed(IpAddr::V4(v4), allow_loopback) {
@@ -103,15 +117,20 @@ pub async fn fetch_page(url: &str, allow_loopback: bool) -> Result<FetchedPage, 
             if addrs.iter().any(|ip| !allowed(*ip, allow_loopback)) {
                 return Err(blocked());
             }
+            pinned = Some((domain.to_string(), addrs[0]));
         }
     }
 
-    // shortcut: 校验与 reqwest 建连各自解析一次 DNS，存在 DNS rebinding TOCTOU 窗口；连接钉到已校验 IP 的完整方案在 M4-1 处理
-    let client = reqwest::Client::builder()
+    let mut builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         // 不走环境变量代理：代理会把连接转给别的地址，绕过上面的 IP 校验
         .no_proxy()
-        .timeout(TIMEOUT)
+        .timeout(TIMEOUT);
+    if let Some((domain, ip)) = pinned {
+        // 只覆盖 DNS 解析；URL 的 Host 头与 HTTPS SNI / 证书校验仍使用原域名
+        builder = builder.resolve(&domain, std::net::SocketAddr::new(ip, port));
+    }
+    let client = builder
         .build()
         .map_err(|e| UrlFetchError::FetchFailed(format!("创建 HTTP 客户端失败: {e}")))?;
     let mut resp = client
@@ -185,6 +204,15 @@ mod tests {
             "0.0.0.0",
             "224.0.0.1",
             "255.255.255.255",
+            "100.64.0.1",
+            "100.127.255.254",
+            "192.0.0.8",
+            "198.18.0.1",
+            "198.19.255.254",
+            "192.0.2.1",
+            "198.51.100.1",
+            "203.0.113.1",
+            "240.0.0.1",
             "::1",
             "fc00::1",
             "fe80::1",
@@ -203,6 +231,10 @@ mod tests {
             "8.8.8.8",
             "1.1.1.1",
             "172.32.0.1",
+            "100.63.255.255",
+            "100.128.0.1",
+            "198.20.0.1",
+            "223.255.255.254",
             "::ffff:8.8.8.8",
             "2001:4860:4860::8888",
         ] {

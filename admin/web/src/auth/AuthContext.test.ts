@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avatarUrl } from './AuthContext';
+import { avatarUrl, isUnauthorizedError } from './AuthContext';
 
 describe('avatarUrl', () => {
   it('有头像时拼版本号（否则换头像后浏览器一直吃旧缓存）', () => {
@@ -13,5 +13,15 @@ describe('avatarUrl', () => {
   it('没头像回落看板宠物图，不带查询串', () => {
     expect(avatarUrl(undefined, 9)).toBe('/keeper-head.svg');
     expect(avatarUrl('', 9)).toBe('/keeper-head.svg');
+  });
+});
+
+
+describe('isUnauthorizedError', () => {
+  it('401 或 auth.unauthorized 才登出', () => {
+    expect(isUnauthorizedError({ response: { status: 401 } })).toBe(true);
+    expect(isUnauthorizedError({ response: { data: { err: 'auth.unauthorized' } } })).toBe(true);
+    expect(isUnauthorizedError({ response: { status: 500 } })).toBe(false);
+    expect(isUnauthorizedError(new Error('network'))).toBe(false);
   });
 });

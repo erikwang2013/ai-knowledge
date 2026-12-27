@@ -101,16 +101,24 @@ export default function BasicLayout() {
             <LanguageToggle />
             <ThemeToggle />
             <NoticeBell />
-            <Dropdown menu={userMenu}>
-              <span style={{ cursor: 'pointer' }}>
+            <Dropdown menu={userMenu} trigger={['click']}>
+              <button
+                type="button"
+                aria-label={t('layout.account_menu')}
+                aria-haspopup="menu"
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 8,
+                  padding: 0, border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer',
+                }}
+              >
                 <Avatar
                   size="small"
                   src={avatarUrl(user?.avatar, version)}
                   // 头像 URL 失效时（换机器/恢复备份丢了 uploads 目录）回落到阿守，而不是一个灰圆点
                   icon={<img src="/keeper-head.svg" alt="" width={22} height={22} />}
                 />
-                <span style={{ marginLeft: 8 }}>{user?.nickname || user?.username}</span>
-              </span>
+                <span>{user?.nickname || user?.username}</span>
+              </button>
             </Dropdown>
           </Space>
         </Header>
