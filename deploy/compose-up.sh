@@ -108,6 +108,8 @@ EOF
 
 FIRST_INIT=0
 NEED_RENDER=0
+# 已存在的旧部署也先收紧目录权限，避免备份/渲染期间被其他宿主机用户遍历。
+[[ -d "$CONF_DIR" ]] && chmod 0700 "$CONF_DIR"
 PRESERVE_MYSQL_PW=""
 PRESERVE_MYSQL_DB=""
 if [[ "$FORCE_REINIT" == 1 ]]; then
@@ -159,13 +161,18 @@ export MYSQL_DATABASE CAPTCHA HTTP_HOST HTTP_PORT APP_VERSION
 
 if [[ ! -f "$CONF_FILE" || "$NEED_RENDER" == 1 ]]; then
   mkdir -p "$CONF_DIR"
+  old_umask=$(umask)
+  umask 077
   envsubst '${MYSQL_DATABASE} ${MYSQL_ROOT_PASSWORD} ${REDIS_PASSWORD} ${JWT_SECRET} ${APP_JWT_SECRET} ${HASHIDS_SALT} ${ENCRYPT_KEY} ${INITIAL_ADMIN_PASSWORD} ${CAPTCHA}' \
     < "$TEMPLATE" > "${CONF_FILE}.tmp"
   mv "${CONF_FILE}.tmp" "$CONF_FILE"
-  # shortcut: host bind-mount needs world-readable 0644 (container uid 10001 must read it); M4-3 will move to secret/ownership tightening
+  umask "$old_umask"
+  # 宿主机仅当前用户可遍历 conf 目录；app.conf 保持 0644 供容器内 uid 10001 读取。
+  chmod 0700 "$CONF_DIR"
   chmod 0644 "$CONF_FILE"
   echo "已渲染配置 $CONF_FILE"
 else
+  chmod 0700 "$CONF_DIR"
   echo "复用现有配置 $CONF_FILE"
 fi
 

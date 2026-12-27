@@ -52,7 +52,7 @@ cd deploy
 脚本流程：
 
 1. `deploy/.env` 不存在时用 `openssl` 生成随机密钥（`.env` 权限 `600`）；已存在则直接复用，不会覆盖。
-2. 用 `deploy/app.conf.template` 渲染 `deploy/conf/app.conf`（已存在则复用）。
+2. 用 `deploy/app.conf.template` 渲染 `deploy/conf/app.conf`（目录权限收紧为 `0700`，已存在则复用）。
 3. 校验渲染结果：拒绝 `change-me` / `test-secret` / `test-app-secret` 占位符与空密钥，要求 `JWT_SECRET`、`APP_JWT_SECRET` 均 ≥ 32 字符且互不相同。
 4. `docker compose config` 校验后执行 `docker compose up -d --build` 构建并启动全部服务。
 
@@ -68,7 +68,7 @@ cd deploy
 生成的文件（均不提交，已在 `.gitignore` 中忽略）：
 
 - `deploy/.env`：随机密钥与部署变量，权限 `600`
-- `deploy/conf/app.conf`：由模板渲染的服务端配置，权限 `0644`（容器以 uid 10001 运行，需能读取宿主机 bind-mount 的配置文件）
+- `deploy/conf/app.conf`：由模板渲染的服务端配置，文件权限 `0644`（容器以 uid 10001 运行，需能读取宿主机 bind-mount 的配置文件）；`deploy/conf/` 目录权限 `0700`，防止宿主机其他用户遍历读取其中的密钥
 
 > 切换 `ENCRYPT_KEY` 会导致库中已加密的 email / phone 无法解密；切换 `JWT_SECRET` / `APP_JWT_SECRET` 会使已签发 token 失效；切换 `HASHIDS_SALT` 会使已发出的对外短 id 全部变化。`--force-reinit` 会重新生成所有这些密钥，已有数据请先备份。
 
@@ -113,6 +113,7 @@ curl -fsS http://127.0.0.1:8081/api/v1/app/captcha/new
 - 浏览器打开 `http://127.0.0.1:8081`，管理员用户名 `admin`，初始密码为 `deploy/.env` 中的 `INITIAL_ADMIN_PASSWORD`（仅在首次建库时写入，之后修改环境变量无效；**登录后请立即修改密码**）。
 - 登录接口：`POST /api/v1/auth/login`，body `{"username":"admin","password":"...","captcha_key":"...","captcha_answer":{...}}`；`CAPTCHA=true` 时需先调 `GET /api/v1/captcha/new`。仅自动化冒烟时可在本地临时设 `CAPTCHA=false`。
 - 平台用户 API（供 Flutter 客户端使用）：注册 `POST /api/v1/app/auth/register`（body `{"username":"...","password":"..."}`，`CAPTCHA=true` 时附带 `captcha_id` / `captcha`），返回 token；随后 `GET /api/v1/app/me` 带 `Authorization: Bearer <token>`。`CAPTCHA=false` 时 `GET /api/v1/app/captcha/new` 返回 `{"code":0,"data":{"enabled":false}}`。
+- Flutter 客户端：登录 / 注册页「API 域名设置」可运行时配置并持久化 API 接口域名（服务器地址，默认取编译期 `API_BASE_URL`）；对外部署请在 HTTPS 反向代理后使用（Android 发布构建禁止明文 HTTP，iOS 仅放行 ATS 本地网络）。
 
 ### 日志与状态
 
@@ -224,7 +225,7 @@ docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker ser
 ### 安全说明
 
 - 首次登录后立即修改 `admin` 密码；`INITIAL_ADMIN_PASSWORD` 只在首次建库时生效。
-- `deploy/.env` 与 `deploy/conf/app.conf` 含全部密钥，不要提交、不要随镜像分发；`.env` 权限保持 `600`。
+- `deploy/.env` 与 `deploy/conf/app.conf` 含全部密钥，不要提交、不要随镜像分发；`.env` 权限保持 `600`，`deploy/conf/` 目录权限保持 `0700`。
 - 生产环境保持 `CAPTCHA=true`；`CAPTCHA=false` 仅用于本地冒烟测试。
 - 默认仅监听 `127.0.0.1`；对外提供服务时设置 `HTTP_HOST=0.0.0.0` 并置于 HTTPS 反向代理之后，不要直接暴露 8081。
 - 基础设施端口（MySQL / Redis / Qdrant）只绑定 `127.0.0.1`；Redis 已强制密码认证。
@@ -233,7 +234,7 @@ docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker ser
 
 - **端口冲突**：`Error ... bind: address already in use`。在 `deploy/.env` 修改 `HTTP_PORT`（或 `MYSQL_PORT` / `REDIS_PORT` / `QDRANT_HTTP_PORT` / `QDRANT_GRPC_PORT`）后重跑 `./compose-up.sh`。
 - **占位符被拒绝**：`配置校验失败: 渲染后的 conf/app.conf 含占位符`。`deploy/.env` 里仍是 `change-me` 等示例值；改成真实随机值，或 `./compose-up.sh --force-reinit` 重新生成。
-- **server 反复重启 / 读不到配置**：容器以 uid 10001 运行，`deploy/conf/app.conf` 需对其可读（脚本默认 `0644`）。检查 `chmod 0644 deploy/conf/app.conf` 与 `docker compose logs server`；同时确认 `.env` 中 `MYSQL_ROOT_PASSWORD`、`REDIS_PASSWORD` 等未改在 conf 之外。
+- **server 反复重启 / 读不到配置**：容器以 uid 10001 运行，`deploy/conf/app.conf` 需对其可读（脚本默认 `0644`），同时 `deploy/conf/` 目录保持 `0700`（脚本自动设置）。检查 `chmod 0700 deploy/conf && chmod 0644 deploy/conf/app.conf` 与 `docker compose logs server`；同时确认 `.env` 中 `MYSQL_ROOT_PASSWORD`、`REDIS_PASSWORD` 等未改在 conf 之外。
 - **看到“复用现有配置”但配置未变**：脚本默认不覆盖已有 `.env` / `conf/app.conf`；要重新生成用 `--force-reinit`（会轮换密钥，记得备份）。
 - **构建时拉依赖失败**：确认宿主机能访问 crates.io / npm registry / Docker 镜像仓库，或按需配置镜像源后重试。
 - **提交的文档一直停在 pending**：确认 `ai_worker` 正在运行（Worker 说明）、`conf/app.conf` 中 `[queue]` / `[rag]` / Redis / Qdrant 配置正确、`erik_llm_provider` / `erik_llm_model` 中有启用的 embedding 模型；查看 worker 日志与 `erik_kb_job` 表状态。

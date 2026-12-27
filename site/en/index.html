@@ -38,7 +38,7 @@
   "description": "Open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval and retrieval testing, model provider / model management and operations governance. Rust + Flutter + React, one-click Docker install.",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "Linux",
-  "softwareVersion": "1.3.4",
+  "softwareVersion": "1.3.5",
   "inLanguage": "en",
   "license": "https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE",
   "codeRepository": "https://github.com/erikwang2013/ai-knowledge",
@@ -103,7 +103,7 @@
             <li class="badge">Flutter 3.x</li>
             <li class="badge badge--cyan">Docker-ready</li>
           </ul>
-          <p class="hero-note">Current release v1.3.4: accounts &amp; orgs, knowledge submission &amp; ingestion, model management and operations hardening (verified mirror backups / retention cleanup / business and login/registration kill switches / erik_ table prefix) are available; one-click install with <code>scripts/install.sh</code> or manual docker compose deployment.</p>
+          <p class="hero-note">Current release v1.3.5: the client supports interactive captcha and runtime API base URL (domain) configuration; accounts &amp; orgs, knowledge submission &amp; ingestion, model management and operations hardening (verified mirror backups / retention cleanup / business and login/registration kill switches / erik_ table prefix) are available; one-click install with <code>scripts/install.sh</code> or manual docker compose deployment.</p>
         </div>
         <div class="pet-stage">
           <div class="pet-stage__platform" aria-hidden="true"></div>
@@ -202,10 +202,11 @@
       <div class="section-head reveal">
         <p class="eyebrow">Releases</p>
         <h2>Released versions</h2>
-        <p class="lead">Current release v1.3.4 adds the one-click installer, security fixes and UX improvements on top of accounts, ingestion, model management and operations governance. Below are the released versions.</p>
+        <p class="lead">Current release v1.3.5 adds interactive client captcha and runtime API base URL (domain) configuration on top of accounts, ingestion, model management and operations governance, plus Webhook / job-lock / storage / content-limit hardening. Below are the released versions.</p>
       </div>
       <ol class="timeline">
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.4</span><span class="tl-date">2026-12-27 · Latest</span></div><h3>Security fixes &amp; UX improvements</h3><p>Fixed URL-fetch SSRF DNS rebinding and expanded blocked reserved ranges; added a 2000-character retrieval-test limit; worker honors <code>[db] max_connections</code> and supports <code>AK_SNOWFLAKE_WORKER</code> / <code>AK_SNOWFLAKE_DC</code> overrides; admin console fixes English region labels, retry on transient auth errors and keyboard-accessible account menu; static site fixes English navigation, meta, copy and expression interactions, with new site/installer checks; CI is manual-only with site / scripts jobs.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.5</span><span class="tl-date">2026-12-27 · Latest</span></div><h3>Client UX, API domain config &amp; security hardening</h3><p>Flutter captcha supports interactive slider / rotate / click challenges with retry on load failure; the client API base URL (domain / server address) is configurable at runtime and persisted; Android release signing and debug/profile-only local HTTP cleartext, iOS ATS local-network exception; outbound Webhook IP pinning, Redis distributed job mutex, async local storage, Q&amp;A / note length limits; <code>deploy/conf</code> directory mode 0700; CI adds mobile config validation and Android / iOS builds.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.4</span><span class="tl-date">2026-12-27</span></div><h3>Security fixes &amp; UX improvements</h3><p>Fixed URL-fetch SSRF DNS rebinding and expanded blocked reserved ranges; added a 2000-character retrieval-test limit; worker honors <code>[db] max_connections</code> and supports <code>AK_SNOWFLAKE_WORKER</code> / <code>AK_SNOWFLAKE_DC</code> overrides; admin console fixes English region labels, retry on transient auth errors and keyboard-accessible account menu; static site fixes English navigation, meta, copy and expression interactions, with new site/installer checks; CI is manual-only with site / scripts jobs.</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.3</span><span class="tl-date">2026-12-27</span></div><h3>One-click install &amp; docs update</h3><p>Added <code>scripts/install.sh</code>: checks and installs missing dependencies, fetches the repository, calls <code>deploy/compose-up.sh</code> to generate secrets and config, starts the stack and waits for the health check; README and static site add install tutorials, and the site keeps only product, install, usage and released-version information.</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.2</span><span class="tl-date">2026-12-26</span></div><h3>Account, login and registration kill switches completed</h3><p>Completes the global <code>[features]</code> switches: <code>admin_login_enabled</code>, <code>admin_non_super_enabled</code>, <code>platform_users_enabled</code>, <code>platform_login_enabled</code> and <code>platform_register_enabled</code>; disabled entries return 503 <code>feature.disabled</code>, reads and stored data remain, and per-account disable uses the admin / platform-user status APIs.</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.1</span><span class="tl-date">2026-12-26</span></div><h3>Backups, retention, metrics and kill switches</h3><p>Operations &amp; data governance hardening: <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> verified mirror backups and Webhook <code>backup.failed</code>, compose dual backup volumes and ROW binlog PITR; <code>usage_log_clean</code> / <code>kb_job_clean</code> retention; <code>/metrics</code> table-size gauges; all tables use the <code>erik_</code> prefix with automatic migration. Business kill switches: <code>[features]</code> platform API master switch and org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity test sub-switches, <code>registration_mode</code> registration control, <code>[queue] worker_enabled</code> consumption switch.</p></li>
@@ -264,7 +265,7 @@
       <div class="section-head reveal">
         <p class="eyebrow">Quick start</p>
         <h2>One command on a single host, or three manual steps</h2>
-        <p class="lead">First start creates tables and seeds automatically; you need MySQL 8.4, Redis 7, Qdrant and a model service (Anthropic / OpenAI-compatible / Ollama). Current release v1.3.4.</p>
+        <p class="lead">First start creates tables and seeds automatically; you need MySQL 8.4, Redis 7, Qdrant and a model service (Anthropic / OpenAI-compatible / Ollama). Current release v1.3.5.</p>
       </div>
       <div class="quick-grid">
         <div class="quick-card quick-card--steps reveal">

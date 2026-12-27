@@ -62,7 +62,7 @@
   <div class="container">
     <p class="eyebrow">User guide</p>
     <h1>From sign-up to answers</h1>
-    <p class="lead">Individuals sign up and go; enterprises invite members from an owner account. End users use the Flutter client; platform operators use the React admin console. Current release v1.3.4 provides sign up / sign in, orgs &amp; members, knowledge bases, four submission sources, parsing &amp; chunking, retrieval test, model setup and operations governance; Q&amp;A, summaries and usage-quota pages are not available yet.</p>
+    <p class="lead">Individuals sign up and go; enterprises invite members from an owner account. End users use the Flutter client; platform operators use the React admin console. Current release v1.3.5 provides sign up / sign in, orgs &amp; members, knowledge bases, four submission sources, parsing &amp; chunking, retrieval test, model setup and operations governance; Q&amp;A, summaries and usage-quota pages are not available yet.</p>
     <div class="doc-actions">
       <a class="btn" href="install.html">Installation guide first</a>
       <a class="btn btn--ghost" href="releases.html">Release notes</a>
@@ -75,15 +75,15 @@
 <table>
 <thead><tr><th>Entry</th><th>For</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><strong>Flutter client</strong> (Android / iOS)</td><td>Individuals, org members</td><td>Available: sign up / in, org switch, knowledge bases, upload / submission, chunk management, retrieval test; chat, summaries and My usage are not available yet</td></tr>
-<tr><td><strong>React admin console</strong> (bee-rust-admin)</td><td>Platform operators / admins</td><td>System pages (dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments) and model management (<code>/kb/model</code>: providers / models / presets / base URL and API key / connectivity tests); tenant / platform-user / knowledge-base operations pages are not available yet; reuses RBAC, data scope and audit</td></tr>
+<tr><td><strong>Flutter client</strong> (Android / iOS)</td><td>Individuals, org members</td><td>Available: sign up / in (interactive captcha), runtime API base URL (domain) setting (persisted; Android debug / profile builds allow local HTTP cleartext, release builds require HTTPS; iOS only allows local networking via ATS <code>NSAllowsLocalNetworking</code>, not arbitrary HTTP; production deployments should use HTTPS), org switch, knowledge bases, upload / submission, chunk management, retrieval test; chat, summaries and My usage are not available yet</td></tr>
+<tr><td><strong>React admin console</strong> (bee-rust-admin)</td><td>Platform operators / admins</td><td>System pages (dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments), profile and model management (<code>/kb/model</code>: providers / models / presets / base URL and API key / connectivity tests); tenant / platform-user / knowledge-base operations pages are not available yet; reuses RBAC, data scope and audit</td></tr>
 </tbody>
 </table>
 
 <h2 id="auth">1. Sign up and sign in</h2>
 <ol>
-  <li>Open the Flutter client → enter <strong>username, password and image captcha</strong> → sign up. A <strong>personal org</strong> is created automatically and a JWT is issued (valid for 7 days).</li>
-  <li>Verification flow: image captcha (poster-rust, Redis store, TTL 300s) → username + password (argon2id) → failure counter and lockout → API rate limits (429 when exceeded).</li>
+  <li>Open the Flutter client → enter <strong>username, password and image captcha</strong> (slider / rotate / click interaction depending on the challenge) → sign up. A <strong>personal org</strong> is created automatically and a JWT is issued (valid for 7 days).</li>
+  <li>Verification flow: image captcha (poster-rust, Redis store, TTL 300s) → username + password (argon2id) → failure counter and lockout → API rate limits (429 when exceeded). The client can change the API base URL (domain) at runtime (persisted); Android release builds require HTTPS (cleartext HTTP only in debug / profile builds), while iOS only allows local networking via ATS <code>NSAllowsLocalNetworking</code> and not arbitrary HTTP; production deployments should use HTTPS.</li>
   <li>Later requests carry <code>Authorization: Bearer &lt;token&gt;</code>: the server verifies signature, <code>token_version</code> and account status (cached). Password change, disable or sign-out → <code>token_version + 1</code>, old tokens die immediately.</li>
   <li><strong>Enterprise orgs</strong>: after signing in, create an enterprise org (you become owner) or join with an invite code; roles <code>owner</code> / <code>admin</code> / <code>member</code>; org isolation covers every knowledge query.</li>
 </ol>
@@ -105,11 +105,12 @@
 <tbody>
 <tr><td><strong>File</strong></td><td>PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV</td><td>Chunked upload (aetherupload 2.0: <code>kb-upload/preprocess</code> → <code>kb-upload/chunk</code> 1 MB chunks → <code>POST /kbs/{kb_id}/documents</code>); resume, MD5 instant upload, extension allowlist, 50 MB per-file limit</td></tr>
 <tr><td><strong>Web URL</strong></td><td>Fetch page text and convert to Markdown</td><td>SSRF guard (public addresses only, connect to the validated IP to prevent DNS rebinding; 2 MB / 10 s cap)</td></tr>
-<tr><td><strong>Q&amp;A pair</strong></td><td>One question-answer pair per chunk</td><td>Great for FAQs and support scripts</td></tr>
-<tr><td><strong>Note</strong></td><td>Markdown text</td><td>Edit and submit any time</td></tr>
+<tr><td><strong>Q&amp;A pair</strong></td><td>One question-answer pair per chunk</td><td>Great for FAQs and support scripts; question ≤ 2000 characters, answer ≤ 20000 characters</td></tr>
+<tr><td><strong>Note</strong></td><td>Markdown text</td><td>Edit and submit any time; content ≤ 100000 characters</td></tr>
 </tbody>
 </table>
 <ul>
+  <li><strong>Size limits</strong>: Q&amp;A question ≤ 2000 / answer ≤ 20000, note ≤ 100000 characters; over the limit returns 400.</li>
   <li><strong>Dedupe</strong>: same org + same content reuses parsed output (<code>erik_parse_cache</code>); duplicate uploads inside one KB are rejected outright.</li>
   <li><strong>Status</strong>: <code>pending → parsing → indexing → ready</code> (searchable) or <code>failed</code> (with a readable reason, retryable).</li>
 </ul>
@@ -145,21 +146,21 @@
   <li><strong>Key security</strong>: API keys are encrypted at rest with AES-256-GCM; list and detail responses show only the last four characters; when editing, blank = keep, a value = replace, checking clear = clear; audit records only whether the key changed.</li>
   <li><strong>Add a model</strong>: pick a provider and fill in model name, type (chat / embedding / rerank), context length, max output and default flag; embedding requires a vector dimension (1-8192). Only one default per type is kept; models referenced by a knowledge base or organization cannot be disabled, deleted or have key fields changed.</li>
   <li><strong>Connectivity test</strong>: the “Test connection” action on a provider or model uses the saved config (chat consumes the first stream event / embedding probe / rerank probe) and returns ok, latency and any error message.</li>
-  <li><strong>Org default models</strong>: org settings pick the default chat model (<code>default_chat_model</code>) and default retrieval params; platform admins can enable / disable models globally.</li>
+  <li><strong>Org default models</strong>: the default chat model (<code>default_chat_model</code>) and default retrieval params are currently configured via the platform org API only (no Flutter / React UI yet); platform admins can enable / disable models globally.</li>
   <li><strong>Vector dimensions</strong>: the embedding model’s output dimension defines the Qdrant collection layout; switching embedding models triggers a reindex of that KB; changing the dimension of an unreferenced model requires the old vector collection to be empty.</li>
 </ul>
 
 <h2 id="org">7. Organizations and members</h2>
 <ul>
   <li><strong>Members and invite codes</strong>: owner / admin generate invite codes (role and expiry optional); members join by entering the code in Flutter; roles can be changed and members removed.</li>
-  <li><strong>Org settings</strong>: org default chat model (<code>default_chat_model</code>) and default retrieval params; members create and manage knowledge bases inside the org.</li>
+  <li><strong>Org settings</strong>: org default chat model (<code>default_chat_model</code>) and default retrieval params are currently configured via the platform org API only (no Flutter / React UI yet); members create and manage knowledge bases inside the org.</li>
 </ul>
 
 <h2 id="admin">8. Admin console and operations</h2>
 <ul>
-  <li>Available: system pages (dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments) and model management <code>/kb/model</code> (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection); tenant / platform-user / knowledge-base operations pages are not available yet.</li>
-  <li>Reuses bee-rust-admin: RBAC menus + button permission codes, department data scope, operation audit (POST / PUT / DELETE auto-logged); built-in jobs for backup, log retention, notification retry, etc.</li>
-  <li><strong>Operations &amp; data governance</strong>: built-in <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> (verification + mirror + Webhook <code>backup.failed</code>), retention jobs <code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code>; <code>/metrics</code> exposes <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>; business kill switches <code>[features]</code> (platform API master switch, admin login / non-super-admin shutdown / platform user shutdown / platform login / platform registration plus org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity test; per-account disable uses the status APIs), <code>registration_mode</code> registration control and <code>worker_enabled</code> worker consumption switch return 503 <code>feature.disabled</code> when off; all tables use the <code>erik_</code> prefix with automatic legacy migration; see <code>docs/operations.md</code> for restore drills.</li>
+  <li>Available: system pages (dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments), profile and model management <code>/kb/model</code> (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection); tenant / platform-user / knowledge-base operations pages are not available yet.</li>
+  <li>Reuses bee-rust-admin: RBAC menus + button permission codes, department data scope, operation audit (POST / PUT / DELETE auto-logged); built-in jobs for backup, log retention, notification retry, etc. Scheduled jobs use a Redis distributed mutex across server instances (falling back to an in-process mutex when Redis is unavailable).</li>
+  <li><strong>Operations &amp; data governance</strong>: built-in <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> (verification + mirror + Webhook <code>backup.failed</code>; outbound webhooks intentionally allow loopback / private targets (for self-hosted / internal receivers), block link-local / unspecified addresses and reject if any resolved address is blocked; the connection is pinned to the validated IP with redirects and env proxies disabled against DNS rebinding), retention jobs <code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code>; <code>/metrics</code> exposes <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>; the local object-storage driver uses async non-blocking file I/O; business kill switches <code>[features]</code> (platform API master switch, admin login / non-super-admin shutdown / platform user shutdown / platform login / platform registration plus org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity test; per-account disable uses the status APIs), <code>registration_mode</code> registration control and <code>worker_enabled</code> worker consumption switch return 503 <code>feature.disabled</code> when off; all tables use the <code>erik_</code> prefix with automatic legacy migration; see <code>docs/operations.md</code> for restore drills.</li>
   <li>IDs in JSON are always hashids strings (invalid strings → 400); responses use the unified envelope <code>{code, msg, data}</code>, with stable business error codes <code>err</code> (+ <code>args</code>) on failure.</li>
 </ul>
 <figure class="diagram-frame">
@@ -169,9 +170,9 @@
 
 <h2 id="tips">9. Tips</h2>
 <ul>
-  <li>Input limits: retrieval test questions ≤ 2000 characters; APIs are rate-limited per user.</li>
+  <li>Input limits: Q&amp;A question ≤ 2000 / answer ≤ 20000 characters, note ≤ 100000 characters, retrieval test questions ≤ 2000 characters (over the limit returns 400); APIs are rate-limited per user.</li>
   <li>After changing chunking or retrieval params, check hits in “Retrieval test” before rebuilding the index.</li>
-  <li>Secrets belong only in <code>app.conf</code> (mode 600) or <code>deploy/.env</code> — never commit them; keep <code>ENCRYPT_KEY</code> / <code>HASHIDS_SALT</code> encrypted separately from database backups.</li>
+  <li>Secrets belong only in <code>app.conf</code> (<code>deploy/conf</code> directory mode 0700, <code>app.conf</code> mode 0644 for container uid 10001) or <code>deploy/.env</code> — never commit them; keep <code>ENCRYPT_KEY</code> / <code>HASHIDS_SALT</code> encrypted separately from database backups.</li>
   <li>Check <code>backup_verify</code> results in Jobs → Run history and <code>db_table_size_bytes</code> on <code>/metrics</code> regularly to confirm backup freshness and table growth.</li>
 </ul>
 

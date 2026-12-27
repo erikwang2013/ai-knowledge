@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_client.dart';
 import 'auth_repository.dart';
 import 'captcha_field.dart';
+import 'server_settings.dart';
 
 final _usernamePattern = RegExp(r'^[A-Za-z0-9_]{3,64}$');
 
@@ -69,7 +70,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       _error = formError.target == AuthErrorTarget.captcha && !_captcha.enabled
           ? AuthFormError(AuthErrorTarget.general, formError.message)
           : formError;
-      if (formError.target == AuthErrorTarget.captcha) _captchaResetToken++;
+      // 验证码一次性：任何登录失败都可能已消耗服务端的 key，换一张。
+      if (_captcha.enabled || formError.target == AuthErrorTarget.captcha) {
+        _captchaResetToken++;
+      }
     });
   }
 
@@ -99,12 +103,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       _applyError(e);
     } catch (_) {
       if (!mounted) return;
-      setState(
-        () => _error = const AuthFormError(
+      setState(() {
+        _error = const AuthFormError(
           AuthErrorTarget.general,
           '网络错误，请检查网络后重试',
-        ),
-      );
+        );
+        if (_captcha.enabled) _captchaResetToken++;
+      });
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -225,6 +230,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       key: const Key('go_register'),
                       onPressed: _submitting ? null : () => context.go('/register'),
                       child: const Text('去注册'),
+                    ),
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.center,
+                      child: ServerSettingsButton(
+                        onSaved: () {
+                          if (!mounted) return;
+                          setState(() {
+                            _error = null;
+                            _captcha = const CaptchaInput.disabled();
+                            _captchaResetToken++;
+                          });
+                        },
+                      ),
                     ),
                   ],
                 ),

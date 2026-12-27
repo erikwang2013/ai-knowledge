@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Releases · ai-knowledge — v1.3.4 (security and UX fixes) and release history</title>
-<meta name="description" content="ai-knowledge release notes: v1.3.4 security and UX fixes, test hardening (2026-12-27), v1.3.3 one-click installer, install guides and static site cleanup (2026-12-27), v1.3.2 account / login / registration kill switches (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), v1.3.0 mainstream LLM support and admin model management (2026-12-26), v1.2.0 submission &amp; ingestion (2026-12-26), v1.1.1 lock files untracked (2026-12-25), v1.1.0 accounts and single-host deployment (2026-12-25), v1.0.0 design &amp; documentation baseline (2026-12-21).">
-<meta name="keywords" content="ai-knowledge releases, changelog, v1.0.0, v1.1.0, v1.1.1, v1.2.0, v1.3.0, v1.3.1, v1.3.2, v1.3.3, v1.3.4, security fixes">
+<title>Releases · ai-knowledge — v1.3.5 (client UX, API domain config and security hardening) and release history</title>
+<meta name="description" content="v1.3.5 interactive client captcha, runtime API base URL (domain) configuration and security hardening (2026-12-27), v1.3.4 security and UX fixes, test hardening (2026-12-27), v1.3.3 one-click installer, install guides and static site cleanup (2026-12-27), v1.3.2 account / login / registration kill switches (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), v1.3.0 mainstream LLM support and admin model management (2026-12-26), v1.2.0 submission &amp; ingestion (2026-12-26), v1.1.1 lock files untracked (2026-12-25), v1.1.0 accounts and single-host deployment (2026-12-25), v1.0.0 design &amp; documentation baseline (2026-12-21). v1.3.3 one-click installer, install guides and static site cleanup (2026-12-27), v1.3.2 account / login / registration kill switches (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), v1.3.0 mainstream LLM support and admin model management (2026-12-26), v1.2.0 submission &amp; ingestion (2026-12-26), v1.1.1 lock files untracked (2026-12-25), v1.1.0 accounts and single-host deployment (2026-12-25), v1.0.0 design &amp; documentation baseline (2026-12-21).">
+<meta name="keywords" content="ai-knowledge releases, changelog, v1.0.0, v1.1.0, v1.1.1, v1.2.0, v1.3.0, v1.3.1, v1.3.2, v1.3.3, v1.3.4, v1.3.5, client UX, API domain, security hardening">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
@@ -17,16 +17,16 @@
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
-<meta property="og:title" content="Releases · ai-knowledge — v1.3.4 (security and UX fixes) and release history">
-<meta property="og:description" content="ai-knowledge release notes: v1.3.4 security and UX fixes, test hardening (2026-12-27), v1.3.3 one-click installer, install guides and static site cleanup (2026-12-27), v1.3.2 account / login / registration kill switches (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), v1.3.0 mainstream LLM support and admin model management (2026-12-26), v1.2.0 submission &amp; ingestion (2026-12-26), v1.1.1 lock files untracked (2026-12-25), v1.1.0 accounts and single-host deployment (2026-12-25), v1.0.0 design &amp; documentation baseline (2026-12-21).">
+<meta property="og:title" content="Releases · ai-knowledge — v1.3.5 (client UX, API domain config and security hardening) and release history">
+<meta property="og:description" content="v1.3.5 interactive client captcha, runtime API base URL (domain) configuration and security hardening (2026-12-27), v1.3.4 security and UX fixes, test hardening (2026-12-27), v1.3.3 one-click installer, install guides and static site cleanup (2026-12-27), v1.3.2 account / login / registration kill switches (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), v1.3.0 mainstream LLM support and admin model management (2026-12-26), v1.2.0 submission &amp; ingestion (2026-12-26), v1.1.1 lock files untracked (2026-12-25), v1.1.0 accounts and single-host deployment (2026-12-25), v1.0.0 design &amp; documentation baseline (2026-12-21). v1.3.3 one-click installer, install guides and static site cleanup (2026-12-27), v1.3.2 account / login / registration kill switches (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), v1.3.0 mainstream LLM support and admin model management (2026-12-26), v1.2.0 submission &amp; ingestion (2026-12-26), v1.1.1 lock files untracked (2026-12-25), v1.1.0 accounts and single-host deployment (2026-12-25), v1.0.0 design &amp; documentation baseline (2026-12-21).">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/en/releases.html">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge preview">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Releases · ai-knowledge — v1.3.4 (security and UX fixes) and release history">
-<meta name="twitter:description" content="ai-knowledge release notes: v1.3.4 security and UX fixes, test hardening (2026-12-27), v1.3.3 one-click installer, install guides and static site cleanup (2026-12-27), v1.3.2 account / login / registration kill switches (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), v1.3.0 mainstream LLM support and admin model management (2026-12-26), v1.2.0 submission &amp; ingestion (2026-12-26), v1.1.1 lock files untracked (2026-12-25), v1.1.0 accounts and single-host deployment (2026-12-25), v1.0.0 design &amp; documentation baseline (2026-12-21).">
+<meta name="twitter:title" content="Releases · ai-knowledge — v1.3.5 (client UX, API domain config and security hardening) and release history">
+<meta name="twitter:description" content="v1.3.5 interactive client captcha, runtime API base URL (domain) configuration and security hardening (2026-12-27), v1.3.4 security and UX fixes, test hardening (2026-12-27), v1.3.3 one-click installer, install guides and static site cleanup (2026-12-27), v1.3.2 account / login / registration kill switches (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), v1.3.0 mainstream LLM support and admin model management (2026-12-26), v1.2.0 submission &amp; ingestion (2026-12-26), v1.1.1 lock files untracked (2026-12-25), v1.1.0 accounts and single-host deployment (2026-12-25), v1.0.0 design &amp; documentation baseline (2026-12-21). v1.3.3 one-click installer, install guides and static site cleanup (2026-12-27), v1.3.2 account / login / registration kill switches (2026-12-26), v1.3.1 operations &amp; data governance hardening / kill switches / erik_ table prefix (2026-12-26), v1.3.0 mainstream LLM support and admin model management (2026-12-26), v1.2.0 submission &amp; ingestion (2026-12-26), v1.1.1 lock files untracked (2026-12-25), v1.1.0 accounts and single-host deployment (2026-12-25), v1.0.0 design &amp; documentation baseline (2026-12-21).">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/css/base.css">
@@ -61,11 +61,11 @@
 <section class="release-hero">
   <div class="container">
     <p class="eyebrow">Release notes</p>
-    <h1>From the first release to v1.3.4</h1>
-    <p class="lead">The latest release is v1.3.4: it fixes the SSRF DNS-rebinding window, enforces a retrieval-test length limit, honors worker pool / snowflake-node overrides, fixes admin console interactions and static-site issues, and adds automated checks. Below are the released versions.</p>
+    <h1>From the first release to v1.3.5</h1>
+    <p class="lead">The latest release is v1.3.5: Flutter captcha supports interactive slider / rotate / click challenges, the client API base URL (domain / server address) is configurable at runtime and persisted, and Android release signing / mobile network policy, outbound Webhook IP pinning, Redis distributed job locks, async local storage and content length limits are hardened. Below are the released versions.</p>
     <div class="release-meta">
-      <span class="badge badge--honey">v1.3.4 · 2026-12-27</span>
-      <span class="badge">Current release: v1.3.4 · security &amp; UX fixes</span>
+      <span class="badge badge--honey">v1.3.5 · 2026-12-27</span>
+      <span class="badge">Current release: v1.3.5 · client UX, API domain config &amp; security hardening</span>
       <span class="badge badge--cyan">Apache-2.0</span>
     </div>
   </div>
@@ -74,7 +74,14 @@
   <div class="release-list">
 
     <article class="release-item">
-      <div class="release-head"><span class="ver">v1.3.4</span><span class="date">2026-12-27</span><span class="latest">Latest</span></div>
+      <div class="release-head"><span class="ver">v1.3.5</span><span class="date">2026-12-27</span><span class="latest">Latest</span></div>
+      <h2 class="rel-title">Client UX, API base URL (domain) configuration and security hardening</h2>
+      <p class="rel-summary">Flutter captcha supports interactive slider / rotate / click challenges with loading-error retry, and a new “API domain settings” dialog on login / register makes the API base URL (domain / server address) configurable at runtime and persisted, defaulting to the build-time <code>API_BASE_URL</code>; Android allows local HTTP cleartext only in debug / profile manifests, iOS uses only the ATS <code>NSAllowsLocalNetworking</code> local-network exception, and Android release signing is configured via non-committed <code>key.properties</code> / <code>RELEASE_*</code> values (release builds fail when unset). Security and reliability: outbound Webhooks validate DNS then pin the connection to the validated IP (redirects and env proxies disabled); scheduled jobs use a Redis cross-instance mutex (<code>SET NX EX</code> + token-checked renewal / release, falling back to the in-process gate when Redis is unavailable); local object storage uses async non-blocking I/O; Q&amp;A / note submissions enforce 2000 / 20000 / 100000 character limits. Ops and docs: the <code>deploy/conf</code> directory is mode <code>0700</code>; admin-page and org-settings capability descriptions are corrected; CI validates mobile network / signing configuration and builds an Android debug APK and iOS simulator app (still manual-only).</p>
+      <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/releases/tag/v1.3.5" target="_blank" rel="noopener">GitHub Release ↗</a>
+    </article>
+
+    <article class="release-item">
+      <div class="release-head"><span class="ver">v1.3.4</span><span class="date">2026-12-27</span></div>
       <h2 class="rel-title">Security fixes, UX improvements and test hardening</h2>
       <p class="rel-summary">Fixed URL-fetch SSRF DNS rebinding TOCTOU (pin the connection to the validated IP after DNS checks; block CGNAT / documentation / reserved / NAT64 / 6to4 ranges); enforce a 2000-character retrieval-test query limit; worker honors <code>[db] max_connections</code> and supports <code>AK_SNOWFLAKE_WORKER</code> / <code>AK_SNOWFLAKE_DC</code> overrides (the default worker command uses <code>-e AK_SNOWFLAKE_WORKER=2</code> to avoid sharing the server node id); installer supports <code>AIK_DOCKER_INSTALL_URL</code> / <code>AIK_DOCKER_INSTALL_SHA256</code>; Qdrant pinned to <code>v1.12.4</code>; admin console fixes hard-coded Chinese region labels in English, transient network errors now show retry instead of logging out, and the account menu is keyboard accessible; static site fixes English navigation pointing to Chinese pages, active-nav highlighting, expression image click interception, stale usage OG / Twitter meta and outdated feature copy, and documents available admin pages; added <code>scripts/check-site.sh</code> and <code>scripts/test-install.sh</code>; CI is manual-only with site / scripts jobs and strict test env; tests added for SSRF ranges, retrieval length, worker config and auth state.</p>
       <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/releases/tag/v1.3.4" target="_blank" rel="noopener">GitHub Release ↗</a>

@@ -1,0 +1,8 @@
+# Copy to app/android/key.properties (gitignored) and fill in your release keystore.
+# The same values can instead be supplied via RELEASE_KEYSTORE_FILE,
+# RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD env vars.
+# Relative storeFile paths are resolved against app/android/.
+storeFile=/absolute/path/to/upload-keystore.jks
+storePassword=change-me
+keyAlias=upload
+keyPassword=change-me

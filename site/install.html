@@ -62,7 +62,7 @@
   <div class="container">
     <p class="eyebrow">安装文档</p>
     <h1>从空机到知识库可用</h1>
-    <p class="lead">当前版本 v1.3.4。一键安装脚本 <code>scripts/install.sh</code> 自动检查并按需安装依赖、获取仓库、生成配置并启动单机全套（MySQL / Redis / Qdrant / server / web nginx），最后等待健康检查通过；<code>ai_worker</code> 随镜像交付，当前需手动启动（见 §1 Worker 说明）。</p>
+    <p class="lead">当前版本 v1.3.5。一键安装脚本 <code>scripts/install.sh</code> 自动检查并按需安装依赖、获取仓库、生成配置并启动单机全套（MySQL / Redis / Qdrant / server / web nginx），最后等待健康检查通过；<code>ai_worker</code> 随镜像交付，当前需手动启动（见 §1 Worker 说明）。</p>
     <div class="doc-actions">
       <a class="btn" href="index.html#quickstart">回到快速开始</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/scripts/install.sh" target="_blank" rel="noopener">一键安装脚本 ↗</a>
@@ -113,7 +113,7 @@ cd ai-knowledge
 cd ai-knowledge/deploy
 less compose-up.sh &amp;&amp; ./compose-up.sh
 </code></pre>
-<p><code>compose-up.sh</code> 会：若 <code>deploy/.env</code> 不存在则生成随机密钥（<code>MYSQL_ROOT_PASSWORD</code>、<code>MYSQL_DATABASE</code>、<code>REDIS_PASSWORD</code>、<code>JWT_SECRET</code>、<code>APP_JWT_SECRET</code>、<code>HASHIDS_SALT</code>、<code>ENCRYPT_KEY</code>、<code>INITIAL_ADMIN_PASSWORD</code>、<code>CAPTCHA</code>）；按 <code>app.conf.template</code> 渲染 <code>deploy/conf/app.conf</code>（权限 0644，容器以 uid 10001 读取）；校验密钥后 <code>docker compose up -d --build</code> 启动全套。</p>
+<p><code>compose-up.sh</code> 会：若 <code>deploy/.env</code> 不存在则生成随机密钥（<code>MYSQL_ROOT_PASSWORD</code>、<code>MYSQL_DATABASE</code>、<code>REDIS_PASSWORD</code>、<code>JWT_SECRET</code>、<code>APP_JWT_SECRET</code>、<code>HASHIDS_SALT</code>、<code>ENCRYPT_KEY</code>、<code>INITIAL_ADMIN_PASSWORD</code>、<code>CAPTCHA</code>）；按 <code>app.conf.template</code> 渲染 <code>deploy/conf/app.conf</code>（<code>deploy/conf</code> 目录权限 0700，<code>app.conf</code> 为 0644 供容器 uid 10001 读取）；校验密钥后 <code>docker compose up -d --build</code> 启动全套。</p>
 <table>
 <thead><tr><th>服务</th><th>默认端口</th><th>说明</th></tr></thead>
 <tbody>
@@ -185,7 +185,7 @@ jwt_secret = change-me-to-another-random-string-of-32-chars
 <ul>
   <li><strong>密钥生成</strong>：<code>openssl rand -base64 32</code>（<code>ENCRYPT_KEY</code> 形如 <code>base64:…</code>，必须 32 字节）或 <code>openssl rand -hex 32</code>（JWT / hashids）。占位符、过短、复用的密钥会被拒绝启动。</li>
   <li><strong>encrypt_key 不可随意更换</strong>：它加密落库的模型供应商 API Key；更换等于需要重新录入各供应商密钥，没有自动解密。备份时与数据库一起保管。</li>
-  <li><strong>[rag]</strong> 是新建组织的 <code>default_retrieval_config</code> 与新建知识库 <code>chunk_config</code> 的初始值，之后可在组织设置与知识库配置里覆盖；其解析 / 文档 / 检索上限（<code>parse_timeout_secs</code>、<code>pdf_max_pages</code>、<code>max_chunks_per_doc</code>、<code>max_doc_tokens</code>、<code>qdrant_timeout_ms</code>）对 worker 与检索生效。完整配置项见仓库 <code>admin/conf/app.conf.example</code>。</li>
+  <li><strong>[rag]</strong> 是新建组织的 <code>default_retrieval_config</code> 与新建知识库 <code>chunk_config</code> 的初始值，之后知识库配置可在 Flutter 中覆盖，组织默认模型与默认检索参数当前仅通过组织 API 配置（界面尚未提供）；其解析 / 文档 / 检索上限（<code>parse_timeout_secs</code>、<code>pdf_max_pages</code>、<code>max_chunks_per_doc</code>、<code>max_doc_tokens</code>、<code>qdrant_timeout_ms</code>）对 worker 与检索生效。完整配置项见仓库 <code>admin/conf/app.conf.example</code>。</li>
 </ul>
 
 <h2 id="verify">3. 初始化与验证</h2>
@@ -198,16 +198,17 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
   <li>首次启动自动建表并写入种子：管理后台初始管理员（<code>INITIAL_ADMIN_PASSWORD</code>，登录后请立即改密）、菜单与权限码。</li>
   <li><strong>模型配置（v1.3.0）</strong>：登录管理后台（初始管理员 + <code>INITIAL_ADMIN_PASSWORD</code>）→「模型管理」（<code>/kb/model</code>）→「供应商配置」新增供应商（可用国内外主流供应商预设，填接口地址与 API Key，AES-256-GCM 加密落库）→「模型列表」添加模型（chat / embedding / rerank，embedding 填向量维度）→ 点「测试连通性」验证；也可用 <code>/api/v1/llm-providers</code>、<code>/api/v1/llm-models</code> 接口配置。</li>
   <li>启动 <code>ai_worker</code>（见 §1 Worker 说明）。在 Flutter 客户端注册 → 建知识库（选嵌入模型）→ 上传文档到 <code>ready</code> → 在检索测试里看到命中片段与分数。</li>
+  <li><strong>Flutter 客户端</strong>：可在运行时配置并持久化 API 接口域名（服务器地址）；Android 发布构建要求 HTTPS（仅 debug / profile 构建允许本地 HTTP 明文），iOS 仅通过 ATS <code>NSAllowsLocalNetworking</code> 放行本地网络、不开启任意明文；生产部署应使用 HTTPS。</li>
 </ul>
 
 <h2 id="ops">4. 备份、升级与安全</h2>
 <ul>
-  <li><strong>备份</strong>：内置 <code>db_backup</code>（mysqldump + <code>.sha256</code>）、<code>uploads_backup</code>（上传目录 tar.gz + <code>.sha256</code>）与 <code>backup_verify</code>（校验存在/非空/摘要/时效与镜像，失败发 Webhook <code>backup.failed</code>）；compose 把备份目录与镜像目录拆成 <code>backups-data</code> / <code>backups-mirror-data</code> 两个独立卷（生产建议把镜像卷绑定到独立磁盘/异地存储）。MySQL 开启 ROW binlog（7 天）支持 PITR；<code>.env</code> / <code>app.conf</code>（含 <code>ENCRYPT_KEY</code>）需单独加密备份。对象存储备份原件与解析产物；Qdrant 向量是派生数据，可从 MySQL <code>erik_kb_chunk</code> 全量重建；Redis 开启 AOF，崩溃后由 <code>erik_kb_job</code> 与 reclaim 恢复。详细恢复演练与分库分表路线见仓库 <code>docs/operations.md</code>。</li>
+  <li><strong>备份</strong>：内置 <code>db_backup</code>（mysqldump + <code>.sha256</code>）、<code>uploads_backup</code>（上传目录 tar.gz + <code>.sha256</code>）与 <code>backup_verify</code>（校验存在/非空/摘要/时效与镜像，失败发 Webhook <code>backup.failed</code>；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，任一解析结果命中即拒绝；连接固定到已校验 IP，禁用重定向与环境变量代理）；compose 把备份目录与镜像目录拆成 <code>backups-data</code> / <code>backups-mirror-data</code> 两个独立卷（生产建议把镜像卷绑定到独立磁盘/异地存储）。MySQL 开启 ROW binlog（7 天）支持 PITR；<code>.env</code> / <code>app.conf</code>（含 <code>ENCRYPT_KEY</code>）需单独加密备份。对象存储备份原件与解析产物；Qdrant 向量是派生数据，可从 MySQL <code>erik_kb_chunk</code> 全量重建；Redis 开启 AOF，崩溃后由 <code>erik_kb_job</code> 与 reclaim 恢复。详细恢复演练与分库分表路线见仓库 <code>docs/operations.md</code>。</li>
   <li><strong>升级</strong>：启动时只建表 / 加列，不删列不改类型；全部业务表使用 <code>erik_</code> 前缀，旧库启动时自动 RENAME 迁移并保留数据；破坏性变更需要停服 + 备份 + 手工 SQL；升级后跑一次 <code>/api/v1/health</code>、<code>/api/v1/version</code> 与冒烟。</li>
   <li><strong>业务关停开关</strong>：<code>[features]</code> 提供平台 API 总开关、管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册，以及组织 / KB 写 / 上传 / URL / QA 笔记 / 检索测试 / 模型管理 / 连通性测试子开关（关停返回 503 <code>feature.disabled</code>，读接口保留）；<code>[app_auth] registration_mode = open | invite_only | closed</code> 控制注册；<code>[queue] worker_enabled = false</code> 停止 worker 消费；单个管理员 / 平台用户禁用使用状态接口；详见 <code>docs/operations.md</code>。</li>
   <li><strong>保留与增长监控</strong>：<code>usage_log_clean</code> 清理超过 <code>[usage] retain_days</code>（默认 180 天）的用量明细（<code>erik_usage_daily</code> 长期汇总）；<code>kb_job_clean</code> 只清终态任务（<code>[queue] job_retain_days</code> 默认 30 天）；<code>log_retention</code> 保留日志 90 天；<code>/metrics</code> 暴露 <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>，完整治理说明见 <code>docs/operations.md</code>。</li>
   <li><strong>日志与连接池</strong>：compose 所有服务启用 <code>json-file</code> 日志轮转（<code>max-size: 100m</code> / <code>max-file: 5</code>）；nginx 访问日志不记录 query string，并隐藏分享 / 验证 / 重置 / 邀请路径中的 token；<code>[db] max_connections</code> 设置 MySQL 连接池上限（默认 10，必须 &gt; 0）。</li>
-  <li><strong>安全</strong>：只暴露 nginx；MySQL / Redis / Qdrant 端口只绑 <code>127.0.0.1</code> 或内网；Redis 设置 <code>requirepass</code>；TLS 由前置反向代理或自备 nginx 配置提供；只信任 nginx 注入的 <code>X-Real-IP</code>；对象存储原件不公网暴露；各节点开启 NTP 时钟同步（雪花 ID 依赖时钟）。</li>
+  <li><strong>安全</strong>：只暴露 nginx；MySQL / Redis / Qdrant 端口只绑 <code>127.0.0.1</code> 或内网；Redis 设置 <code>requirepass</code>；TLS 由前置反向代理或自备 nginx 配置提供（生产部署应使用 HTTPS；Android 发布构建禁止明文 HTTP，iOS 仅本地网络 ATS 例外）；只信任 nginx 注入的 <code>X-Real-IP</code>；对象存储原件不公网暴露；各节点开启 NTP 时钟同步（雪花 ID 依赖时钟）。</li>
 </ul>
 
 <h2 id="site">5. 本站（项目静态站点）部署与性能</h2>

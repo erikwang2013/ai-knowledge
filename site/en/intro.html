@@ -83,8 +83,8 @@
 <thead><tr><th>Who</th><th>How they use it</th></tr></thead>
 <tbody>
 <tr><td><strong>Individuals</strong></td><td>Sign up to get a personal org and knowledge base; upload and ask from the Flutter app.</td></tr>
-<tr><td><strong>Enterprises</strong></td><td>Create an enterprise org, invite members with codes, manage owner / admin / member roles; org isolation covers every knowledge query, with org-level default models and retrieval params.</td></tr>
-<tr><td><strong>Platform operators</strong></td><td>The React admin console provides model management (<code>/kb/model</code>) and platform operations APIs (tenants, platform users, roles, menus, jobs, audit, config); built on bee-rust-admin, reusing RBAC, audit and scheduled jobs.</td></tr>
+<tr><td><strong>Enterprises</strong></td><td>Create an enterprise org, invite members with codes, manage owner / admin / member roles; org isolation covers every knowledge query, with org-level default models and retrieval params (currently configured via the org API).</td></tr>
+<tr><td><strong>Platform operators</strong></td><td>The React admin console provides system pages, profile and model management (<code>/kb/model</code>); tenant / platform-user and other platform operations APIs are served by the backend (corresponding pages are not available yet); built on bee-rust-admin, reusing RBAC, audit and scheduled jobs.</td></tr>
 <tr><td><strong>Self-hosters</strong></td><td>Run <code>scripts/install.sh</code> for one-click install, or <code>docker compose</code> manually for the full single-host stack (MySQL / Redis / Qdrant / server / web nginx); Apache-2.0 for further development.</td></tr>
 </tbody>
 </table>
@@ -106,7 +106,7 @@
 <thead><tr><th>Direction</th><th>Description</th></tr></thead>
 <tbody>
 <tr><td>Personal knowledge base</td><td>Ready on signup; upload, manage knowledge bases and chunks, and run retrieval tests on mobile; switch between personal and enterprise orgs</td></tr>
-<tr><td>Enterprise knowledge base</td><td>Multi-tenancy, members and invite codes, role permissions, org isolation, org-level default models and retrieval params</td></tr>
+<tr><td>Enterprise knowledge base</td><td>Multi-tenancy, members and invite codes, role permissions, org isolation, org-level default models and retrieval params (currently configured via the org API)</td></tr>
 <tr><td>Private deployment</td><td>Run <code>scripts/install.sh</code> for one-click install, or <code>docker compose</code> manually for MySQL / Redis / Qdrant / server / web (nginx); <code>ai_worker</code> ships in the image (started manually for now)</td></tr>
 <tr><td>Open-source development</td><td>Apache-2.0; Rust backend (bee-rust) + React admin console + Flutter client; reuses erikwang2013 crates first</td></tr>
 </tbody>
@@ -129,7 +129,7 @@
 </figure>
 
 <h2 id="current">5. Current release</h2>
-<p>Current release <strong>v1.3.4</strong> provides: accounts and organizations (sign up / sign in, JWT, invite codes, roles), knowledge submission (file / URL / Q&amp;A pair / note), pure-Rust parsing and chunking, the <code>ai_worker</code> ingestion pipeline, hybrid retrieval and retrieval testing, model provider / model management (<code>/kb/model</code>, mainstream provider presets, AES-256-GCM key encryption, connectivity tests), operations and data governance (verified mirror backups, retention cleanup, <code>/metrics</code>, <code>erik_</code> table prefix, business and login/registration kill switches), and the one-click installer <code>scripts/install.sh</code>.</p>
+<p>Current release <strong>v1.3.5</strong> provides interactive client captcha and runtime API base URL (domain / server address) configuration, plus accounts and organizations (sign up / sign in, JWT, invite codes, roles), knowledge submission (file / URL / Q&amp;A pair / note), pure-Rust parsing and chunking, the <code>ai_worker</code> ingestion pipeline, hybrid retrieval and retrieval testing, model provider / model management (<code>/kb/model</code>, mainstream provider presets, AES-256-GCM key encryption, connectivity tests), operations and data governance (verified mirror backups, retention cleanup, <code>/metrics</code>, <code>erik_</code> table prefix, business and login/registration kill switches), and the one-click installer <code>scripts/install.sh</code>.</p>
 
 <h2 id="docs">6. Where the docs live</h2>
 <table>

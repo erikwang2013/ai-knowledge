@@ -269,4 +269,36 @@ mod tests {
             );
         }
     }
+
+    /// 域名解析后把连接钉到已校验 IP：测试用 localhost 解析到本机监听端口，
+    /// 验证 fetch_page 走 reqwest resolve 钉定路径能实际建连并取回页面。
+    #[tokio::test]
+    async fn resolves_domain_and_pins_connection_to_validated_loopback_ip() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("localhost:0")
+            .await
+            .expect("bind localhost");
+        let port = listener.local_addr().expect("local addr").port();
+        let server = tokio::spawn(async move {
+            let (mut sock, _) = listener.accept().await.expect("accept");
+            let mut req = [0u8; 1024];
+            let n = sock.read(&mut req).await.expect("read request");
+            assert!(n > 0, "request should not be empty");
+            let body = "<html><head><title>Pinned</title></head><body>pinned ok</body></html>";
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            sock.write_all(resp.as_bytes()).await.expect("write");
+        });
+        let url = format!("http://localhost:{port}/pinned");
+        let page = fetch_page(&url, true)
+            .await
+            .expect("fetch pinned local page");
+        assert_eq!(page.title.as_deref(), Some("Pinned"));
+        assert!(page.markdown.contains("pinned ok"));
+        server.await.expect("server task");
+    }
 }

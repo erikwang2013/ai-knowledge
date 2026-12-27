@@ -1,12 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'server_config.dart';
 import 'session.dart';
 
-const String defaultApiBaseUrl = String.fromEnvironment(
-  'API_BASE_URL',
-  defaultValue: 'http://127.0.0.1:8080',
-);
+export 'server_config.dart' show defaultApiBaseUrl;
 
 class ApiException implements Exception {
   const ApiException(this.code, this.err, this.msg, [this.args]);
@@ -21,8 +19,13 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  ApiClient({required String baseUrl, required this.session, Dio? dio})
-      : _dio = dio ??
+  ApiClient({
+    required String baseUrl,
+    required this.session,
+    Dio? dio,
+    ServerConfig? serverConfig,
+  })  : _serverConfig = serverConfig,
+        _dio = dio ??
             Dio(
               BaseOptions(
                 baseUrl: baseUrl,
@@ -33,6 +36,7 @@ class ApiClient {
 
   final Session session;
   final Dio _dio;
+  final ServerConfig? _serverConfig;
 
   Future<Object?> get(String path, {Map<String, dynamic>? queryParameters}) =>
       _request(() => _dio.get<dynamic>(
@@ -67,6 +71,11 @@ class ApiClient {
   }
 
   Future<Object?> _request(Future<Response<dynamic>> Function() send) async {
+    final config = _serverConfig;
+    if (config != null) {
+      // 运行时改地址立即生效，不需要重建 ApiClient 或重启应用。
+      _dio.options.baseUrl = config.baseUrl;
+    }
     Response<dynamic> response;
     try {
       response = await send();
@@ -113,5 +122,6 @@ final apiClientProvider = Provider<ApiClient>(
   (ref) => ApiClient(
     baseUrl: defaultApiBaseUrl,
     session: ref.watch(sessionProvider),
+    serverConfig: ref.watch(serverConfigProvider),
   ),
 );

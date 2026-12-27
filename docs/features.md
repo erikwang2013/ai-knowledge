@@ -1,6 +1,6 @@
 # ai-knowledge 功能说明
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本；v1.3.4 修复安全/交互问题并补齐测试（当前版本 v1.3.4）；M3 剩余（问答与总结）、M4 为规划（本文档描述 v1 功能范围与后续规划）
+> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本；v1.3.4 修复安全/交互问题并补齐测试；v1.3.5 补齐客户端验证码交互、API 接口域名运行时配置、Webhook IP 钉定、分布式任务锁、异步存储与内容长度上限（当前版本 v1.3.5）；M3 剩余（问答与总结）、M4 为规划（本文档描述 v1 功能范围与后续规划）
 > 配套：[项目规划](planning.md) · [项目架构](architecture.md)
 
 ![功能地图](diagrams/features.svg)
@@ -9,12 +9,12 @@
 
 | 功能 | 说明 |
 |---|---|
-| 注册 | 用户名（唯一）+ 密码 + 图形验证码（poster-rust：点击 / 旋转 / 滑块随机切）；密码 argon2id；注册即自动创建个人组织 |
+| 注册 | 用户名（唯一）+ 密码 + 图形验证码（poster-rust：点击 / 旋转 / 滑块随机切，Flutter 客户端为交互式验证码）；密码 argon2id；注册即自动创建个人组织 |
 | 登录 / 登出 | JWT（jwt-rust，含 uid + `token_version`，有效期 7 天可配置）；令牌存 flutter_secure_storage；过期重新登录 |
 | 会话失效 | 改密 / 禁用 / 登出 → `token_version + 1`，旧令牌立即失效 |
 | 个人组织 | 每个用户注册即有，自己独占 |
 | 企业组织 | 用户可创建企业组织成为 owner；owner / admin 生成与撤销邀请码，成员凭邀请码加入；角色 `owner / admin / member` |
-| 组织管理 | 成员列表、角色调整、移除成员、修改昵称与密码、组织切换、我的用量 |
+| 组织管理 | 成员列表、角色调整、移除成员、修改昵称与密码、组织切换（我的用量随 M3） |
 | 防护 | 验证码 / 注册 / 登录接口限流（security-rust Throttle，Redis 共享存储）；登录记录；密码错误锁定策略 |
 
 ## 2. 知识库与知识提交（M2 已实现）
@@ -26,9 +26,9 @@
 | 方式 | 说明 |
 |---|---|
 | 文件上传 | 支持 PDF、DOCX、XLSX、PPTX、Markdown、TXT、HTML、CSV；走 aetherupload-rust：分片追加、断线续传、MD5 秒传、MIME 魔数校验、大小 / 扩展名白名单；Flutter 端实现 2.0 协议 Dart 分片客户端 |
-| 网页 URL | 服务端抓取（SSRF 防护：封私网 / 链路本地地址、DNS 解析后复查、不跟随重定向；上限 2 MB / 10 s）→ 正文抽取 → 转 Markdown |
-| 问答对 | 手工填问题 + 答案，直接成为一块（QA 模式） |
-| 笔记 | Markdown / 纯文本，按分块策略切块 |
+| 网页 URL | 服务端抓取（SSRF 防护：默认仅允许公网地址，测试可配 `[rag] allow_loopback_fetch` 放行回环；封私网 / 链路本地地址、DNS 解析后复查并把连接固定到已校验 IP，防 DNS 重绑定；不跟随重定向；上限 2 MB / 10 s）→ 正文抽取 → 转 Markdown |
+| 问答对 | 手工填问题（≤ 2000 字符）+ 答案（≤ 20000 字符），直接成为一块（QA 模式）；超限返回 400 |
+| 笔记 | Markdown / 纯文本（≤ 100000 字符），按分块策略切块；超限返回 400 |
 
 **去重语义**：
 
@@ -77,7 +77,7 @@
 ## 6. 模型接入（供应商网关）
 
 - **管理后台维护**（v1.3.0 已实现）：**供应商**（`erik_llm_provider`：OpenAI 兼容 base_url + api_key、Anthropic、Ollama；api_key 用 AES-256-GCM 加密落库、接口只回末四位掩码，预留 `rate_limit_rps` / `max_concurrency` 配置）与**模型**（`erik_llm_model`：模型名、用途 chat / embedding / rerank、维度、上下文长度、最大输出、是否默认、启用）。管理后台 `/kb/model` 与 `/api/v1/llm-providers`、`/api/v1/llm-models` 提供 CRUD、国内外主流供应商预设（OpenAI、Anthropic、Gemini、OpenRouter、Groq、Mistral、xAI、DeepSeek、通义千问、智谱 GLM、Kimi、豆包、MiniMax、百度千帆、腾讯混元、硅基流动、百川、零一万物、Ollama、vLLM）与连通性测试；被知识库 / 组织引用的模型不可停用、删除或修改关键字段（改维度前检查旧向量集合点数）；`GET /api/v1/app/models` 返回已启用模型。
-- **可用性**：v1 只做平台级全局启用 / 停用（启用即所有组织可用），不做按组织白名单；组织管理员为本组织选默认问答模型（`org.default_chat_model_id`）。
+- **可用性**：v1 只做平台级全局启用 / 停用（启用即所有组织可用），不做按组织白名单；组织管理员设置本组织默认问答模型（`org.default_chat_model_id`）与默认检索参数当前仅提供组织 API（Flutter / 管理后台界面尚未提供）。
 - **网关能力**（v1.3.0 已实现）：chat 流式（SSE 事件解析：OpenAI 兼容 delta / usage、Anthropic Messages 事件流）、embedding（批量 32 条，内容哈希缓存 TTL 7 天 ±10% 抖动 + 单飞锁，记录 `erik_usage_daily` / `erik_usage_log`）、rerank（OpenAI 兼容 `/rerank` 按索引对齐分数）；超时 60s、瞬时错误重试退避（默认 2 次）、按供应商进程内并发信号量与 Redis RPS 限流、连通性测试（chat 取首个流事件 / embedding 探针 / rerank 探针）。管理后台配置即时生效。
 - **协议**：以 OpenAI 兼容为主（覆盖国内外主流模型与 Ollama），Anthropic Messages 单独适配（`x-api-key` + `anthropic-version: 2023-06-01`）；流式 SSE 采用字节缓冲解析（跨 chunk 的 UTF-8 安全），LLM 调用集中在 `ai_llm` crate。
 
@@ -89,7 +89,7 @@
 
 ## 8. 管理后台（bee-rust-admin 扩展）
 
-沿用 bee-rust-admin 的 Rust 服务端与 React 管理前端。M1 / M2 / v1.3.0 已有：管理后台租户 / 平台用户 API、平台知识库 / 文档 / 分块 / 检索测试 API、模型供应商与模型管理 API + React 页面 `/kb/model`（供应商预设、地址 / 密钥配置、模型 CRUD、连通性测试、引用保护，权限码 `kb:model:list/add/edit/remove/test`）、`kb_requeue_stuck` 补偿入队内置任务；下列其余 React 页面与任务 / 用量页面随后续里程碑提供：
+沿用 bee-rust-admin 的 Rust 服务端与 React 管理前端。当前管理后台已有系统管理页面（仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等）、个人中心与模型管理页面 `/kb/model`（供应商预设、地址 / 密钥配置、模型 CRUD、连通性测试、引用保护，权限码 `kb:model:list/add/edit/remove/test`）；租户 / 平台用户目前仅有管理 API、没有前端页面，平台知识库 / 文档 / 分块 / 检索测试 API 已就绪，`kb_requeue_stuck` 补偿入队内置任务已提供；知识库 / 任务队列 / 用量运营页面尚未提供，随后续里程碑补齐：
 
 - 租户管理（组织列表、状态、配额、用量）
 - 平台用户管理（查询、禁用）
@@ -106,7 +106,10 @@
 |---|---|
 | 一键安装 | `scripts/install.sh`：支持仓库内执行与 `curl -fsSL .../scripts/install.sh \| bash`；Linux 下自动安装缺失依赖（基础包 + Docker 官方脚本），远程模式克隆仓库、调用 `deploy/compose-up.sh` 并轮询 `/api/v1/health`；支持 `--dir` / `--branch` / `--no-deps` |
 | 数据备份 | `db_backup`（`mysqldump --single-transaction` → `.sql` + `.sha256`，0600）、`uploads_backup`（`tar.gz` 打包上传目录，排除 `backups/`、`exports/`、`*.part` → `.tar.gz` + `.sha256`）；均按 `[backup] keep` 清理旧份 |
-| 备份校验与镜像 | `backup_verify` 校验最新备份存在、非空、sha256 一致、年龄未超过 `[backup] verify_max_age_hours`（默认 30）及镜像副本一致；失败写 `job_log` 并触发 Webhook `backup.failed`；`[backup] mirror_dir` 复制独立第二份（默认 compose 拆分 `backups-data` / `backups-mirror-data` 卷） |
+| 备份校验与镜像 | `backup_verify` 校验最新备份存在、非空、sha256 一致、年龄未超过 `[backup] verify_max_age_hours`（默认 30）及镜像副本一致；失败写 `job_log` 并触发 Webhook `backup.failed`；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，任一解析结果命中即拒绝；连接固定到已校验 IP、禁用重定向与环境变量代理，防 DNS 重绑定；`[backup] mirror_dir` 复制独立第二份（默认 compose 拆分 `backups-data` / `backups-mirror-data` 卷） |
+| 定时任务并发 | server 内置调度与手动触发使用 Redis 分布式互斥锁按任务 code 跨实例互斥（多 server 部署不重复执行；Redis 不可用时退回进程内互斥） |
+| 本地对象存储 | `[storage] driver=local` 的读写与列目录使用异步非阻塞文件 I/O，不阻塞异步运行时 |
+| 部署配置权限 | `deploy/compose-up.sh` 将 `deploy/conf` 目录设为 0700（`app.conf` 保持 0644 供容器 uid 10001 读取），其他宿主机用户无法进入目录读取密钥 |
 | PITR | compose 的 MySQL 开启 ROW binlog（保留 7 天），配合全量 dump 可做时间点恢复；`.env` / `app.conf`（含 `ENCRYPT_KEY`）单独加密备份 |
 | 表增长治理 | `log_retention`（90 天）、`usage_log_clean`（`[usage] retain_days` 默认 180 天，`erik_usage_daily` 长期汇总）、`kb_job_clean`（`[queue] job_retain_days` 默认 30 天，仅清终态）、`export_clean`、附件/头像孤儿清理；`parse_cache` / 对象孤儿由删除补偿与 worker 清扫兜底 |
 | 监控 | `/metrics` 除 HTTP 指标外输出 `db_table_size_bytes` / `db_table_rows_est`（Prometheus，60s 缓存）；运维文档见 [operations.md](operations.md) |
@@ -117,15 +120,17 @@
 
 - 平台：Flutter 3.x，Android / iOS 为主（代码保持 Web / Desktop 可编译，不投入适配）。
 - **已实现（v1.2.0 / v1.3.0 兼容）**：
-  - 启动 / 登录 / 注册（图形验证码）；组织切换
+  - 启动 / 登录 / 注册（交互式图形验证码：滑块 / 旋转 / 点击）；组织切换
+  - 运行时配置 API 接口域名（服务器地址）并持久化；Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地 HTTP 明文）；iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS
   - 知识库列表 / 创建 / 详情（名称、描述、嵌入模型、分块配置）；文档列表与处理状态
-  - 提交知识：文件分片上传（aetherupload 2.0 Dart 客户端）、网页 URL、问答对、笔记
+  - 提交知识：文件分片上传（aetherupload 2.0 Dart 客户端）、网页 URL、问答对（问题 ≤ 2000 / 答案 ≤ 20000 字符）、笔记（≤ 100000 字符）
   - 文档详情：分块预览 / 启停 / 编辑增删（单块重嵌入）、重试 / 重建索引
   - 检索测试：输入 query 查看命中片段、分数与耗时
+- **构建与签名**：Android 发布签名通过不提交仓库的 `key.properties` 或环境变量配置，不使用 debug 密钥；Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地 HTTP 明文），iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS。
 - **规划（M3 及后续）**：
   - 聊天页：SSE 流式、引用卡片与原文查看、停止生成、历史会话
   - 总结：选文档 / 知识库；总结记录
-  - 我的：账号、成员与邀请码管理、组织默认问答模型与检索参数、用量
+  - 我的：账号、成员与邀请码管理、组织默认问答模型与检索参数（当前仅 API，界面随后提供）、用量
 - 不承担平台管理后台功能。
 
 ## 10. 后续规划

@@ -167,7 +167,8 @@ pub(super) fn is_blocked_ip(ip: std::net::IpAddr) -> bool {
 /// 必须用 reqwest 自己的解析器（`Url::parse`）取 host：反斜杠按 `/`、十进制/十六进制/
 /// 八进制 IPv4、尾点、内嵌 tab 的归一化都与真正发请求时一致，手写切分会被解析差异绕过。
 ///
-/// 域名在这一层放行；发送前还有一次 tokio DNS 解析（F4-4，见 `notify::webhook`）。
+/// 域名在这一层放行；发送前还有一次 tokio DNS 解析并把连接钉到已校验 IP
+/// （F4-4，见 `notify::webhook`）。
 fn reject_unsafe_webhook_host(url: &str) -> Result<(), ApiError> {
     // 解析不了的地址一定发不出去（reqwest 用的是同一个解析器），且 zone id 这类
     // 写法会在这里失败；直接拦，别留「校验放行、发送才炸」的口子。

@@ -1,6 +1,6 @@
 # 运维：备份、恢复与数据增长治理
 
-> 适用版本：v1.3.4+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
+> 适用版本：v1.3.5+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
 
 ## 1. 数据丢失防护与恢复
 
@@ -18,9 +18,10 @@
 
 server 内置三个定时任务（管理后台「定时任务」可见、可手动触发）：
 
+- 调度互斥：server 实例调度与手动触发通过 Redis 分布式互斥锁按任务 code 跨实例互斥（多 server 部署不重复执行；Redis 不可用时退回进程内互斥）；执行记录落 `erik_job_log`；
 - `db_backup`：`mysqldump --single-transaction --no-tablespaces` → `backup_<时间>.sql` + `.sha256`（0600，先写 `.part` 再改名，空 dump 视为失败）；
 - `uploads_backup`：`tar --create --gzip` 打包 `upload_dir`（排除 `backups/`、`exports/`、`*.part`）→ `uploads_<时间>.tar.gz` + `.sha256`；
-- `backup_verify`：校验最新数据库 / 上传备份存在、非空、sha256 一致、年龄未超过 `[backup] verify_max_age_hours`（默认 30 小时），配置镜像时同时校验镜像副本；失败写 `erik_job_log` 并发 Webhook `backup.failed`（需在「通知设置」配置 Webhook）。
+- `backup_verify`：校验最新数据库 / 上传备份存在、非空、sha256 一致、年龄未超过 `[backup] verify_max_age_hours`（默认 30 小时），配置镜像时同时校验镜像副本；失败写 `erik_job_log` 并发 Webhook `backup.failed`（需在「通知设置」配置 Webhook）；Webhook 出站有意允许回环 / 私网目标（便于自托管或内网接收方），仅拦截链路本地 / 未指定地址（169.254.0.0/16、fe80::/10、0.0.0.0、::）；DNS 解析结果任一命中封禁即拒绝整个目标，全部放行时把连接固定到已校验 IP，并禁用重定向与环境变量代理，防 DNS 重绑定；网页 URL 抓取仍默认仅允许公网地址（测试可配 `[rag] allow_loopback_fetch` 放行回环）。
 
 配置项（`admin/conf/app.conf.example` / `deploy/app.conf.template`）：
 
@@ -40,7 +41,7 @@ verify_max_age_hours = 30     # 备份最大允许年龄（小时）
 
 1. **MySQL**：每日全量 dump + 保留 binlog（compose 已启用 `--log-bin=mysql-bin --binlog-format=ROW --binlog_expire_logs_seconds=604800`），支持 PITR；数据量大时改为 `xtrabackup` / 云数据库快照缩短锁与恢复时间；
 2. **uploads**：每日 tar.gz 归档；数据量大时可改用 `rsync`/`rclone` 增量同步到对象存储（开启版本控制或对象锁）；
-3. **配置与密钥**：`.env` 与 `app.conf` 单独打包并加密（如 `tar -czf - .env conf/app.conf | openssl enc -aes-256-cbc -pbkdf2 -salt -out config-enc.bin`），**不要**与数据库备份放在同一处；`ENCRYPT_KEY` 丢了等于模型 API Key / 邮箱 / 手机号密文全部失效；
+3. **配置与密钥**：`.env` 与 `app.conf` 单独打包并加密（如 `tar -czf - .env conf/app.conf | openssl enc -aes-256-cbc -pbkdf2 -salt -out config-enc.bin`），**不要**与数据库备份放在同一处；`compose-up.sh` 将 `deploy/conf` 目录设为 0700（`app.conf` 保持 0644 供容器 uid 10001 读取），其他宿主机用户无法进入目录读取密钥；`ENCRYPT_KEY` 丢了等于模型 API Key / 邮箱 / 手机号密文全部失效；
 4. **异地副本**：把 `mirror_dir` 指向另一块磁盘或网络存储；进一步用 `rclone`/对象存储版本化防止误删与勒索；
 5. **监控**：`backup_verify` 失败会发 `backup.failed` Webhook；Prometheus 抓 `/metrics` 的 `db_table_size_bytes`、`db_table_rows_est` 观察增长；
 6. **恢复演练**：每季度至少一次在独立环境按第 1.4 节恢复并做检索测试。
@@ -134,7 +135,7 @@ ORDER BY (data_length + index_length) DESC;
 
 - `[job] enabled`：管理后台定时任务调度总开关（手动触发仍可用）；
 - `[backup] uploads` / `[backup] verify`：上传目录备份 / 备份校验任务；
-- 通知设置（`notify.webhook_enabled` / `notify.smtp_enabled` / `notify.email_notice_enabled`）；
+- 通知设置（`notify.webhook_enabled` / `notify.smtp_enabled` / `notify.email_notice_enabled`）；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，解析结果任一命中即拒绝；连接固定到已校验 IP，禁用重定向与环境变量代理，防 DNS 重绑定；
 - `[auth] captcha` / `[app_auth] captcha` / `[auth] captcha_trajectory`；
 - `[app_auth] rate_*=0` 或 `[auth] max_fail=0`：关闭对应限流/锁定；
 - 单个账号关停：管理后台 `PUT /api/v1/admins/{id}/status`（禁用管理员，`token_version` 自增且停用登录设备）与 `PUT /api/v1/app-users/{id}/status`（禁用平台用户，下一次请求即 401）；超级管理员不能禁用自己或其他超管；
@@ -145,6 +146,7 @@ ORDER BY (data_length + index_length) DESC;
 
 - **容器日志**：单机 compose 为所有服务配置 `logging`（`json-file`，`max-size: 100m` / `max-file: 5`），避免容器日志无限增长；nginx 访问日志使用脱敏格式，不记录 query string，并把 `/share/*`、`/verify`、`/reset`、`/join`、`/api/public/shares/*` 路径中的 token 段替换为 `***`。
 - **数据库连接池**：`[db] max_connections` 设置 server 与 worker 的 MySQL 连接池上限（默认 10，必须 > 0）；连接获取 / 语句超时与死锁（1213 / 1205）重试由 M4-11 继续加固。
+- **本地对象存储**：`[storage] driver=local` 的读写与列目录使用异步非阻塞文件 I/O，不阻塞 tokio 工作线程。
 
 ### 4.1 建议初始 SLO / RTO / RPO（单机参考，V11-M-21 落地并可按部署调整）
 

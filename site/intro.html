@@ -83,8 +83,8 @@
 <thead><tr><th>使用者</th><th>怎么用</th></tr></thead>
 <tbody>
 <tr><td><strong>个人</strong></td><td>注册即拥有个人组织与知识库，在 Flutter 客户端随手传、随手问。</td></tr>
-<tr><td><strong>企业</strong></td><td>创建企业组织，用邀请码把成员拉进来，按 owner / admin / member 管理；组织隔离贯穿所有知识查询，支持组织级默认模型与检索参数。</td></tr>
-<tr><td><strong>平台运营</strong></td><td>React 管理后台提供模型管理（<code>/kb/model</code>）与平台运营 API（租户、平台用户、角色、菜单、任务、审计、配置等）；基于 bee-rust-admin 扩展，沿用 RBAC、审计与定时任务。</td></tr>
+<tr><td><strong>企业</strong></td><td>创建企业组织，用邀请码把成员拉进来，按 owner / admin / member 管理；组织隔离贯穿所有知识查询，支持组织级默认模型与检索参数（当前经组织 API 配置）。</td></tr>
+<tr><td><strong>平台运营</strong></td><td>React 管理后台提供系统管理页面、个人中心与模型管理（<code>/kb/model</code>）；租户、平台用户等平台运营 API 由服务端提供（对应页面尚未提供）；基于 bee-rust-admin 扩展，沿用 RBAC、审计与定时任务。</td></tr>
 <tr><td><strong>私有化部署者</strong></td><td>执行 <code>scripts/install.sh</code> 一键安装，或手动 <code>docker compose</code> 起单机全套（MySQL / Redis / Qdrant / server / web nginx）；代码 Apache-2.0，可二次开发。</td></tr>
 </tbody>
 </table>
@@ -106,7 +106,7 @@
 <thead><tr><th>方向</th><th>说明</th></tr></thead>
 <tbody>
 <tr><td>个人知识库</td><td>注册即用；手机上上传资料、管理知识库与分块、做检索测试，支持个人组织与企业组织切换</td></tr>
-<tr><td>企业知识库</td><td>多租户、成员与邀请码、角色权限、组织隔离、组织级默认模型与检索参数</td></tr>
+<tr><td>企业知识库</td><td>多租户、成员与邀请码、角色权限、组织隔离、组织级默认模型与检索参数（当前经组织 API 配置）</td></tr>
 <tr><td>私有化部署</td><td>执行 <code>scripts/install.sh</code> 一键安装，或手动 <code>docker compose</code> 起 MySQL / Redis / Qdrant / server / web（nginx）；<code>ai_worker</code> 随镜像交付（当前需手动启动）</td></tr>
 <tr><td>开源二次开发</td><td>Apache-2.0；后端 Rust（bee-rust）+ React 管理后台 + Flutter 客户端；优先复用 erikwang2013 的 crates</td></tr>
 </tbody>
@@ -129,7 +129,7 @@
 </figure>
 
 <h2 id="current">5. 当前版本</h2>
-<p>当前版本 <strong>v1.3.4</strong> 已提供：账号与组织（注册登录、JWT、邀请码、角色）、知识提交（文件 / URL / 问答对 / 笔记）、纯 Rust 解析与分块、<code>ai_worker</code> 入库流水线、混合检索与检索测试、模型供应商 / 模型管理（<code>/kb/model</code>、国内外主流供应商预设、AES-256-GCM 密钥加密、连通性测试）、运维与数据治理（备份校验镜像、保留清理、<code>/metrics</code>、<code>erik_</code> 表前缀、业务与登录注册关停开关）以及一键安装脚本 <code>scripts/install.sh</code>。</p>
+<p>当前版本 <strong>v1.3.5</strong> 已提供客户端交互式验证码与运行时 API 接口域名（服务器地址）配置，以及账号与组织（注册登录、JWT、邀请码、角色）、知识提交（文件 / URL / 问答对 / 笔记）、纯 Rust 解析与分块、<code>ai_worker</code> 入库流水线、混合检索与检索测试、模型供应商 / 模型管理（<code>/kb/model</code>、国内外主流供应商预设、AES-256-GCM 密钥加密、连通性测试）、运维与数据治理（备份校验镜像、保留清理、<code>/metrics</code>、<code>erik_</code> 表前缀、业务与登录注册关停开关）以及一键安装脚本 <code>scripts/install.sh</code>。</p>
 
 <h2 id="docs">6. 文档位置</h2>
 <table>

@@ -4,7 +4,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "ai-knowledge — 开源 AI 知识库平台",
-    "text": "ai-knowledge 是开源的 AI 知识库平台：个人和企业把 PDF、Word、网页、问答对和笔记提交进来，平台自动解析、切块、向量化；提供混合检索与检索测试、模型供应商与模型管理、运维与数据治理能力。Rust 2024、bee_rust、Flutter 3.x、React 19、Docker 一键安装、Apache-2.0。当前版本 v1.3.4。"
+    "text": "ai-knowledge 是开源的 AI 知识库平台：个人和企业把 PDF、Word、网页、问答对和笔记提交进来，平台自动解析、切块、向量化；提供混合检索与检索测试、模型供应商与模型管理、运维与数据治理能力。Rust 2024、bee_rust、Flutter 3.x、React 19、Docker 一键安装、Apache-2.0。当前版本 v1.3.5。"
   },
   {
     "lang": "zh",
@@ -32,7 +32,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "版本更新",
-    "text": "当前版本 v1.3.4：安全与交互修复（SSRF、检索长度、worker 配置、管理后台与静态站点）；v1.3.3 一键安装脚本与安装教程；v1.3.2 账号 / 登录 / 注册关停开关补齐；v1.3.1 运维与数据治理加固、业务关停开关与 erik_ 表前缀；v1.3.0 国内外主流大模型支持与模型管理；v1.2.0 知识提交与入库；v1.1.1 锁文件不再入库；v1.1.0 基础骨架、账号与单机部署；v1.0.0 设计与文档基线。"
+    "text": "当前版本 v1.3.5：客户端交互式验证码与 API 接口域名（服务器地址）运行时配置，Android 发布签名与移动端网络策略、Webhook IP 钉定、Redis 分布式任务锁、异步本地存储、QA / 笔记长度上限与部署目录权限收紧；v1.3.4 安全与交互修复；v1.3.3 一键安装脚本与安装教程；v1.3.2 账号 / 登录 / 注册关停开关补齐；v1.3.1 运维与数据治理加固、业务关停开关与 erik_ 表前缀；v1.3.0 国内外主流大模型支持与模型管理；v1.2.0 知识提交与入库；v1.1.1 锁文件不再入库；v1.1.0 基础骨架、账号与单机部署；v1.0.0 设计与文档基线。"
   },
   {
     "lang": "zh",
@@ -46,7 +46,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "快速开始",
-    "text": "一键安装：curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash（或在仓库内运行 ./scripts/install.sh），自动检查并按需安装依赖、获取仓库、生成密钥与 app.conf、启动 MySQL / Redis / Qdrant / server / web（nginx），等待 /api/v1/health；默认 http://127.0.0.1:8081，初始管理员 admin 密码见 deploy/.env 的 INITIAL_ADMIN_PASSWORD；手动部署进入 deploy/ 运行 ./compose-up.sh；知识入库需手动启动 ai_worker（docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server）。当前版本 v1.3.4。"
+    "text": "一键安装：curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash（或在仓库内运行 ./scripts/install.sh），自动检查并按需安装依赖、获取仓库、生成密钥与 app.conf、启动 MySQL / Redis / Qdrant / server / web（nginx），等待 /api/v1/health；默认 http://127.0.0.1:8081，初始管理员 admin 密码见 deploy/.env 的 INITIAL_ADMIN_PASSWORD；手动部署进入 deploy/ 运行 ./compose-up.sh；知识入库需手动启动 ai_worker（docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server）。当前版本 v1.3.5。"
   },
   {
     "lang": "zh",
@@ -88,7 +88,7 @@
     "page": "项目介绍",
     "url": "intro.html",
     "title": "当前版本",
-    "text": "当前版本 v1.3.4 已提供账号与组织、知识提交、纯 Rust 解析与分块、ai_worker 入库流水线、混合检索与检索测试、模型供应商 / 模型管理（/kb/model、供应商预设、AES-256-GCM 密钥加密、连通性测试）、运维与数据治理（备份校验镜像、保留清理、/metrics、erik_ 表前缀、业务与登录注册关停开关）以及一键安装脚本 scripts/install.sh。"
+    "text": "当前版本 v1.3.5 已提供客户端交互式验证码（滑块 / 旋转 / 点击）与运行时 API 接口域名（服务器地址）配置，以及账号与组织、知识提交、纯 Rust 解析与分块、ai_worker 入库流水线、混合检索与检索测试、模型供应商 / 模型管理（/kb/model、供应商预设、AES-256-GCM 密钥加密、连通性测试）、运维与数据治理（备份校验镜像、保留清理、/metrics、erik_ 表前缀、业务与登录注册关停开关）以及一键安装脚本 scripts/install.sh。"
   },
   {
     "lang": "zh",
@@ -101,7 +101,14 @@
     "lang": "zh",
     "page": "版本日志",
     "url": "releases.html",
-    "title": "v1.3.4 安全修复、交互改进与测试加固（最新）",
+    "title": "v1.3.5 客户端交互、API 域名配置与安全加固（最新）",
+    "text": "v1.3.5（2026-12-27）：Flutter 验证码支持滑块 / 旋转 / 点击交互（含加载失败与重试）；登录 / 注册页新增「API 域名设置」，客户端 API 接口域名（服务器地址）可运行时配置并持久化；Android 仅 debug / profile 留出本地 HTTP 明文、Android 发布签名改用 key.properties / RELEASE_*（未配置时拒绝发布构建）、iOS 仅 ATS NSAllowsLocalNetworking 本地网络例外；Webhook 出站固定已校验 IP 并禁用重定向与环境变量代理；定时任务 Redis 跨实例互斥锁（SET NX EX、token 校验续期 / 释放、不可用时退回进程内锁）；本地对象存储异步非阻塞 I/O；QA / 笔记长度上限 2000 / 20000 / 100000 字符；deploy/conf 目录权限 0700；修正管理后台页面与组织设置能力说明；CI 增加移动端配置校验与 Android debug APK / iOS 模拟器构建（仍仅手动触发）。"
+  },
+  {
+    "lang": "zh",
+    "page": "版本日志",
+    "url": "releases.html",
+    "title": "v1.3.4 安全修复、交互改进与测试加固",
     "text": "v1.3.4（2026-12-27）：修复 URL 抓取 SSRF DNS rebinding TOCTOU（解析校验后把连接钉到已校验 IP，并拦截 CGNAT / 文档段 / 保留段 / NAT64 / 6to4）；检索测试增加 2000 字符上限；worker 读取 [db] max_connections 并支持 AK_SNOWFLAKE_WORKER / AK_SNOWFLAKE_DC 覆盖，默认 worker 命令使用 -e AK_SNOWFLAKE_WORKER=2；一键安装脚本支持 AIK_DOCKER_INSTALL_URL / AIK_DOCKER_INSTALL_SHA256；Qdrant 固定 v1.12.4；管理后台修复英文区域标签、临时网络错误重试与账号菜单键盘操作；静态站点修复英文导航、导航高亮、表情图片点击、使用说明 OG/Twitter meta 与旧功能文案，补充管理后台页面说明；新增 scripts/check-site.sh 与 scripts/test-install.sh，CI 改为仅手动触发并新增 site / scripts job 与严格测试环境变量；补齐 SSRF、检索长度、worker 配置与认证状态测试。"
   },
   {
@@ -172,14 +179,14 @@
     "page": "安装文档",
     "url": "install.html",
     "title": "一键安装",
-    "text": "curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash 或在仓库内运行 ./scripts/install.sh：检查 / 安装依赖、获取仓库（远程模式克隆到 ./ai-knowledge，支持 --dir / --branch / --no-deps）、调用 deploy/compose-up.sh 生成 .env（随机密钥）与 conf/app.conf（0644）并启动全套、轮询 /api/v1/health 后输出管理后台地址与初始密码位置；默认 http://127.0.0.1:8081，worker 需手动启动。"
+    "text": "curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash 或在仓库内运行 ./scripts/install.sh：检查 / 安装依赖、获取仓库（远程模式克隆到 ./ai-knowledge，支持 --dir / --branch / --no-deps）、调用 deploy/compose-up.sh 生成 .env（随机密钥）与 conf/app.conf（deploy/conf 目录 0700，app.conf 0644 供容器 uid 10001 读取）并启动全套、轮询 /api/v1/health 后输出管理后台地址与初始密码位置；默认 http://127.0.0.1:8081，worker 需手动启动。"
   },
   {
     "lang": "zh",
     "page": "安装文档",
     "url": "install.html",
     "title": "手动部署（compose-up.sh）",
-    "text": "git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git；cd deploy；./compose-up.sh 生成 .env 与 conf/app.conf 后 docker compose up -d --build。需要 Docker 24+、Compose v2、openssl、envsubst；服务：web（nginx + 管理后台）、server（bee_admin 内网 8080）、mysql、redis、qdrant；ai_worker 手动运行 docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server。"
+    "text": "git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git；cd deploy；./compose-up.sh 生成 .env 与 conf/app.conf（conf 目录 0700，app.conf 0644）后 docker compose up -d --build。需要 Docker 24+、Compose v2、openssl、envsubst；服务：web（nginx + 管理后台）、server（bee_admin 内网 8080）、mysql、redis、qdrant；ai_worker 手动运行 docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server。"
   },
   {
     "lang": "zh",
@@ -193,14 +200,14 @@
     "page": "安装文档",
     "url": "install.html",
     "title": "初始化与验证",
-    "text": "一键安装脚本自动等待健康检查；手动部署执行 curl http://127.0.0.1:8081/api/v1/health 与 /api/v1/version。首次启动自动建表并写入初始管理员、菜单与权限码；旧无前缀表自动迁移为 erik_*；管理后台 /kb/model 配置模型并手动启动 ai_worker；Flutter 注册 → 建知识库 → 上传文档到 ready → 检索测试。"
+    "text": "一键安装脚本自动等待健康检查；手动部署执行 curl http://127.0.0.1:8081/api/v1/health 与 /api/v1/version。首次启动自动建表并写入初始管理员、菜单与权限码；旧无前缀表自动迁移为 erik_*；管理后台 /kb/model 配置模型并手动启动 ai_worker；Flutter 客户端可在运行时配置 API 接口域名（服务器地址）并持久化（Android 发布构建要求 HTTPS，仅 debug / profile 构建允许本地 HTTP 明文；iOS 仅通过 ATS NSAllowsLocalNetworking 放行本地网络，不开启任意明文；生产部署应使用 HTTPS），注册 → 建知识库 → 上传文档到 ready → 检索测试。"
   },
   {
     "lang": "zh",
     "page": "安装文档",
     "url": "install.html",
     "title": "备份、升级与安全",
-    "text": "db_backup / uploads_backup / backup_verify 校验镜像与 Webhook backup.failed；compose 拆分 backups-data / backups-mirror-data，MySQL ROW binlog 支持 PITR；usage_log_clean / kb_job_clean / log_retention 保留清理；/metrics 表大小指标；业务关停开关与 registration_mode / worker_enabled；全部表 erik_ 前缀自动迁移；compose 日志轮转、nginx 访问日志脱敏、[db] max_connections；只暴露 nginx，基础设施端口绑 127.0.0.1 或内网。"
+    "text": "db_backup / uploads_backup / backup_verify 校验镜像与 Webhook backup.failed（Webhook 出站有意允许回环 / 私网目标，仅拦截链路本地 / 未指定地址，任一解析结果命中即拒绝；连接固定到已校验 IP 并禁用重定向与环境变量代理，防 DNS 重绑定）；compose 拆分 backups-data / backups-mirror-data，MySQL ROW binlog 支持 PITR；定时任务 Redis 分布式互斥（不可用时退回进程内互斥）；本地对象存储异步非阻塞文件 I/O；usage_log_clean / kb_job_clean / log_retention 保留清理；/metrics 表大小指标；业务关停开关与 registration_mode / worker_enabled；全部表 erik_ 前缀自动迁移；compose 日志轮转、nginx 访问日志脱敏、[db] max_connections；只暴露 nginx，基础设施端口绑 127.0.0.1 或内网，生产部署应使用 HTTPS。"
   },
   {
     "lang": "zh",
@@ -221,14 +228,14 @@
     "page": "使用说明",
     "url": "usage.html",
     "title": "角色与入口",
-    "text": "Flutter 客户端面向个人用户与组织成员（已提供注册登录、组织切换、知识库、上传提交、分块管理、检索测试；问答、总结与用量页面尚未提供）；React 管理后台面向平台运营 / 平台管理员（已提供仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等系统页面与模型管理 /kb/model；租户 / 平台用户 / 知识库运营页面尚未提供）。"
+    "text": "Flutter 客户端面向个人用户与组织成员（已提供注册登录（交互式验证码）、运行时配置 API 接口域名（服务器地址）（Android debug / profile 构建允许本地 HTTP 明文、发布构建要求 HTTPS；iOS 仅通过 ATS NSAllowsLocalNetworking 放行本地网络，不开启任意明文；生产部署应使用 HTTPS）、组织切换、知识库、上传提交、分块管理、检索测试；问答、总结与用量页面尚未提供）；React 管理后台面向平台运营 / 平台管理员（已提供仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等系统页面、个人中心与模型管理 /kb/model；租户 / 平台用户 / 知识库运营页面尚未提供）。"
   },
   {
     "lang": "zh",
     "page": "使用说明",
     "url": "usage.html",
     "title": "注册与登录",
-    "text": "用户名、密码、图形验证码注册登录；注册自动创建个人组织并签发 JWT（7 天）；argon2id 密码校验、失败锁定与限流；token_version 支持改密 / 禁用 / 登出后旧令牌失效；企业组织通过邀请码加入，角色 owner / admin / member。"
+    "text": "用户名、密码、图形验证码（按题目类型滑块 / 旋转 / 点击交互）注册登录；注册自动创建个人组织并签发 JWT（7 天）；argon2id 密码校验、失败锁定与限流；token_version 支持改密 / 禁用 / 登出后旧令牌失效；客户端可运行时修改 API 接口域名（服务器地址）并持久化（Android 发布构建要求 HTTPS，仅 debug / profile 构建允许本地 HTTP 明文；iOS 仅通过 ATS NSAllowsLocalNetworking 放行本地网络，不开启任意明文；生产部署应使用 HTTPS）；企业组织通过邀请码加入，角色 owner / admin / member。"
   },
   {
     "lang": "zh",
@@ -242,7 +249,7 @@
     "page": "使用说明",
     "url": "usage.html",
     "title": "提交知识（四种来源）",
-    "text": "文件（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV，分片上传、断点续传、MD5 秒传、50 MB 上限）、网页 URL（SSRF 防护）、问答对、笔记；同组织解析产物复用 erik_parse_cache，同 KB 重复内容拒绝；状态 pending → parsing → indexing → ready / failed，可重试与重建索引。"
+    "text": "文件（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV，分片上传、断点续传、MD5 秒传、50 MB 上限）、网页 URL（SSRF 防护）、问答对（问题 ≤ 2000 / 答案 ≤ 20000 字符）、笔记（≤ 100000 字符），超限返回 400；同组织解析产物复用 erik_parse_cache，同 KB 重复内容拒绝；状态 pending → parsing → indexing → ready / failed，可重试与重建索引。"
   },
   {
     "lang": "zh",
@@ -263,35 +270,35 @@
     "page": "使用说明",
     "url": "usage.html",
     "title": "模型配置",
-    "text": "管理后台 /kb/model（供应商配置、模型列表）与 /api/v1/llm-providers、/api/v1/llm-models：国内外主流供应商预设、协议类型（OpenAI 兼容 / Anthropic Messages / Ollama）、接口地址与 API Key（AES-256-GCM 加密落库，只回末四位掩码）、模型 CRUD（chat / embedding / rerank）、引用保护、同类型默认模型唯一、连通性测试。"
+    "text": "管理后台 /kb/model（供应商配置、模型列表）与 /api/v1/llm-providers、/api/v1/llm-models：国内外主流供应商预设、协议类型（OpenAI 兼容 / Anthropic Messages / Ollama）、接口地址与 API Key（AES-256-GCM 加密落库，只回末四位掩码）、模型 CRUD（chat / embedding / rerank）、引用保护、同类型默认模型唯一、连通性测试；组织默认问答模型与默认检索参数当前仅通过组织 API 配置（界面尚未提供）。"
   },
   {
     "lang": "zh",
     "page": "使用说明",
     "url": "usage.html",
     "title": "组织与成员",
-    "text": "owner / admin 生成邀请码（角色与有效期），成员在 Flutter 输入邀请码加入；可调整角色、移除成员；组织设置默认问答模型 default_chat_model 与默认检索参数；成员在组织内创建和管理知识库。"
+    "text": "owner / admin 生成邀请码（角色与有效期），成员在 Flutter 输入邀请码加入；可调整角色、移除成员；组织默认问答模型 default_chat_model 与默认检索参数当前仅通过组织 API 配置（Flutter / React 界面尚未提供）；成员在组织内创建和管理知识库。"
   },
   {
     "lang": "zh",
     "page": "使用说明",
     "url": "usage.html",
     "title": "管理后台与运维",
-    "text": "已提供仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等系统页面与模型管理 /kb/model（供应商配置、模型列表、预设、接口地址 / API Key、连通性测试、引用保护）；租户 / 平台用户 / 知识库运营页面尚未提供；沿用 bee-rust-admin 的 RBAC、数据权限、操作审计与定时任务；内置 db_backup / uploads_backup / backup_verify、保留清理任务、/metrics 表大小指标、业务与登录注册 / 账号关停开关、registration_mode、worker_enabled 与 erik_ 表前缀；详见 docs/operations.md。"
+    "text": "已提供仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等系统页面、个人中心与模型管理 /kb/model（供应商配置、模型列表、预设、接口地址 / API Key、连通性测试、引用保护）；租户 / 平台用户 / 知识库运营页面尚未提供；沿用 bee-rust-admin 的 RBAC、数据权限、操作审计与定时任务；定时任务通过 Redis 分布式互斥锁跨实例互斥（不可用时退回进程内互斥）；内置 db_backup / uploads_backup / backup_verify（Webhook 出站有意允许回环 / 私网目标，仅拦截链路本地 / 未指定地址，任一解析结果命中即拒绝；连接固定到已校验 IP 并禁用重定向与环境变量代理）、保留清理任务、/metrics 表大小指标、本地对象存储异步非阻塞 I/O、业务与登录注册 / 账号关停开关、registration_mode、worker_enabled 与 erik_ 表前缀；详见 docs/operations.md。"
   },
   {
     "lang": "zh",
     "page": "使用说明",
     "url": "usage.html",
     "title": "小贴士",
-    "text": "检索测试问题 ≤ 2000 字符、接口按用户限流；修改分块或检索参数后先做检索测试再重建索引；密钥只放 app.conf 或 deploy/.env，不要入库；ENCRYPT_KEY / HASHIDS_SALT 与数据库备份分开加密保管；定期查看 backup_verify 结果与 /metrics 的 db_table_size_bytes。"
+    "text": "输入上限：问答对问题 ≤ 2000 / 答案 ≤ 20000 字符、笔记 ≤ 100000 字符、检索测试问题 ≤ 2000 字符（超限返回 400），接口按用户限流；修改分块或检索参数后先做检索测试再重建索引；密钥只放 app.conf（deploy/conf 目录 0700，app.conf 0644 供容器 uid 10001 读取）或 deploy/.env，不要入库；ENCRYPT_KEY / HASHIDS_SALT 与数据库备份分开加密保管；定期查看 backup_verify 结果与 /metrics 的 db_table_size_bytes。"
   },
   {
     "lang": "en",
     "page": "Home",
     "url": "en/index.html",
     "title": "ai-knowledge — Open-source AI knowledge base",
-    "text": "ai-knowledge is an open-source AI knowledge base for individuals and enterprises: submit PDFs, Word files, web pages, Q&A pairs and notes; the platform parses, chunks and embeds them; hybrid retrieval, retrieval testing, model provider / model management and operations governance. Rust 2024, bee_rust, Flutter 3.x, React 19, one-click Docker install, Apache-2.0. Current release v1.3.4."
+    "text": "ai-knowledge is an open-source AI knowledge base for individuals and enterprises: submit PDFs, Word files, web pages, Q&A pairs and notes; the platform parses, chunks and embeds them; hybrid retrieval, retrieval testing, model provider / model management and operations governance. Rust 2024, bee_rust, Flutter 3.x, React 19, one-click Docker install, Apache-2.0. Current release v1.3.5."
   },
   {
     "lang": "en",
@@ -319,7 +326,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "Releases",
-    "text": "Current release v1.3.4: security and UX fixes (SSRF, retrieval length, worker config, admin console and static site); v1.3.3 one-click installer and install guides; v1.3.2 account / login / registration kill switches; v1.3.1 operations hardening, business kill switches and erik_ prefix; v1.3.0 mainstream LLM support and model management; v1.2.0 submission & ingestion; v1.1.1 lock files untracked; v1.1.0 foundation, accounts and single-host deployment; v1.0.0 design & documentation baseline."
+    "text": "Current release v1.3.5: interactive client captcha and runtime API base URL (domain / server address) configuration, Android release signing and mobile network policy, outbound Webhook IP pinning, Redis distributed job locks, async local storage, Q&A / note length limits and tighter deploy config permissions; v1.3.4 security and UX fixes; v1.3.3 one-click installer and install guides; v1.3.2 account / login / registration kill switches; v1.3.1 operations hardening, business kill switches and erik_ prefix; v1.3.0 mainstream LLM support and model management; v1.2.0 submission & ingestion; v1.1.1 lock files untracked; v1.1.0 foundation, accounts and single-host deployment; v1.0.0 design & documentation baseline."
   },
   {
     "lang": "en",
@@ -333,7 +340,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "Quick start",
-    "text": "One-click install: curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash (or ./scripts/install.sh in a checkout) checks and installs missing dependencies, fetches the repo, generates secrets and app.conf, starts MySQL / Redis / Qdrant / server / web (nginx) and waits for /api/v1/health; default http://127.0.0.1:8081, admin user admin with initial password in deploy/.env as INITIAL_ADMIN_PASSWORD; manual deploy: cd deploy && ./compose-up.sh; start ingestion manually with docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server. Current release v1.3.4."
+    "text": "One-click install: curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash (or ./scripts/install.sh in a checkout) checks and installs missing dependencies, fetches the repo, generates secrets and app.conf, starts MySQL / Redis / Qdrant / server / web (nginx) and waits for /api/v1/health; default http://127.0.0.1:8081, admin user admin with initial password in deploy/.env as INITIAL_ADMIN_PASSWORD; manual deploy: cd deploy && ./compose-up.sh; start ingestion manually with docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server. Current release v1.3.5."
   },
   {
     "lang": "en",
@@ -375,7 +382,7 @@
     "page": "Overview",
     "url": "en/intro.html",
     "title": "Current release",
-    "text": "Current release v1.3.4 provides accounts and organizations, knowledge submission, pure-Rust parsing and chunking, ai_worker ingestion, hybrid retrieval and retrieval testing, model provider / model management (/kb/model, provider presets, AES-256-GCM key encryption, connectivity tests), operations and data governance (verified mirror backups, retention, /metrics, erik_ prefix, business and login/registration kill switches), and scripts/install.sh one-click install."
+    "text": "Current release v1.3.5 provides interactive client captcha (slider / rotate / click) and runtime API base URL (domain) configuration, plus accounts and organizations, knowledge submission, pure-Rust parsing and chunking, ai_worker ingestion, hybrid retrieval and retrieval testing, model provider / model management (/kb/model, provider presets, AES-256-GCM key encryption, connectivity tests), operations and data governance (verified mirror backups, retention, /metrics, erik_ prefix, business and login/registration kill switches), and scripts/install.sh one-click install."
   },
   {
     "lang": "en",
@@ -388,7 +395,14 @@
     "lang": "en",
     "page": "Releases",
     "url": "en/releases.html",
-    "title": "v1.3.4 Security fixes, UX improvements and test hardening (Latest)",
+    "title": "v1.3.5 Client UX, API domain config & security hardening (Latest)",
+    "text": "v1.3.5 (2026-12-27): Flutter captcha supports interactive slider / rotate / click challenges with loading-error retry; login / register adds API domain settings, making the client API base URL (domain / server address) configurable at runtime and persisted; Android allows local HTTP cleartext only in debug / profile builds, Android release signing uses key.properties / RELEASE_* (release builds fail when unset), and iOS uses only the ATS NSAllowsLocalNetworking local-network exception; outbound Webhooks pin the validated IP with redirects and env proxies disabled; scheduled jobs use a Redis cross-instance mutex (SET NX EX, token-checked renewal / release, local fallback); local object storage uses async non-blocking I/O; Q&A / note limits are 2000 / 20000 / 100000 characters; deploy/conf directory is mode 0700; admin-page and org-settings capability descriptions are corrected; CI validates mobile config and builds an Android debug APK and iOS simulator app (still manual-only)."
+  },
+  {
+    "lang": "en",
+    "page": "Releases",
+    "url": "en/releases.html",
+    "title": "v1.3.4 Security fixes, UX improvements and test hardening",
     "text": "v1.3.4 (2026-12-27): fixed URL-fetch SSRF DNS rebinding TOCTOU (pin the connection to the validated IP after DNS checks; block CGNAT / documentation / reserved / NAT64 / 6to4 ranges); enforce a 2000-character retrieval-test query limit; worker honors [db] max_connections and supports AK_SNOWFLAKE_WORKER / AK_SNOWFLAKE_DC overrides (default worker command uses -e AK_SNOWFLAKE_WORKER=2); installer supports AIK_DOCKER_INSTALL_URL / AIK_DOCKER_INSTALL_SHA256; Qdrant pinned to v1.12.4; admin console fixes hard-coded Chinese region labels in English, transient network errors now show retry instead of logging out, and account menu is keyboard accessible; static site fixes English navigation, active-nav highlight, expression image click interception, stale usage OG/Twitter meta and outdated feature copy, and documents available admin pages; added scripts/check-site.sh and scripts/test-install.sh; CI is manual-only with site / scripts jobs and strict test env; tests added for SSRF ranges, retrieval length, worker config and auth state."
   },
   {
@@ -459,14 +473,14 @@
     "page": "Install",
     "url": "en/install.html",
     "title": "One-click install",
-    "text": "curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash or ./scripts/install.sh in a checkout: checks / installs dependencies, fetches the repo (remote mode clones to ./ai-knowledge; --dir / --branch / --no-deps), calls deploy/compose-up.sh to generate .env (random secrets) and conf/app.conf (0644), starts the stack, polls /api/v1/health and prints admin URL and initial-password location; default http://127.0.0.1:8081; start worker manually."
+    "text": "curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash or ./scripts/install.sh in a checkout: checks / installs dependencies, fetches the repo (remote mode clones to ./ai-knowledge; --dir / --branch / --no-deps), calls deploy/compose-up.sh to generate .env (random secrets) and conf/app.conf (deploy/conf directory mode 0700, app.conf mode 0644 for container uid 10001), starts the stack, polls /api/v1/health and prints admin URL and initial-password location; default http://127.0.0.1:8081; start worker manually."
   },
   {
     "lang": "en",
     "page": "Install",
     "url": "en/install.html",
     "title": "Manual deployment (compose-up.sh)",
-    "text": "git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git; cd deploy; ./compose-up.sh generates .env and conf/app.conf then runs docker compose up -d --build. Requires Docker 24+, Compose v2, openssl, envsubst; services: web (nginx + admin console), server (bee_admin 8080 internal), mysql, redis, qdrant; start ai_worker manually with docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server."
+    "text": "git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git; cd deploy; ./compose-up.sh generates .env and conf/app.conf (conf directory mode 0700, app.conf mode 0644) then runs docker compose up -d --build. Requires Docker 24+, Compose v2, openssl, envsubst; services: web (nginx + admin console), server (bee_admin 8080 internal), mysql, redis, qdrant; start ai_worker manually with docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server."
   },
   {
     "lang": "en",
@@ -480,14 +494,14 @@
     "page": "Install",
     "url": "en/install.html",
     "title": "Initialization and verification",
-    "text": "The one-click installer waits for the health check automatically; manual: curl http://127.0.0.1:8081/api/v1/health and /api/v1/version. First start creates tables and seeds the initial admin, menus and permission codes; legacy unprefixed tables are renamed to erik_*; configure models at /kb/model and start ai_worker manually; Flutter: sign up → create KB → upload document to ready → retrieval test."
+    "text": "The one-click installer waits for the health check automatically; manual: curl http://127.0.0.1:8081/api/v1/health and /api/v1/version. First start creates tables and seeds the initial admin, menus and permission codes; legacy unprefixed tables are renamed to erik_*; configure models at /kb/model and start ai_worker manually; Flutter: set the API base URL (domain) at runtime (persisted; Android release builds require HTTPS, cleartext HTTP only in debug / profile builds; iOS only allows local networking via ATS NSAllowsLocalNetworking, not arbitrary HTTP; production deployments should use HTTPS), sign up → create KB → upload document to ready → retrieval test."
   },
   {
     "lang": "en",
     "page": "Install",
     "url": "en/install.html",
     "title": "Backup, upgrade and security",
-    "text": "db_backup / uploads_backup / backup_verify checks, mirror and Webhook backup.failed; compose splits backups-data / backups-mirror-data; MySQL ROW binlog for PITR; usage_log_clean / kb_job_clean / log_retention; /metrics table-size gauges; business kill switches, registration_mode and worker_enabled; all tables erik_ prefix with automatic migration; compose log rotation, nginx access-log redaction and [db] max_connections; expose nginx only, bind infrastructure ports to 127.0.0.1 or internal network."
+    "text": "db_backup / uploads_backup / backup_verify checks, mirror and Webhook backup.failed (outbound webhooks intentionally allow loopback / private targets for self-hosted / internal receivers, block link-local / unspecified addresses and reject if any resolved address is blocked; the connection is pinned to the validated IP with redirects and env proxies disabled against DNS rebinding); compose splits backups-data / backups-mirror-data; MySQL ROW binlog for PITR; scheduled jobs use a Redis distributed mutex (in-process fallback when unavailable); local object storage uses async non-blocking I/O; usage_log_clean / kb_job_clean / log_retention; /metrics table-size gauges; business kill switches, registration_mode and worker_enabled; all tables erik_ prefix with automatic migration; compose log rotation, nginx access-log redaction and [db] max_connections; expose nginx only, bind infrastructure ports to 127.0.0.1 or internal network, and use HTTPS for production deployments."
   },
   {
     "lang": "en",
@@ -508,14 +522,14 @@
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Roles and entry points",
-    "text": "Flutter client for individuals and org members (sign up / in, org switch, KBs, upload / submission, chunk management, retrieval test; chat, summaries and My usage not available yet); React admin console for platform operators (system pages: dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments; plus Model management /kb/model; tenant / platform-user / knowledge-base operations pages not available yet)."
+    "text": "Flutter client for individuals and org members (sign up / in with interactive captcha, runtime API base URL (domain) setting persisted (Android debug / profile builds allow local HTTP cleartext, release builds require HTTPS; iOS only allows local networking via ATS NSAllowsLocalNetworking, not arbitrary HTTP; production deployments should use HTTPS), org switch, KBs, upload / submission, chunk management, retrieval test; chat, summaries and My usage not available yet); React admin console for platform operators (system pages: dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments; plus profile and Model management /kb/model; tenant / platform-user / knowledge-base operations pages not available yet)."
   },
   {
     "lang": "en",
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Sign up and sign in",
-    "text": "Username, password and image captcha sign-up / sign-in; sign-up creates a personal org and issues a 7-day JWT; argon2id verification, failure lockout and rate limits; token_version revokes old tokens on password change / disable / sign-out; enterprise orgs join via invite code with owner / admin / member roles."
+    "text": "Username, password and interactive image captcha (slider / rotate / click) sign-up / sign-in; sign-up creates a personal org and issues a 7-day JWT; argon2id verification, failure lockout and rate limits; token_version revokes old tokens on password change / disable / sign-out; runtime API base URL (domain) persisted (Android release builds require HTTPS, cleartext HTTP only in debug / profile builds; iOS only allows local networking via ATS NSAllowsLocalNetworking, not arbitrary HTTP; production deployments should use HTTPS); enterprise orgs join via invite code with owner / admin / member roles."
   },
   {
     "lang": "en",
@@ -529,7 +543,7 @@
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Submit knowledge (four sources)",
-    "text": "File (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV; chunked upload, resume, MD5 instant upload, 50 MB limit), web URL (SSRF-safe), Q&A pair, note; parsed output reused per org via erik_parse_cache; duplicate content in one KB rejected; status pending → parsing → indexing → ready / failed, retryable and reindexable."
+    "text": "File (PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV; chunked upload, resume, MD5 instant upload, 50 MB limit), web URL (SSRF-safe), Q&A pair (question ≤ 2000 / answer ≤ 20000 characters), note (≤ 100000 characters), over the limit returns 400; parsed output reused per org via erik_parse_cache; duplicate content in one KB rejected; status pending → parsing → indexing → ready / failed, retryable and reindexable."
   },
   {
     "lang": "en",
@@ -550,27 +564,27 @@
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Model configuration",
-    "text": "Admin /kb/model (Providers and Models tabs) and /api/v1/llm-providers, /api/v1/llm-models: mainstream international and domestic provider presets, protocol (OpenAI-compatible / Anthropic Messages / Ollama), base URL and API key (AES-256-GCM at rest, last four chars only), model CRUD (chat / embedding / rerank), reference protection, unique default per type, connectivity tests."
+    "text": "Admin /kb/model (Providers and Models tabs) and /api/v1/llm-providers, /api/v1/llm-models: mainstream international and domestic provider presets, protocol (OpenAI-compatible / Anthropic Messages / Ollama), base URL and API key (AES-256-GCM at rest, last four chars only), model CRUD (chat / embedding / rerank), reference protection, unique default per type, connectivity tests; org default chat model and retrieval params are currently configured via the org API only (no UI yet)."
   },
   {
     "lang": "en",
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Organizations and members",
-    "text": "owner / admin generate invite codes (role and expiry); members join by entering the code in Flutter; roles can be changed and members removed; org settings set default chat model default_chat_model and default retrieval params; members create and manage knowledge bases inside the org."
+    "text": "owner / admin generate invite codes (role and expiry); members join by entering the code in Flutter; roles can be changed and members removed; org default chat model default_chat_model and default retrieval params are currently configured via the org API only (no Flutter / React UI yet); members create and manage knowledge bases inside the org."
   },
   {
     "lang": "en",
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Admin console and operations",
-    "text": "System pages (dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments) and model management /kb/model (providers, models, presets, base URL / API key, connectivity tests, reference protection) are available; tenant / platform-user / knowledge-base operations pages are not available yet; reuses bee-rust-admin RBAC, data scope, audit and scheduled jobs; built-in db_backup / uploads_backup / backup_verify, retention jobs, /metrics table sizes, business and login/registration / account kill switches, registration_mode, worker_enabled and erik_ table prefix; see docs/operations.md."
+    "text": "System pages (dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments), profile and model management /kb/model (providers, models, presets, base URL / API key, connectivity tests, reference protection) are available; tenant / platform-user / knowledge-base operations pages are not available yet; reuses bee-rust-admin RBAC, data scope, audit and scheduled jobs; scheduled jobs use a Redis distributed mutex across instances (in-process fallback); built-in db_backup / uploads_backup / backup_verify (outbound webhooks intentionally allow loopback / private targets, block link-local / unspecified addresses and reject if any resolved address is blocked; the connection is pinned to the validated IP with redirects and env proxies disabled), retention jobs, /metrics table sizes, local object storage async non-blocking I/O, business and login/registration / account kill switches, registration_mode, worker_enabled and erik_ table prefix; see docs/operations.md."
   },
   {
     "lang": "en",
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Tips",
-    "text": "Retrieval test questions ≤ 2000 characters; APIs rate-limited per user; after changing chunking or retrieval params check retrieval test before rebuilding; keep secrets only in app.conf or deploy/.env; keep ENCRYPT_KEY / HASHIDS_SALT encrypted separately from DB backups; monitor backup_verify results and db_table_size_bytes."
+    "text": "Input limits: Q&A question ≤ 2000 / answer ≤ 20000 characters, note ≤ 100000 characters, retrieval test questions ≤ 2000 characters (over the limit returns 400); APIs rate-limited per user; after changing chunking or retrieval params check retrieval test before rebuilding; keep secrets only in app.conf (deploy/conf directory mode 0700, app.conf mode 0644 for container uid 10001) or deploy/.env; keep ENCRYPT_KEY / HASHIDS_SALT encrypted separately from DB backups; monitor backup_verify results and db_table_size_bytes."
   }
 ]

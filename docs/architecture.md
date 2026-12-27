@@ -1,6 +1,6 @@
 # ai-knowledge 项目架构
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点；v1.3.4 修复 SSRF DNS 重绑定、检索长度、worker 配置与管理后台/站点交互问题（当前版本 v1.3.4）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点；v1.3.4 修复 SSRF DNS 重绑定、检索长度、worker 配置与管理后台/站点交互问题；v1.3.5 补齐 Flutter 交互式验证码与 API 接口域名运行时配置、Webhook IP 钉定、Redis 分布式任务锁、异步本地存储与内容长度上限（当前版本 v1.3.5）；M3 剩余、M4 为规划
 > 配套：[项目规划](planning.md) · [功能说明](features.md) · [技术架构](technical-architecture.md) · [业务请求周期](request-flows.md)
 
 ![项目架构图](diagrams/architecture.svg)
@@ -11,10 +11,10 @@
 
 | 层 | 组成 | 职责 |
 |---|---|---|
-| 客户端层 | Flutter 客户端（Android / iOS）；React 管理后台（bee-rust-admin 前端） | 个人与企业用户使用知识库、问答、总结；平台运营方管理租户、模型、用量（开放 API 为 v1.1 规划） |
+| 客户端层 | Flutter 客户端（Android / iOS）；React 管理后台（bee-rust-admin 前端） | 个人与企业用户使用知识库、问答、总结；平台运营方通过管理后台系统管理页面与模型管理（`/kb/model`）运营平台（租户 / 平台用户 API 已就绪，知识库 / 用量运营页面随后续里程碑提供；开放 API 为 v1.1 规划） |
 | 接入层 | nginx / 负载均衡 | 管理后台静态站点、`/api` 反向代理、SSE 流式透传（关闭缓冲）、TLS；多副本无粘性会话 |
 | 应用服务层 | `server`（bee_admin 二进制，多副本无状态）；`ai_worker`（worker 二进制，多副本） | server 承担账号组织、知识库/文档/分块 API、检索测试、问答 SSE 网关、总结、用量配额审计、平台管理 API；worker 承担解析、分块、嵌入、索引写入与长文总结（解析/分块/嵌入/索引 M2 已实现，问答 SSE/总结随 M3） |
-| 领域能力层 | `ai_core`、`ai_llm`、`ai_index`（纯 Rust 库） | 解析器/分块/检索融合/提示词/引用；模型供应商网关（embedding 批量、chat 流式、rerank 与连通性测试已实现）；Qdrant 与对象存储适配（本地卷已实现，S3 随 M4）。server 与 worker 共用 |
+| 领域能力层 | `ai_core`、`ai_llm`、`ai_index`（纯 Rust 库） | 解析器/分块/检索融合/提示词/引用；模型供应商网关（embedding 批量、chat 流式、rerank 与连通性测试已实现）；Qdrant 与对象存储适配（本地卷已实现，异步非阻塞文件 I/O；S3 随 M4）。server 与 worker 共用 |
 | 数据层 | MySQL 8.4、Redis 7、Qdrant、对象存储 | MySQL 为业务与分块真源；Redis 做缓存、Streams 队列、验证码、限流与配额计数；Qdrant 存 dense + sparse 向量；对象存储存原件与解析产物 |
 | 外部依赖 | 模型服务（OpenAI 兼容 API / Anthropic / Ollama） | 经 `ai_llm` 统一网关调用：chat 流式、embedding、rerank |
 
@@ -31,7 +31,7 @@
 - `erik_org_member`：org_id + user_id + role（`owner` / `admin` / `member`）。
 - 数据库表统一使用 `erik_` 前缀（管理后台表 `erik_admin` / `erik_role` / `erik_menu` / `erik_dept` 等，平台表 `erik_user_account` / `erik_knowledge_base` / `erik_kb_chunk` 等）；旧库启动时自动改名迁移。
 - 知识库属于组织；所有知识相关表带 `org_id`，所有查询强制按 org 过滤；Qdrant 检索在 payload 上用 `org_id` / `kb_id` / `enabled` 过滤。
-- 个人、企业之间严格隔离；平台管理员只能通过管理后台 API 跨租户查看。
+- 个人、企业之间严格隔离；平台管理员通过管理后台 API 跨租户查看（当前管理后台 Web 提供系统管理页面与模型管理 `/kb/model`，租户 / 平台用户 / 知识库 / 用量运营页面尚未提供，其中租户与平台用户 API 已就绪）。
 
 ```
 平台管理员 ──► React 管理后台 ──► 平台管理 API（跨租户、审计）
@@ -69,7 +69,7 @@ ai-knowledge/
 
 ### 4.1 单机（docker compose）
 
-`docker compose up -d` 拉起：`mysql`、`redis`、`qdrant`、`server`、`web`（nginx + admin web 静态站点）。对象存储默认本地磁盘卷；首次启动自动建表、写种子与超管（沿用 bee-rust-admin 行为）；`scripts/install.sh` 负责依赖准备与一键安装，`compose-up.sh` 负责生成密钥、渲染配置并校验。`ai_worker` 随服务端镜像构建在 `/app/ai_worker`，当前单机 compose 尚未接入常驻 worker 服务（计划 M4-3），需要入库时手动启动（见 `deploy/README.md`）；未运行 worker 时文档停留在 `pending`。
+`docker compose up -d` 拉起：`mysql`、`redis`、`qdrant`、`server`、`web`（nginx + admin web 静态站点）。对象存储默认本地磁盘卷；首次启动自动建表、写种子与超管（沿用 bee-rust-admin 行为）；`scripts/install.sh` 负责依赖准备与一键安装，`compose-up.sh` 负责生成密钥、渲染配置并校验（`deploy/conf` 目录权限 0700，`app.conf` 为 0644 供容器 uid 10001 读取）。`ai_worker` 随服务端镜像构建在 `/app/ai_worker`，当前单机 compose 尚未接入常驻 worker 服务（计划 M4-3），需要入库时手动启动（见 `deploy/README.md`）；未运行 worker 时文档停留在 `pending`。
 
 ```
 Flutter App ─┐
@@ -108,7 +108,8 @@ React Admin ─┘                └─► ai_worker ────┼─► Redi
 
 - **认证**：argon2id 密码；JWT + `token_version` 失效（改密 / 禁用 / 登出即失效）；注册 / 登录 / 验证码限流；登录记录。
 - **租户隔离**：每条查询强制 org_id 过滤；Qdrant payload 过滤；跨租户访问的负向测试覆盖列表 / 详情 / 上传 / 删除 / 检索 / 引用 / 会话 / 用量。
-- **输入与上传**：`security_scan.rs` 扫描（URL 原文 + 解码、头、JSON ≤64KB，multipart 不扫；默认只报告，高危可拦截）；文件白名单 + 魔数校验 + 大小限制（M2：扩展名白名单、单文件 50 MB、1 MB 分片、`kb_id` 每次校验）；URL 抓取 SSRF 防护（封私网 / 链路本地 / CGNAT / 保留地址，DNS 解析全部校验后把连接钉到已校验 IP，不跟随跳转、2 MB / 10 s 上限）。
+- **输入与上传**：`security_scan.rs` 扫描（URL 原文 + 解码、头、JSON ≤64KB，multipart 不扫；默认只报告，高危可拦截）；文件白名单 + 魔数校验 + 大小限制（M2：扩展名白名单、单文件 50 MB、1 MB 分片、`kb_id` 每次校验）；问答对问题 ≤ 2000 字符 / 答案 ≤ 20000 字符、笔记 ≤ 100000 字符，超限返回 400；URL 抓取 SSRF 防护（默认仅允许公网地址，测试可配 `[rag] allow_loopback_fetch` 放行回环；封私网 / 链路本地 / CGNAT / 保留地址，DNS 解析全部校验后把连接钉到已校验 IP，不跟随跳转、2 MB / 10 s 上限）；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，DNS 解析结果任一命中封禁即拒绝，全部放行时把连接固定到已校验 IP、禁用重定向与环境变量代理，防 DNS 重绑定。
+- **客户端传输**：Flutter 客户端可在运行时配置并持久化 API 接口域名（服务器地址）；Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地 HTTP 明文），iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS；管理后台与 nginx 侧 TLS 由部署方配置。
 - **提示词与内容**：检索到的正文是不可信数据，置于分隔符内，不作为指令执行；客户端对模型输出做 Markdown 安全渲染。
 - **密钥**：模型 `api_key` AES-256-GCM 加密落库，接口只回末四位掩码，日志不输出。
 - **配额**：组织月度 token 上限；验证码、注册、登录、问答、上传分别限流。

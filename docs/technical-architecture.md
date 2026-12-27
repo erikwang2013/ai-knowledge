@@ -1,6 +1,6 @@
 # ai-knowledge 技术架构
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点；v1.3.4 修复 SSRF DNS 重绑定、检索长度、worker 配置与管理后台/站点交互问题（当前版本 v1.3.4）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点；v1.3.4 修复 SSRF DNS 重绑定、检索长度、worker 配置与管理后台/站点交互问题；v1.3.5 补齐 Flutter 交互式验证码与 API 接口域名运行时配置、Webhook IP 钉定、Redis 分布式任务锁、异步本地存储与内容长度上限（当前版本 v1.3.5）；M3 剩余、M4 为规划
 > 配套：[项目架构](architecture.md) · [使用的技术说明](technology.md) · [业务请求周期](request-flows.md) · [设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
 
 ![技术架构图](diagrams/technical-architecture.svg)
@@ -27,7 +27,7 @@
 | `server` | `bee_admin` 二进制，多副本、无状态 | 管理后台 API（`/api/v1/...`，含 `/api/v1/llm-providers`、`/api/v1/llm-models` 模型管理）+ 平台用户 API（`/api/v1/app/...`：账号组织、知识库、文档、分块、检索测试；问答 SSE / 总结随 M3）；JWT 本地校验，无粘性会话 |
 | `worker` | `ai_worker` 二进制，多副本 | 消费 Redis Streams：解析 → 分块 → 嵌入 → 索引（M2 已实现）；文档总结 map-reduce 随 M3。配置由 `AK_CONF` 指定（默认 `conf/app.conf`） |
 | 管理前端 | 静态资源（由 nginx 提供） | `admin/web`（React 19 + AntD 6，Vite 8） |
-| Flutter 客户端 | Android / iOS 应用 | 直接访问 `/api`（经 nginx / LB） |
+| Flutter 客户端 | Android / iOS 应用 | 直接访问 `/api`（经 nginx / LB）；可在运行时配置并持久化 API 接口域名（服务器地址）；Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地明文），iOS 仅通过 ATS `NSAllowsLocalNetworking` 放行本地网络、不开启任意明文；生产部署应使用 HTTPS |
 | 基础设施 | MySQL / Redis / Qdrant / 对象存储 | 单机由 compose 拉起；分布式外置集群（M4） |
 
 > 单机 compose 当前启动 `mysql` / `redis` / `qdrant` / `server` / `web`；`ai_worker` 随同一镜像构建，但常驻 worker 服务计划在 M4-3 接入，M2 需手动启动（见 `deploy/README.md`）。
@@ -42,7 +42,7 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 | `crates/ai_store` | 平台数据模型（bee_orm Model，admin 与 worker 共用）、新表建表 DDL、雪花发号 | 无内部依赖 |
 | `crates/ai_core` | 纯领域库：解析器（PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV）、分块器、稀疏编码、RRF 融合、检索配置（M2 已实现）；上下文组装、提示词模板、引用类型随 M3；无 IO 逻辑放这里以便单测 | 无内部依赖 |
 | `crates/ai_llm` | 模型供应商网关：chat 流式 SSE、embedding 批量、rerank（已实现，OpenAI 兼容 / Ollama + Anthropic Messages）；重试退避、并发信号量、Redis RPS 限流、连通性测试；协议适配（OpenAI 兼容 / Anthropic / Ollama） | — |
-| `crates/ai_index` | Qdrant 适配（collection 管理、dense + sparse 写入与查询、payload 过滤）+ 对象存储适配（本地卷已实现；S3 随 M4） | — |
+| `crates/ai_index` | Qdrant 适配（collection 管理、dense + sparse 写入与查询、payload 过滤）+ 对象存储适配（本地卷已实现，异步非阻塞文件 I/O；S3 随 M4） | — |
 | `crates/ai_worker` | worker 二进制：Streams 消费者、任务幂等与重试、解析入库流水线（M2 已实现）；总结 map-reduce 随 M3 | `ai_core` `ai_llm` `ai_index` `ai_store` |
 
 ## 4. 数据层设计
@@ -92,7 +92,7 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 
 ### 4.4 对象存储
 
-- 原件：aetherupload 以 **内容 MD5** 命名落盘（同一内容不重复存）；本地磁盘卷为单机默认，分布式换 S3 驱动（自研 oss / 云对象存储；`ai_index` 的 S3Store 用 SigV4 + path-style 访问 oss）。
+- 原件：aetherupload 以 **内容 MD5** 命名落盘（同一内容不重复存）；本地磁盘卷为单机默认（本地存储驱动使用异步非阻塞文件 I/O，不阻塞异步运行时），分布式换 S3 驱动（自研 oss / 云对象存储；`ai_index` 的 S3Store 用 SigV4 + path-style 访问 oss）。
 - 解析产物：`erik_parse_cache` 指向的规范化 Markdown / 结构 JSON 对象。
 - 清理：文档删除时删分块与向量；`erik_parse_cache` 与原件在无其他 `erik_kb_document` 引用（同 org、同 md5）时清理。
 
@@ -106,6 +106,7 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 - 幂等与守卫：终态任务（2 完成 / 3 失败）重投直接 ACK 不重跑；阶段 1 / 5 / 9 等校验文档 `version` 未变、条件回写 `WHERE id=? AND version=?`；失败只清理本次插入的 chunk / 点；中途失败重试不会产生重复 chunk 或重复点。
 - 补偿：内置任务 `kb_requeue_stuck` 定期把 `erik_kb_job.status=0` 且未在队列中的任务重新入队；队列定期安全裁剪（`stream_trim_secs`，默认 24h，仅裁剪非 pending 条目）。
 - 访问保护：平台业务接口按 `[app_auth] rate_*` 使用 Redis 分钟窗限流（注册 / 上传 / 写入 / 加入 / 建组织 / 检索测试，超限 429 `auth.throttled`）；管理员登录失败锁定默认 Redis 共享（`[auth] throttle_store=redis`，可切 memory）；nginx `/api/` 另有 `limit_req` / `limit_conn` 边缘限流。
+- 定时任务互斥：server 内置调度与手动触发按任务 code 使用 Redis 分布式互斥锁（多 server 实例不重复执行；Redis 不可用时退回进程内互斥），执行记录落 `erik_job_log`。
 
 ## 6. RAG 内核
 
@@ -161,13 +162,14 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 - 认证：argon2id；jwt-rust + `token_version`；poster-rust 验证码；security-rust Throttle（管理员登录失败锁定默认 Redis 共享存储，可配 memory）；登录记录。
 - 限流：平台业务接口按 `[app_auth] rate_*`（注册 / 上传 / 写入 / 加入 / 建组织 / 检索测试）Redis 固定窗口限流，超限 429 `auth.throttled`；nginx `/api/` 另有 `limit_req` / `limit_conn` 边缘限流。
 - 租户隔离：org_id 全链路过滤 + Qdrant payload 过滤；跨租户负向测试必过。
-- 输入：security-rust 扫描中间件（URL 原文 + 解码、头、JSON ≤64KB；multipart 不扫，避免毁掉分片上传）；文件白名单 + 魔数校验 + 大小限制；URL 抓取 SSRF 防护（封私网 / 链路本地、DNS 复查、不跟随跳转）。
+- 输入：security-rust 扫描中间件（URL 原文 + 解码、头、JSON ≤64KB；multipart 不扫，避免毁掉分片上传）；文件白名单 + 魔数校验 + 大小限制；问答对问题 ≤ 2000 字符 / 答案 ≤ 20000 字符、笔记 ≤ 100000 字符，超限返回 400；URL 抓取 SSRF 防护（默认仅允许公网地址，测试可配 `[rag] allow_loopback_fetch` 放行回环；封私网 / 链路本地、DNS 复查、连接钉到已校验 IP、不跟随跳转）；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，解析结果任一命中即拒绝，连接固定到已校验 IP、禁用重定向与环境变量代理，防 DNS 重绑定。
+- 客户端：Flutter 交互式图形验证码（滑块 / 旋转 / 点击）；运行时配置并持久化 API 接口域名（服务器地址）；Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地 HTTP 明文），iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS；Android 发布签名通过不提交仓库的 `key.properties` 或环境变量配置，不使用 debug 密钥。
 - 密钥：encryptable-rust 加密 API Key 列，接口只回掩码，日志不输出。
 - 输出：客户端 Markdown 安全渲染；不执行检索内容中的指令。
 
 ## 10. 配置、可观测与工程约定
 
-- **配置**：`conf/app.conf`（INI，bee_config）+ 环境变量覆盖；新增 `[db]`（dsn / max_connections）、`[redis]`、`[qdrant]`、`[storage]`（M2 仅 local；s3 随 M4）、`[queue]`（stream / group / max_retries / worker_concurrency / heartbeat_secs / reclaim_idle_ms / max_inflight_per_org / retry_backoff_secs / stream_trim_secs / job_retain_days）、`[rag]`（检索 / 分块 / 解析默认值与上限：`parse_timeout_secs`、`pdf_max_pages`、`max_chunks_per_doc`、`max_doc_tokens`、`qdrant_timeout_ms` 等）、`[backup]`（dir / keep / mirror_dir / uploads / verify / verify_max_age_hours）、`[usage]`（retain_days）、`[log]`（retain_days）、`[features]`（管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册、平台 API 总开关与各业务关停子开关）、`[app_auth] registration_mode`（open / invite_only / closed）、`[queue] worker_enabled`；复用 `[app]` 的 snowflake / hashids / encrypt_key 配置。server 用 `BEE_ADMIN_CONF`，worker 用 `AK_CONF` 指向同一份 INI；完整键见 `admin/conf/app.conf.example` 与 `deploy/app.conf.template`。
+- **配置**：`conf/app.conf`（INI，bee_config）+ 环境变量覆盖；新增 `[db]`（dsn / max_connections）、`[redis]`、`[qdrant]`、`[storage]`（M2 仅 local；s3 随 M4）、`[queue]`（stream / group / max_retries / worker_concurrency / heartbeat_secs / reclaim_idle_ms / max_inflight_per_org / retry_backoff_secs / stream_trim_secs / job_retain_days）、`[rag]`（检索 / 分块 / 解析默认值与上限：`parse_timeout_secs`、`pdf_max_pages`、`max_chunks_per_doc`、`max_doc_tokens`、`qdrant_timeout_ms` 等）、`[backup]`（dir / keep / mirror_dir / uploads / verify / verify_max_age_hours）、`[usage]`（retain_days）、`[log]`（retain_days）、`[features]`（管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册、平台 API 总开关与各业务关停子开关）、`[app_auth] registration_mode`（open / invite_only / closed）、`[queue] worker_enabled`；复用 `[app]` 的 snowflake / hashids / encrypt_key 配置。server 用 `BEE_ADMIN_CONF`，worker 用 `AK_CONF` 指向同一份 INI；完整键见 `admin/conf/app.conf.example` 与 `deploy/app.conf.template`。`deploy/compose-up.sh` 将 `deploy/conf` 目录设为 0700（`app.conf` 为 0644 供容器 uid 10001 读取），防止其他宿主机用户读取密钥。
 - **日志**：bee_logs（tracing）；关键链路（入库、检索、模型调用）打结构化日志。
 - **指标**：`/metrics` 输出进程内 HTTP 指标与数据库表占用（`db_table_size_bytes` / `db_table_rows_est`，`information_schema.tables`，60s 缓存）。
 - **接口文档**：apidoc-rust 注解生成（随 M4 补全）。
@@ -176,7 +178,7 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 
 ## 11. 执行顺序与依赖
 
-M1 先搭 workspace、compose 与账号组织；M2 实现 `ai_core` 解析分块 / 稀疏与 RRF + `ai_index` + `ai_llm` embedding + `ai_store` 知识模型 + `ai_worker` 入库流水线与知识库 / 文档 / 分块 / 检索测试 API（已完成，v1.2.0）；v1.3.0 完成 `ai_llm` chat / rerank / Anthropic 流式、模型管理 API 与后台页面、连通性测试、供应商预设与安全可靠性加固；v1.3.1 完成运维与数据治理加固，v1.3.2 补齐登录注册与账号关停开关，v1.3.3 增加一键安装脚本 `scripts/install.sh` 与安装教程并精简静态站点（仅保留产品、安装、使用与已发布版本记录）；v1.3.4 修复 SSRF DNS 重绑定、检索长度上限、worker 连接池与雪花节点号覆盖、管理后台交互与静态站点问题；M3 剩余实现检索问答、总结与 Flutter 聊天 / 总结；M4 补齐安全、文档与分布式部署验证。详细任务拆分保存在开发分支 `dev` 的 `plan/`。
+M1 先搭 workspace、compose 与账号组织；M2 实现 `ai_core` 解析分块 / 稀疏与 RRF + `ai_index` + `ai_llm` embedding + `ai_store` 知识模型 + `ai_worker` 入库流水线与知识库 / 文档 / 分块 / 检索测试 API（已完成，v1.2.0）；v1.3.0 完成 `ai_llm` chat / rerank / Anthropic 流式、模型管理 API 与后台页面、连通性测试、供应商预设与安全可靠性加固；v1.3.1 完成运维与数据治理加固，v1.3.2 补齐登录注册与账号关停开关，v1.3.3 增加一键安装脚本 `scripts/install.sh` 与安装教程并精简静态站点（仅保留产品、安装、使用与已发布版本记录）；v1.3.4 修复 SSRF DNS 重绑定、检索长度上限、worker 连接池与雪花节点号覆盖、管理后台交互与静态站点问题；v1.3.5 补齐 Flutter 交互式验证码与 API 接口域名运行时配置、Android 发布签名与移动端网络策略、Webhook IP 钉定、Redis 分布式任务锁、异步本地存储与 QA / 笔记长度上限；M3 剩余实现检索问答、总结与 Flutter 聊天 / 总结；M4 补齐安全、文档与分布式部署验证。详细任务拆分保存在开发分支 `dev` 的 `plan/`。
 
 ## 12. 备份、保留与数据治理（v1.3.1 / v1.3.2 加固）
 

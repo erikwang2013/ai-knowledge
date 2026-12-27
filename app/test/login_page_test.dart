@@ -1,12 +1,27 @@
 import 'dart:async';
 
 import 'package:ai_knowledge/core/api_client.dart';
+import 'package:ai_knowledge/core/server_config.dart';
 import 'package:ai_knowledge/core/session.dart';
 import 'package:ai_knowledge/features/auth/auth_repository.dart';
 import 'package:ai_knowledge/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'captcha_test_helpers.dart';
+
+class _MemoryServerUrlStore implements ServerUrlStore {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String url) async {
+    value = url;
+  }
+}
 
 class _MemoryTokenStore implements TokenStore {
   String? value;
@@ -29,6 +44,8 @@ class _FakeAuthRepository implements AuthRepository {
   _FakeAuthRepository(this.session);
 
   final Session session;
+  CaptchaInfo captchaInfo = const CaptchaInfo.disabled();
+  Object? captchaError;
   int fetchCaptchaCalls = 0;
   int loginCalls = 0;
   int registerCalls = 0;
@@ -55,7 +72,8 @@ class _FakeAuthRepository implements AuthRepository {
   @override
   Future<CaptchaInfo> fetchCaptcha() async {
     fetchCaptchaCalls++;
-    return const CaptchaInfo.disabled();
+    if (captchaError != null) throw captchaError!;
+    return captchaInfo;
   }
 
   @override
@@ -105,24 +123,40 @@ class _FakeAuthRepository implements AuthRepository {
   }
 }
 
-Future<({_FakeAuthRepository repo, Session session})> _pumpApp(
+Future<({
+  _FakeAuthRepository repo,
+  Session session,
+  ServerConfig serverConfig,
+  _MemoryServerUrlStore serverStore,
+})> _pumpApp(
   WidgetTester tester, {
   void Function(_FakeAuthRepository repo)? setup,
 }) async {
   final session = Session(store: _MemoryTokenStore());
   final repo = _FakeAuthRepository(session);
   setup?.call(repo);
+  final serverStore = _MemoryServerUrlStore();
+  final serverConfig = ServerConfig(
+    defaultUrl: 'http://127.0.0.1:8080',
+    store: serverStore,
+  );
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         sessionProvider.overrideWithValue(session),
         authRepositoryProvider.overrideWithValue(repo),
+        serverConfigProvider.overrideWithValue(serverConfig),
       ],
       child: const AiKnowledgeApp(),
     ),
   );
   await tester.pumpAndSettle();
-  return (repo: repo, session: session);
+  return (
+    repo: repo,
+    session: session,
+    serverConfig: serverConfig,
+    serverStore: serverStore,
+  );
 }
 
 Future<void> _login(WidgetTester tester, String username, String password) async {
@@ -309,5 +343,147 @@ void main() {
     expect(app.repo.logoutCalls, 1);
     expect(app.session.isAuthenticated, isFalse);
     expect(find.byKey(const Key('login_submit')), findsOneWidget);
+  });
+
+  testWidgets('server settings validates, persists URL and reloads captcha',
+      (tester) async {
+    final app = await _pumpApp(tester);
+    expect(app.repo.fetchCaptchaCalls, 1);
+
+    await tester.tap(find.byKey(const Key('server_settings_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('server_url_field')), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('server_url_field')))
+          .controller
+          ?.text,
+      'http://127.0.0.1:8080',
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('server_url_field')),
+      'ftp://bad',
+    );
+    await tester.tap(find.byKey(const Key('server_url_save')));
+    await tester.pump();
+    expect(find.text('服务器地址需以 http:// 或 https:// 开头'), findsOneWidget);
+    expect(app.serverConfig.baseUrl, 'http://127.0.0.1:8080');
+    expect(app.serverStore.value, isNull);
+
+    await tester.enterText(
+      find.byKey(const Key('server_url_field')),
+      'https://kb.example.com/',
+    );
+    await tester.tap(find.byKey(const Key('server_url_save')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('server_url_field')), findsNothing);
+    expect(app.serverConfig.baseUrl, 'https://kb.example.com');
+    expect(app.serverStore.value, 'https://kb.example.com');
+    expect(app.repo.fetchCaptchaCalls, 2);
+  });
+
+  testWidgets('register page exposes server settings', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.byKey(const Key('go_register')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('server_settings_button')), findsOneWidget);
+  });
+
+  testWidgets('enabled click captcha gates login and sends Click payload',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final app = await _pumpApp(tester, setup: (repo) {
+      repo.captchaInfo = CaptchaInfo(
+        enabled: true,
+        captchaId: 'cap-1',
+        type: 'click',
+        image: captchaPngDataUri(300, 200),
+        extra: {
+          'texts': [
+            {'text': '云', 'order': 1},
+            {'text': '风', 'order': 2},
+          ],
+        },
+      );
+    });
+    expect(find.byKey(const Key('captcha_answer')), findsOneWidget);
+
+    await _login(tester, 'alice', 'password1');
+    await tester.pumpAndSettle();
+    expect(find.text('请输入验证码'), findsOneWidget);
+    expect(app.repo.loginCalls, 0);
+
+    final box = find.byKey(const Key('captcha_click_image'));
+    await tester.tapAt(tester.getTopLeft(box) + const Offset(60, 80));
+    await tester.pump();
+    // 首次点击会清除验证码错误文案并改变布局，重新取图块原点。
+    await tester.tapAt(tester.getTopLeft(box) + const Offset(180, 120));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.pumpAndSettle();
+
+    expect(app.repo.loginCalls, 1);
+    expect(app.repo.lastCaptchaId, 'cap-1');
+    expect(app.repo.lastCaptcha, {
+      'Click': [
+        [60.0, 80.0],
+        [180.0, 120.0],
+      ],
+    });
+    expect(find.text('进入知识库'), findsOneWidget);
+  });
+
+  testWidgets('enabled click captcha gates registration and sends Click payload',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final app = await _pumpApp(tester, setup: (repo) {
+      repo.captchaInfo = CaptchaInfo(
+        enabled: true,
+        captchaId: 'cap-reg',
+        type: 'click',
+        image: captchaPngDataUri(300, 200),
+        extra: {
+          'texts': [
+            {'text': '山', 'order': 1},
+          ],
+        },
+      );
+    });
+
+    await tester.tap(find.byKey(const Key('go_register')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('captcha_click_image')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('register_username')), 'bob_1');
+    await tester.enterText(find.byKey(const Key('register_password')), 'password1');
+    await tester.enterText(find.byKey(const Key('register_confirm')), 'password1');
+    await tester.tap(find.byKey(const Key('register_submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('请输入验证码'), findsOneWidget);
+    expect(app.repo.registerCalls, 0);
+
+    final box = find.byKey(const Key('captcha_click_image'));
+    await tester.tapAt(tester.getTopLeft(box) + const Offset(72, 96));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('register_submit')));
+    await tester.pumpAndSettle();
+
+    expect(app.repo.registerCalls, 1);
+    expect(app.repo.lastCaptchaId, 'cap-reg');
+    expect(app.repo.lastCaptcha, {
+      'Click': [
+        [72.0, 96.0],
+      ],
+    });
+    expect(find.text('进入知识库'), findsOneWidget);
   });
 }
