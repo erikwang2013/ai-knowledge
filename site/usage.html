@@ -17,16 +17,16 @@
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
-<meta property="og:title" content="使用说明 · ai-knowledge — 注册登录、提交知识、问答与总结">
-<meta property="og:description" content="ai-knowledge 使用说明：注册登录、创建知识库、四种知识提交方式、解析与分块、检索测试、SSE 流式问答与引用、文档与主题总结、模型配置、组织配额与管理后台。">
+<meta property="og:title" content="使用说明 · ai-knowledge — 注册登录、提交知识、检索测试与模型配置">
+<meta property="og:description" content="ai-knowledge 使用说明：注册登录、创建知识库、四种知识提交方式、解析与分块、检索测试、模型配置与管理后台运维能力。">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/usage.html">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge 项目预览">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="使用说明 · ai-knowledge — 注册登录、提交知识、问答与总结">
-<meta name="twitter:description" content="ai-knowledge 使用说明：注册登录、创建知识库、四种知识提交方式、解析与分块、检索测试、SSE 流式问答与引用、文档与主题总结、模型配置、组织配额与管理后台。">
+<meta name="twitter:title" content="使用说明 · ai-knowledge — 注册登录、提交知识、检索测试与模型配置">
+<meta name="twitter:description" content="ai-knowledge 使用说明：注册登录、创建知识库、四种知识提交方式、解析与分块、检索测试、模型配置与管理后台运维能力。">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/css/base.css">
@@ -62,7 +62,7 @@
   <div class="container">
     <p class="eyebrow">使用说明</p>
     <h1>从注册到得到答案</h1>
-    <p class="lead">个人注册即用；企业由 owner 邀请成员加入。终端用户使用 Flutter 客户端，平台运营使用 React 管理后台。当前 v1.3.3 已提供注册登录、组织与成员、知识库、四种知识提交方式、解析与分块、检索测试、模型配置与运维治理能力；问答、总结与用量配额页面尚未提供。</p>
+    <p class="lead">个人注册即用；企业由 owner 邀请成员加入。终端用户使用 Flutter 客户端，平台运营使用 React 管理后台。当前 v1.3.4 已提供注册登录、组织与成员、知识库、四种知识提交方式、解析与分块、检索测试、模型配置与运维治理能力；问答、总结与用量配额页面尚未提供。</p>
     <div class="doc-actions">
       <a class="btn" href="install.html">先看安装文档</a>
       <a class="btn btn--ghost" href="releases.html">看版本日志</a>
@@ -76,7 +76,7 @@
 <thead><tr><th>入口</th><th>面向</th><th>能做什么</th></tr></thead>
 <tbody>
 <tr><td><strong>Flutter 客户端</strong>（Android / iOS）</td><td>个人用户、组织成员</td><td>已提供：注册登录、组织切换、知识库、上传提交、分块管理、检索测试；问答、总结与我的用量尚未提供</td></tr>
-<tr><td><strong>React 管理后台</strong>（bee-rust-admin）</td><td>平台运营 / 平台管理员</td><td>模型管理（<code>/kb/model</code>：供应商 / 模型 / 预设 / 接口地址与 API Key / 连通性测试）与平台运营 API（租户、平台用户、角色、菜单、任务、审计、配置等）；沿用 RBAC、数据权限与审计</td></tr>
+<tr><td><strong>React 管理后台</strong>（bee-rust-admin）</td><td>平台运营 / 平台管理员</td><td>系统管理页面（仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等）与模型管理（<code>/kb/model</code>：供应商 / 模型 / 预设 / 接口地址与 API Key / 连通性测试）；租户 / 平台用户 / 知识库运营页面尚未提供；沿用 RBAC、数据权限与审计</td></tr>
 </tbody>
 </table>
 
@@ -111,7 +111,7 @@
 </table>
 <ul>
   <li><strong>去重</strong>：同组织同内容复用解析产物（<code>erik_parse_cache</code>）；同一知识库内重复上传直接拒绝。</li>
-  <li><strong>状态</strong>：<code>pending → parsing → indexing → ready</code>（可检索、可问答）或 <code>failed</code>（带可读原因，可重试）。</li>
+  <li><strong>状态</strong>：<code>pending → parsing → indexing → ready</code>（可检索）或 <code>failed</code>（带可读原因，可重试）。</li>
 </ul>
 <figure class="diagram-frame">
   <img src="assets/img/zh/diagrams/request-ingest.svg" alt="ai-knowledge 知识提交与入库请求周期图：四种来源、server 入队、worker 解析分块嵌入索引" width="980" height="720" loading="lazy">
@@ -157,7 +157,7 @@
 
 <h2 id="admin">8. 管理后台与运维</h2>
 <ul>
-  <li>已提供：模型管理 <code>/kb/model</code>（供应商配置、模型列表、主流供应商预设、接口地址 / API Key、连通性测试、引用保护）。</li>
+  <li>已提供：系统管理页面（仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等）与模型管理 <code>/kb/model</code>（供应商配置、模型列表、主流供应商预设、接口地址 / API Key、连通性测试、引用保护）；租户 / 平台用户 / 知识库运营页面尚未提供。</li>
   <li>沿用 bee-rust-admin：RBAC 菜单 + 按钮权限码、部门数据权限、操作审计（POST / PUT / DELETE 自动留痕）；内置备份、日志保留、通知重投等定时任务。</li>
   <li><strong>运维与数据治理</strong>：内置 <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code>（校验 + 镜像 + Webhook <code>backup.failed</code>）、<code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code> 等保留任务；<code>/metrics</code> 暴露 <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>；业务关停开关 <code>[features]</code>（平台 API 总开关、管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册与组织 / KB 写 / 上传 / URL / QA 笔记 / 检索测试 / 模型管理 / 连通性测试，单账号禁用走状态接口）、<code>registration_mode</code> 注册控制与 <code>worker_enabled</code> worker 消费开关，关停返回 503 <code>feature.disabled</code>；全部表使用 <code>erik_</code> 前缀，旧库启动自动迁移；恢复演练见仓库 <code>docs/operations.md</code>。</li>
   <li>ID 出入 JSON 一律 hashids 短串（非法短串 → 400）；接口统一信封 <code>{code, msg, data}</code>，错误带稳定业务错误码 <code>err</code>（+ <code>args</code>）。</li>
@@ -186,7 +186,7 @@
           <img src="assets/img/zh/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
-        <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
+        <p>开源 AI 知识库平台：知识提交、解析分块、混合检索与模型管理。Rust + Flutter + React，Apache-2.0。</p>
       </div>
       <div>
         <h3>项目</h3>

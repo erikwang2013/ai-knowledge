@@ -17,12 +17,20 @@ use serde_json::json;
 static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn env() -> Option<(String, String)> {
-    let redis = std::env::var("AK_TEST_REDIS_URL")
-        .ok()
-        .filter(|s| !s.is_empty())?;
-    let dsn = std::env::var("BEE_ADMIN_DB_DSN")
-        .ok()
-        .filter(|s| !s.is_empty())?;
+    let need = |key: &str| -> Option<String> {
+        match std::env::var(key).ok().filter(|s| !s.is_empty()) {
+            Some(v) => Some(v),
+            None => {
+                if std::env::var("CI").is_ok() || std::env::var("AK_TEST_STRICT").is_ok() {
+                    panic!("CI / AK_TEST_STRICT 下必须设置 {key}，集成测试不允许静默跳过");
+                }
+                eprintln!("跳过：未设置 {key}");
+                None
+            }
+        }
+    };
+    let redis = need("AK_TEST_REDIS_URL")?;
+    let dsn = need("BEE_ADMIN_DB_DSN")?;
     Some((redis, dsn))
 }
 

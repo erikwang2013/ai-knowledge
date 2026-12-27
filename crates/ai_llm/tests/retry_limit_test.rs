@@ -134,13 +134,16 @@ async fn concurrency_is_capped_per_provider() {
 
 #[tokio::test]
 async fn redis_rate_limiter_caps_per_second() {
-    let Ok(url) = std::env::var("AK_TEST_REDIS_URL") else {
+    let url = std::env::var("AK_TEST_REDIS_URL")
+        .ok()
+        .filter(|s| !s.is_empty());
+    let Some(url) = url else {
+        if std::env::var("CI").is_ok() || std::env::var("AK_TEST_STRICT").is_ok() {
+            panic!("CI / AK_TEST_STRICT 下必须设置 AK_TEST_REDIS_URL，测试不允许静默跳过");
+        }
         eprintln!("跳过：未设置 AK_TEST_REDIS_URL");
         return;
     };
-    if url.is_empty() {
-        return;
-    }
     let client = redis::Client::open(url.as_str()).unwrap();
     let conn = redis::aio::ConnectionManager::new(client.clone())
         .await

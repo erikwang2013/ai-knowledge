@@ -4,7 +4,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "ai-knowledge — 开源 AI 知识库平台",
-    "text": "ai-knowledge 是开源的 AI 知识库平台：个人和企业把 PDF、Word、网页、问答对和笔记提交进来，平台自动解析、切块、向量化；提供混合检索与检索测试、模型供应商与模型管理、运维与数据治理能力。Rust 2024、bee_rust、Flutter 3.x、React 19、Docker 一键安装、Apache-2.0。当前版本 v1.3.3。"
+    "text": "ai-knowledge 是开源的 AI 知识库平台：个人和企业把 PDF、Word、网页、问答对和笔记提交进来，平台自动解析、切块、向量化；提供混合检索与检索测试、模型供应商与模型管理、运维与数据治理能力。Rust 2024、bee_rust、Flutter 3.x、React 19、Docker 一键安装、Apache-2.0。当前版本 v1.3.4。"
   },
   {
     "lang": "zh",
@@ -32,7 +32,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "版本更新",
-    "text": "当前版本 v1.3.3：新增 scripts/install.sh 一键安装脚本与完整安装教程；v1.3.2 账号 / 登录 / 注册关停开关补齐；v1.3.1 运维与数据治理加固、业务关停开关与 erik_ 表前缀；v1.3.0 国内外主流大模型支持与模型管理；v1.2.0 知识提交与入库；v1.1.1 锁文件不再入库；v1.1.0 基础骨架、账号与单机部署；v1.0.0 设计与文档基线。"
+    "text": "当前版本 v1.3.4：安全与交互修复（SSRF、检索长度、worker 配置、管理后台与静态站点）；v1.3.3 一键安装脚本与安装教程；v1.3.2 账号 / 登录 / 注册关停开关补齐；v1.3.1 运维与数据治理加固、业务关停开关与 erik_ 表前缀；v1.3.0 国内外主流大模型支持与模型管理；v1.2.0 知识提交与入库；v1.1.1 锁文件不再入库；v1.1.0 基础骨架、账号与单机部署；v1.0.0 设计与文档基线。"
   },
   {
     "lang": "zh",
@@ -46,7 +46,7 @@
     "page": "首页",
     "url": "index.html",
     "title": "快速开始",
-    "text": "一键安装：curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash（或在仓库内运行 ./scripts/install.sh），自动检查并按需安装依赖、获取仓库、生成密钥与 app.conf、启动 MySQL / Redis / Qdrant / server / web（nginx），等待 /api/v1/health；默认 http://127.0.0.1:8081，初始管理员 admin 密码见 deploy/.env 的 INITIAL_ADMIN_PASSWORD；手动部署进入 deploy/ 运行 ./compose-up.sh；知识入库需手动启动 ai_worker（docker compose run --rm --entrypoint /app/ai_worker server）。当前版本 v1.3.3。"
+    "text": "一键安装：curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash（或在仓库内运行 ./scripts/install.sh），自动检查并按需安装依赖、获取仓库、生成密钥与 app.conf、启动 MySQL / Redis / Qdrant / server / web（nginx），等待 /api/v1/health；默认 http://127.0.0.1:8081，初始管理员 admin 密码见 deploy/.env 的 INITIAL_ADMIN_PASSWORD；手动部署进入 deploy/ 运行 ./compose-up.sh；知识入库需手动启动 ai_worker（docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server）。当前版本 v1.3.4。"
   },
   {
     "lang": "zh",
@@ -88,7 +88,7 @@
     "page": "项目介绍",
     "url": "intro.html",
     "title": "当前版本",
-    "text": "当前版本 v1.3.3 已提供账号与组织、知识提交、纯 Rust 解析与分块、ai_worker 入库流水线、混合检索与检索测试、模型供应商 / 模型管理（/kb/model、供应商预设、AES-256-GCM 密钥加密、连通性测试）、运维与数据治理（备份校验镜像、保留清理、/metrics、erik_ 表前缀、业务与登录注册关停开关）以及一键安装脚本 scripts/install.sh。"
+    "text": "当前版本 v1.3.4 已提供账号与组织、知识提交、纯 Rust 解析与分块、ai_worker 入库流水线、混合检索与检索测试、模型供应商 / 模型管理（/kb/model、供应商预设、AES-256-GCM 密钥加密、连通性测试）、运维与数据治理（备份校验镜像、保留清理、/metrics、erik_ 表前缀、业务与登录注册关停开关）以及一键安装脚本 scripts/install.sh。"
   },
   {
     "lang": "zh",
@@ -101,7 +101,14 @@
     "lang": "zh",
     "page": "版本日志",
     "url": "releases.html",
-    "title": "v1.3.3 一键安装脚本、安装教程与静态站点清理（最新）",
+    "title": "v1.3.4 安全修复、交互改进与测试加固（最新）",
+    "text": "v1.3.4（2026-12-27）：修复 URL 抓取 SSRF DNS rebinding TOCTOU（解析校验后把连接钉到已校验 IP，并拦截 CGNAT / 文档段 / 保留段 / NAT64 / 6to4）；检索测试增加 2000 字符上限；worker 读取 [db] max_connections 并支持 AK_SNOWFLAKE_WORKER / AK_SNOWFLAKE_DC 覆盖，默认 worker 命令使用 -e AK_SNOWFLAKE_WORKER=2；一键安装脚本支持 AIK_DOCKER_INSTALL_URL / AIK_DOCKER_INSTALL_SHA256；Qdrant 固定 v1.12.4；管理后台修复英文区域标签、临时网络错误重试与账号菜单键盘操作；静态站点修复英文导航、导航高亮、表情图片点击、使用说明 OG/Twitter meta 与旧功能文案，补充管理后台页面说明；新增 scripts/check-site.sh 与 scripts/test-install.sh，CI 改为仅手动触发并新增 site / scripts job 与严格测试环境变量；补齐 SSRF、检索长度、worker 配置与认证状态测试。"
+  },
+  {
+    "lang": "zh",
+    "page": "版本日志",
+    "url": "releases.html",
+    "title": "v1.3.3 一键安装脚本、安装教程与静态站点清理",
     "text": "v1.3.3（2026-12-27）：新增 scripts/install.sh 一键安装脚本（仓库内执行或 curl | bash；自动检查 / 安装缺失依赖，Linux 包管理器与 Docker 官方安装脚本，无 Docker 权限时临时 sudo 并加入 docker 组；远程模式克隆到 ./ai-knowledge，支持 --dir / --branch / --no-deps；调用 deploy/compose-up.sh 并等待 /api/v1/health）；README、deploy/README 与静态站点新增安装教程；静态站点只保留产品、安装、使用与已发布版本记录；README 与静态站点增加商业授权联系 erik@erik.xyz；CI 加固（含安全审计独立 job）、compose 日志轮转、nginx 访问日志脱敏与 [db] max_connections。"
   },
   {
@@ -172,7 +179,7 @@
     "page": "安装文档",
     "url": "install.html",
     "title": "手动部署（compose-up.sh）",
-    "text": "git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git；cd deploy；./compose-up.sh 生成 .env 与 conf/app.conf 后 docker compose up -d --build。需要 Docker 24+、Compose v2、openssl、envsubst；服务：web（nginx + 管理后台）、server（bee_admin 内网 8080）、mysql、redis、qdrant；ai_worker 手动运行 docker compose run --rm --entrypoint /app/ai_worker server。"
+    "text": "git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git；cd deploy；./compose-up.sh 生成 .env 与 conf/app.conf 后 docker compose up -d --build。需要 Docker 24+、Compose v2、openssl、envsubst；服务：web（nginx + 管理后台）、server（bee_admin 内网 8080）、mysql、redis、qdrant；ai_worker 手动运行 docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server。"
   },
   {
     "lang": "zh",
@@ -214,7 +221,7 @@
     "page": "使用说明",
     "url": "usage.html",
     "title": "角色与入口",
-    "text": "Flutter 客户端面向个人用户与组织成员（已提供注册登录、组织切换、知识库、上传提交、分块管理、检索测试；问答、总结与用量页面尚未提供）；React 管理后台面向平台运营 / 平台管理员（模型管理 /kb/model 与平台运营 API；其余前端页面尚未提供）。"
+    "text": "Flutter 客户端面向个人用户与组织成员（已提供注册登录、组织切换、知识库、上传提交、分块管理、检索测试；问答、总结与用量页面尚未提供）；React 管理后台面向平台运营 / 平台管理员（已提供仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等系统页面与模型管理 /kb/model；租户 / 平台用户 / 知识库运营页面尚未提供）。"
   },
   {
     "lang": "zh",
@@ -270,7 +277,7 @@
     "page": "使用说明",
     "url": "usage.html",
     "title": "管理后台与运维",
-    "text": "已提供模型管理 /kb/model 与平台运营 API（租户、平台用户、角色、菜单、任务、审计、配置等）；沿用 bee-rust-admin 的 RBAC、数据权限、操作审计与定时任务；内置 db_backup / uploads_backup / backup_verify、保留清理任务、/metrics 表大小指标、业务与登录注册 / 账号关停开关、registration_mode、worker_enabled 与 erik_ 表前缀；详见 docs/operations.md。"
+    "text": "已提供仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等系统页面与模型管理 /kb/model（供应商配置、模型列表、预设、接口地址 / API Key、连通性测试、引用保护）；租户 / 平台用户 / 知识库运营页面尚未提供；沿用 bee-rust-admin 的 RBAC、数据权限、操作审计与定时任务；内置 db_backup / uploads_backup / backup_verify、保留清理任务、/metrics 表大小指标、业务与登录注册 / 账号关停开关、registration_mode、worker_enabled 与 erik_ 表前缀；详见 docs/operations.md。"
   },
   {
     "lang": "zh",
@@ -284,7 +291,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "ai-knowledge — Open-source AI knowledge base",
-    "text": "ai-knowledge is an open-source AI knowledge base for individuals and enterprises: submit PDFs, Word files, web pages, Q&A pairs and notes; the platform parses, chunks and embeds them; hybrid retrieval, retrieval testing, model provider / model management and operations governance. Rust 2024, bee_rust, Flutter 3.x, React 19, one-click Docker install, Apache-2.0. Current release v1.3.3."
+    "text": "ai-knowledge is an open-source AI knowledge base for individuals and enterprises: submit PDFs, Word files, web pages, Q&A pairs and notes; the platform parses, chunks and embeds them; hybrid retrieval, retrieval testing, model provider / model management and operations governance. Rust 2024, bee_rust, Flutter 3.x, React 19, one-click Docker install, Apache-2.0. Current release v1.3.4."
   },
   {
     "lang": "en",
@@ -312,7 +319,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "Releases",
-    "text": "Current release v1.3.3: scripts/install.sh one-click installer and install guides; v1.3.2 account / login / registration kill switches; v1.3.1 operations hardening, business kill switches and erik_ prefix; v1.3.0 mainstream LLM support and model management; v1.2.0 submission & ingestion; v1.1.1 lock files untracked; v1.1.0 foundation, accounts and single-host deployment; v1.0.0 design & documentation baseline."
+    "text": "Current release v1.3.4: security and UX fixes (SSRF, retrieval length, worker config, admin console and static site); v1.3.3 one-click installer and install guides; v1.3.2 account / login / registration kill switches; v1.3.1 operations hardening, business kill switches and erik_ prefix; v1.3.0 mainstream LLM support and model management; v1.2.0 submission & ingestion; v1.1.1 lock files untracked; v1.1.0 foundation, accounts and single-host deployment; v1.0.0 design & documentation baseline."
   },
   {
     "lang": "en",
@@ -326,7 +333,7 @@
     "page": "Home",
     "url": "en/index.html",
     "title": "Quick start",
-    "text": "One-click install: curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash (or ./scripts/install.sh in a checkout) checks and installs missing dependencies, fetches the repo, generates secrets and app.conf, starts MySQL / Redis / Qdrant / server / web (nginx) and waits for /api/v1/health; default http://127.0.0.1:8081, admin user admin with initial password in deploy/.env as INITIAL_ADMIN_PASSWORD; manual deploy: cd deploy && ./compose-up.sh; start ingestion manually with docker compose run --rm --entrypoint /app/ai_worker server. Current release v1.3.3."
+    "text": "One-click install: curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash (or ./scripts/install.sh in a checkout) checks and installs missing dependencies, fetches the repo, generates secrets and app.conf, starts MySQL / Redis / Qdrant / server / web (nginx) and waits for /api/v1/health; default http://127.0.0.1:8081, admin user admin with initial password in deploy/.env as INITIAL_ADMIN_PASSWORD; manual deploy: cd deploy && ./compose-up.sh; start ingestion manually with docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server. Current release v1.3.4."
   },
   {
     "lang": "en",
@@ -368,7 +375,7 @@
     "page": "Overview",
     "url": "en/intro.html",
     "title": "Current release",
-    "text": "Current release v1.3.3 provides accounts and organizations, knowledge submission, pure-Rust parsing and chunking, ai_worker ingestion, hybrid retrieval and retrieval testing, model provider / model management (/kb/model, provider presets, AES-256-GCM key encryption, connectivity tests), operations and data governance (verified mirror backups, retention, /metrics, erik_ prefix, business and login/registration kill switches), and scripts/install.sh one-click install."
+    "text": "Current release v1.3.4 provides accounts and organizations, knowledge submission, pure-Rust parsing and chunking, ai_worker ingestion, hybrid retrieval and retrieval testing, model provider / model management (/kb/model, provider presets, AES-256-GCM key encryption, connectivity tests), operations and data governance (verified mirror backups, retention, /metrics, erik_ prefix, business and login/registration kill switches), and scripts/install.sh one-click install."
   },
   {
     "lang": "en",
@@ -381,7 +388,14 @@
     "lang": "en",
     "page": "Releases",
     "url": "en/releases.html",
-    "title": "v1.3.3 One-click installer, install guides and static site cleanup (Latest)",
+    "title": "v1.3.4 Security fixes, UX improvements and test hardening (Latest)",
+    "text": "v1.3.4 (2026-12-27): fixed URL-fetch SSRF DNS rebinding TOCTOU (pin the connection to the validated IP after DNS checks; block CGNAT / documentation / reserved / NAT64 / 6to4 ranges); enforce a 2000-character retrieval-test query limit; worker honors [db] max_connections and supports AK_SNOWFLAKE_WORKER / AK_SNOWFLAKE_DC overrides (default worker command uses -e AK_SNOWFLAKE_WORKER=2); installer supports AIK_DOCKER_INSTALL_URL / AIK_DOCKER_INSTALL_SHA256; Qdrant pinned to v1.12.4; admin console fixes hard-coded Chinese region labels in English, transient network errors now show retry instead of logging out, and account menu is keyboard accessible; static site fixes English navigation, active-nav highlight, expression image click interception, stale usage OG/Twitter meta and outdated feature copy, and documents available admin pages; added scripts/check-site.sh and scripts/test-install.sh; CI is manual-only with site / scripts jobs and strict test env; tests added for SSRF ranges, retrieval length, worker config and auth state."
+  },
+  {
+    "lang": "en",
+    "page": "Releases",
+    "url": "en/releases.html",
+    "title": "v1.3.3 One-click installer, install guides and static site cleanup",
     "text": "v1.3.3 (2026-12-27): added scripts/install.sh (run in a checkout or via curl | bash; checks / installs missing dependencies via Linux package managers and Docker official script; sudo fallback and docker group; remote mode clones into ./ai-knowledge with --dir / --branch / --no-deps; calls deploy/compose-up.sh and waits for /api/v1/health); README, deploy/README and static site add install guides; site keeps only product, install, usage and released-version content; commercial licensing contact erik@erik.xyz added; CI hardening (including a dedicated security-audit job), compose log rotation, nginx access-log redaction and [db] max_connections."
   },
   {
@@ -452,7 +466,7 @@
     "page": "Install",
     "url": "en/install.html",
     "title": "Manual deployment (compose-up.sh)",
-    "text": "git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git; cd deploy; ./compose-up.sh generates .env and conf/app.conf then runs docker compose up -d --build. Requires Docker 24+, Compose v2, openssl, envsubst; services: web (nginx + admin console), server (bee_admin 8080 internal), mysql, redis, qdrant; start ai_worker manually with docker compose run --rm --entrypoint /app/ai_worker server."
+    "text": "git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git; cd deploy; ./compose-up.sh generates .env and conf/app.conf then runs docker compose up -d --build. Requires Docker 24+, Compose v2, openssl, envsubst; services: web (nginx + admin console), server (bee_admin 8080 internal), mysql, redis, qdrant; start ai_worker manually with docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server."
   },
   {
     "lang": "en",
@@ -494,7 +508,7 @@
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Roles and entry points",
-    "text": "Flutter client for individuals and org members (sign up / in, org switch, KBs, upload / submission, chunk management, retrieval test; chat, summaries and My usage not available yet); React admin console for platform operators (Model management /kb/model and platform operations APIs; remaining frontend pages not available yet)."
+    "text": "Flutter client for individuals and org members (sign up / in, org switch, KBs, upload / submission, chunk management, retrieval test; chat, summaries and My usage not available yet); React admin console for platform operators (system pages: dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments; plus Model management /kb/model; tenant / platform-user / knowledge-base operations pages not available yet)."
   },
   {
     "lang": "en",
@@ -550,7 +564,7 @@
     "page": "Usage",
     "url": "en/usage.html",
     "title": "Admin console and operations",
-    "text": "Model management /kb/model and platform operations APIs (tenants, platform users, roles, menus, jobs, audit, config) are available; reuses bee-rust-admin RBAC, data scope, audit and scheduled jobs; built-in db_backup / uploads_backup / backup_verify, retention jobs, /metrics table sizes, business and login/registration / account kill switches, registration_mode, worker_enabled and erik_ table prefix; see docs/operations.md."
+    "text": "System pages (dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments) and model management /kb/model (providers, models, presets, base URL / API key, connectivity tests, reference protection) are available; tenant / platform-user / knowledge-base operations pages are not available yet; reuses bee-rust-admin RBAC, data scope, audit and scheduled jobs; built-in db_backup / uploads_backup / backup_verify, retention jobs, /metrics table sizes, business and login/registration / account kill switches, registration_mode, worker_enabled and erik_ table prefix; see docs/operations.md."
   },
   {
     "lang": "en",

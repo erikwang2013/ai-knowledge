@@ -81,6 +81,7 @@ fn parses_complete_test_ini_with_defaults() {
     assert_eq!(c.max_chunks_per_doc, 2000);
     assert_eq!(c.max_doc_tokens, 2_000_000);
     assert_eq!(c.pdf_max_pages, 2000);
+    assert_eq!(c.db_max_connections, 10);
     assert_eq!(c.snowflake_worker, 1);
     assert_eq!(c.snowflake_dc, 1);
     assert_eq!(
@@ -163,4 +164,25 @@ fn missing_or_empty_db_dsn_is_error() {
     assert!(err.contains("dsn"), "错误信息应提到 dsn: {err}");
     let err = parse_err("[db]\ndsn =   \n");
     assert!(err.contains("dsn"), "空 dsn 也应报错: {err}");
+}
+
+#[test]
+fn db_max_connections_validates_and_env_overrides_snowflake() {
+    let err = parse_err("[db]\ndsn = mysql://u:p@127.0.0.1:3306/kb\nmax_connections = 0\n");
+    assert!(err.contains("max_connections"), "{err}");
+
+    let mut c = WorkerConf::from_ini(TEST_INI).expect("解析测试配置");
+    c.apply_env_overrides(|k| match k {
+        "AK_SNOWFLAKE_WORKER" => Some("2".to_string()),
+        "AK_SNOWFLAKE_DC" => Some("3".to_string()),
+        _ => None,
+    })
+    .expect("环境变量覆盖");
+    assert_eq!((c.snowflake_worker, c.snowflake_dc), (2, 3));
+
+    let mut c = WorkerConf::from_ini(TEST_INI).expect("解析测试配置");
+    let err = c
+        .apply_env_overrides(|k| (k == "AK_SNOWFLAKE_WORKER").then(|| "bad".to_string()))
+        .expect_err("非法节点号应拒绝");
+    assert!(err.contains("AK_SNOWFLAKE_WORKER"), "{err}");
 }

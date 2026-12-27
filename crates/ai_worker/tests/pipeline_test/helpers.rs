@@ -65,9 +65,19 @@ pub struct EnvVars {
 
 /// 三个环境变量缺任一返回 None；DSN 指到非 `*_test` 库直接 panic（测试会 DROP 全部表）。
 pub fn require_env() -> Option<EnvVars> {
-    let dsn = std::env::var("BEE_ADMIN_DB_DSN")
-        .ok()
-        .filter(|s| !s.is_empty());
+    let need = |key: &str| -> Option<String> {
+        match std::env::var(key).ok().filter(|s| !s.is_empty()) {
+            Some(v) => Some(v),
+            None => {
+                if std::env::var("CI").is_ok() || std::env::var("AK_TEST_STRICT").is_ok() {
+                    panic!("CI / AK_TEST_STRICT 下必须设置 {key}，集成测试不允许静默跳过");
+                }
+                eprintln!("跳过：未设置 {key}");
+                None
+            }
+        }
+    };
+    let dsn = need("BEE_ADMIN_DB_DSN");
     if let Some(d) = &dsn {
         let db = d
             .split("://")
@@ -80,12 +90,8 @@ pub fn require_env() -> Option<EnvVars> {
             "拒绝执行：BEE_ADMIN_DB_DSN 指向的库 `{db}` 不是 *_test 库（测试会 DROP 全部表）"
         );
     }
-    let redis_url = std::env::var("AK_TEST_REDIS_URL")
-        .ok()
-        .filter(|s| !s.is_empty())?;
-    let qdrant_url = std::env::var("AK_TEST_QDRANT_URL")
-        .ok()
-        .filter(|s| !s.is_empty())?;
+    let redis_url = need("AK_TEST_REDIS_URL")?;
+    let qdrant_url = need("AK_TEST_QDRANT_URL")?;
     Some(EnvVars {
         dsn: dsn?,
         redis_url,
@@ -266,6 +272,7 @@ impl TestEnv {
         let stream = format!("{base}:stream");
         let mut conf = WorkerConf {
             db_dsn: vars.dsn.clone(),
+            db_max_connections: 10,
             redis_url: vars.redis_url.clone(),
             redis_key_prefix: prefix.clone(),
             qdrant_url: vars.qdrant_url.clone(),

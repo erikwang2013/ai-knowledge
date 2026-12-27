@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ai-knowledge — Open-source AI knowledge base · Upload knowledge, ask AI</title>
-<meta name="description" content="ai-knowledge is an open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval lets AI answer with citations and summarize documents. Rust + Flutter + React, Docker single-host and distributed deployment.">
-<meta name="keywords" content="AI knowledge base, open-source knowledge base, RAG, Dify, FastGPT, RAGFlow, Rust, bee_rust, Flutter, Qdrant, hybrid retrieval, document Q&amp;A, document summary">
+<title>ai-knowledge — Open-source AI knowledge base · Upload, parse and retrieve</title>
+<meta name="description" content="ai-knowledge is an open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval and retrieval testing, model provider / model management and operations governance. Rust + Flutter + React, one-click Docker install.">
+<meta name="keywords" content="AI knowledge base, open-source knowledge base, RAG, Dify, FastGPT, RAGFlow, Rust, bee_rust, Flutter, Qdrant, hybrid retrieval, retrieval test, model management">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
@@ -17,16 +17,16 @@
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
-<meta property="og:title" content="ai-knowledge — Open-source AI knowledge base · Upload knowledge, ask AI">
-<meta property="og:description" content="ai-knowledge is an open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval lets AI answer with citations and summarize documents. Rust + Flutter + React, Docker single-host and distributed deployment.">
+<meta property="og:title" content="ai-knowledge — Open-source AI knowledge base · Upload, parse and retrieve">
+<meta property="og:description" content="ai-knowledge is an open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval and retrieval testing, model provider / model management and operations governance. Rust + Flutter + React, one-click Docker install.">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/en/">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge preview">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="ai-knowledge — Open-source AI knowledge base · Upload knowledge, ask AI">
-<meta name="twitter:description" content="ai-knowledge is an open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval lets AI answer with citations and summarize documents. Rust + Flutter + React, Docker single-host and distributed deployment.">
+<meta name="twitter:title" content="ai-knowledge — Open-source AI knowledge base · Upload, parse and retrieve">
+<meta name="twitter:description" content="ai-knowledge is an open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval and retrieval testing, model provider / model management and operations governance. Rust + Flutter + React, one-click Docker install.">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <script type="application/ld+json">
 {
@@ -35,10 +35,10 @@
   "name": "ai-knowledge",
   "alternateName": "ai-knowledge open-source AI knowledge base",
   "url": "https://package.erik.xyz/ai-knowledge/en/",
-  "description": "Open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval lets AI answer with citations and summarize documents. Rust + Flutter + React, Docker single-host and distributed deployment.",
+  "description": "Open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval and retrieval testing, model provider / model management and operations governance. Rust + Flutter + React, one-click Docker install.",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "Linux",
-  "softwareVersion": "1.3.3",
+  "softwareVersion": "1.3.4",
   "inLanguage": "en",
   "license": "https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE",
   "codeRepository": "https://github.com/erikwang2013/ai-knowledge",
@@ -65,17 +65,17 @@
 
 <header class="site-header">
   <div class="container header-inner">
-    <a class="brand" href="../index.html" aria-label="ai-knowledge home">
+    <a class="brand" href="index.html" aria-label="ai-knowledge home">
       <img src="../assets/img/en/pet/mingmou-head.svg" alt="" width="38" height="38">
       <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
     </a>
     <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open navigation"><span></span></button>
     <nav class="nav" id="site-nav" aria-label="Main navigation">
-      <a href="../index.html">Home</a>
-      <a href="../intro.html">Overview</a>
-      <a href="../releases.html">Releases</a>
-      <a href="../install.html">Install</a>
-      <a href="../usage.html">Usage</a>
+      <a href="index.html">Home</a>
+      <a href="intro.html">Overview</a>
+      <a href="releases.html">Releases</a>
+      <a href="install.html">Install</a>
+      <a href="usage.html">Usage</a>
       <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">Search</button>
       <a class="nav-lang" href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a>
       <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
@@ -91,8 +91,8 @@
       <div class="hero-inner">
         <div class="hero-copy">
           <p class="eyebrow">Rust · RAG · Self-hosted</p>
-          <h1>Upload docs,<br><em>ask and cite.</em></h1>
-          <p class="lead">Open-source AI knowledge base: submit PDFs, Word files, web pages, Q&amp;A pairs and notes; the platform parses, chunks and embeds them, then hybrid retrieval lets AI answer with citations and summarize.</p>
+          <h1>Upload docs,<br><em>make them searchable.</em></h1>
+          <p class="lead">Open-source AI knowledge base: submit PDFs, Word files, web pages, Q&amp;A pairs and notes; the platform parses, chunks and embeds them, then hybrid retrieval and retrieval testing help you inspect hits and scores.</p>
           <div class="btn-row">
             <a class="btn" href="install.html">Get started <span aria-hidden="true">→</span></a>
             <a class="btn btn--ghost" href="intro.html">Why ai-knowledge</a>
@@ -103,7 +103,7 @@
             <li class="badge">Flutter 3.x</li>
             <li class="badge badge--cyan">Docker-ready</li>
           </ul>
-          <p class="hero-note">Current release v1.3.3: accounts &amp; orgs, knowledge submission &amp; ingestion, model management and operations hardening (verified mirror backups / retention cleanup / business and login/registration kill switches / erik_ table prefix) are available; one-click install with <code>scripts/install.sh</code> or manual docker compose deployment.</p>
+          <p class="hero-note">Current release v1.3.4: accounts &amp; orgs, knowledge submission &amp; ingestion, model management and operations hardening (verified mirror backups / retention cleanup / business and login/registration kill switches / erik_ table prefix) are available; one-click install with <code>scripts/install.sh</code> or manual docker compose deployment.</p>
         </div>
         <div class="pet-stage">
           <div class="pet-stage__platform" aria-hidden="true"></div>
@@ -111,7 +111,7 @@
             <img src="../assets/img/en/pet/mingmou-onduty.svg" alt="Mingmou, the ai-knowledge project pet, on duty" width="512" height="512">
           </div>
           <span class="pet-chip pet-chip--1" aria-hidden="true">RAG</span>
-          <span class="pet-chip pet-chip--2" aria-hidden="true">SSE</span>
+          <span class="pet-chip pet-chip--2" aria-hidden="true">BM25</span>
           <span class="pet-chip pet-chip--3" aria-hidden="true">RRF</span>
           <button class="pet-stage__hint" type="button" data-pet-next>Change expression ↻</button>
         </div>
@@ -132,7 +132,7 @@
         <h2>Turn scattered documents into knowledge you can ask</h2>
         <p>It solves a practical problem: <strong>knowledge is scattered across PDFs, Word files, web pages and chat logs — slow to find, slower to answer</strong>. ai-knowledge parses, chunks and embeds all of it into a knowledge base you can question.</p>
         <p>Features and implementation borrow the best from Dify, FastGPT and RAGFlow: FastGPT-style hybrid retrieval and hit testing, RAGFlow-style parsing and chunking, Dify-style knowledge operations. The backend is Rust (<a href="https://github.com/erikwang2013/bee-rust" target="_blank" rel="noopener">bee-rust</a> framework), the admin console extends <a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin</a>, and the client is Flutter.</p>
-        <p>Answers are traceable: retrieved text is untrusted data, and <strong>the prompt only asks the model to answer from the given material and cite [1][2]</strong>. When nothing matches, it says “not found” instead of making things up.</p>
+        <p>Retrieval is verifiable: <strong>retrieval tests return hit chunks, relevance scores and source documents</strong>; they are read-only and never call a chat model, making ingestion and retrieval results easy to check.</p>
         <p><a href="intro.html">Read the overview</a> · <a href="usage.html">Usage guide</a> · <a href="install.html">Installation guide</a></p>
       </div>
       <ul class="fact-list">
@@ -202,10 +202,11 @@
       <div class="section-head reveal">
         <p class="eyebrow">Releases</p>
         <h2>Released versions</h2>
-        <p class="lead">Current release v1.3.3 adds the one-click installer and install guides on top of accounts, ingestion, model management and operations governance. Below are the released versions.</p>
+        <p class="lead">Current release v1.3.4 adds the one-click installer, security fixes and UX improvements on top of accounts, ingestion, model management and operations governance. Below are the released versions.</p>
       </div>
       <ol class="timeline">
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.3</span><span class="tl-date">2026-12-27 · Latest</span></div><h3>One-click install &amp; docs update</h3><p>Added <code>scripts/install.sh</code>: checks and installs missing dependencies, fetches the repository, calls <code>deploy/compose-up.sh</code> to generate secrets and config, starts the stack and waits for the health check; README and static site add install tutorials, and the site keeps only product, install, usage and released-version information.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.4</span><span class="tl-date">2026-12-27 · Latest</span></div><h3>Security fixes &amp; UX improvements</h3><p>Fixed URL-fetch SSRF DNS rebinding and expanded blocked reserved ranges; added a 2000-character retrieval-test limit; worker honors <code>[db] max_connections</code> and supports <code>AK_SNOWFLAKE_WORKER</code> / <code>AK_SNOWFLAKE_DC</code> overrides; admin console fixes English region labels, retry on transient auth errors and keyboard-accessible account menu; static site fixes English navigation, meta, copy and expression interactions, with new site/installer checks; CI is manual-only with site / scripts jobs.</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.3</span><span class="tl-date">2026-12-27</span></div><h3>One-click install &amp; docs update</h3><p>Added <code>scripts/install.sh</code>: checks and installs missing dependencies, fetches the repository, calls <code>deploy/compose-up.sh</code> to generate secrets and config, starts the stack and waits for the health check; README and static site add install tutorials, and the site keeps only product, install, usage and released-version information.</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.2</span><span class="tl-date">2026-12-26</span></div><h3>Account, login and registration kill switches completed</h3><p>Completes the global <code>[features]</code> switches: <code>admin_login_enabled</code>, <code>admin_non_super_enabled</code>, <code>platform_users_enabled</code>, <code>platform_login_enabled</code> and <code>platform_register_enabled</code>; disabled entries return 503 <code>feature.disabled</code>, reads and stored data remain, and per-account disable uses the admin / platform-user status APIs.</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.1</span><span class="tl-date">2026-12-26</span></div><h3>Backups, retention, metrics and kill switches</h3><p>Operations &amp; data governance hardening: <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> verified mirror backups and Webhook <code>backup.failed</code>, compose dual backup volumes and ROW binlog PITR; <code>usage_log_clean</code> / <code>kb_job_clean</code> retention; <code>/metrics</code> table-size gauges; all tables use the <code>erik_</code> prefix with automatic migration. Business kill switches: <code>[features]</code> platform API master switch and org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity test sub-switches, <code>registration_mode</code> registration control, <code>[queue] worker_enabled</code> consumption switch.</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.0</span><span class="tl-date">2026-12-26</span></div><h3>Connect mainstream LLMs</h3><p>OpenAI-compatible / Anthropic Messages / Ollama; streaming chat SSE, batched embedding, rerank and connectivity tests; admin <code>/kb/model</code> and APIs to configure provider base URLs, API keys (encrypted at rest, masked) and models, with presets for mainstream providers and reference protection; rate limits, embedding-cache singleflight and security hardening.</p></li>
@@ -263,7 +264,7 @@
       <div class="section-head reveal">
         <p class="eyebrow">Quick start</p>
         <h2>One command on a single host, or three manual steps</h2>
-        <p class="lead">First start creates tables and seeds automatically; you need MySQL 8.4, Redis 7, Qdrant and a model service (Anthropic / OpenAI-compatible / Ollama). Current release v1.3.3.</p>
+        <p class="lead">First start creates tables and seeds automatically; you need MySQL 8.4, Redis 7, Qdrant and a model service (Anthropic / OpenAI-compatible / Ollama). Current release v1.3.4.</p>
       </div>
       <div class="quick-grid">
         <div class="quick-card quick-card--steps reveal">
@@ -271,7 +272,7 @@
           <ol class="steps">
             <li><div><b>Clone the repo</b><br><code>git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git</code></div></li>
             <li><div><b>Generate config</b><br>Manual deployment: run <code>./compose-up.sh</code> in <code>deploy/</code> — it generates secrets, renders <code>app.conf</code> (0644) and starts MySQL / Redis / Qdrant / server / web.</div></li>
-            <li><div><b>Check health and sign in</b><br>Once <code>curl http://127.0.0.1:8081/api/v1/health</code> returns OK, open the admin console (initial password in <code>deploy/.env</code>); start ingestion with <code>docker compose run --rm --entrypoint /app/ai_worker server</code> in another terminal.</div></li>
+            <li><div><b>Check health and sign in</b><br>Once <code>curl http://127.0.0.1:8081/api/v1/health</code> returns OK, open the admin console (initial password in <code>deploy/.env</code>); start ingestion with <code>docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server</code> in another terminal.</div></li>
           </ol>
           <div class="quick-links"><a class="btn" href="install.html">Full installation guide</a><a class="btn btn--ghost" href="usage.html">User guide</a></div>
         </div>
@@ -318,22 +319,22 @@ curl -fsSL \
           <img src="../assets/img/en/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
-        <p>Open-source AI knowledge base: upload and submit knowledge, hybrid retrieval, cited AI answers and summaries. Rust + Flutter + React, Apache-2.0.</p>
+        <p>Open-source AI knowledge base: knowledge submission, parsing &amp; chunking, hybrid retrieval and model management. Rust + Flutter + React, Apache-2.0.</p>
       </div>
       <div>
         <h3>Project</h3>
         <ul class="footer-links">
-          <li><a href="../intro.html">Overview</a></li>
-          <li><a href="../releases.html">Releases</a></li>
-          <li><a href="../index.html#support">Support</a></li>
+          <li><a href="intro.html">Overview</a></li>
+          <li><a href="releases.html">Releases</a></li>
+          <li><a href="index.html#support">Support</a></li>
           <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
         </ul>
       </div>
       <div>
         <h3>Docs</h3>
         <ul class="footer-links">
-          <li><a href="../install.html">Installation</a></li>
-          <li><a href="../usage.html">User guide</a></li>
+          <li><a href="install.html">Installation</a></li>
+          <li><a href="usage.html">User guide</a></li>
           <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
         </ul>
       </div>

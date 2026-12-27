@@ -62,7 +62,7 @@
   <div class="container">
     <p class="eyebrow">项目介绍</p>
     <h1>开源 AI 知识库，<br>为个人与企业而建</h1>
-    <p class="lead">把 PDF、Word、网页、问答对和笔记变成可以对话的知识：平台负责解析、切块、向量化，AI 带着引用回答并总结。Rust 服务端、Flutter 客户端、React 管理后台，Apache-2.0 开源。</p>
+    <p class="lead">把 PDF、Word、网页、问答对和笔记变成可检索的知识：平台负责解析、切块、向量化，支持混合检索与检索测试、模型管理与运维治理。Rust 服务端、Flutter 客户端、React 管理后台，Apache-2.0 开源。</p>
     <div class="doc-actions">
       <a class="btn" href="releases.html">看版本日志</a>
       <a class="btn btn--ghost" href="install.html">看安装文档</a>
@@ -77,7 +77,7 @@
 <ul>
   <li><strong>提交知识</strong>：文件（PDF、Word、Excel、PPT、Markdown、TXT、HTML、CSV）、网页 URL、问答对或笔记，进入自己的知识库。</li>
   <li><strong>后台加工</strong>：worker 异步完成解析、切块、向量化，写入 MySQL 与 Qdrant；同组织解析产物去重，失败可重试、可重建索引。</li>
-  <li><strong>提问与总结</strong>：用「dense 向量 + BM25 sparse」混合检索找出最相关片段，AI 带着 <code>[1][2]</code> 引用回答；也能对文档或主题做总结。</li>
+  <li><strong>检索与验证</strong>：用「dense 向量 + BM25 sparse」混合检索找出最相关片段，通过检索测试查看命中文本、分数与来源文档。</li>
 </ul>
 <table>
 <thead><tr><th>使用者</th><th>怎么用</th></tr></thead>
@@ -129,7 +129,7 @@
 </figure>
 
 <h2 id="current">5. 当前版本</h2>
-<p>当前版本 <strong>v1.3.3</strong> 已提供：账号与组织（注册登录、JWT、邀请码、角色）、知识提交（文件 / URL / 问答对 / 笔记）、纯 Rust 解析与分块、<code>ai_worker</code> 入库流水线、混合检索与检索测试、模型供应商 / 模型管理（<code>/kb/model</code>、国内外主流供应商预设、AES-256-GCM 密钥加密、连通性测试）、运维与数据治理（备份校验镜像、保留清理、<code>/metrics</code>、<code>erik_</code> 表前缀、业务与登录注册关停开关）以及一键安装脚本 <code>scripts/install.sh</code>。</p>
+<p>当前版本 <strong>v1.3.4</strong> 已提供：账号与组织（注册登录、JWT、邀请码、角色）、知识提交（文件 / URL / 问答对 / 笔记）、纯 Rust 解析与分块、<code>ai_worker</code> 入库流水线、混合检索与检索测试、模型供应商 / 模型管理（<code>/kb/model</code>、国内外主流供应商预设、AES-256-GCM 密钥加密、连通性测试）、运维与数据治理（备份校验镜像、保留清理、<code>/metrics</code>、<code>erik_</code> 表前缀、业务与登录注册关停开关）以及一键安装脚本 <code>scripts/install.sh</code>。</p>
 
 <h2 id="docs">6. 文档位置</h2>
 <table>
@@ -158,7 +158,7 @@
           <img src="assets/img/zh/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
-        <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
+        <p>开源 AI 知识库平台：知识提交、解析分块、混合检索与模型管理。Rust + Flutter + React，Apache-2.0。</p>
       </div>
       <div>
         <h3>项目</h3>

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ai-knowledge — 开源 AI 知识库平台 · 上传知识，用 AI 查询与总结</title>
-<meta name="description" content="ai-knowledge 是开源的 AI 知识库平台：个人与企业上传或提交知识，平台解析、分块、向量化；向量 + BM25 混合检索让 AI 带着引用回答并总结文档。Rust + Flutter + React，Docker 单机与分布式部署。">
-<meta name="keywords" content="AI 知识库, 开源知识库, RAG, 知识库平台, Dify, FastGPT, RAGFlow, Rust, bee_rust, Flutter, Qdrant, 混合检索, 文档问答, 文档总结">
+<title>ai-knowledge — 开源 AI 知识库平台 · 上传知识、解析分块与混合检索</title>
+<meta name="description" content="ai-knowledge 是开源的 AI 知识库平台：个人与企业上传或提交知识，平台自动解析、分块、向量化；提供混合检索与检索测试、模型供应商与模型管理、运维与数据治理能力。Rust + Flutter + React，Docker 一键安装与单机部署。">
+<meta name="keywords" content="AI 知识库, 开源知识库, RAG, 知识库平台, Dify, FastGPT, RAGFlow, Rust, bee_rust, Flutter, Qdrant, 混合检索, 检索测试, 模型管理">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
@@ -17,16 +17,16 @@
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
-<meta property="og:title" content="ai-knowledge — 开源 AI 知识库平台 · 上传知识，用 AI 查询与总结">
-<meta property="og:description" content="ai-knowledge 是开源的 AI 知识库平台：个人与企业上传或提交知识，平台解析、分块、向量化；向量 + BM25 混合检索让 AI 带着引用回答并总结文档。Rust + Flutter + React，Docker 单机与分布式部署。">
+<meta property="og:title" content="ai-knowledge — 开源 AI 知识库平台 · 上传知识、解析分块与混合检索">
+<meta property="og:description" content="ai-knowledge 是开源的 AI 知识库平台：个人与企业上传或提交知识，平台自动解析、分块、向量化；提供混合检索与检索测试、模型供应商与模型管理、运维与数据治理能力。Rust + Flutter + React，Docker 一键安装与单机部署。">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge 项目预览">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="ai-knowledge — 开源 AI 知识库平台 · 上传知识，用 AI 查询与总结">
-<meta name="twitter:description" content="ai-knowledge 是开源的 AI 知识库平台：个人与企业上传或提交知识，平台解析、分块、向量化；向量 + BM25 混合检索让 AI 带着引用回答并总结文档。Rust + Flutter + React，Docker 单机与分布式部署。">
+<meta name="twitter:title" content="ai-knowledge — 开源 AI 知识库平台 · 上传知识、解析分块与混合检索">
+<meta name="twitter:description" content="ai-knowledge 是开源的 AI 知识库平台：个人与企业上传或提交知识，平台自动解析、分块、向量化；提供混合检索与检索测试、模型供应商与模型管理、运维与数据治理能力。Rust + Flutter + React，Docker 一键安装与单机部署。">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <script type="application/ld+json">
 {
@@ -35,10 +35,10 @@
   "name": "ai-knowledge",
   "alternateName": "ai-knowledge 开源 AI 知识库平台",
   "url": "https://package.erik.xyz/ai-knowledge/",
-  "description": "开源 AI 知识库平台：个人与企业上传或提交知识，平台解析、分块、向量化；用向量 + BM25 混合检索让 AI 带引用回答并总结文档。Rust + Flutter + React，支持 Docker 单机与分布式部署。",
+  "description": "开源 AI 知识库平台：个人与企业上传或提交知识，平台自动解析、分块、向量化；提供混合检索与检索测试、模型供应商与模型管理、运维与数据治理能力。Rust + Flutter + React，支持 Docker 一键安装与单机部署。",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "Linux",
-  "softwareVersion": "1.3.3",
+  "softwareVersion": "1.3.4",
   "inLanguage": "zh-CN",
   "license": "https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE",
   "codeRepository": "https://github.com/erikwang2013/ai-knowledge",
@@ -91,8 +91,8 @@
       <div class="hero-inner">
         <div class="hero-copy">
           <p class="eyebrow">Rust · RAG · 开源自部署</p>
-          <h1>上传你的知识，<br><em>让 AI 来回答。</em></h1>
-          <p class="lead">ai-knowledge 是开源的 AI 知识库平台：个人和企业把 PDF、Word、网页、问答对和笔记提交进来，平台自动解析、切块、向量化；提问时用「向量 + 全文」混合检索找到最相关片段，让 AI 带着引用回答，也能对文档做总结。</p>
+          <h1>上传你的知识，<br><em>让知识可检索。</em></h1>
+          <p class="lead">ai-knowledge 是开源的 AI 知识库平台：个人和企业把 PDF、Word、网页、问答对和笔记提交进来，平台自动解析、切块、向量化；提供「向量 + 全文」混合检索与检索测试，并统一管理模型供应商与接口配置。</p>
           <div class="btn-row">
             <a class="btn" href="install.html">快速开始 <span aria-hidden="true">→</span></a>
             <a class="btn btn--ghost" href="intro.html">了解项目</a>
@@ -103,7 +103,7 @@
             <li class="badge">Flutter 3.x</li>
             <li class="badge badge--cyan">Docker 一键安装</li>
           </ul>
-          <p class="hero-note">当前版本 v1.3.3：账号与组织、知识提交与入库、模型管理与运维治理加固（备份校验镜像 / 保留清理 / 业务与登录注册关停开关 / erik_ 表前缀）已提供；支持 <code>scripts/install.sh</code> 一键安装与手动 docker compose 部署。</p>
+          <p class="hero-note">当前版本 v1.3.4：账号与组织、知识提交与入库、模型管理与运维治理加固（备份校验镜像 / 保留清理 / 业务与登录注册关停开关 / erik_ 表前缀）已提供；支持 <code>scripts/install.sh</code> 一键安装与手动 docker compose 部署。</p>
         </div>
         <div class="pet-stage">
           <div class="pet-stage__platform" aria-hidden="true"></div>
@@ -111,7 +111,7 @@
             <img src="assets/img/zh/pet/mingmou-onduty.svg" alt="明眸（Mingmou），ai-knowledge 项目宠物，值守状态" width="512" height="512">
           </div>
           <span class="pet-chip pet-chip--1" aria-hidden="true">RAG</span>
-          <span class="pet-chip pet-chip--2" aria-hidden="true">SSE</span>
+          <span class="pet-chip pet-chip--2" aria-hidden="true">BM25</span>
           <span class="pet-chip pet-chip--3" aria-hidden="true">RRF</span>
           <button class="pet-stage__hint" type="button" data-pet-next>换一种表情 ↻</button>
         </div>
@@ -132,7 +132,7 @@
         <h2>把散落的资料，变成可以对话的知识</h2>
         <p>它解决的问题很实际：<strong>资料散落在 PDF、Word、网页和聊天记录里，找起来慢、答起来更慢</strong>。ai-knowledge 把文档、网页、问答对和笔记解析、切块、向量化，变成可以提问的知识库。</p>
         <p>功能与实现方式参考 Dify、FastGPT、RAGFlow 取长补短：学 FastGPT 的混合检索与命中测试、RAGFlow 的解析与分块、Dify 的知识运营思路。服务端是 Rust（<a href="https://github.com/erikwang2013/bee-rust" target="_blank" rel="noopener">bee-rust</a> 框架），管理后台基于 <a href="https://github.com/erikwang2013/bee-rust-admin" target="_blank" rel="noopener">bee-rust-admin</a> 扩展，客户端用 Flutter。</p>
-        <p>回答有据可查：检索到的正文是不可信数据，<strong>提示词只要求基于给定资料回答并标注 [1][2] 引用编号</strong>；无命中时明确说「未找到」，不编造。</p>
+        <p>检索结果可核对：<strong>检索测试直接返回命中片段、相关性分数与来源文档</strong>，只读、不调用对话模型，便于在入库与检索阶段核对效果。</p>
         <p><a href="intro.html">看项目介绍</a> · <a href="usage.html">看使用说明</a> · <a href="install.html">看安装文档</a></p>
       </div>
       <ul class="fact-list">
@@ -202,10 +202,11 @@
       <div class="section-head reveal">
         <p class="eyebrow">版本更新</p>
         <h2>已发布版本</h2>
-        <p class="lead">当前版本 v1.3.3：在账号、知识入库、模型管理与运维治理能力之上，新增一键安装脚本与安装教程。以下为已发布版本记录。</p>
+        <p class="lead">当前版本 v1.3.4：在账号、知识入库、模型管理与运维治理能力之上，新增一键安装脚本、安全修复与交互改进。以下为已发布版本记录。</p>
       </div>
       <ol class="timeline">
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.3</span><span class="tl-date">2026-12-27 · 最新</span></div><h3>一键安装与文档更新</h3><p>新增 <code>scripts/install.sh</code> 一键安装脚本：自动检查并按需安装依赖、获取仓库、调用 <code>deploy/compose-up.sh</code> 生成密钥与配置、启动全套并等待健康检查；README 与静态站点新增安装教程与说明，静态站点仅保留产品、安装、使用与已发布版本信息。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.4</span><span class="tl-date">2026-12-27 · 最新</span></div><h3>安全修复与交互改进</h3><p>修复 URL 抓取 SSRF DNS 重绑定并扩大保留地址拦截；检索测试增加 2000 字符上限；worker 读取 <code>[db] max_connections</code> 并支持 <code>AK_SNOWFLAKE_WORKER</code> / <code>AK_SNOWFLAKE_DC</code> 覆盖；管理后台修复英文区域标签、临时网络错误重试与账号菜单键盘操作；静态站点修复英文导航、meta、文案与表情交互，新增站点校验与安装脚本测试；CI 改为仅手动触发并新增 site / scripts job。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.3</span><span class="tl-date">2026-12-27</span></div><h3>一键安装与文档更新</h3><p>新增 <code>scripts/install.sh</code> 一键安装脚本：自动检查并按需安装依赖、获取仓库、调用 <code>deploy/compose-up.sh</code> 生成密钥与配置、启动全套并等待健康检查；README 与静态站点新增安装教程与说明，静态站点仅保留产品、安装、使用与已发布版本信息。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.2</span><span class="tl-date">2026-12-26</span></div><h3>账号、登录与注册关停开关补齐</h3><p>补齐 <code>[features]</code> 全局开关：<code>admin_login_enabled</code>、<code>admin_non_super_enabled</code>、<code>platform_users_enabled</code>、<code>platform_login_enabled</code>、<code>platform_register_enabled</code>；关停统一 503 <code>feature.disabled</code>，读接口与已存数据保留，单账号禁用沿用管理员 / 平台用户状态接口。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.1</span><span class="tl-date">2026-12-26</span></div><h3>备份、保留、指标与业务关停</h3><p>运维与数据治理加固：<code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> 备份校验镜像与 Webhook <code>backup.failed</code>、compose 双备份卷与 ROW binlog PITR；<code>usage_log_clean</code> / <code>kb_job_clean</code> 保留清理；<code>/metrics</code> 表大小指标；全部表 <code>erik_</code> 前缀自动迁移。业务关停开关：<code>[features]</code> 平台 API 总开关与组织 / KB 写 / 上传 / URL / QA 笔记 / 检索测试 / 模型管理 / 连通性测试子开关、<code>registration_mode</code> 注册控制、<code>[queue] worker_enabled</code> 消费开关。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.0</span><span class="tl-date">2026-12-26</span></div><h3>接入国内外主流大模型</h3><p>OpenAI 兼容 / Anthropic Messages / Ollama；chat 流式 SSE、embedding 批量、rerank 与连通性测试；管理后台 <code>/kb/model</code> 与 API 配置供应商接口地址、API Key（加密落库、只回掩码）与模型，内置国内外主流供应商预设与引用保护；限流、缓存单飞锁等安全可靠性加固。</p></li>
@@ -263,7 +264,7 @@
       <div class="section-head reveal">
         <p class="eyebrow">快速开始</p>
         <h2>一条命令起单机，或者手工三步</h2>
-        <p class="lead">首次启动自动建表、写入种子数据；需要 MySQL 8.4、Redis 7、Qdrant 与一个可用的模型服务（支持 OpenAI 兼容 / Anthropic / Ollama）。当前版本 v1.3.3。</p>
+        <p class="lead">首次启动自动建表、写入种子数据；需要 MySQL 8.4、Redis 7、Qdrant 与一个可用的模型服务（支持 OpenAI 兼容 / Anthropic / Ollama）。当前版本 v1.3.4。</p>
       </div>
       <div class="quick-grid">
         <div class="quick-card quick-card--steps reveal">
@@ -271,7 +272,7 @@
           <ol class="steps">
             <li><div><b>克隆仓库</b><br><code>git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git</code></div></li>
             <li><div><b>生成配置</b><br>手动部署：进入 <code>deploy/</code> 运行 <code>./compose-up.sh</code>：自动生成密钥、渲染 <code>app.conf</code>（0644）并启动 MySQL / Redis / Qdrant / server / web。</div></li>
-            <li><div><b>检查健康并登录</b><br><code>curl http://127.0.0.1:8081/api/v1/health</code> 返回 OK 后打开管理后台（初始密码见 <code>deploy/.env</code>）；知识入库需另开终端运行 <code>docker compose run --rm --entrypoint /app/ai_worker server</code>。</div></li>
+            <li><div><b>检查健康并登录</b><br><code>curl http://127.0.0.1:8081/api/v1/health</code> 返回 OK 后打开管理后台（初始密码见 <code>deploy/.env</code>）；知识入库需另开终端运行 <code>docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server</code>。</div></li>
           </ol>
           <div class="quick-links"><a class="btn" href="install.html">完整安装文档</a><a class="btn btn--ghost" href="usage.html">使用说明</a></div>
         </div>
@@ -318,7 +319,7 @@ curl -fsSL \
           <img src="assets/img/zh/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
-        <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
+        <p>开源 AI 知识库平台：知识提交、解析分块、混合检索与模型管理。Rust + Flutter + React，Apache-2.0。</p>
       </div>
       <div>
         <h3>项目</h3>

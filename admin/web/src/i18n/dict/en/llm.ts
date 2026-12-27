@@ -58,4 +58,7 @@ export const llm = {
   'llm.test_fail': 'Connection failed ({ms} ms): {msg}',
   'llm.models_required': 'Add a model to this provider before testing connectivity',
   'llm.provider_required': 'Select a provider',
+  'llm.region_domestic': 'Domestic',
+  'llm.region_local': 'Local',
+  'llm.region_international': 'International',
 } as const;

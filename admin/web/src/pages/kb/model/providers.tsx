@@ -194,7 +194,7 @@ export default function ProviderList() {
                 onChange={(v) => applyPreset(v)}
                 options={presets.map((p) => ({
                   value: p.key,
-                  label: `${p.name}（${p.region === 'domestic' ? '国内' : p.region === 'local' ? '本地' : '国际'}）`,
+                  label: `${p.name}（${t(p.region === 'domestic' ? 'llm.region_domestic' : p.region === 'local' ? 'llm.region_local' : 'llm.region_international')}）`,
                 }))}
               />
             </Form.Item>

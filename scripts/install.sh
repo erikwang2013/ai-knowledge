@@ -3,6 +3,8 @@
 set -euo pipefail
 
 REPO_URL="${AIK_REPO_URL:-https://github.com/erikwang2013/ai-knowledge.git}"
+DOCKER_INSTALL_URL="${AIK_DOCKER_INSTALL_URL:-https://get.docker.com}"
+DOCKER_INSTALL_SHA256="${AIK_DOCKER_INSTALL_SHA256:-}"
 BRANCH="main"
 TARGET_DIR=""
 INSTALL_DEPS=1
@@ -48,7 +50,8 @@ usage() {
   --help           显示本帮助
 
 Linux 下缺少 git / curl / openssl / envsubst 时通过系统包管理器安装；
-缺少 Docker 或 Compose v2 时执行 Docker 官方安装脚本 https://get.docker.com。
+缺少 Docker 或 Compose v2 时执行 Docker 官方安装脚本 https://get.docker.com
+（可用 AIK_DOCKER_INSTALL_URL 指定镜像地址，AIK_DOCKER_INSTALL_SHA256 校验脚本哈希）。
 EOF
 }
 
@@ -152,6 +155,16 @@ start_docker_service() {
   fi
 }
 
+sha256_file() {
+  if have sha256sum; then
+    sha256sum "$1" | cut -d' ' -f1
+  elif have shasum; then
+    shasum -a 256 "$1" | cut -d' ' -f1
+  else
+    return 1
+  fi
+}
+
 ensure_docker() {
   if have docker && docker compose version >/dev/null 2>&1; then
     return 0
@@ -164,12 +177,21 @@ ensure_docker() {
   fi
   can_root || die "缺少 Docker / Compose v2，且当前用户不是 root 也没有 sudo，无法自动安装"
 
-  log "未检测到 Docker / Compose v2，执行 Docker 官方安装脚本 https://get.docker.com"
+  log "未检测到 Docker / Compose v2，执行 Docker 安装脚本 $DOCKER_INSTALL_URL"
   local installer
   installer="$(mktemp)"
-  if ! curl -fsSL --max-time 120 https://get.docker.com -o "$installer"; then
+  if ! curl -fsSL --max-time 120 "$DOCKER_INSTALL_URL" -o "$installer"; then
     rm -f "$installer"
     die "下载 Docker 安装脚本失败，请检查网络后重试"
+  fi
+  if [[ -n "$DOCKER_INSTALL_SHA256" ]]; then
+    local want actual
+    want="$(printf '%s' "$DOCKER_INSTALL_SHA256" | tr 'A-F' 'a-f')"
+    actual="$(sha256_file "$installer" || true)"
+    if [[ -z "$actual" || "$actual" != "$want" ]]; then
+      rm -f "$installer"
+      die "Docker 安装脚本 SHA256 校验失败（期望 $want，实际 ${actual:-无法计算}）"
+    fi
   fi
   if ! as_root sh "$installer"; then
     rm -f "$installer"
@@ -301,7 +323,7 @@ run_install() {
   printf '  管理后台:  http://%s:%s （用户名 admin）\n' "$host" "$port"
   printf '  初始密码:  %s/deploy/.env 中的 INITIAL_ADMIN_PASSWORD（仅首次建库生效，登录后请立即修改）\n' "$REPO_ROOT"
   printf '  健康检查:  curl -fsS %s\n' "$health_url"
-  printf '  知识入库:  cd %s/deploy && %s compose run --rm --entrypoint /app/ai_worker server\n' "$REPO_ROOT" "$docker_cmd"
+  printf '  知识入库:  cd %s/deploy && %s compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server\n' "$REPO_ROOT" "$docker_cmd"
   if [[ "$DOCKER_VIA_SUDO" == 1 ]]; then
     printf '  提示:      当前会话通过 sudo 调用 docker；重新登录后可直接运行 docker compose 命令\n'
   fi

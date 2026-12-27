@@ -57,7 +57,7 @@ services:
       - ak-net
 
   qdrant:
-    image: qdrant/qdrant:latest  # 临时使用 latest，M4-7 发布前固定 tag
+    image: qdrant/qdrant:v1.12.4
     restart: unless-stopped
     logging: *default-logging
     ports:

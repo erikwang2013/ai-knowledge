@@ -38,17 +38,17 @@
 
 <header class="site-header">
   <div class="container header-inner">
-    <a class="brand" href="../index.html" aria-label="ai-knowledge home">
+    <a class="brand" href="index.html" aria-label="ai-knowledge home">
       <img src="../assets/img/en/pet/mingmou-head.svg" alt="" width="38" height="38">
       <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
     </a>
     <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open navigation"><span></span></button>
     <nav class="nav" id="site-nav" aria-label="Main navigation">
-      <a href="../index.html">Home</a>
-      <a href="../intro.html">Overview</a>
-      <a href="../releases.html">Releases</a>
-      <a href="../install.html">Install</a>
-      <a href="../usage.html">Usage</a>
+      <a href="index.html">Home</a>
+      <a href="intro.html">Overview</a>
+      <a href="releases.html">Releases</a>
+      <a href="install.html">Install</a>
+      <a href="usage.html">Usage</a>
       <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">Search</button>
       <a class="nav-lang" href="../intro.html" hreflang="zh-CN" lang="zh-CN">中文</a>
       <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
@@ -62,7 +62,7 @@
   <div class="container">
     <p class="eyebrow">Overview</p>
     <h1>An open-source AI knowledge base,<br>built for individuals and enterprises</h1>
-    <p class="lead">Turn PDFs, Word files, web pages, Q&amp;A pairs and notes into knowledge you can question: the platform parses, chunks and embeds, and AI answers with citations and summarizes. Rust backend, Flutter client, React admin console, Apache-2.0.</p>
+    <p class="lead">Turn PDFs, Word files, web pages, Q&amp;A pairs and notes into searchable knowledge: the platform parses, chunks and embeds them, with hybrid retrieval, retrieval testing, model management and operations governance. Rust backend, Flutter client, React admin console, Apache-2.0.</p>
     <div class="doc-actions">
       <a class="btn" href="releases.html">Release notes</a>
       <a class="btn btn--ghost" href="install.html">Installation guide</a>
@@ -77,7 +77,7 @@
 <ul>
   <li><strong>Submit knowledge</strong>: files (PDF, Word, Excel, PowerPoint, Markdown, TXT, HTML, CSV), web URLs, Q&amp;A pairs or notes go into your own knowledge base.</li>
   <li><strong>Background processing</strong>: a worker parses, chunks and embeds asynchronously, writing to MySQL and Qdrant; parsed output is deduplicated per org, and failures can be retried or reindexed.</li>
-  <li><strong>Ask and summarize</strong>: hybrid “dense vectors + BM25 sparse” retrieval finds the best passages, AI answers with <code>[1][2]</code> citations, and can summarize documents or topics.</li>
+  <li><strong>Retrieve and verify</strong>: hybrid “dense vectors + BM25 sparse” retrieval finds the best passages; retrieval tests show hit text, scores and source documents.</li>
 </ul>
 <table>
 <thead><tr><th>Who</th><th>How they use it</th></tr></thead>
@@ -129,7 +129,7 @@
 </figure>
 
 <h2 id="current">5. Current release</h2>
-<p>Current release <strong>v1.3.3</strong> provides: accounts and organizations (sign up / sign in, JWT, invite codes, roles), knowledge submission (file / URL / Q&amp;A pair / note), pure-Rust parsing and chunking, the <code>ai_worker</code> ingestion pipeline, hybrid retrieval and retrieval testing, model provider / model management (<code>/kb/model</code>, mainstream provider presets, AES-256-GCM key encryption, connectivity tests), operations and data governance (verified mirror backups, retention cleanup, <code>/metrics</code>, <code>erik_</code> table prefix, business and login/registration kill switches), and the one-click installer <code>scripts/install.sh</code>.</p>
+<p>Current release <strong>v1.3.4</strong> provides: accounts and organizations (sign up / sign in, JWT, invite codes, roles), knowledge submission (file / URL / Q&amp;A pair / note), pure-Rust parsing and chunking, the <code>ai_worker</code> ingestion pipeline, hybrid retrieval and retrieval testing, model provider / model management (<code>/kb/model</code>, mainstream provider presets, AES-256-GCM key encryption, connectivity tests), operations and data governance (verified mirror backups, retention cleanup, <code>/metrics</code>, <code>erik_</code> table prefix, business and login/registration kill switches), and the one-click installer <code>scripts/install.sh</code>.</p>
 
 <h2 id="docs">6. Where the docs live</h2>
 <table>
@@ -158,22 +158,22 @@
           <img src="../assets/img/en/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
-        <p>Open-source AI knowledge base: upload and submit knowledge, hybrid retrieval, cited AI answers and summaries. Rust + Flutter + React, Apache-2.0.</p>
+        <p>Open-source AI knowledge base: knowledge submission, parsing &amp; chunking, hybrid retrieval and model management. Rust + Flutter + React, Apache-2.0.</p>
       </div>
       <div>
         <h3>Project</h3>
         <ul class="footer-links">
-          <li><a href="../intro.html">Overview</a></li>
-          <li><a href="../releases.html">Releases</a></li>
-          <li><a href="../index.html#support">Support</a></li>
+          <li><a href="intro.html">Overview</a></li>
+          <li><a href="releases.html">Releases</a></li>
+          <li><a href="index.html#support">Support</a></li>
           <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
         </ul>
       </div>
       <div>
         <h3>Docs</h3>
         <ul class="footer-links">
-          <li><a href="../install.html">Installation</a></li>
-          <li><a href="../usage.html">User guide</a></li>
+          <li><a href="install.html">Installation</a></li>
+          <li><a href="usage.html">User guide</a></li>
           <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
         </ul>
       </div>

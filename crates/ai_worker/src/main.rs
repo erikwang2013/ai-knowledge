@@ -35,7 +35,8 @@ async fn run() -> Result<(), String> {
     let conf_path = std::env::var("AK_CONF").unwrap_or_else(|_| "conf/app.conf".to_string());
     let text = std::fs::read_to_string(&conf_path)
         .map_err(|e| format!("读取配置 {conf_path} 失败: {e}"))?;
-    let conf = WorkerConf::from_ini(&text)?;
+    let mut conf = WorkerConf::from_ini(&text)?;
+    conf.apply_env_overrides(|key| std::env::var(key).ok())?;
     let _ = tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
@@ -53,7 +54,8 @@ async fn run() -> Result<(), String> {
         ));
     }
     ai_store::snowflake::init(conf.snowflake_worker, conf.snowflake_dc)?;
-    let pool = Pool::connect(&conf.db_dsn, 10).map_err(|e| format!("MySQL 连接失败: {e}"))?;
+    let pool = Pool::connect(&conf.db_dsn, conf.db_max_connections)
+        .map_err(|e| format!("MySQL 连接失败: {e}"))?;
     let client =
         redis::Client::open(conf.redis_url.as_str()).map_err(|e| format!("Redis URL 非法: {e}"))?;
     let mut redis = ConnectionManager::new(client)

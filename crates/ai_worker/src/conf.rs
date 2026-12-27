@@ -6,6 +6,8 @@ use std::collections::HashMap;
 #[derive(Debug, Clone)]
 pub struct WorkerConf {
     pub db_dsn: String,
+    /// `[db] max_connections`：与 admin 同一口径，默认 10，必须 > 0。
+    pub db_max_connections: u32,
     pub redis_url: String,
     pub redis_key_prefix: String,
     pub qdrant_url: String,
@@ -89,6 +91,11 @@ impl WorkerConf {
         if db_dsn.is_empty() {
             return Err("缺少 [db] dsn".to_string());
         }
+        let db_max_connections = u32::try_from(uint("db", "max_connections", 10)?)
+            .map_err(|_| "[db] max_connections 超出 u32 范围".to_string())?;
+        if db_max_connections == 0 {
+            return Err("[db] max_connections 必须大于 0".to_string());
+        }
         let mut retry_backoff_secs = Vec::new();
         for part in opt("queue", "retry_backoff_secs", "5,30,120")
             .split(',')
@@ -112,6 +119,7 @@ impl WorkerConf {
 
         Ok(WorkerConf {
             db_dsn,
+            db_max_connections,
             redis_url: opt("redis", "url", "redis://127.0.0.1:6379/0"),
             redis_key_prefix: opt("redis", "key_prefix", "ak:"),
             qdrant_url: opt("qdrant", "url", "http://127.0.0.1:6333"),
@@ -135,5 +143,26 @@ impl WorkerConf {
             max_doc_tokens,
             pdf_max_pages,
         })
+    }
+
+    /// 环境变量覆盖（`AK_SNOWFLAKE_WORKER` / `AK_SNOWFLAKE_DC`）：
+    /// 手动启动 worker 复用 server 的 conf 时可避免与 server 使用相同雪花节点号。
+    pub fn apply_env_overrides(
+        &mut self,
+        lookup: impl Fn(&str) -> Option<String>,
+    ) -> Result<(), String> {
+        if let Some(raw) = lookup("AK_SNOWFLAKE_WORKER") {
+            self.snowflake_worker = raw
+                .trim()
+                .parse::<i64>()
+                .map_err(|_| format!("AK_SNOWFLAKE_WORKER 必须是整数，得到 {raw:?}"))?;
+        }
+        if let Some(raw) = lookup("AK_SNOWFLAKE_DC") {
+            self.snowflake_dc = raw
+                .trim()
+                .parse::<i64>()
+                .map_err(|_| format!("AK_SNOWFLAKE_DC 必须是整数，得到 {raw:?}"))?;
+        }
+        Ok(())
     }
 }

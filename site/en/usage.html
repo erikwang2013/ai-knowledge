@@ -17,16 +17,16 @@
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
-<meta property="og:title" content="User guide · ai-knowledge — Sign up, submit knowledge, chat and summarize">
-<meta property="og:description" content="ai-knowledge user guide: sign up and sign in, create a knowledge base, four ways to submit knowledge, parsing and chunking, retrieval test, SSE streaming chat with citations, document and topic summaries, model setup, org quotas and the admin console.">
+<meta property="og:title" content="User guide · ai-knowledge — Sign up, submit knowledge, retrieval test and model setup">
+<meta property="og:description" content="ai-knowledge user guide: sign up and sign in, create a knowledge base, four ways to submit knowledge, parsing and chunking, retrieval test, model setup and admin operations.">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/en/usage.html">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge preview">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="User guide · ai-knowledge — Sign up, submit knowledge, chat and summarize">
-<meta name="twitter:description" content="ai-knowledge user guide: sign up and sign in, create a knowledge base, four ways to submit knowledge, parsing and chunking, retrieval test, SSE streaming chat with citations, document and topic summaries, model setup, org quotas and the admin console.">
+<meta name="twitter:title" content="User guide · ai-knowledge — Sign up, submit knowledge, retrieval test and model setup">
+<meta name="twitter:description" content="ai-knowledge user guide: sign up and sign in, create a knowledge base, four ways to submit knowledge, parsing and chunking, retrieval test, model setup and admin operations.">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/en/og.png">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/css/base.css">
@@ -38,17 +38,17 @@
 
 <header class="site-header">
   <div class="container header-inner">
-    <a class="brand" href="../index.html" aria-label="ai-knowledge home">
+    <a class="brand" href="index.html" aria-label="ai-knowledge home">
       <img src="../assets/img/en/pet/mingmou-head.svg" alt="" width="38" height="38">
       <span>ai-knowledge<small>AI KNOWLEDGE</small></span>
     </a>
     <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open navigation"><span></span></button>
     <nav class="nav" id="site-nav" aria-label="Main navigation">
-      <a href="../index.html">Home</a>
-      <a href="../intro.html">Overview</a>
-      <a href="../releases.html">Releases</a>
-      <a href="../install.html">Install</a>
-      <a href="../usage.html">Usage</a>
+      <a href="index.html">Home</a>
+      <a href="intro.html">Overview</a>
+      <a href="releases.html">Releases</a>
+      <a href="install.html">Install</a>
+      <a href="usage.html">Usage</a>
       <button class="nav-search" type="button" data-search-open aria-haspopup="dialog">Search</button>
       <a class="nav-lang" href="../usage.html" hreflang="zh-CN" lang="zh-CN">中文</a>
       <a class="nav-ext" href="https://github.com/erikwang2013/ai-knowledge" target="_blank" rel="noopener">GitHub ↗</a>
@@ -62,7 +62,7 @@
   <div class="container">
     <p class="eyebrow">User guide</p>
     <h1>From sign-up to answers</h1>
-    <p class="lead">Individuals sign up and go; enterprises invite members from an owner account. End users use the Flutter client; platform operators use the React admin console. Current release v1.3.3 provides sign up / sign in, orgs &amp; members, knowledge bases, four submission sources, parsing &amp; chunking, retrieval test, model setup and operations governance; Q&amp;A, summaries and usage-quota pages are not available yet.</p>
+    <p class="lead">Individuals sign up and go; enterprises invite members from an owner account. End users use the Flutter client; platform operators use the React admin console. Current release v1.3.4 provides sign up / sign in, orgs &amp; members, knowledge bases, four submission sources, parsing &amp; chunking, retrieval test, model setup and operations governance; Q&amp;A, summaries and usage-quota pages are not available yet.</p>
     <div class="doc-actions">
       <a class="btn" href="install.html">Installation guide first</a>
       <a class="btn btn--ghost" href="releases.html">Release notes</a>
@@ -76,7 +76,7 @@
 <thead><tr><th>Entry</th><th>For</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><strong>Flutter client</strong> (Android / iOS)</td><td>Individuals, org members</td><td>Available: sign up / in, org switch, knowledge bases, upload / submission, chunk management, retrieval test; chat, summaries and My usage are not available yet</td></tr>
-<tr><td><strong>React admin console</strong> (bee-rust-admin)</td><td>Platform operators / admins</td><td>Model management (<code>/kb/model</code>: providers / models / presets / base URL and API key / connectivity tests) and platform operations APIs (tenants, platform users, roles, menus, jobs, audit, config); reuses RBAC, data scope and audit</td></tr>
+<tr><td><strong>React admin console</strong> (bee-rust-admin)</td><td>Platform operators / admins</td><td>System pages (dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments) and model management (<code>/kb/model</code>: providers / models / presets / base URL and API key / connectivity tests); tenant / platform-user / knowledge-base operations pages are not available yet; reuses RBAC, data scope and audit</td></tr>
 </tbody>
 </table>
 
@@ -111,7 +111,7 @@
 </table>
 <ul>
   <li><strong>Dedupe</strong>: same org + same content reuses parsed output (<code>erik_parse_cache</code>); duplicate uploads inside one KB are rejected outright.</li>
-  <li><strong>Status</strong>: <code>pending → parsing → indexing → ready</code> (searchable, answerable) or <code>failed</code> (with a readable reason, retryable).</li>
+  <li><strong>Status</strong>: <code>pending → parsing → indexing → ready</code> (searchable) or <code>failed</code> (with a readable reason, retryable).</li>
 </ul>
 <figure class="diagram-frame">
   <img src="../assets/img/en/diagrams/request-ingest.svg" alt="ai-knowledge knowledge submission and ingestion flow: four sources, server enqueue, worker parse chunk embed index" width="980" height="720" loading="lazy">
@@ -157,7 +157,7 @@
 
 <h2 id="admin">8. Admin console and operations</h2>
 <ul>
-  <li>Available: model management <code>/kb/model</code> (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection).</li>
+  <li>Available: system pages (dashboard, admins, roles, menus, departments, login logs, audit logs, dictionaries, jobs, notices, config, exports, notifications, attachments) and model management <code>/kb/model</code> (providers, models, mainstream presets, base URL / API key, connectivity tests, reference protection); tenant / platform-user / knowledge-base operations pages are not available yet.</li>
   <li>Reuses bee-rust-admin: RBAC menus + button permission codes, department data scope, operation audit (POST / PUT / DELETE auto-logged); built-in jobs for backup, log retention, notification retry, etc.</li>
   <li><strong>Operations &amp; data governance</strong>: built-in <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code> (verification + mirror + Webhook <code>backup.failed</code>), retention jobs <code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code>; <code>/metrics</code> exposes <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>; business kill switches <code>[features]</code> (platform API master switch, admin login / non-super-admin shutdown / platform user shutdown / platform login / platform registration plus org / KB writes / uploads / URL / Q&amp;A-note / retrieval test / model management / connectivity test; per-account disable uses the status APIs), <code>registration_mode</code> registration control and <code>worker_enabled</code> worker consumption switch return 503 <code>feature.disabled</code> when off; all tables use the <code>erik_</code> prefix with automatic legacy migration; see <code>docs/operations.md</code> for restore drills.</li>
   <li>IDs in JSON are always hashids strings (invalid strings → 400); responses use the unified envelope <code>{code, msg, data}</code>, with stable business error codes <code>err</code> (+ <code>args</code>) on failure.</li>
@@ -186,22 +186,22 @@
           <img src="../assets/img/en/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
-        <p>Open-source AI knowledge base: upload and submit knowledge, hybrid retrieval, cited AI answers and summaries. Rust + Flutter + React, Apache-2.0.</p>
+        <p>Open-source AI knowledge base: knowledge submission, parsing &amp; chunking, hybrid retrieval and model management. Rust + Flutter + React, Apache-2.0.</p>
       </div>
       <div>
         <h3>Project</h3>
         <ul class="footer-links">
-          <li><a href="../intro.html">Overview</a></li>
-          <li><a href="../releases.html">Releases</a></li>
-          <li><a href="../index.html#support">Support</a></li>
+          <li><a href="intro.html">Overview</a></li>
+          <li><a href="releases.html">Releases</a></li>
+          <li><a href="index.html#support">Support</a></li>
           <li><a href="../index.html" hreflang="zh-CN" lang="zh-CN">中文</a></li>
         </ul>
       </div>
       <div>
         <h3>Docs</h3>
         <ul class="footer-links">
-          <li><a href="../install.html">Installation</a></li>
-          <li><a href="../usage.html">User guide</a></li>
+          <li><a href="install.html">Installation</a></li>
+          <li><a href="usage.html">User guide</a></li>
           <li><a href="https://github.com/erikwang2013/ai-knowledge/blob/main/docs/README.md" target="_blank" rel="noopener">Project docs ↗</a></li>
         </ul>
       </div>

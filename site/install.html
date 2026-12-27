@@ -62,7 +62,7 @@
   <div class="container">
     <p class="eyebrow">安装文档</p>
     <h1>从空机到知识库可用</h1>
-    <p class="lead">当前版本 v1.3.3。一键安装脚本 <code>scripts/install.sh</code> 自动检查并按需安装依赖、获取仓库、生成配置并启动单机全套（MySQL / Redis / Qdrant / server / web nginx），最后等待健康检查通过；<code>ai_worker</code> 随镜像交付，当前需手动启动（见 §1 Worker 说明）。</p>
+    <p class="lead">当前版本 v1.3.4。一键安装脚本 <code>scripts/install.sh</code> 自动检查并按需安装依赖、获取仓库、生成配置并启动单机全套（MySQL / Redis / Qdrant / server / web nginx），最后等待健康检查通过；<code>ai_worker</code> 随镜像交付，当前需手动启动（见 §1 Worker 说明）。</p>
     <div class="doc-actions">
       <a class="btn" href="index.html#quickstart">回到快速开始</a>
       <a class="btn btn--ghost" href="https://github.com/erikwang2013/ai-knowledge/blob/main/scripts/install.sh" target="_blank" rel="noopener">一键安装脚本 ↗</a>
@@ -82,7 +82,7 @@
 <tr><td>网络</td><td>可拉取镜像与访问模型服务</td><td>浏览器 / Flutter 客户端只访问 nginx 暴露的端口</td></tr>
 </tbody>
 </table>
-<p><strong>关于一键安装</strong>：<code>scripts/install.sh</code> 在 Linux 上会自动安装缺失的 <code>git</code> / <code>curl</code> / <code>openssl</code> / <code>envsubst</code> 与 Docker / Compose v2（Docker 使用官方 <code>https://get.docker.com</code> 脚本），新机器可直接执行 §1；macOS / Windows 需先安装 Docker Desktop 与上述工具。传入 <code>--no-deps</code> 可关闭自动安装，只做检查。</p>
+<p><strong>关于一键安装</strong>：<code>scripts/install.sh</code> 在 Linux 上会自动安装缺失的 <code>git</code> / <code>curl</code> / <code>openssl</code> / <code>envsubst</code> 与 Docker / Compose v2（Docker 使用官方 <code>https://get.docker.com</code> 脚本，可用 <code>AIK_DOCKER_INSTALL_URL</code> 指定镜像地址、<code>AIK_DOCKER_INSTALL_SHA256</code> 校验脚本哈希），新机器可直接执行 §1；macOS / Windows 需先安装 Docker Desktop 与上述工具。传入 <code>--no-deps</code> 可关闭自动安装，只做检查。</p>
 
 <h2 id="single">1. 一键安装（推荐）</h2>
 <p>在 Linux（推荐）或 macOS 终端执行下面任意一种：</p>
@@ -96,7 +96,7 @@ cd ai-knowledge
 </code></pre>
 <p>脚本流程：</p>
 <ol>
-  <li><strong>检查 / 安装依赖</strong>：检查 <code>docker</code>、<code>docker compose</code>、<code>openssl</code>、<code>envsubst</code>、<code>curl</code>（远程模式还需 <code>git</code>）；Linux 下缺少基础包时用系统包管理器安装，缺少 Docker / Compose v2 时执行 Docker 官方安装脚本 <code>https://get.docker.com</code>；当前用户无权访问 Docker 时临时经 <code>sudo</code> 调用并把用户加入 <code>docker</code> 组（重新登录后生效）。</li>
+  <li><strong>检查 / 安装依赖</strong>：检查 <code>docker</code>、<code>docker compose</code>、<code>openssl</code>、<code>envsubst</code>、<code>curl</code>（远程模式还需 <code>git</code>）；Linux 下缺少基础包时用系统包管理器安装，缺少 Docker / Compose v2 时执行 Docker 官方安装脚本 <code>https://get.docker.com</code>（可用 <code>AIK_DOCKER_INSTALL_URL</code> / <code>AIK_DOCKER_INSTALL_SHA256</code> 覆盖与校验）；当前用户无权访问 Docker 时临时经 <code>sudo</code> 调用并把用户加入 <code>docker</code> 组（重新登录后生效）。</li>
   <li><strong>获取仓库</strong>：仓库内直接部署当前目录；通过 <code>curl</code> 运行时克隆到 <code>./ai-knowledge</code>（可用 <code>--dir</code> / <code>--branch</code> 指定目录与分支；目标目录已是有效仓库时直接复用）。</li>
   <li><strong>启动全套</strong>：调用 <code>deploy/compose-up.sh</code> 生成 <code>deploy/.env</code>（随机密钥）、渲染 <code>deploy/conf/app.conf</code>，执行 <code>docker compose up -d --build</code> 启动 MySQL / Redis / Qdrant / server / web（nginx）。</li>
   <li><strong>就绪检查</strong>：轮询 <code>/api/v1/health</code>，通过后打印管理后台地址与初始密码位置。</li>
@@ -126,10 +126,10 @@ less compose-up.sh &amp;&amp; ./compose-up.sh
 </tbody>
 </table>
 <p><strong>Worker 说明</strong>：当前单机 compose 只启动 mysql / redis / qdrant / server / web；知识入库需要 <code>ai_worker</code> 在线。在 <code>deploy/</code> 下另开终端运行：</p>
-<pre><code class="language-bash">docker compose run --rm --entrypoint /app/ai_worker server
+<pre><code class="language-bash">docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server
 # 读取同一份 /app/conf/app.conf 与 uploads-data 卷；Ctrl-C 停止
 </code></pre>
-<p>未运行 worker 时文档停留在 <code>pending</code>，不会变为 <code>ready</code>。多进程部署时 <code>[app] snowflake_worker</code> / <code>snowflake_dc</code> 必须与 server 不同（可用 <code>AK_CONF=/path/to/worker.conf</code> 指定单独配置）。</p>
+<p>未运行 worker 时文档停留在 <code>pending</code>，不会变为 <code>ready</code>。多进程部署时 <code>[app] snowflake_worker</code> / <code>snowflake_dc</code> 必须与 server 不同；上面的命令已用 <code>-e AK_SNOWFLAKE_WORKER=2</code> 覆盖节点号，也可用 <code>AK_SNOWFLAKE_DC</code> 或 <code>AK_CONF=/path/to/worker.conf</code> 指定单独配置。</p>
 
 <h2 id="config">2. 配置说明（<code>app.conf</code>）</h2>
 <p>除 admin 既有配置（<code>[db]</code>、<code>[jwt]</code>、<code>[app]</code>）外，ai-knowledge 新增以下段落：</p>
@@ -272,7 +272,7 @@ curl -fsS http://127.0.0.1:8081/api/v1/version  # {"version":"dev"}
           <img src="assets/img/zh/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
-        <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
+        <p>开源 AI 知识库平台：知识提交、解析分块、混合检索与模型管理。Rust + Flutter + React，Apache-2.0。</p>
       </div>
       <div>
         <h3>项目</h3>

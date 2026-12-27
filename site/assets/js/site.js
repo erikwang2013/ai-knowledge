@@ -16,8 +16,9 @@
 
   /* 当前页导航高亮 */
   var page = location.pathname.split("/").pop() || "index.html";
-  document.querySelectorAll(".nav a[href]").forEach(function (a) {
-    if (a.getAttribute("href") === page) a.setAttribute("aria-current", "page");
+  document.querySelectorAll(".nav a[href]:not(.nav-lang):not(.nav-ext)").forEach(function (a) {
+    var href = (a.getAttribute("href") || "").split("#")[0].split("?")[0].split("/").pop();
+    if (href === page) a.setAttribute("aria-current", "page");
   });
 
   /* 头部滚动阴影 + 返回顶部显隐 */
@@ -187,7 +188,7 @@
   }
 
   /* 图片点击放大 */
-  var zoomables = document.querySelectorAll(".diagram-frame img, .pet-state img, .mood-stage img, .nf-pet, .doc img, .pet-stage__pet img, .expression img, .donate-card img");
+  var zoomables = document.querySelectorAll(".diagram-frame img, .pet-state img, .mood-stage img, .nf-pet, .doc img, .pet-stage__pet img, .donate-card img");
   if (zoomables.length && "HTMLDialogElement" in window) {
     var dlg = document.createElement("dialog");
     dlg.className = "lightbox";

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>版本日志 · ai-knowledge — v1.3.3（一键安装）与历史版本记录</title>
-<meta name="description" content="ai-knowledge 版本日志：v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
-<meta name="keywords" content="ai-knowledge 版本日志, 更新记录, v1.0.0, v1.1.0, v1.1.1, v1.2.0, v1.3.0, v1.3.1, v1.3.2, v1.3.3, 一键安装">
+<title>版本日志 · ai-knowledge — v1.3.4（安全与交互修复）与历史版本记录</title>
+<meta name="description" content="ai-knowledge 版本日志：v1.3.4 安全与交互修复、测试加固（2026-12-27）、v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
+<meta name="keywords" content="ai-knowledge 版本日志, 更新记录, v1.0.0, v1.1.0, v1.1.1, v1.2.0, v1.3.0, v1.3.1, v1.3.2, v1.3.3, v1.3.4, 安全修复">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
@@ -17,16 +17,16 @@
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
-<meta property="og:title" content="版本日志 · ai-knowledge — v1.3.3（一键安装）与历史版本记录">
-<meta property="og:description" content="ai-knowledge 版本日志：v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
+<meta property="og:title" content="版本日志 · ai-knowledge — v1.3.4（安全与交互修复）与历史版本记录">
+<meta property="og:description" content="ai-knowledge 版本日志：v1.3.4 安全与交互修复、测试加固（2026-12-27）、v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/releases.html">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge 项目预览">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="版本日志 · ai-knowledge — v1.3.3（一键安装）与历史版本记录">
-<meta name="twitter:description" content="ai-knowledge 版本日志：v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
+<meta name="twitter:title" content="版本日志 · ai-knowledge — v1.3.4（安全与交互修复）与历史版本记录">
+<meta name="twitter:description" content="ai-knowledge 版本日志：v1.3.4 安全与交互修复、测试加固（2026-12-27）、v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/css/base.css">
@@ -61,11 +61,11 @@
 <section class="release-hero">
   <div class="container">
     <p class="eyebrow">版本日志</p>
-    <h1>从首个版本到 v1.3.3</h1>
-    <p class="lead">当前最新版本 v1.3.3：新增一键安装脚本与安装教程，并精简静态站点内容，仅保留产品介绍、安装文档、使用说明与已发布版本记录。下面是已发布版本的变更记录。</p>
+    <h1>从首个版本到 v1.3.4</h1>
+    <p class="lead">当前最新版本 v1.3.4：修复 SSRF DNS 重绑定窗口、检索测试长度校验、worker 连接池与雪花节点号覆盖、管理后台交互与静态站点问题，并新增自动化检查。下面是已发布版本的变更记录。</p>
     <div class="release-meta">
-      <span class="badge badge--honey">v1.3.3 · 2026-12-27</span>
-      <span class="badge">当前版本：v1.3.3 · 一键安装与安装教程</span>
+      <span class="badge badge--honey">v1.3.4 · 2026-12-27</span>
+      <span class="badge">当前版本：v1.3.4 · 安全与交互修复</span>
       <span class="badge badge--cyan">Apache-2.0</span>
     </div>
   </div>
@@ -74,7 +74,14 @@
   <div class="release-list">
 
     <article class="release-item">
-      <div class="release-head"><span class="ver">v1.3.3</span><span class="date">2026-12-27</span><span class="latest">最新</span></div>
+      <div class="release-head"><span class="ver">v1.3.4</span><span class="date">2026-12-27</span><span class="latest">最新</span></div>
+      <h2 class="rel-title">安全修复、交互改进与测试加固</h2>
+      <p class="rel-summary">修复 URL 抓取 SSRF DNS rebinding TOCTOU（解析校验后把连接钉到已校验 IP，并拦截 CGNAT / 文档段 / 保留段 / NAT64 / 6to4）；检索测试增加 2000 字符上限；worker 读取 <code>[db] max_connections</code> 并支持 <code>AK_SNOWFLAKE_WORKER</code> / <code>AK_SNOWFLAKE_DC</code> 覆盖，默认 worker 命令使用 <code>-e AK_SNOWFLAKE_WORKER=2</code> 避免与 server 节点号冲突；一键安装脚本支持 <code>AIK_DOCKER_INSTALL_URL</code> / <code>AIK_DOCKER_INSTALL_SHA256</code>；Qdrant 固定 <code>v1.12.4</code>；管理后台修复模型供应商区域标签英文界面硬编码中文、临时网络错误改为加载失败重试、账号菜单支持键盘操作；静态站点修复英文导航指向中文页、导航高亮、表情图片点击被灯箱拦截、使用说明 OG / Twitter meta 过期与旧功能文案，补充管理后台已有页面说明；新增 <code>scripts/check-site.sh</code> 与 <code>scripts/test-install.sh</code>，CI 改为仅手动触发并新增 site / scripts job 与严格测试环境变量；补齐 SSRF、检索长度、worker 配置与认证状态测试。</p>
+      <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/releases/tag/v1.3.4" target="_blank" rel="noopener">GitHub Release ↗</a>
+    </article>
+
+    <article class="release-item">
+      <div class="release-head"><span class="ver">v1.3.3</span><span class="date">2026-12-27</span></div>
       <h2 class="rel-title">一键安装脚本、安装教程与静态站点清理</h2>
       <p class="rel-summary">新增一键安装脚本 <code>scripts/install.sh</code>：支持仓库内执行与 <code>curl -fsSL https://raw.githubusercontent.com/erikwang2013/ai-knowledge/main/scripts/install.sh | bash</code>；自动检查并按需安装依赖（Linux 下通过系统包管理器安装 <code>git</code> / <code>curl</code> / <code>openssl</code> / <code>envsubst</code>，缺少 Docker / Compose v2 时执行 Docker 官方安装脚本 <code>https://get.docker.com</code>），当前用户无 Docker 权限时临时经 <code>sudo</code> 调用并加入 <code>docker</code> 组，远程模式克隆仓库到 <code>./ai-knowledge</code>（支持 <code>--dir</code> / <code>--branch</code> / <code>--no-deps</code>），随后调用 <code>deploy/compose-up.sh</code> 并等待 <code>/api/v1/health</code>。README（中英）、<code>deploy/README.md</code> 与静态站点新增安装教程与说明；静态站点精简为产品介绍、安装文档、使用说明与已发布版本记录；README 与静态站点增加商业授权联系方式 <code>erik@erik.xyz</code>。同时包含 CI 加固（rustfmt / clippy、Flutter 3.47.6、Docker buildx 缓存、超时与仅 PR 取消并发、安全审计独立 job）、compose 日志轮转、nginx 访问日志脱敏与 <code>[db] max_connections</code> 配置。</p>
       <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/releases/tag/v1.3.3" target="_blank" rel="noopener">GitHub Release ↗</a>
@@ -141,7 +148,7 @@
           <img src="assets/img/zh/pet/mingmou-head.svg" alt="" width="52" height="52">
           <div><b>ai-knowledge</b><small>AI KNOWLEDGE</small></div>
         </div>
-        <p>开源 AI 知识库平台：上传与提交知识，混合检索，带引用的 AI 问答与总结。Rust + Flutter + React，Apache-2.0。</p>
+        <p>开源 AI 知识库平台：知识提交、解析分块、混合检索与模型管理。Rust + Flutter + React，Apache-2.0。</p>
       </div>
       <div>
         <h3>项目</h3>

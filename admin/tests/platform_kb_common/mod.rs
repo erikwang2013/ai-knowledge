@@ -370,6 +370,9 @@ pub async fn setup() -> Option<(Env, Server, String)> {
     let redis_url = match std::env::var("AK_TEST_REDIS_URL") {
         Ok(v) if !v.is_empty() => v,
         _ => {
+            if common::strict_tests() {
+                panic!("CI / AK_TEST_STRICT 下必须设置 AK_TEST_REDIS_URL，集成测试不允许静默跳过");
+            }
             eprintln!("跳过：未设置 AK_TEST_REDIS_URL");
             return None;
         }
