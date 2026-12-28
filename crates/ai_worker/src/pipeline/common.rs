@@ -34,10 +34,15 @@ pub fn embed_cache_ttl_secs(content_hash: &str) -> u64 {
     EMBED_CACHE_TTL_SECS - span + (seed % (2 * span + 1))
 }
 
-fn embed_lock_key(ctx: &WorkerCtx, model_id: i64, content_hash: &str) -> String {
+fn embed_lock_key(
+    ctx: &WorkerCtx,
+    model_id: i64,
+    context_length: usize,
+    content_hash: &str,
+) -> String {
     format!(
-        "{}lock:emb:{}:{}",
-        ctx.conf.redis_key_prefix, model_id, content_hash
+        "{}lock:emb:{}:{}:{}",
+        ctx.conf.redis_key_prefix, model_id, context_length, content_hash
     )
 }
 
@@ -45,9 +50,10 @@ fn embed_lock_key(ctx: &WorkerCtx, model_id: i64, content_hash: &str) -> String 
 pub async fn embed_lock_acquire(
     ctx: &WorkerCtx,
     model_id: i64,
+    context_length: usize,
     content_hash: &str,
 ) -> Result<Option<String>, JobError> {
-    let key = embed_lock_key(ctx, model_id, content_hash);
+    let key = embed_lock_key(ctx, model_id, context_length, content_hash);
     let token = super::lock::new_lock_token();
     let mut conn = ctx.redis.clone();
     let res: Result<Option<String>, redis::RedisError> = redis::cmd("SET")
@@ -62,8 +68,14 @@ pub async fn embed_lock_acquire(
     Ok(res.map(|_| token))
 }
 
-pub async fn embed_lock_release(ctx: &WorkerCtx, model_id: i64, content_hash: &str, token: &str) {
-    let key = embed_lock_key(ctx, model_id, content_hash);
+pub async fn embed_lock_release(
+    ctx: &WorkerCtx,
+    model_id: i64,
+    context_length: usize,
+    content_hash: &str,
+    token: &str,
+) {
+    let key = embed_lock_key(ctx, model_id, context_length, content_hash);
     super::lock::release_lock(ctx, &key, token).await;
 }
 
@@ -323,11 +335,12 @@ pub fn parse_chunk_config(raw: &str) -> ChunkConfig {
 pub async fn cache_get(
     ctx: &WorkerCtx,
     model_id: i64,
+    context_length: usize,
     content_hash: &str,
 ) -> Result<Option<Vec<f32>>, JobError> {
     let key = format!(
-        "{}emb:{}:{}",
-        ctx.conf.redis_key_prefix, model_id, content_hash
+        "{}emb:{}:{}:{}",
+        ctx.conf.redis_key_prefix, model_id, context_length, content_hash
     );
     let mut conn = ctx.redis.clone();
     let raw: Result<Option<String>, redis::RedisError> =
@@ -348,12 +361,13 @@ pub async fn cache_get(
 pub async fn cache_set(
     ctx: &WorkerCtx,
     model_id: i64,
+    context_length: usize,
     content_hash: &str,
     vector: &[f32],
 ) -> Result<(), JobError> {
     let key = format!(
-        "{}emb:{}:{}",
-        ctx.conf.redis_key_prefix, model_id, content_hash
+        "{}emb:{}:{}:{}",
+        ctx.conf.redis_key_prefix, model_id, context_length, content_hash
     );
     let body = serde_json::to_string(vector)
         .map_err(|e| JobError::Retry(format!("序列化嵌入向量失败: {e}")))?;
@@ -377,14 +391,17 @@ pub async fn embed_single(
     text: &str,
     content_hash: &str,
 ) -> Result<Vec<f32>, JobError> {
-    if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await?
+    let context_length = embed.context_length;
+    if let Some(v) = cache_get(ctx, embed.model_id, context_length, content_hash).await?
         && v.len() == embed.dimension
     {
         return Ok(v);
     }
-    if let Some(token) = embed_lock_acquire(ctx, embed.model_id, content_hash).await? {
+    if let Some(token) =
+        embed_lock_acquire(ctx, embed.model_id, context_length, content_hash).await?
+    {
         let result: Result<Vec<f32>, JobError> = async {
-            if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await?
+            if let Some(v) = cache_get(ctx, embed.model_id, context_length, content_hash).await?
                 && v.len() == embed.dimension
             {
                 return Ok(v);
@@ -401,17 +418,17 @@ pub async fn embed_single(
                 .into_iter()
                 .next()
                 .ok_or_else(|| JobError::Retry("嵌入向量缺失".into()))?;
-            cache_set(ctx, embed.model_id, content_hash, &v).await?;
+            cache_set(ctx, embed.model_id, context_length, content_hash, &v).await?;
             Ok(v)
         }
         .await;
-        embed_lock_release(ctx, embed.model_id, content_hash, &token).await;
+        embed_lock_release(ctx, embed.model_id, context_length, content_hash, &token).await;
         return result;
     }
     // 其他 worker 正在处理：轮询缓存等待结果
     let deadline = Instant::now() + Duration::from_millis(EMBED_WAIT_MAX_MS);
     loop {
-        if let Some(v) = cache_get(ctx, embed.model_id, content_hash).await?
+        if let Some(v) = cache_get(ctx, embed.model_id, context_length, content_hash).await?
             && v.len() == embed.dimension
         {
             return Ok(v);
@@ -434,7 +451,7 @@ pub async fn embed_single(
         .into_iter()
         .next()
         .ok_or_else(|| JobError::Retry("嵌入向量缺失".into()))?;
-    let _ = cache_set(ctx, embed.model_id, content_hash, &v).await;
+    let _ = cache_set(ctx, embed.model_id, context_length, content_hash, &v).await;
     Ok(v)
 }
 

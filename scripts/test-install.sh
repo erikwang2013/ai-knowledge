@@ -13,6 +13,7 @@ assert_contains() { grep -Fq "$2" "$1" || fail "$3 (missing: $2)"; }
 # ── 1. CLI 基础 ────────────────────────────────────────────────
 bash "$INSTALLER" --help > "$TMP/help.txt"
 assert_contains "$TMP/help.txt" "用法:" "--help 应输出用法"
+assert_contains "$TMP/help.txt" "v1.3.6" "--help 应显示默认发布标签"
 set +e
 bash "$INSTALLER" --not-an-option >/dev/null 2>&1
 rc=$?
@@ -59,6 +60,7 @@ cat > "$TMP/src/deploy/compose-up.sh" <<'EOF'
 set -e
 cd "$(dirname "$0")"
 echo called >> called.log
+printf '%s\n' "${APP_VERSION:-}" > app_version.txt
 cat > .env <<'ENV'
 HTTP_HOST=127.0.0.1
 HTTP_PORT=18082
@@ -69,6 +71,7 @@ EOF
   git init -q -b main
   git add .
   git -c user.email=test@example.com -c user.name=test commit -qm init
+  git tag v1.3.6
 )
 AIK_REPO_URL="file://$TMP/src" PATH="$MOCK:$PATH" \
   bash -s -- --dir "$TMP/out/ai-knowledge" --branch main < "$INSTALLER" > "$TMP/remote.txt" 2>&1
@@ -77,6 +80,14 @@ assert_contains "$TMP/remote.txt" "安装完成" "远程模式应完成安装"
 AIK_REPO_URL="file://$TMP/src" PATH="$MOCK:$PATH" \
   bash -s -- --dir "$TMP/out/ai-knowledge" < "$INSTALLER" > "$TMP/reuse.txt" 2>&1
 assert_contains "$TMP/reuse.txt" "复用已有仓库" "已存在仓库应复用"
+
+# 默认克隆不可变发布标签，并把 APP_VERSION 传给 compose-up
+AIK_REPO_URL="file://$TMP/src" PATH="$MOCK:$PATH" \
+  bash -s -- --dir "$TMP/out/default-tag" < "$INSTALLER" > "$TMP/default-tag.txt" 2>&1
+assert_contains "$TMP/default-tag.txt" "安装完成" "默认标签模式应完成安装"
+assert_contains "$TMP/default-tag.txt" "v1.3.6" "默认应克隆 v1.3.6 标签"
+grep -Fxq "v1.3.6" "$TMP/out/default-tag/deploy/app_version.txt" \
+  || fail "远程安装应把 APP_VERSION=v1.3.6 传给 compose-up（实际: $(cat "$TMP/out/default-tag/deploy/app_version.txt")）"
 
 mkdir -p "$TMP/baddir"
 touch "$TMP/baddir/keep"
@@ -116,5 +127,23 @@ rc=$?
 set -e
 [[ $rc -eq 1 ]] || fail "Docker 安装脚本哈希不匹配应退出 1，实际 $rc"
 assert_contains "$TMP/hash.err" "SHA256 校验失败" "哈希不匹配应明确报错"
+
+# 5b. 默认 https://get.docker.com 也强制使用固定哈希校验
+set +e
+env -u AIK_DOCKER_INSTALL_SHA256 -u AIK_DOCKER_INSTALL_URL PATH="$HB" /bin/bash "$TMP/repo/scripts/install.sh" \
+  > /dev/null 2> "$TMP/hash-default.err"
+rc=$?
+set -e
+[[ $rc -eq 1 ]] || fail "默认 Docker 安装脚本哈希不匹配应退出 1，实际 $rc"
+assert_contains "$TMP/hash-default.err" "SHA256 校验失败" "默认哈希不匹配应明确报错"
+
+# 5c. 自定义 AIK_DOCKER_INSTALL_URL 未提供哈希时拒绝执行
+set +e
+env -u AIK_DOCKER_INSTALL_SHA256 AIK_DOCKER_INSTALL_URL="https://example.invalid/docker-install.sh" PATH="$HB" \
+  /bin/bash "$TMP/repo/scripts/install.sh" > /dev/null 2> "$TMP/hash-missing.err"
+rc=$?
+set -e
+[[ $rc -eq 1 ]] || fail "自定义 URL 缺少哈希应退出 1，实际 $rc"
+assert_contains "$TMP/hash-missing.err" "AIK_DOCKER_INSTALL_SHA256" "缺少哈希应明确报错"
 
 echo "install.sh mock tests: all passed"

@@ -6,7 +6,7 @@
 
 Rust（bee-rust 框架）· Flutter 客户端 · React 管理后台（基于 [bee-rust-admin](https://github.com/erikwang2013/bee-rust-admin)）· 参考 Dify / FastGPT / RAGFlow 取长补短 · Docker 单机与分布式部署。
 
-> 当前状态：v1.3.5 —— M1（骨架与账号）与 M2（知识提交与入库）已完成；v1.3.0 增加国内外主流大模型支持与管理后台模型管理；v1.3.1 完成运维与数据治理加固（数据库/上传备份 + 校验 + 镜像 + PITR、用量/任务历史保留清理、`/metrics` 表大小指标、全部表 `erik_` 前缀自动迁移）与业务关停开关（`[features]`、`registration_mode`、`worker_enabled`）；v1.3.2 补齐管理后台登录、非超级管理员、平台用户、平台登录与平台注册全局关停开关；v1.3.3 新增 [scripts/install.sh](scripts/install.sh) 一键安装脚本与中英文安装教程并精简静态站点；v1.3.4 修复 URL 抓取 SSRF DNS 重绑定窗口、检索测试 2000 字符限制、worker 连接池与雪花节点号覆盖、管理后台交互与认证重试、英文站导航/文案/交互问题，并补齐静态站点检查与安装脚本测试；v1.3.5 补齐 Flutter 交互式验证码与 API 接口域名运行时配置、Android 发布签名与移动端网络策略、Webhook 出站 IP 钉定、Redis 分布式任务锁、异步本地存储、QA / 笔记长度上限与部署配置目录权限收紧，并同步文档、静态站点与 CI 移动端检查。M3 剩余（问答与总结）与 M4（上线打磨）按规划推进，详见下方[文档](#文档)。
+> 当前状态：v1.3.6 —— M1（骨架与账号）与 M2（知识提交与入库）已完成；v1.3.0 增加国内外主流大模型支持与管理后台模型管理；v1.3.1 完成运维与数据治理加固（数据库/上传备份 + 校验 + 镜像 + PITR、用量/任务历史保留清理、`/metrics` 表大小指标、全部表 `erik_` 前缀自动迁移）与业务关停开关（`[features]`、`registration_mode`、`worker_enabled`）；v1.3.2 补齐管理后台登录、非超级管理员、平台用户、平台登录与平台注册全局关停开关；v1.3.3 新增 [scripts/install.sh](scripts/install.sh) 一键安装脚本与中英文安装教程并精简静态站点；v1.3.4 修复 URL 抓取 SSRF DNS 重绑定窗口、检索测试 2000 字符限制、worker 连接池与雪花节点号覆盖、管理后台交互与认证重试、英文站导航/文案/交互问题，并补齐静态站点检查与安装脚本测试；v1.3.5 补齐 Flutter 交互式验证码与 API 接口域名运行时配置、Android 发布签名与移动端网络策略、Webhook 出站 IP 钉定、Redis 分布式任务锁、异步本地存储、QA / 笔记长度上限与部署配置目录权限收紧，并同步文档、静态站点与 CI 移动端检查；v1.3.6 加固安全与运维（LLM 供应商接口地址校验拒绝链路本地 / 云元数据 / 未指定 / 组播目标、LLM 客户端禁用重定向且错误信息不再带上游响应正文摘要、`/metrics` 可选 Bearer 令牌、`compose-up.sh` 按数据解析 `.env` / DSN 百分号编码 / Redis 密码只读配置文件 / 精确标签推导 `APP_VERSION`、`install.sh` 强制校验 Docker 安装脚本 SHA-256 并默认克隆 v1.3.6、升级前备份与回滚步骤、重新跟踪 `Cargo.lock` 与 `app/pubspec.lock` 且 Docker / CI 使用 `--locked`），修复队列心跳配置校验、解析并发上限、用量记账时机、回收与到期任务认领、SIGTERM 优雅退出、重嵌入哈希校验，并补齐 Flutter 文档详情自动轮询 / 下拉刷新、知识库详情分页、发布构建拒绝 HTTP 明确提示、管理后台窄屏与错误提示、验证码键盘 / 无障碍支持与站点搜索错误重试。M3 剩余（问答与总结）与 M4（上线打磨）按规划推进，详见下方[文档](#文档)。
 
 ## 这是什么
 
@@ -28,8 +28,8 @@ ai-knowledge 把散落的资料变成可以对话的知识：
 - **模型接入**（v1.3.0 已实现）：供应商 / 模型分离（chat / embedding / rerank）；OpenAI 兼容（OpenAI / DeepSeek / 通义千问 / 智谱 GLM / Kimi / 豆包 / MiniMax / 百度千帆 / 腾讯混元 / 硅基流动等）、Anthropic Messages 与 Ollama；流式对话 SSE、rerank、连通性测试；管理后台 `/kb/model` 与 `/api/v1/llm-providers`、`/api/v1/llm-models` 配置接口地址与 API Key（AES-256-GCM 加密、只回末四位掩码）；被引用的模型保护；组织默认模型（当前通过组织 API 配置，客户端 / 管理后台界面尚未提供）。
 - **运营与配额**（M3 规划）：逐次 token 用量、组织月度配额、管理后台（租户、用户、知识库、任务队列、用量、仪表盘）。
 - **客户端**（Flutter M1/M2 已实现登录/组织/知识库/提交/分块管理/检索测试）：Flutter（Android / iOS）面向最终用户；React 管理后台面向平台运营。
-- **安全与可靠性**（v1.3.0）：登录 / 注册 / 验证码 / 业务接口限流（Redis 共享，`[app_auth] rate_*` / 管理员登录锁定 Redis）；敏感字段与模型 API Key AES-256-GCM 落库加密；上传白名单与 URL SSRF 防护（DNS 校验后把连接钉到已校验 IP；网页 URL 抓取仅允许公网地址）；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，任一解析结果命中即拒绝；连接固定到已校验 IP 并禁用重定向与环境变量代理，关闭 DNS 重绑定；Flutter Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地 HTTP 明文），iOS 仅通过 ATS `NSAllowsLocalNetworking` 放行本地网络、不开启任意明文；生产 / 发布部署应使用 HTTPS；队列重试退避 / 死信 / 版本守卫；嵌入缓存 TTL 抖动、单飞锁与坏值自愈；模型调用超时 60s、重试退避、并发与 Redis 限流；nginx 边缘限流。
-- **运维与数据治理**（v1.3.1 / v1.3.2）：支持业务关停开关（`[features]` 平台 API 总开关、管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册、组织/KB 写/上传/URL/QA 笔记/检索测试/模型管理/连通性测试，`[app_auth] registration_mode` 注册控制、`[queue] worker_enabled` worker 消费开关，关停返回 503 `feature.disabled`）；内置 `db_backup`（mysqldump + `.sha256`）、`uploads_backup`（上传目录 tar.gz + `.sha256`）与 `backup_verify`（存在性 / 非空 / 摘要 / 时效 / 镜像校验，失败 Webhook `backup.failed`）；compose 分离 `backups-data` / `backups-mirror-data` 卷并开启 MySQL ROW binlog 支持 PITR；`usage_log_clean`、`kb_job_clean` 等保留清理任务控制表增长；`/metrics` 暴露数据库表大小 / 行数估计；全部数据库表统一 `erik_` 前缀，旧库启动自动 RENAME 迁移；定时任务使用 Redis 分布式互斥（多 server 实例不重复执行，不可用时退回进程内互斥）；本地对象存储使用异步非阻塞文件 I/O；详见 [docs/operations.md](docs/operations.md)。
+- **安全与可靠性**（v1.3.0）：登录 / 注册 / 验证码 / 业务接口限流（Redis 共享，`[app_auth] rate_*` / 管理员登录锁定 Redis）；敏感字段与模型 API Key AES-256-GCM 落库加密；上传白名单与 URL SSRF 防护（DNS 校验后把连接钉到已校验 IP；网页 URL 抓取仅允许公网地址）；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，任一解析结果命中即拒绝；连接固定到已校验 IP 并禁用重定向与环境变量代理，关闭 DNS 重绑定；Flutter Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地 HTTP 明文），iOS 仅通过 ATS `NSAllowsLocalNetworking` 放行本地网络、不开启任意明文；生产 / 发布部署应使用 HTTPS；队列重试退避 / 死信 / 版本守卫；嵌入缓存 TTL 抖动、单飞锁与坏值自愈；模型调用超时 60s、重试退避、并发与 Redis 限流；nginx 边缘限流。v1.3.6 增加 LLM 供应商 `base_url` 校验（拒绝链路本地 / 云元数据 / 未指定 / 组播目标，回环与私网地址保留给 Ollama / 自建模型），LLM HTTP 客户端禁用重定向，错误信息不再包含上游响应正文摘要；`/metrics` 支持可选 Bearer 令牌（`[metrics] token` 或环境变量 `BEE_ADMIN_METRICS_TOKEN`，留空保持旧的不鉴权行为）；Flutter 发布构建拒绝 `http://` 并给出明确的仅 HTTPS 提示。
+- **运维与数据治理**（v1.3.1 / v1.3.2）：支持业务关停开关（`[features]` 平台 API 总开关、管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册、组织/KB 写/上传/URL/QA 笔记/检索测试/模型管理/连通性测试，`[app_auth] registration_mode` 注册控制、`[queue] worker_enabled` worker 消费开关，关停返回 503 `feature.disabled`）；内置 `db_backup`（mysqldump + `.sha256`）、`uploads_backup`（上传目录 tar.gz + `.sha256`）与 `backup_verify`（存在性 / 非空 / 摘要 / 时效 / 镜像校验，失败 Webhook `backup.failed`）；compose 分离 `backups-data` / `backups-mirror-data` 卷并开启 MySQL ROW binlog 支持 PITR；`usage_log_clean`、`kb_job_clean` 等保留清理任务控制表增长；`/metrics` 暴露数据库表大小 / 行数估计；全部数据库表统一 `erik_` 前缀，旧库启动自动 RENAME 迁移；定时任务使用 Redis 分布式互斥（多 server 实例不重复执行，不可用时退回进程内互斥）；本地对象存储使用异步非阻塞文件 I/O。v1.3.6 起 `/metrics` 可直接用 `[metrics] token`（或 compose 生成的 `METRICS_TOKEN`）保护，抓取需带 `Authorization: Bearer`；worker 启动校验心跳配置（`heartbeat_secs > 0`、心跳毫秒数小于 600s 锁 TTL、`reclaim_idle_ms > heartbeat*1000`），server / worker 支持 SIGTERM 优雅退出；`compose-up.sh` 按数据逐行解析 `deploy/.env`（不执行文件内容），对 MySQL 密码做 DSN 百分号编码，Redis 密码写入 `deploy/conf/redis.conf`（目录 0700、只读挂载，不再出现在命令行 / 环境变量 / 健康检查参数中），`APP_VERSION` 未设置时由精确 git 标签推导；`install.sh` 固定默认 Docker 安装脚本 SHA-256（自定义 URL 必须显式提供校验和）并默认克隆 v1.3.6 标签；升级前备份与回滚步骤见 [deploy/README.md](deploy/README.md)；`Cargo.lock` 与 `app/pubspec.lock` 已提交跟踪，Docker / CI 构建使用 `--locked`；详见 [docs/operations.md](docs/operations.md)。
 
 ## 功能地图
 
@@ -118,9 +118,9 @@ cd ai-knowledge
 
 脚本会依次完成：
 
-1. 检查 `docker` / `docker compose` / `openssl` / `envsubst` / `curl`（远程模式还需 `git`）。Linux 下缺少基础包时自动通过系统包管理器安装；缺少 Docker 或 Compose v2 时执行 Docker 官方安装脚本 `https://get.docker.com`（可用 `AIK_DOCKER_INSTALL_URL` 指定镜像地址、`AIK_DOCKER_INSTALL_SHA256` 校验脚本哈希）；当前用户无权访问 Docker 时临时通过 `sudo` 执行，并把用户加入 `docker` 组（重新登录后生效）。
-2. 在仓库内运行时直接使用当前仓库；通过 `curl` 运行时克隆到 `./ai-knowledge`（可用 `--dir`、`--branch` 指定目录与分支）。
-3. 调用 `deploy/compose-up.sh` 生成随机密钥与 `deploy/.env`、渲染 `deploy/conf/app.conf`、构建镜像并启动 MySQL / Redis / Qdrant / server / web（nginx）。
+1. 检查 `docker` / `docker compose` / `openssl` / `envsubst` / `curl`（远程模式还需 `git`）。Linux 下缺少基础包时自动通过系统包管理器安装；缺少 Docker 或 Compose v2 时执行 Docker 官方安装脚本 `https://get.docker.com`（固定默认脚本的 SHA-256，校验不通过即中止；可用 `AIK_DOCKER_INSTALL_URL` 指定镜像地址，自定义 URL 时必须显式提供 `AIK_DOCKER_INSTALL_SHA256`）；当前用户无权访问 Docker 时临时通过 `sudo` 执行，并把用户加入 `docker` 组（重新登录后生效）。
+2. 在仓库内运行时直接使用当前仓库并推导 `APP_VERSION`；通过 `curl` 运行时克隆到 `./ai-knowledge`（默认克隆 `v1.3.6` 标签，可用 `--dir`、`--branch` 指定目录与分支）。
+3. 调用 `deploy/compose-up.sh` 生成随机密钥与 `deploy/.env`（含 `/metrics` 的 `METRICS_TOKEN`）、渲染 `deploy/conf/app.conf` 与 `deploy/conf/redis.conf`、构建镜像并启动 MySQL / Redis / Qdrant / server / web（nginx）。
 4. 轮询健康检查，就绪后输出管理后台地址与初始密码位置。
 
 自动安装依赖仅支持 Linux；macOS / Windows 请先安装 Docker Desktop 与 `git`、`curl`、`openssl`、`envsubst`（macOS 可用 Homebrew），或使用下方手动部署。
@@ -145,7 +145,7 @@ cd ai-knowledge/deploy
 ./compose-up.sh
 ```
 
-`compose-up.sh` 会生成 `deploy/.env`（随机密钥）、按 `deploy/app.conf.template` 渲染 `deploy/conf/app.conf`（`deploy/conf` 目录权限 0700，`app.conf` 为 0644 供容器 uid 10001 读取，防止其他宿主机用户读取密钥）、校验密钥后执行 `docker compose up -d --build`，启动 MySQL / Redis / Qdrant / server / web（nginx）。默认仅监听 `http://127.0.0.1:8081`。
+`compose-up.sh` 会生成 `deploy/.env`（随机密钥，含 `METRICS_TOKEN`）、按 `deploy/app.conf.template` 渲染 `deploy/conf/app.conf`（`deploy/conf` 目录权限 0700，`app.conf` 为 0644 供容器 uid 10001 读取，防止其他宿主机用户读取密钥）、把 Redis 密码写入只读挂载的 `deploy/conf/redis.conf`（不出现在命令行 / 环境变量 / 健康检查参数中）、校验密钥后执行 `docker compose up -d --build`，启动 MySQL / Redis / Qdrant / server / web（nginx）。脚本按数据逐行解析 `deploy/.env`（不执行文件内容），对 MySQL 密码做 DSN 百分号编码；`APP_VERSION` 未设置时由精确 git 标签推导。默认仅监听 `http://127.0.0.1:8081`。
 
 部署后的常用操作：
 
@@ -165,9 +165,9 @@ docker compose down                      # 停止并保留数据卷
 > docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server   # 读取同一份 conf/app.conf 与 uploads 卷
 > ```
 >
-> 未运行 worker 时，提交的文档会停留在 `pending` 状态，不会变为 `ready`。
+> 未运行 worker 时，提交的文档会停留在 `pending` 状态，不会变为 `ready`。`ai_worker` 启动校验队列心跳配置（`heartbeat_secs > 0`、心跳毫秒数小于 600s 锁 TTL、`reclaim_idle_ms > heartbeat*1000`），并支持 SIGTERM 优雅退出。
 
-服务端口、环境变量、升级 / 备份 / 重置、worker 与故障排查见 [deploy/README.md](deploy/README.md)；备份恢复、保留策略与数据增长治理见 [docs/operations.md](docs/operations.md)；完整配置项说明见 [admin/conf/app.conf.example](admin/conf/app.conf.example)。
+服务端口、环境变量、升级前备份与回滚、重置、worker 与故障排查见 [deploy/README.md](deploy/README.md)；备份恢复、保留策略与数据增长治理见 [docs/operations.md](docs/operations.md)；完整配置项说明见 [admin/conf/app.conf.example](admin/conf/app.conf.example)。
 
 ### 方式二：本地源码运行（开发）
 
@@ -210,7 +210,9 @@ cargo check --workspace
 cd app && flutter analyze && flutter test
 ```
 
-CI（GitHub Actions）保持手动触发（`workflow_dispatch`），push / PR 不会自动触发；合并代码或打版本标签前，须先在仓库 Actions → CI → Run workflow 手动运行完整 CI，确认全部 job 通过。Flutter job 除 `flutter analyze` / `flutter test` 外，还会校验移动端网络与签名配置（Android 清单明文策略、iOS ATS、发布签名）并构建 Android debug APK；独立 `flutter-ios` job 在 `macos-latest` 上构建 iOS 模拟器。
+`Cargo.lock` 与 `app/pubspec.lock` 已提交跟踪，Docker 构建与 CI 使用 `--locked`；`scripts/check-site.sh` 在 `site/` 缺失时直接失败（确需跳过设 `AK_ALLOW_NO_SITE=1`），并校验除 404 外每个 HTML 页面都已出现在 `sitemap.xml` 与 `search-index.json`。
+
+CI（GitHub Actions）保持手动触发（`workflow_dispatch`），push / PR 不会自动触发；合并代码或打版本标签前，须先在仓库 Actions → CI → Run workflow 手动运行完整 CI，确认全部 job 通过。Flutter job 除 `flutter analyze` / `flutter test` 外，还会校验移动端网络与签名配置（Android 清单明文策略、iOS ATS、发布签名）并构建 Android debug APK；独立 `flutter-ios` job 在 `macos-latest` 上构建 iOS 模拟器；docker job 构建 `admin/web` 管理后台镜像并校验 compose 配置。
 
 ### 首次使用与接口冒烟
 
@@ -228,9 +230,9 @@ curl -sS "$BASE/api/v1/app/me" -H "Authorization: Bearer <token>"
 
    开启验证码时先 `GET /api/v1/app/captcha/new` 获取 `captcha_id` 与 `image`，将答案作为 `captcha` 随注册/登录请求提交；管理后台登录对应 `GET /api/v1/captcha/new` 与 `POST /api/v1/auth/login`。
 3. **模型配置与知识库/提交（M2/M3）**：登录管理后台 `http://127.0.0.1:8081` →「模型管理（`/kb/model`）」添加供应商（接口地址 + API Key，可选用国内外主流供应商预设）与模型（chat / embedding / rerank）并测试连通性；`GET /api/v1/app/models?org_id=...` 可查询已启用模型。`POST /api/v1/app/kbs` 创建知识库；文件走 `/api/v1/app/kb-upload/preprocess` → `/api/v1/app/kb-upload/chunk` 上传后，调用 `POST /api/v1/app/kbs/{kb_id}/documents`（`source_type=file`）登记，URL / 问答对 / 笔记也通过该接口提交；`POST /api/v1/app/kbs/{kb_id}/retrieve-test` 做检索测试。同时需要 `ai_worker` 在线消费队列。
-4. **Flutter 客户端**：使用注册账号登录（注册 / 登录验证码为点击 / 旋转 / 滑块交互式），首页展示个人/企业组织并可切换；API 接口域名（服务器地址）可在客户端「API 域名设置」中运行时配置并持久化（Android debug / profile 构建允许本地 HTTP 明文、发布构建要求 HTTPS；iOS 仅 ATS `NSAllowsLocalNetworking` 本地网络例外，不允许任意 HTTP；生产部署应使用 HTTPS）；已提供知识库列表 / 创建 / 详情、文档提交（文件 / URL / 问答对 / 笔记）、文档详情（分块管理）与检索测试；聊天、总结与用量随 M3 开放。
+4. **Flutter 客户端**：使用注册账号登录（注册 / 登录验证码为点击 / 旋转 / 滑块交互式，支持键盘与语义无障碍操作），首页展示个人/企业组织并可切换；API 接口域名（服务器地址）可在客户端「API 域名设置」中运行时配置并持久化（Android debug / profile 构建允许本地 HTTP 明文、发布构建拒绝 `http://` 并给出明确的仅 HTTPS 提示；iOS 仅 ATS `NSAllowsLocalNetworking` 本地网络例外，不允许任意 HTTP；生产部署应使用 HTTPS）；已提供知识库列表 / 创建 / 详情（支持加载更多分页）、文档提交（文件 / URL / 问答对 / 笔记）、文档详情（分块管理，处理中约每 3 秒自动轮询并支持下拉刷新；分块编辑保存中不可关闭）与检索测试；聊天、总结与用量随 M3 开放。
 
-当前版本（v1.3.5）提供账号、组织、成员、邀请码与管理后台租户/平台用户 API、国内外主流模型供应商与模型管理（管理后台 `/kb/model` 与 `/api/v1/llm-providers` 接口）、运维与数据治理能力（备份校验镜像、保留清理、指标、`erik_` 表前缀迁移）与业务关停开关，以及知识库、文档提交（文件分片 / URL / 问答对 / 笔记）、纯 Rust 解析分块、`ai_worker` 入库流水线、分块管理与检索测试 API 与 Flutter 页面，并提供 `scripts/install.sh` 一键安装；问答、总结与管理后台其余页面在后续里程碑提供。
+当前版本（v1.3.6）提供账号、组织、成员、邀请码与管理后台租户/平台用户 API、国内外主流模型供应商与模型管理（管理后台 `/kb/model` 与 `/api/v1/llm-providers` 接口）、运维与数据治理能力（备份校验镜像、保留清理、指标、可选 `/metrics` Bearer 令牌、`erik_` 表前缀迁移）与业务关停开关，以及知识库、文档提交（文件分片 / URL / 问答对 / 笔记）、纯 Rust 解析分块、`ai_worker` 入库流水线、分块管理与检索测试 API 与 Flutter 页面，并提供 `scripts/install.sh` 一键安装；问答、总结与管理后台其余页面在后续里程碑提供。
 
 ## 文档
 
@@ -282,7 +284,7 @@ ai-knowledge/
 
 ## 路线图
 
-- **v1**（进行中，M1、M2 与 v1.3.0–v1.3.5 模型管理、运维加固、关停开关、一键安装与安全/交互修复已完成）：docker 部署、登录注册、提交知识、模型接入管理、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
+- **v1**（进行中，M1、M2 与 v1.3.0–v1.3.6 模型管理、运维加固、关停开关、一键安装与安全/交互修复已完成）：docker 部署、登录注册、提交知识、模型接入管理、使用 AI 得到知识（带引用问答 + 总结）——四个里程碑 M1–M4，详见 [docs/planning.md](docs/planning.md)。
 - **v1.1**：标签 / 元数据过滤、父子分块、PDF 页码定位、分享链接 / 嵌入 / 海报、对外 API + API Key + OpenAI 兼容端点、知识库级授权、组织审计、回收站、暗色模式、k8s manifests。
 - **v2**：第三方连接器与批量爬取、OCR / 版面解析可选服务、模板分块、图片 / 音视频、GraphRAG / Wiki / RAPTOR、Agentic 检索、联网搜索、MCP、IM 渠道、SSO / OIDC、文档级 ACL、评测集、Web 用户端、工作流 / Agent。
 
@@ -298,4 +300,4 @@ ai-knowledge/
 
 - **Rust**：`[profile.release]` 启用 LTO、`codegen-units = 1` 与 `strip = "symbols"`（去符号，保留 unwind 以支持 worker 任务级 panic 隔离）。
 - **管理后台**：`pnpm build` 使用 Vite 生产压缩（Oxc minify、CSS 压缩、无 sourcemap）。
-- **Flutter**：发布构建可开启代码混淆：`cd app && flutter build apk --release --obfuscate --split-debug-info=build/symbols`；Android 发布签名通过不提交仓库的 `app/android/key.properties` 或环境变量配置（未配置时拒绝发布构建，不使用 debug 密钥）；Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地 HTTP 明文），iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS。
+- **Flutter**：发布构建可开启代码混淆：`cd app && flutter build apk --release --obfuscate --split-debug-info=build/symbols`；Android 发布签名通过不提交仓库的 `app/android/key.properties` 或环境变量配置（未配置时拒绝发布构建，不使用 debug 密钥）；Android 发布构建要求 HTTPS（`http://` 会给出明确的仅 HTTPS 提示；仅 debug / profile 清单允许本地 HTTP 明文），iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS。

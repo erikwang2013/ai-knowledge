@@ -1,6 +1,7 @@
 // English dictionary (module split; merged by ../../en-US.ts).
 export const content = {
   // ---- Unread notice bell ----
+  'notice.bell_label': 'Notices, {n} unread',
   'notice.unread_title': 'Unread notices ({n})',
   'notice.unread_empty': 'No unread notices',
   'notice.view_full': 'View full',

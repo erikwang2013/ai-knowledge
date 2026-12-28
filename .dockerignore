@@ -9,7 +9,6 @@ app/
 deploy/.env
 deploy/.env.bak.*
 deploy/.env.tmp.*
-Cargo.lock
 deploy/conf/
 site/
 docs/

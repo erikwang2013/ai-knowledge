@@ -60,7 +60,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Tests
         env:
@@ -68,7 +68,7 @@ jobs:
           AK_TEST_REDIS_URL: redis://127.0.0.1:6379/15
           AK_TEST_QDRANT_URL: http://127.0.0.1:6333
           AK_TEST_STRICT: "1"
-        run: cargo test --workspace
+        run: cargo test --locked --workspace
 
   audit:
     runs-on: ubuntu-latest
@@ -79,8 +79,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Generate lockfile
-        run: cargo generate-lockfile
       - name: Security audit
         uses: rustsec/audit-check@v2.0.0
         with:
@@ -92,6 +90,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate static site
+        env:
+          # main 分支不跟踪 site/；dev 分支存在 site/ 时仍执行完整校验
+          AK_ALLOW_NO_SITE: "1"
         run: bash scripts/check-site.sh
 
   scripts:
@@ -214,16 +215,46 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        run: |
+          version="$(git describe --tags --exact-match 2>/dev/null || echo dev)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
-      - name: Build image
+      - name: Build server image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: Dockerfile
           tags: ai-knowledge:ci
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.version }}
           load: true
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: admin/web
+          file: admin/web/Dockerfile
+          tags: ai-knowledge-web:ci
+          build-args: |
+            BRA_VERSION=${{ steps.version.outputs.version }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Validate compose config
+        env:
+          MYSQL_ROOT_PASSWORD: ci-dummy-mysql
+          REDIS_PASSWORD: ci-dummy-redis
+          METRICS_TOKEN: ci-dummy-metrics
+        run: docker compose -f deploy/docker-compose.yml config >/dev/null

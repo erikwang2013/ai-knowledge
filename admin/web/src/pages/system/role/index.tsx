@@ -43,6 +43,7 @@ export default function RolePage() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Role | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const [treeData, setTreeData] = useState<Menu[]>([]);
   const [deptTree, setDeptTree] = useState<Dept[]>([]);
@@ -78,16 +79,24 @@ export default function RolePage() {
   };
 
   const submit = async () => {
-    const v = await form.validateFields();
-    if (editing) {
-      await roleApi.update(editing.id, v);
-      message.success(t('common.saved'));
-    } else {
-      await roleApi.create(v);
-      message.success(t('common.created'));
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const v = await form.validateFields();
+      if (editing) {
+        await roleApi.update(editing.id, v);
+        message.success(t('common.saved'));
+      } else {
+        await roleApi.create(v);
+        message.success(t('common.created'));
+      }
+      setModalOpen(false);
+      void load(query);
+    } catch {
+      // 保持弹窗
+    } finally {
+      setSubmitting(false);
     }
-    setModalOpen(false);
-    void load(query);
   };
 
   const openPerm = async (row: Role) => {
@@ -184,6 +193,7 @@ export default function RolePage() {
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         onOk={() => void submit()}
+        confirmLoading={submitting}
         destroyOnHidden
         width={520}
       >

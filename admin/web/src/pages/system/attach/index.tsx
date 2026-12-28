@@ -30,6 +30,7 @@ export default function AttachPage() {
   const [notices, setNotices] = useState<NoticeSummary[]>([]);
   const [target, setTarget] = useState<string | undefined>(undefined);
   const [sort, setSort] = useState(0);
+  const [bindingSave, setBindingSave] = useState(false);
 
   const load = useCallback(async (q: AttachQuery) => {
     setLoading(true);
@@ -78,12 +79,19 @@ export default function AttachPage() {
   };
 
   const submitBind = async () => {
-    if (!binding) return;
-    const id = target ?? '';
-    await attachApi.bind(binding.id, { entity_type: id ? 'notice' : '', entity_id: id, sort });
-    message.success(id ? t('attach.bind_done') : t('attach.unbind_done'));
-    setBinding(null);
-    void load(query);
+    if (bindingSave || !binding) return;
+    setBindingSave(true);
+    try {
+      const id = target ?? '';
+      await attachApi.bind(binding.id, { entity_type: id ? 'notice' : '', entity_id: id, sort });
+      message.success(id ? t('attach.bind_done') : t('attach.unbind_done'));
+      setBinding(null);
+      void load(query);
+    } catch {
+      // 保持弹窗，错误由拦截器提示
+    } finally {
+      setBindingSave(false);
+    }
   };
 
   const remove = async (row: AttachmentRow) => {
@@ -189,6 +197,7 @@ export default function AttachPage() {
         open={binding !== null}
         onCancel={() => setBinding(null)}
         onOk={() => void submitBind()}
+        confirmLoading={bindingSave}
         destroyOnHidden
       >
         <Space orientation="vertical" style={{ width: '100%' }}>

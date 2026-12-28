@@ -106,6 +106,26 @@ impl WorkerConf {
             })?;
             retry_backoff_secs.push(secs);
         }
+        let heartbeat_secs = uint("queue", "heartbeat_secs", 60)?;
+        let reclaim_idle_ms = uint("queue", "reclaim_idle_ms", 900_000)?;
+        if heartbeat_secs == 0 {
+            return Err("[queue] heartbeat_secs 必须大于 0".to_string());
+        }
+        let heartbeat_ms = heartbeat_secs
+            .checked_mul(1000)
+            .ok_or_else(|| "[queue] heartbeat_secs 过大".to_string())?;
+        if heartbeat_ms >= crate::pipeline::lock::LOCK_TTL_MS {
+            return Err(format!(
+                "[queue] heartbeat_secs * 1000 必须小于锁 TTL（{} ms），得到 {}",
+                crate::pipeline::lock::LOCK_TTL_MS,
+                heartbeat_ms
+            ));
+        }
+        if reclaim_idle_ms <= heartbeat_ms {
+            return Err(format!(
+                "[queue] reclaim_idle_ms 必须大于 heartbeat_secs * 1000（{heartbeat_ms}），得到 {reclaim_idle_ms}"
+            ));
+        }
         let max_retries = u32::try_from(uint("queue", "max_retries", 3)?)
             .map_err(|_| "[queue] max_retries 超出 u32 范围".to_string())?;
         let worker_concurrency = usize::try_from(uint("queue", "worker_concurrency", 2)?)
@@ -129,8 +149,8 @@ impl WorkerConf {
             group: opt("queue", "group", "kb-workers"),
             max_retries,
             worker_concurrency,
-            heartbeat_secs: uint("queue", "heartbeat_secs", 60)?,
-            reclaim_idle_ms: uint("queue", "reclaim_idle_ms", 900_000)?,
+            heartbeat_secs,
+            reclaim_idle_ms,
             retry_backoff_secs,
             stream_trim_secs: uint("queue", "stream_trim_secs", 86_400)?,
             worker_enabled: flag("queue", "worker_enabled", true)?,

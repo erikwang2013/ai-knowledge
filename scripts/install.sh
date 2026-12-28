@@ -3,9 +3,19 @@
 set -euo pipefail
 
 REPO_URL="${AIK_REPO_URL:-https://github.com/erikwang2013/ai-knowledge.git}"
-DOCKER_INSTALL_URL="${AIK_DOCKER_INSTALL_URL:-https://get.docker.com}"
-DOCKER_INSTALL_SHA256="${AIK_DOCKER_INSTALL_SHA256:-}"
-BRANCH="main"
+DEFAULT_DOCKER_INSTALL_URL="https://get.docker.com"
+# 2026-12-28 抓取的 https://get.docker.com 脚本哈希；官方更新脚本后用 AIK_DOCKER_INSTALL_SHA256 覆盖
+DEFAULT_DOCKER_INSTALL_SHA256="c9e2607b313b7a208027fa225b9d0454e72c9ff4cd0e2c5f7a9edd8eb6a890e4"
+DOCKER_INSTALL_URL="${AIK_DOCKER_INSTALL_URL:-$DEFAULT_DOCKER_INSTALL_URL}"
+if [[ -n "${AIK_DOCKER_INSTALL_SHA256:-}" ]]; then
+  DOCKER_INSTALL_SHA256="$AIK_DOCKER_INSTALL_SHA256"
+elif [[ "$DOCKER_INSTALL_URL" == "$DEFAULT_DOCKER_INSTALL_URL" ]]; then
+  DOCKER_INSTALL_SHA256="$DEFAULT_DOCKER_INSTALL_SHA256"
+else
+  DOCKER_INSTALL_SHA256=""
+fi
+DEFAULT_BRANCH="v1.3.6"
+BRANCH="${AIK_BRANCH:-$DEFAULT_BRANCH}"
 TARGET_DIR=""
 INSTALL_DEPS=1
 SUDO=()
@@ -44,14 +54,14 @@ usage() {
 在仓库内运行时直接部署当前仓库；通过 curl 运行时克隆仓库到 ./ai-knowledge（或用 --dir 指定）。
 
 选项:
-  --dir <路径>     远程模式下的安装目录（默认 ./ai-knowledge）
-  --branch <分支>  远程模式克隆的分支 / 标签（默认 main）
-  --no-deps        缺少依赖时只报错退出，不自动安装
-  --help           显示本帮助
+  --dir <路径>           远程模式下的安装目录（默认 ./ai-knowledge）
+  --branch <分支/标签>   远程模式克隆的分支 / 标签（默认不可变发布标签 v1.3.6，也可用 AIK_BRANCH 指定）
+  --no-deps              缺少依赖时只报错退出，不自动安装
+  --help                 显示本帮助
 
 Linux 下缺少 git / curl / openssl / envsubst 时通过系统包管理器安装；
 缺少 Docker 或 Compose v2 时执行 Docker 官方安装脚本 https://get.docker.com
-（可用 AIK_DOCKER_INSTALL_URL 指定镜像地址，AIK_DOCKER_INSTALL_SHA256 校验脚本哈希）。
+（默认校验脚本 SHA256；自定义 AIK_DOCKER_INSTALL_URL 时必须同时设置 AIK_DOCKER_INSTALL_SHA256）。
 EOF
 }
 
@@ -177,21 +187,25 @@ ensure_docker() {
   fi
   can_root || die "缺少 Docker / Compose v2，且当前用户不是 root 也没有 sudo，无法自动安装"
 
+  if [[ -z "$DOCKER_INSTALL_SHA256" ]]; then
+    die "使用自定义 AIK_DOCKER_INSTALL_URL 时必须同时设置 AIK_DOCKER_INSTALL_SHA256 校验下载脚本"
+  fi
+  if ! have sha256sum && ! have shasum; then
+    die "缺少 sha256sum / shasum，无法校验 Docker 安装脚本哈希"
+  fi
+
   log "未检测到 Docker / Compose v2，执行 Docker 安装脚本 $DOCKER_INSTALL_URL"
-  local installer
+  local installer want actual
   installer="$(mktemp)"
   if ! curl -fsSL --max-time 120 "$DOCKER_INSTALL_URL" -o "$installer"; then
     rm -f "$installer"
     die "下载 Docker 安装脚本失败，请检查网络后重试"
   fi
-  if [[ -n "$DOCKER_INSTALL_SHA256" ]]; then
-    local want actual
-    want="$(printf '%s' "$DOCKER_INSTALL_SHA256" | tr 'A-F' 'a-f')"
-    actual="$(sha256_file "$installer" || true)"
-    if [[ -z "$actual" || "$actual" != "$want" ]]; then
-      rm -f "$installer"
-      die "Docker 安装脚本 SHA256 校验失败（期望 $want，实际 ${actual:-无法计算}）"
-    fi
+  want="$(printf '%s' "$DOCKER_INSTALL_SHA256" | tr 'A-F' 'a-f')"
+  actual="$(sha256_file "$installer" || true)"
+  if [[ -z "$actual" || "$actual" != "$want" ]]; then
+    rm -f "$installer"
+    die "Docker 安装脚本 SHA256 校验失败（期望 $want，实际 ${actual:-无法计算}）"
   fi
   if ! as_root sh "$installer"; then
     rm -f "$installer"
@@ -329,9 +343,21 @@ run_install() {
   fi
 }
 
+derive_app_version() {
+  APP_VERSION=""
+  if have git; then
+    APP_VERSION="$(git -C "$REPO_ROOT" describe --tags --exact-match 2>/dev/null || true)"
+  fi
+  if [[ -n "$APP_VERSION" ]]; then
+    export APP_VERSION
+    log "检测到发布标签版本: $APP_VERSION"
+  fi
+}
+
 main() {
   ensure_base_deps
   prepare_repo
+  derive_app_version
   ensure_docker
   setup_docker_access
   run_install

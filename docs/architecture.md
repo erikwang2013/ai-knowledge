@@ -1,6 +1,6 @@
 # ai-knowledge 项目架构
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点；v1.3.4 修复 SSRF DNS 重绑定、检索长度、worker 配置与管理后台/站点交互问题；v1.3.5 补齐 Flutter 交互式验证码与 API 接口域名运行时配置、Webhook IP 钉定、Redis 分布式任务锁、异步本地存储与内容长度上限（当前版本 v1.3.5）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-28 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点；v1.3.4 修复 SSRF DNS 重绑定、检索长度、worker 配置与管理后台/站点交互问题；v1.3.5 补齐 Flutter 交互式验证码与 API 接口域名运行时配置、Webhook IP 钉定、Redis 分布式任务锁、异步本地存储与内容长度上限；v1.3.6 加固安全与运维（LLM 供应商接口地址校验与禁用重定向、`/metrics` 可选 Bearer 令牌、部署脚本按数据解析 `.env` / Redis 只读配置 / Docker 安装脚本哈希校验、锁文件跟踪与 `--locked` 构建），并修复队列心跳校验、解析并发上限、SIGTERM 优雅退出等可靠性问题（当前版本 v1.3.6）；M3 剩余、M4 为规划
 > 配套：[项目规划](planning.md) · [功能说明](features.md) · [技术架构](technical-architecture.md) · [业务请求周期](request-flows.md)
 
 ![项目架构图](diagrams/architecture.svg)
@@ -69,7 +69,7 @@ ai-knowledge/
 
 ### 4.1 单机（docker compose）
 
-`docker compose up -d` 拉起：`mysql`、`redis`、`qdrant`、`server`、`web`（nginx + admin web 静态站点）。对象存储默认本地磁盘卷；首次启动自动建表、写种子与超管（沿用 bee-rust-admin 行为）；`scripts/install.sh` 负责依赖准备与一键安装，`compose-up.sh` 负责生成密钥、渲染配置并校验（`deploy/conf` 目录权限 0700，`app.conf` 为 0644 供容器 uid 10001 读取）。`ai_worker` 随服务端镜像构建在 `/app/ai_worker`，当前单机 compose 尚未接入常驻 worker 服务（计划 M4-3），需要入库时手动启动（见 `deploy/README.md`）；未运行 worker 时文档停留在 `pending`。
+`docker compose up -d` 拉起：`mysql`、`redis`、`qdrant`、`server`、`web`（nginx + admin web 静态站点）。对象存储默认本地磁盘卷；首次启动自动建表、写种子与超管（沿用 bee-rust-admin 行为）；`scripts/install.sh` 负责依赖准备与一键安装（v1.3.6 起强制校验 Docker 安装脚本 SHA-256、默认克隆 v1.3.6 标签并推导 `APP_VERSION`），`compose-up.sh` 负责生成密钥、渲染配置并校验（`deploy/conf` 目录权限 0700，`app.conf` 为 0644 供容器 uid 10001 读取；按数据解析 `.env`、对 MySQL 密码做 DSN 百分号编码、Redis 密码写入只读挂载的 `conf/redis.conf`、生成 `METRICS_TOKEN`、`APP_VERSION` 未设置时由精确 git 标签推导）。升级前备份与回滚步骤见 `deploy/README.md`。`ai_worker` 随服务端镜像构建在 `/app/ai_worker`，当前单机 compose 尚未接入常驻 worker 服务（计划 M4-3），需要入库时手动启动（见 `deploy/README.md`）；未运行 worker 时文档停留在 `pending`。
 
 ```
 Flutter App ─┐
@@ -102,14 +102,15 @@ React Admin ─┘                └─► ai_worker ────┼─► Redi
 - **备份范围**：MySQL（`db_backup`，每日 `mysqldump --single-transaction` + `.sha256`）、上传目录（`uploads_backup`，tar.gz + `.sha256`）、配置密钥（`.env` / `app.conf` 含 `ENCRYPT_KEY` / `HASHIDS_SALT`，单独加密备份）；Qdrant 为派生向量可按 `erik_kb_chunk` 重建，Redis 为缓存/队列。
 - **镜像与校验**：`[backup] mirror_dir` 复制第二份并校验；compose 拆分 `backups-data` / `backups-mirror-data`；`backup_verify` 每日校验存在/非空/sha256/时效/镜像，失败触发 Webhook `backup.failed`；MySQL 开启 ROW binlog 支持 PITR。
 - **保留策略**：`log_retention`（日志 90 天）、`usage_log_clean`（用量明细默认 180 天，`erik_usage_daily` 长期汇总）、`kb_job_clean`（终态任务默认 30 天）、导出清理与孤儿对象/附件/头像清理。
-- **表前缀与扩容**：全部表 `erik_` 前缀，启动自动迁移旧表；`/metrics` 暴露数据库表大小/行数估计；数据继续增长时按「归档/分区 → 垂直拆库/读写分离 → 按 `org_id` 分片」演进（详见 [operations.md](operations.md)）。
+- **表前缀与扩容**：全部表 `erik_` 前缀，启动自动迁移旧表；`/metrics` 暴露数据库表大小/行数估计（v1.3.6 起可选 Bearer 令牌保护）；数据继续增长时按「归档/分区 → 垂直拆库/读写分离 → 按 `org_id` 分片」演进（v1.3.6 前升级与回滚需先备份配置、数据库与上传目录，步骤见 `deploy/README.md`）；详见 [operations.md](operations.md)。
 
 ## 5. 安全架构
 
 - **认证**：argon2id 密码；JWT + `token_version` 失效（改密 / 禁用 / 登出即失效）；注册 / 登录 / 验证码限流；登录记录。
 - **租户隔离**：每条查询强制 org_id 过滤；Qdrant payload 过滤；跨租户访问的负向测试覆盖列表 / 详情 / 上传 / 删除 / 检索 / 引用 / 会话 / 用量。
-- **输入与上传**：`security_scan.rs` 扫描（URL 原文 + 解码、头、JSON ≤64KB，multipart 不扫；默认只报告，高危可拦截）；文件白名单 + 魔数校验 + 大小限制（M2：扩展名白名单、单文件 50 MB、1 MB 分片、`kb_id` 每次校验）；问答对问题 ≤ 2000 字符 / 答案 ≤ 20000 字符、笔记 ≤ 100000 字符，超限返回 400；URL 抓取 SSRF 防护（默认仅允许公网地址，测试可配 `[rag] allow_loopback_fetch` 放行回环；封私网 / 链路本地 / CGNAT / 保留地址，DNS 解析全部校验后把连接钉到已校验 IP，不跟随跳转、2 MB / 10 s 上限）；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，DNS 解析结果任一命中封禁即拒绝，全部放行时把连接固定到已校验 IP、禁用重定向与环境变量代理，防 DNS 重绑定。
-- **客户端传输**：Flutter 客户端可在运行时配置并持久化 API 接口域名（服务器地址）；Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地 HTTP 明文），iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS；管理后台与 nginx 侧 TLS 由部署方配置。
+- **输入与上传**：`security_scan.rs` 扫描（URL 原文 + 解码、头、JSON ≤64KB，multipart 不扫；默认只报告，高危可拦截）；文件白名单 + 魔数校验 + 大小限制（M2：扩展名白名单、单文件 50 MB、1 MB 分片、`kb_id` 每次校验）；问答对问题 ≤ 2000 字符 / 答案 ≤ 20000 字符、笔记 ≤ 100000 字符，超限返回 400；URL 抓取 SSRF 防护（默认仅允许公网地址，测试可配 `[rag] allow_loopback_fetch` 放行回环；封私网 / 链路本地 / CGNAT / 保留地址，DNS 解析全部校验后把连接钉到已校验 IP，不跟随跳转、2 MB / 10 s 上限）；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，DNS 解析结果任一命中封禁即拒绝，全部放行时把连接固定到已校验 IP、禁用重定向与环境变量代理，防 DNS 重绑定。v1.3.6 增加 LLM 供应商 `base_url` 校验：拒绝链路本地 / 云元数据 / 未指定 / 组播目标，回环与私网地址保留用于 Ollama / 自建模型；LLM HTTP 客户端禁用重定向；上游错误信息不再包含响应正文摘要。
+- **客户端传输**：Flutter 客户端可在运行时配置并持久化 API 接口域名（服务器地址）；Android 发布构建要求 HTTPS（`http://` 会明确提示仅支持 HTTPS；仅 debug / profile 清单允许本地 HTTP 明文），iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS；管理后台与 nginx 侧 TLS 由部署方配置。
+- **运维接口**：`/metrics` 支持可选 Bearer 令牌（`[metrics] token` 或环境变量 `BEE_ADMIN_METRICS_TOKEN`，环境变量优先；留空保持不鉴权；compose 生成 `METRICS_TOKEN` 注入），非空时未带正确 `Authorization: Bearer` 返回 401。
 - **提示词与内容**：检索到的正文是不可信数据，置于分隔符内，不作为指令执行；客户端对模型输出做 Markdown 安全渲染。
 - **密钥**：模型 `api_key` AES-256-GCM 加密落库，接口只回末四位掩码，日志不输出。
 - **配额**：组织月度 token 上限；验证码、注册、登录、问答、上传分别限流。

@@ -8,14 +8,15 @@
 //!   `MatchedPath` —— 路由匹配发生在中间件**之前**（axum 0.8 `path_router.rs` 的
 //!   `set_matched_path_for_request` 先于 endpoint 调用），所以 `Router::layer` 挂的
 //!   中间件拿得到它。落兜底路由的请求（404 等）没有模板，归到固定标签 `<unmatched>`。
-//! - **不加鉴权**：服务只监听 127.0.0.1（`[app] http_addr`），对外转不转由 nginx 决定。
+//! - **可选鉴权**：配置 `[metrics] token`（或 `BEE_ADMIN_METRICS_TOKEN`）后抓取需带
+//!   `Authorization: Bearer <token>`；未配置时保持无鉴权（默认仅监听 127.0.0.1）。
 //!   这是运维端点，不是业务接口，不进 `/api/v1` 的鉴权与信封。
 //! - 指标是**进程内**的：多实例部署时各算各的，聚合由抓取端（Prometheus）做。
 //! - 不进 apidoc 文档站（接口清单只管 `/api/v1` 业务接口）。
 
 use crate::state::AppState;
 use axum::extract::{MatchedPath, Request, State};
-use axum::http::header;
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use std::collections::BTreeMap;
@@ -168,13 +169,45 @@ pub async fn metrics_mw(req: Request, next: Next) -> Response {
     resp
 }
 
+/// 常数时间比较 Bearer 令牌；`expected` 为空表示未启用鉴权。
+fn authorized(headers: &HeaderMap, expected: &str) -> bool {
+    if expected.is_empty() {
+        return true;
+    }
+    let Some(raw) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+    else {
+        return false;
+    };
+    let mut parts = raw.splitn(2, ' ');
+    let scheme = parts.next().unwrap_or("");
+    let token = parts.next().unwrap_or("");
+    if !scheme.eq_ignore_ascii_case("bearer") || token.len() != expected.len() {
+        return false;
+    }
+    token
+        .bytes()
+        .zip(expected.bytes())
+        .fold(0u8, |acc, (a, b)| acc | (a ^ b))
+        == 0
+}
+
 /// `GET /metrics`。文本格式 0.0.4（Prometheus 抓取端按这个 content-type 解析）；
 /// 除进程内请求指标外附带数据库表占用（60s 缓存），用于监控表增长与拆分时机。
-pub async fn endpoint(State(state): State<AppState>) -> impl IntoResponse {
+pub async fn endpoint(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if !authorized(&headers, &state.cfg.metrics_token) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            [(header::WWW_AUTHENTICATE, "Bearer")],
+            "unauthorized",
+        )
+            .into_response();
+    }
     let stats = db::db_table_stats(&state).await;
     let mut body = render();
     db::append_db_metrics(&mut body, &stats);
-    ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], body)
+    ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], body).into_response()
 }
 
 /// 快照里单个路由模板的一组值：同一把闸内一次抄出，字段之间天然同刻。
@@ -447,5 +480,20 @@ mod tests {
         assert_eq!(b.sum_micros.load(Ordering::Relaxed), 1000);
         let _ = stat_for("/api/v1/x/{id}");
         assert!(PATHS.read().unwrap().contains_key("/api/v1/x/{id}"));
+    }
+
+    #[test]
+    fn metrics_authorized_requires_matching_bearer_when_token_set() {
+        let mut h = HeaderMap::new();
+        assert!(authorized(&h, ""), "未配置 token 时不鉴权");
+        assert!(!authorized(&h, "secret"), "缺 Authorization 头应拒绝");
+        h.insert(header::AUTHORIZATION, "Bearer secret".parse().unwrap());
+        assert!(authorized(&h, "secret"));
+        h.insert(header::AUTHORIZATION, "bearer secret".parse().unwrap());
+        assert!(authorized(&h, "secret"), "scheme 大小写不敏感");
+        h.insert(header::AUTHORIZATION, "Bearer wrong".parse().unwrap());
+        assert!(!authorized(&h, "secret"));
+        h.insert(header::AUTHORIZATION, "Basic secret".parse().unwrap());
+        assert!(!authorized(&h, "secret"));
     }
 }

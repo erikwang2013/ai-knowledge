@@ -137,6 +137,92 @@ void main() {
       await tester.pumpAndSettle();
       await unmount(tester);
     });
+
+    testWidgets('load more appends next page honoring page/size and dedupes',
+        (tester) async {
+      final kb = FakeKbRepository()
+        ..kbs = [sampleKb()]
+        ..documents = [
+          for (var i = 0; i < 51; i++)
+            sampleDoc(id: 'd$i', title: '文档 $i', status: 3),
+        ];
+      await pumpKbApp(tester, kb: kb, location: '/kbs/kb1');
+      expect(kb.listDocsCalls, 1);
+      expect(kb.lastDocPage, 1);
+      expect(kb.lastDocSize, 50);
+      expect(find.text('文档（51）'), findsOneWidget);
+
+      kb.documents.insert(
+        0,
+        sampleDoc(id: 'dnew', title: '新文档', status: 3),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('kb_detail_load_more')),
+        500,
+      );
+      await tester.tap(find.byKey(const Key('kb_detail_load_more')));
+      await tester.pumpAndSettle();
+      expect(kb.listDocsCalls, 2);
+      expect(kb.lastDocPage, 2);
+      expect(kb.lastDocSize, 50);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('doc_item_d50')),
+        200,
+      );
+      expect(find.byKey(const Key('doc_item_d49')), findsOneWidget);
+      expect(find.byKey(const Key('doc_item_d50')), findsOneWidget);
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(0);
+      await tester.pump();
+      expect(find.text('文档（52）'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('polling refreshes loaded pages and keeps appended documents',
+        (tester) async {
+      final kb = FakeKbRepository()
+        ..kbs = [sampleKb()]
+        ..documents = [
+          for (var i = 0; i < 51; i++)
+            sampleDoc(id: 'd$i', title: '文档 $i', status: 3),
+        ];
+      await pumpKbApp(tester, kb: kb, location: '/kbs/kb1');
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('kb_detail_load_more')),
+        500,
+      );
+      await tester.tap(find.byKey(const Key('kb_detail_load_more')));
+      await tester.pumpAndSettle();
+      expect(kb.listDocsCalls, 2);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('doc_item_d50')),
+        200,
+      );
+      expect(find.text('文档 50'), findsOneWidget);
+
+      kb.documents = [
+        for (var i = 0; i < 51; i++)
+          sampleDoc(
+            id: 'd$i',
+            title: i == 50 ? '刷新后的文档' : '文档 $i',
+            status: 3,
+          ),
+      ];
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(kb.listDocsCalls, 4);
+      expect(kb.lastDocPage, 2);
+      expect(kb.lastDocSize, 50);
+      expect(find.text('刷新后的文档'), findsOneWidget);
+      expect(find.byKey(const Key('doc_item_d50')), findsOneWidget);
+      await unmount(tester);
+    });
   });
 
   group('提交知识面板', () {

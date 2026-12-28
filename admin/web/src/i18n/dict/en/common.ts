@@ -26,8 +26,10 @@ export const common = {
   'common.updated': 'Updated',
   'common.request_failed': 'Request failed',
   'common.network_error': 'Network error',
+  'common.timeout': 'Request timed out. Please try again.',
   'common.no_permission': 'Permission denied',
   'common.export_failed': 'Export failed',
+  'common.download_failed': 'Download failed',
   'common.mascot_alt': 'Ah Shou',
 
   // ---- Local form validation ----

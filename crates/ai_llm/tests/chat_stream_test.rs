@@ -215,6 +215,10 @@ async fn openai_status_errors_map_before_stream() {
         .err()
         .unwrap();
     assert!(matches!(err, LlmError::Upstream(_)), "{err:?}");
+    assert!(
+        !err.to_string().contains("boom"),
+        "不应回显上游响应体: {err:?}"
+    );
 }
 
 #[tokio::test]

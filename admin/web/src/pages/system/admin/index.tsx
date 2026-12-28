@@ -40,6 +40,7 @@ export default function AdminPage() {
   const [depts, setDepts] = useState<Dept[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Admin | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async (q: AdminQuery) => {
     setLoading(true);
@@ -84,16 +85,24 @@ export default function AdminPage() {
   };
 
   const submit = async () => {
-    const v = await form.validateFields();
-    if (editing) {
-      await adminApi.update(editing.id, v);
-      message.success(t('common.saved'));
-    } else {
-      await adminApi.create(v);
-      message.success(t('common.created'));
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const v = await form.validateFields();
+      if (editing) {
+        await adminApi.update(editing.id, v);
+        message.success(t('common.saved'));
+      } else {
+        await adminApi.create(v);
+        message.success(t('common.created'));
+      }
+      setModalOpen(false);
+      void load(query);
+    } catch {
+      // 校验失败/接口失败都保持弹窗，错误已由表单或拦截器提示
+    } finally {
+      setSubmitting(false);
     }
-    setModalOpen(false);
-    void load(query);
   };
 
   const columns: ColumnsType<Admin> = [
@@ -216,6 +225,7 @@ export default function AdminPage() {
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         onOk={() => void submit()}
+        confirmLoading={submitting}
         destroyOnHidden
         width={560}
       >

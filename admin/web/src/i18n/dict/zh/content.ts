@@ -1,6 +1,7 @@
 // 中文基准词表（模块化拆分；由 ../../zh-CN.ts 合并导出）。
 export const content = {
   // ---- 未读公告铃铛 ----
+  'notice.bell_label': '公告通知，{n} 条未读',
   'notice.unread_title': '未读公告（{n}）',
   'notice.unread_empty': '暂无未读公告',
   'notice.view_full': '查看全文',

@@ -27,18 +27,24 @@ class KbDetailPage extends ConsumerStatefulWidget {
 }
 
 class _KbDetailPageState extends ConsumerState<KbDetailPage> {
+  static const _pageSize = 50;
+
   KbInfo? _kb;
   String? _kbError;
   bool _loadingKb = true;
 
   List<KbDocument> _docs = const [];
   int _docTotal = 0;
+  int _loadedPages = 1;
+  bool _loadingMore = false;
   String? _docError;
   bool _loadingDocs = true;
   bool _docsFetching = false;
   int _docsRequestId = 0;
   String? _busyDocId;
   Timer? _pollTimer;
+
+  bool get _hasMore => _docs.length < _docTotal;
 
   @override
   void initState() {
@@ -83,17 +89,35 @@ class _KbDetailPageState extends ConsumerState<KbDetailPage> {
   }
 
   Future<void> _fetchDocs({required bool silent}) async {
-    if (silent && _docsFetching) return;
     final requestId = ++_docsRequestId;
     _docsFetching = true;
     try {
-      final page = await ref
-          .read(kbRepositoryProvider)
-          .listDocuments(widget.kbId, page: 1, size: 50);
-      if (!mounted || requestId != _docsRequestId) return;
+      final repo = ref.read(kbRepositoryProvider);
+      final loaded = <KbDocument>[];
+      var total = 0;
+      var fetchedPages = 0;
+      for (var pageNo = 1; pageNo <= _loadedPages; pageNo++) {
+        final page = await repo.listDocuments(
+          widget.kbId,
+          page: pageNo,
+          size: _pageSize,
+        );
+        if (!mounted || requestId != _docsRequestId) return;
+        total = page.total;
+        fetchedPages = pageNo;
+        loaded.addAll(page.list);
+        final maxPages = total <= 0 ? 1 : (total + _pageSize - 1) ~/ _pageSize;
+        if (pageNo >= maxPages || page.list.isEmpty) break;
+      }
+      final seen = <String>{};
+      final merged = <KbDocument>[
+        for (final doc in loaded)
+          if (seen.add(doc.id)) doc,
+      ];
       setState(() {
-        _docs = page.list;
-        _docTotal = page.total;
+        _docs = merged;
+        _docTotal = total;
+        _loadedPages = fetchedPages;
         _loadingDocs = false;
         _docError = null;
       });
@@ -107,6 +131,43 @@ class _KbDetailPageState extends ConsumerState<KbDetailPage> {
       }
     } finally {
       if (requestId == _docsRequestId) _docsFetching = false;
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || _docsFetching || !_hasMore) return;
+    final nextPage = _loadedPages + 1;
+    final requestId = ++_docsRequestId;
+    _docsFetching = true;
+    setState(() => _loadingMore = true);
+    try {
+      final page = await ref.read(kbRepositoryProvider).listDocuments(
+            widget.kbId,
+            page: nextPage,
+            size: _pageSize,
+          );
+      if (!mounted || requestId != _docsRequestId) return;
+      final seen = {for (final doc in _docs) doc.id};
+      final appended = <KbDocument>[
+        ..._docs,
+        for (final doc in page.list)
+          if (seen.add(doc.id)) doc,
+      ];
+      setState(() {
+        _docs = appended;
+        _docTotal = page.total;
+        _loadedPages = nextPage;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted || requestId != _docsRequestId) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(kbErrorMessage(e))));
+    } finally {
+      if (requestId == _docsRequestId) _docsFetching = false;
+      if (mounted && _loadingMore) {
+        setState(() => _loadingMore = false);
+      }
     }
   }
 
@@ -283,8 +344,26 @@ class _KbDetailPageState extends ConsumerState<KbDetailPage> {
               padding: EdgeInsets.symmetric(vertical: 32),
               child: Center(child: Text('暂无文档，点击右下角「提交知识」添加')),
             )
-          else
+          else ...[
             for (final doc in _docs) _buildDocItem(context, doc),
+            if (_hasMore)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Center(
+                  child: OutlinedButton(
+                    key: const Key('kb_detail_load_more'),
+                    onPressed: _loadingMore ? null : _loadMore,
+                    child: _loadingMore
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('加载更多'),
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );

@@ -9,7 +9,17 @@ app/.dart_tool
 deploy/.env
 deploy/.env.bak.*
 deploy/.env.tmp.*
-# 锁文件由本地生成，不提交（Cargo.lock / app/pubspec.lock 等）
-*.lock
 .superpowers/
 deploy/conf/
+
+# Ruflo local secrets and runtime data
+.env.local
+.env.*.local
+.claude-flow/data/
+.claude-flow/logs/
+.claude-flow/sessions/
+
+# Codex local configuration
+.codex/
+# Claude Flow runtime data
+# Environment variables

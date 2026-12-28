@@ -10,8 +10,9 @@ use super::common::row_i64;
 use super::{JobError, WorkerCtx};
 use crate::queue::{Job, JobKind};
 
-const LOCK_TTL_SECS: u64 = 600;
-const LOCK_RENEW_MS: u64 = 600_000;
+pub(crate) const LOCK_TTL_MS: u64 = 600_000;
+const LOCK_TTL_SECS: u64 = LOCK_TTL_MS / 1000;
+const LOCK_RENEW_MS: u64 = LOCK_TTL_MS;
 
 const RENEW_SCRIPT: &str = "if redis.call('GET', KEYS[1]) == ARGV[1] then \
 redis.call('PEXPIRE', KEYS[1], ARGV[2]); return 1 else return 0 end";

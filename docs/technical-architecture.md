@@ -1,6 +1,6 @@
 # ai-knowledge 技术架构
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点；v1.3.4 修复 SSRF DNS 重绑定、检索长度、worker 配置与管理后台/站点交互问题；v1.3.5 补齐 Flutter 交互式验证码与 API 接口域名运行时配置、Webhook IP 钉定、Redis 分布式任务锁、异步本地存储与内容长度上限（当前版本 v1.3.5）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-28 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本与精简静态站点；v1.3.4 修复 SSRF DNS 重绑定、检索长度、worker 配置与管理后台/站点交互问题；v1.3.5 补齐 Flutter 交互式验证码与 API 接口域名运行时配置、Webhook IP 钉定、Redis 分布式任务锁、异步本地存储与内容长度上限；v1.3.6 加固安全与运维（LLM 供应商接口地址校验与禁用重定向、`/metrics` 可选 Bearer 令牌、部署脚本与锁文件加固），修复队列心跳校验、解析并发上限、用量记账、回收 / 到期任务认领、SIGTERM 优雅退出与重嵌入哈希校验（当前版本 v1.3.6）；M3 剩余、M4 为规划
 > 配套：[项目架构](architecture.md) · [使用的技术说明](technology.md) · [业务请求周期](request-flows.md) · [设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
 
 ![技术架构图](diagrams/technical-architecture.svg)
@@ -87,8 +87,8 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 | 文档 / 分块锁 | `{prefix}lock:{doc|chunk}:{id}`（TTL 600s，60s 心跳续期），同一文档 / 分块同时只执行一个任务 |
 | 验证码 | poster-rust 答案存储（多实例必须用 Redis 存储，TTL 300s） |
 | 限流 | security-rust Throttle 的 Redis 共享存储（注册 / 登录 / 验证码 / 上传 / 问答） |
-| 缓存 | KB / 模型配置短缓存；embedding 内容哈希缓存 `{prefix}emb:{model_id}:{content_hash}`（JSON 向量，TTL 7 天 ±10% 抖动）；单飞锁 `{prefix}lock:emb:{model_id}:{content_hash}`（90s，防止缓存击穿与并发重复嵌入）；坏值读取即删自愈 |
-| 嵌入用量 | 每次 embedding 记 `erik_usage_daily` / `erik_usage_log`（M2，Rust worker 使用 `ai_store::usage::record_usage`） |
+| 缓存 | KB / 模型配置短缓存；embedding 内容哈希缓存 `{prefix}emb:{model_id}:{context_length}:{content_hash}`（JSON 向量，TTL 7 天 ±10% 抖动）；单飞锁 `{prefix}lock:emb:{model_id}:{context_length}:{content_hash}`（90s，防止缓存击穿与并发重复嵌入）；坏值读取即删自愈 |
+| 嵌入用量 | 每次 embedding 记 `erik_usage_daily` / `erik_usage_log`（M2，Rust worker 使用 `ai_store::usage::record_usage`，仅在成功提交后记账） |
 
 ### 4.4 对象存储
 
@@ -100,10 +100,10 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 
 - 入口：server 在事务内写业务对象与 `erik_kb_job(status=0)`，事务提交后向 Redis Streams 投递任务（XADD 成功后回写 `stream_entry_id`；XADD 失败把 `erik_kb_job` 置为失败并做业务补偿）。
 - 消费：`ai_worker` 以消费组（`XGROUP CREATE <stream> <group> 0 MKSTREAM`）消费，多副本水平扩展；每进程 `worker_concurrency`（默认 2）并发。
-- 锁与心跳：按文档 / 分块加 Redis 租约锁（TTL 600s，`heartbeat_secs` 续锁并更新 `erik_kb_job.updated_at`）；锁被占用时：运行中任务保留 pending 不 ACK，已排队任务安排 5 秒后延迟重投；启动与周期扫描回收超时 running 任务（`reclaim_idle_ms`，默认 900000ms），消费组 pending 用 XAUTOCLAIM 回收。
-- 重试与死信：任务失败按 `[queue] retry_backoff_secs`（默认 5,30,120 秒）写入 `erik_kb_job.next_attempt_at`（数据库时钟），到期扫描 `enqueue_due_delayed` 重投；超过 `max_retries` 进死信并终态标记文档失败；任务级 panic 捕获后按重试处理。
+- 锁与心跳：按文档 / 分块加 Redis 租约锁（TTL 600s，`heartbeat_secs` 续锁并更新 `erik_kb_job.updated_at`）；worker 启动校验 `heartbeat_secs > 0`、`heartbeat_secs * 1000 < 600000`、`reclaim_idle_ms > heartbeat_secs * 1000`，非法拒绝启动；锁被占用时：运行中任务保留 pending 不 ACK，已排队任务安排 5 秒后延迟重投；启动与周期扫描回收超时 running 任务（`reclaim_idle_ms`，默认 900000ms，v1.3.6 起回收不阻塞主循环并跳过仍在心跳窗口内 / 延迟重投中的 running 任务），消费组 pending 用 XAUTOCLAIM 回收；进程收到 SIGTERM 后停止拉取新消息、等待在途任务完成并释放锁后退出。
+- 重试与死信：任务失败按 `[queue] retry_backoff_secs`（默认 5,30,120 秒）写入 `erik_kb_job.next_attempt_at`（数据库时钟），到期扫描 `enqueue_due_delayed` 重投（v1.3.6 起使用原子条件认领并逐行处理错误，避免重复投递与单行失败中断整批）；超过 `max_retries` 进死信并终态标记文档失败；任务级 panic 捕获后按重试处理。
 - 任务类型：`ingest`（解析 → 分块 → 嵌入 → 索引）、`reindex`（复用解析产物重切块 + 重嵌入）、`chunk_reembed`（单块编辑后重嵌入）；`summarize`（map-reduce 长文总结）随 M3。
-- 幂等与守卫：终态任务（2 完成 / 3 失败）重投直接 ACK 不重跑；阶段 1 / 5 / 9 等校验文档 `version` 未变、条件回写 `WHERE id=? AND version=?`；失败只清理本次插入的 chunk / 点；中途失败重试不会产生重复 chunk 或重复点。
+- 幂等与守卫：终态任务（2 完成 / 3 失败）重投直接 ACK 不重跑；阶段 1 / 5 / 9 等校验文档 `version` 未变、条件回写 `WHERE id=? AND version=?`；失败只清理本次插入的 chunk / 点；中途失败重试不会产生重复 chunk 或重复点；v1.3.6 起 `chunk_reembed` 重读分块后校验 `content_hash`（内容已变则跳过陈旧任务），分块启停遇到不存在的 Qdrant collection 按成功处理，解析超时并发由进程级信号量限制。
 - 补偿：内置任务 `kb_requeue_stuck` 定期把 `erik_kb_job.status=0` 且未在队列中的任务重新入队；队列定期安全裁剪（`stream_trim_secs`，默认 24h，仅裁剪非 pending 条目）。
 - 访问保护：平台业务接口按 `[app_auth] rate_*` 使用 Redis 分钟窗限流（注册 / 上传 / 写入 / 加入 / 建组织 / 检索测试，超限 429 `auth.throttled`）；管理员登录失败锁定默认 Redis 共享（`[auth] throttle_store=redis`，可切 memory）；nginx `/api/` 另有 `limit_req` / `limit_conn` 边缘限流。
 - 定时任务互斥：server 内置调度与手动触发按任务 code 使用 Redis 分布式互斥锁（多 server 实例不重复执行；Redis 不可用时退回进程内互斥），执行记录落 `erik_job_log`。
@@ -116,13 +116,13 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 上传完成 / 提交 → 解析（erik_parse_cache 命中则跳过；纯 Rust 解析器 + 2000 页 PDF 上限）
 → 分块（结构感知 / QA；表格整表保留或按行重复表头）→ 写 erik_kb_chunk（MySQL 真源）
 → 校验文档上限（分块数 ≤ max_chunks_per_doc、总 token ≤ max_doc_tokens，可配）
-→ 批量 embedding（单批 32 条；Redis 内容哈希缓存；记 erik_usage_daily / erik_usage_log）
+→ 批量 embedding（单批 32 条；Redis 内容哈希缓存，键含模型与 context_length；成功提交后记 erik_usage_daily / erik_usage_log）
 → 写 Qdrant（emb_{model_id}，dense + sparse + payload）
 → 更新 erik_kb_document（ready / failed）
 ```
 
 - 解析失败 / 超限等 `Fatal` 错误把文档置 `failed` 并写可读原因（扫描件 PDF 为「需要 OCR」）；`Retry` 错误按队列退避重试；重试耗尽时同样把文档置 `failed`。
-- 重嵌入 / 重建索引复用同一流水线：`reindex` 复用 `erik_parse_cache` 重新分块 + 重嵌入，`chunk_reembed` 只重算单个 chunk 的点。
+- 重嵌入 / 重建索引复用同一流水线：`reindex` 复用 `erik_parse_cache` 重新分块 + 重嵌入，`chunk_reembed` 只重算单个 chunk 的点（重读 chunk 后校验 `content_hash`，内容已变则跳过）。
 
 ### 6.2 检索与生成
 
@@ -139,10 +139,10 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 ## 7. 模型网关（`ai_llm`）
 
 - **已实现（v1.3.0）**：
-  - **embedding 批量**：OpenAI 兼容 / Ollama，单批 32 条；Anthropic 不支持 embedding 返回配置错误；worker 侧带 Redis 内容哈希缓存（TTL 7 天 ±10% 抖动、单飞锁）与 `erik_usage_daily` / `erik_usage_log` 记账。
-  - **chat 流式**：OpenAI 兼容 `/chat/completions`（`stream=true` + `stream_options.include_usage`）与 Anthropic `/messages` 事件流（`message_start` / `content_block_delta` / `message_delta` / `message_stop` / `error`）；字节缓冲 SSE 解码器，安全处理跨 chunk 的 UTF-8 与事件边界；正常 EOF 前提前断流报错。
+  - **embedding 批量**：OpenAI 兼容 / Ollama，单批 32 条；Anthropic 不支持 embedding 返回配置错误；worker 侧带 Redis 内容哈希缓存（键含 `model_id` 与 `context_length`，TTL 7 天 ±10% 抖动、单飞锁）与 `erik_usage_daily` / `erik_usage_log` 记账（仅在成功提交后记录）。
+  - **chat 流式**：OpenAI 兼容 `/chat/completions`（`stream=true` + `stream_options.include_usage`）与 Anthropic `/messages` 事件流（`message_start` / `content_block_delta` / `message_delta` / `message_stop` / `error`）；字节缓冲 SSE 解码器，安全处理跨 chunk 的 UTF-8 与事件边界；正常 EOF 前提前断流报错；流式请求持有并发许可直到流结束。
   - **rerank**：OpenAI 兼容 `/rerank`（按 `index` 对齐分数；Anthropic 不支持返回配置错误）。
-  - **可靠性**：单次请求超时 60s、瞬时错误重试退避（默认 2 次）、按供应商进程内并发信号量与 Redis 每秒限流（`{prefix}rl:{provider_id}:{秒}`）；测试网关短超时（15s）且不重试。
+  - **可靠性**：单次请求超时 60s、瞬时错误重试退避（默认 2 次）、按供应商进程内并发信号量与 Redis 每秒限流（`{prefix}rl:{provider_id}:{秒}`）；测试网关短超时（15s）且不重试；v1.3.6 起供应商 `base_url` 校验拒绝链路本地 / 云元数据 / 未指定 / 组播目标（回环与私网地址保留用于 Ollama / 自建模型），LLM HTTP 客户端禁用重定向，上游错误信息不再包含响应正文摘要。
   - **连通性测试**：chat 消费首个流事件、embedding 跑探针向量、rerank 跑探针重排；管理后台始终 200 返回 `{ok, latency_ms, message}`。
   - **管理配置**：配置全部来自数据库 `erik_llm_provider` / `erik_llm_model`（不再需要写表），`config` JSON 配 `rate_limit_rps` / `max_concurrency`；管理后台 `/kb/model` 与 `/api/v1/llm-providers`、`/api/v1/llm-models` 提供供应商 / 模型 CRUD、主流国内外供应商预设、密钥 AES-256-GCM 加密落库（只回末四位掩码）、模型引用保护（知识库 / 组织引用时禁止停用 / 删除 / 改关键字段；改嵌入维度前检查旧 Qdrant 集合点数）、引用计数与默认唯一。
   - **待办**：问答链路中的查询改写 / rerank 接入、SSE 取消、熔断器（随 M3 剩余 / M4）。
@@ -162,23 +162,24 @@ server 与 worker 使用**同一 Docker 镜像的两个入口**，共用 MySQL /
 - 认证：argon2id；jwt-rust + `token_version`；poster-rust 验证码；security-rust Throttle（管理员登录失败锁定默认 Redis 共享存储，可配 memory）；登录记录。
 - 限流：平台业务接口按 `[app_auth] rate_*`（注册 / 上传 / 写入 / 加入 / 建组织 / 检索测试）Redis 固定窗口限流，超限 429 `auth.throttled`；nginx `/api/` 另有 `limit_req` / `limit_conn` 边缘限流。
 - 租户隔离：org_id 全链路过滤 + Qdrant payload 过滤；跨租户负向测试必过。
-- 输入：security-rust 扫描中间件（URL 原文 + 解码、头、JSON ≤64KB；multipart 不扫，避免毁掉分片上传）；文件白名单 + 魔数校验 + 大小限制；问答对问题 ≤ 2000 字符 / 答案 ≤ 20000 字符、笔记 ≤ 100000 字符，超限返回 400；URL 抓取 SSRF 防护（默认仅允许公网地址，测试可配 `[rag] allow_loopback_fetch` 放行回环；封私网 / 链路本地、DNS 复查、连接钉到已校验 IP、不跟随跳转）；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，解析结果任一命中即拒绝，连接固定到已校验 IP、禁用重定向与环境变量代理，防 DNS 重绑定。
+- 输入：security-rust 扫描中间件（URL 原文 + 解码、头、JSON ≤64KB；multipart 不扫，避免毁掉分片上传）；文件白名单 + 魔数校验 + 大小限制；问答对问题 ≤ 2000 字符 / 答案 ≤ 20000 字符、笔记 ≤ 100000 字符，超限返回 400；URL 抓取 SSRF 防护（默认仅允许公网地址，测试可配 `[rag] allow_loopback_fetch` 放行回环；封私网 / 链路本地、DNS 复查、连接钉到已校验 IP、不跟随跳转）；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，解析结果任一命中即拒绝，连接固定到已校验 IP、禁用重定向与环境变量代理，防 DNS 重绑定；v1.3.6 起 LLM 供应商 `base_url` 校验拒绝链路本地 / 云元数据 / 未指定 / 组播目标（回环与私网地址保留用于 Ollama / 自建模型），LLM HTTP 客户端禁用重定向，上游响应正文摘要不再进入错误信息。
 - 客户端：Flutter 交互式图形验证码（滑块 / 旋转 / 点击）；运行时配置并持久化 API 接口域名（服务器地址）；Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地 HTTP 明文），iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS；Android 发布签名通过不提交仓库的 `key.properties` 或环境变量配置，不使用 debug 密钥。
 - 密钥：encryptable-rust 加密 API Key 列，接口只回掩码，日志不输出。
+- 运维接口：`/metrics` 支持可选 Bearer 令牌（`[metrics] token` / `BEE_ADMIN_METRICS_TOKEN`，环境变量优先；留空保持旧的不鉴权行为），非空时未带正确 `Authorization: Bearer` 返回 401。
 - 输出：客户端 Markdown 安全渲染；不执行检索内容中的指令。
 
 ## 10. 配置、可观测与工程约定
 
-- **配置**：`conf/app.conf`（INI，bee_config）+ 环境变量覆盖；新增 `[db]`（dsn / max_connections）、`[redis]`、`[qdrant]`、`[storage]`（M2 仅 local；s3 随 M4）、`[queue]`（stream / group / max_retries / worker_concurrency / heartbeat_secs / reclaim_idle_ms / max_inflight_per_org / retry_backoff_secs / stream_trim_secs / job_retain_days）、`[rag]`（检索 / 分块 / 解析默认值与上限：`parse_timeout_secs`、`pdf_max_pages`、`max_chunks_per_doc`、`max_doc_tokens`、`qdrant_timeout_ms` 等）、`[backup]`（dir / keep / mirror_dir / uploads / verify / verify_max_age_hours）、`[usage]`（retain_days）、`[log]`（retain_days）、`[features]`（管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册、平台 API 总开关与各业务关停子开关）、`[app_auth] registration_mode`（open / invite_only / closed）、`[queue] worker_enabled`；复用 `[app]` 的 snowflake / hashids / encrypt_key 配置。server 用 `BEE_ADMIN_CONF`，worker 用 `AK_CONF` 指向同一份 INI；完整键见 `admin/conf/app.conf.example` 与 `deploy/app.conf.template`。`deploy/compose-up.sh` 将 `deploy/conf` 目录设为 0700（`app.conf` 为 0644 供容器 uid 10001 读取），防止其他宿主机用户读取密钥。
+- **配置**：`conf/app.conf`（INI，bee_config）+ 环境变量覆盖；新增 `[db]`（dsn / max_connections）、`[redis]`、`[qdrant]`、`[storage]`（M2 仅 local；s3 随 M4）、`[queue]`（stream / group / max_retries / worker_concurrency / heartbeat_secs / reclaim_idle_ms / max_inflight_per_org / retry_backoff_secs / stream_trim_secs / job_retain_days）、`[rag]`（检索 / 分块 / 解析默认值与上限：`parse_timeout_secs`、`pdf_max_pages`、`max_chunks_per_doc`、`max_doc_tokens`、`qdrant_timeout_ms` 等）、`[backup]`（dir / keep / mirror_dir / uploads / verify / verify_max_age_hours）、`[usage]`（retain_days）、`[log]`（retain_days）、`[metrics]`（可选 `token`，环境变量 `BEE_ADMIN_METRICS_TOKEN` 优先）、`[features]`（管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册、平台 API 总开关与各业务关停子开关）、`[app_auth] registration_mode`（open / invite_only / closed）、`[queue] worker_enabled`；复用 `[app]` 的 snowflake / hashids / encrypt_key 配置。server 用 `BEE_ADMIN_CONF`，worker 用 `AK_CONF` 指向同一份 INI；完整键见 `admin/conf/app.conf.example` 与 `deploy/app.conf.template`。`deploy/compose-up.sh` 将 `deploy/conf` 目录设为 0700（`app.conf` 与 `redis.conf` 为 0644 供容器读取），按数据逐行解析 `.env`（不执行文件内容），对 MySQL 密码做 DSN 百分号编码，Redis 密码写入只读挂载的 `conf/redis.conf`，生成 `METRICS_TOKEN` 注入 server，`APP_VERSION` 未设置时由精确 git 标签推导；`Cargo.lock` 与 `app/pubspec.lock` 已提交跟踪，Docker / CI 使用 `--locked`。
 - **日志**：bee_logs（tracing）；关键链路（入库、检索、模型调用）打结构化日志。
-- **指标**：`/metrics` 输出进程内 HTTP 指标与数据库表占用（`db_table_size_bytes` / `db_table_rows_est`，`information_schema.tables`，60s 缓存）。
+- **指标**：`/metrics` 输出进程内 HTTP 指标与数据库表占用（`db_table_size_bytes` / `db_table_rows_est`，`information_schema.tables`，60s 缓存）；v1.3.6 起支持可选 Bearer 令牌（`[metrics] token` / `BEE_ADMIN_METRICS_TOKEN`，空值不鉴权）。
 - **接口文档**：apidoc-rust 注解生成（随 M4 补全）。
 - **统一契约**：`{code, msg, data}` 信封；错误带稳定业务错误码 `err` + 参数 `args`；对外 ID 一律 hashids 短串（`hid.rs`）；非法 ID → 400。
 - **测试**：`ai_core` 纯逻辑单测；跨租户负向测试；入库流水线集成测试（M2：`cargo test -p ai_core -p ai_index -p ai_worker` 与 `bee_admin` 平台集成测试）；压测基线在 M4 给出。
 
 ## 11. 执行顺序与依赖
 
-M1 先搭 workspace、compose 与账号组织；M2 实现 `ai_core` 解析分块 / 稀疏与 RRF + `ai_index` + `ai_llm` embedding + `ai_store` 知识模型 + `ai_worker` 入库流水线与知识库 / 文档 / 分块 / 检索测试 API（已完成，v1.2.0）；v1.3.0 完成 `ai_llm` chat / rerank / Anthropic 流式、模型管理 API 与后台页面、连通性测试、供应商预设与安全可靠性加固；v1.3.1 完成运维与数据治理加固，v1.3.2 补齐登录注册与账号关停开关，v1.3.3 增加一键安装脚本 `scripts/install.sh` 与安装教程并精简静态站点（仅保留产品、安装、使用与已发布版本记录）；v1.3.4 修复 SSRF DNS 重绑定、检索长度上限、worker 连接池与雪花节点号覆盖、管理后台交互与静态站点问题；v1.3.5 补齐 Flutter 交互式验证码与 API 接口域名运行时配置、Android 发布签名与移动端网络策略、Webhook IP 钉定、Redis 分布式任务锁、异步本地存储与 QA / 笔记长度上限；M3 剩余实现检索问答、总结与 Flutter 聊天 / 总结；M4 补齐安全、文档与分布式部署验证。详细任务拆分保存在开发分支 `dev` 的 `plan/`。
+M1 先搭 workspace、compose 与账号组织；M2 实现 `ai_core` 解析分块 / 稀疏与 RRF + `ai_index` + `ai_llm` embedding + `ai_store` 知识模型 + `ai_worker` 入库流水线与知识库 / 文档 / 分块 / 检索测试 API（已完成，v1.2.0）；v1.3.0 完成 `ai_llm` chat / rerank / Anthropic 流式、模型管理 API 与后台页面、连通性测试、供应商预设与安全可靠性加固；v1.3.1 完成运维与数据治理加固，v1.3.2 补齐登录注册与账号关停开关，v1.3.3 增加一键安装脚本 `scripts/install.sh` 与安装教程并精简静态站点（仅保留产品、安装、使用与已发布版本记录）；v1.3.4 修复 SSRF DNS 重绑定、检索长度上限、worker 连接池与雪花节点号覆盖、管理后台交互与静态站点问题；v1.3.5 补齐 Flutter 交互式验证码与 API 接口域名运行时配置、Android 发布签名与移动端网络策略、Webhook IP 钉定、Redis 分布式任务锁、异步本地存储与 QA / 笔记长度上限；v1.3.6 加固 LLM 供应商地址校验 / 禁用重定向 / 错误信息、`/metrics` 可选 Bearer 令牌、部署与安装脚本安全、锁文件跟踪与 `--locked`，修复队列心跳校验、解析并发上限、提交后记账、回收与到期任务认领、SIGTERM 优雅退出、重嵌入哈希校验及客户端 / 站点交互；M3 剩余实现检索问答、总结与 Flutter 聊天 / 总结；M4 补齐安全、文档与分布式部署验证。详细任务拆分保存在开发分支 `dev` 的 `plan/`。
 
 ## 12. 备份、保留与数据治理（v1.3.1 / v1.3.2 加固）
 

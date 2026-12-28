@@ -167,6 +167,28 @@ fn missing_or_empty_db_dsn_is_error() {
 }
 
 #[test]
+fn queue_heartbeat_and_reclaim_are_validated() {
+    let base = "[db]\ndsn = mysql://u:p@127.0.0.1:3306/kb\n[queue]\n";
+    let err = parse_err(&format!("{base}heartbeat_secs = 0\n"));
+    assert!(err.contains("heartbeat_secs"), "{err}");
+    let err = parse_err(&format!("{base}heartbeat_secs = 600\n"));
+    assert!(
+        err.contains("heartbeat_secs") && err.contains("600000"),
+        "{err}"
+    );
+    let err = parse_err(&format!(
+        "{base}heartbeat_secs = 60\nreclaim_idle_ms = 60000\n"
+    ));
+    assert!(err.contains("reclaim_idle_ms"), "{err}");
+    let c = WorkerConf::from_ini(&format!(
+        "{base}heartbeat_secs = 599\nreclaim_idle_ms = 599001\n"
+    ))
+    .expect("边界值应合法");
+    assert_eq!(c.heartbeat_secs, 599);
+    assert_eq!(c.reclaim_idle_ms, 599_001);
+}
+
+#[test]
 fn db_max_connections_validates_and_env_overrides_snowflake() {
     let err = parse_err("[db]\ndsn = mysql://u:p@127.0.0.1:3306/kb\nmax_connections = 0\n");
     assert!(err.contains("max_connections"), "{err}");

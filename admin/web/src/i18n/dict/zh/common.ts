@@ -26,8 +26,10 @@ export const common = {
   'common.updated': '已更新',
   'common.request_failed': '请求失败',
   'common.network_error': '网络错误',
+  'common.timeout': '请求超时，请稍后重试',
   'common.no_permission': '没有权限',
   'common.export_failed': '导出失败',
+  'common.download_failed': '下载失败',
   'common.mascot_alt': '阿守',
 
   // ---- 表单校验（前端本地规则，与后端错误码无关）----

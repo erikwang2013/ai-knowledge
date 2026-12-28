@@ -32,6 +32,7 @@ class FakeKbRepository implements KbRepository {
   Completer<void>? pendingCreate;
   Completer<void>? pendingSubmit;
   Completer<void>? pendingChunkCreate;
+  Completer<void>? pendingChunkUpdate;
   Completer<void>? pendingRetrieve;
 
   int fetchModelsCalls = 0;
@@ -75,6 +76,8 @@ class FakeKbRepository implements KbRepository {
   String? lastChunkDocId;
   int? lastChunkPage;
   int? lastChunkSize;
+  int? lastDocPage;
+  int? lastDocSize;
   String? lastChunkId;
   String? lastChunkContent;
   String? lastExpectedHash;
@@ -181,11 +184,15 @@ class FakeKbRepository implements KbRepository {
   }) async {
     listDocsCalls++;
     lastKbId = kbId;
+    lastDocPage = page;
+    lastDocSize = size;
     _throwIf(listDocsError);
     final list = status == null
         ? List.of(documents)
         : documents.where((d) => d.status == status).toList();
-    return KbDocumentPage(list: list, total: list.length);
+    final start = ((page - 1) * size).clamp(0, list.length).toInt();
+    final end = start + size > list.length ? list.length : start + size;
+    return KbDocumentPage(list: list.sublist(start, end), total: list.length);
   }
 
   @override
@@ -339,6 +346,8 @@ class FakeKbRepository implements KbRepository {
     lastChunkId = chunkId;
     lastChunkContent = content;
     lastExpectedHash = expectedContentHash;
+    final pending = pendingChunkUpdate;
+    if (pending != null) await pending.future;
     _throwIf(updateChunkError);
     final idx = chunks.indexWhere((c) => c.id == chunkId);
     if (idx < 0) throw const ApiException(404, 'chunk.not_found', '分块不存在');

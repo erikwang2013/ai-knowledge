@@ -271,3 +271,8 @@ rate_captcha_per_min = 60
 registration_mode = open
 # email_domains_allow = example.com
 # email_domains_deny =
+
+[metrics]
+# /metrics 可选 Bearer 令牌（空 = 不鉴权，兼容旧行为；非空时抓取需带 Authorization: Bearer <token>）。
+# 环境变量 BEE_ADMIN_METRICS_TOKEN 优先于本项；deploy compose 通过 METRICS_TOKEN 注入。
+# token = change-me-to-a-random-metrics-token

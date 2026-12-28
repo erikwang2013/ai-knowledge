@@ -105,7 +105,11 @@ pub async fn gateway_for_with_options(
     provider: &ProviderConfig,
     options: GatewayOptions,
 ) -> ai_llm::Gateway {
-    let mut gateway = ai_llm::Gateway::with_options(reqwest::Client::new(), options);
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .expect("初始化 LLM HTTP 客户端失败");
+    let mut gateway = ai_llm::Gateway::with_options(client, options);
     if provider.rate_limit_rps == 0 {
         return gateway;
     }

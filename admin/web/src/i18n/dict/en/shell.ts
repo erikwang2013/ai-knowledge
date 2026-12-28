@@ -8,6 +8,8 @@ export const shell = {
   'layout.lang_zh': '简体中文',
   'layout.lang_en': 'English',
   'layout.account_menu': 'Account menu',
+  'layout.open_menu': 'Open navigation menu',
+  'layout.close_menu': 'Close navigation menu',
   'layout.auth_load_failed': 'Failed to load account info. Check your network and try again.',
   'layout.retry': 'Retry',
 

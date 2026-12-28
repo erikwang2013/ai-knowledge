@@ -174,6 +174,15 @@ async fn llm_provider_and_model_admin_apis() {
             "llm.invalid_url",
         ),
         (
+            provider_body(
+                "bad",
+                "openai_compatible",
+                "http://169.254.169.254/latest/meta-data",
+                None,
+            ),
+            "llm.invalid_url",
+        ),
+        (
             provider_body("bad", "nope", &mock_base, None),
             "llm.invalid_kind",
         ),

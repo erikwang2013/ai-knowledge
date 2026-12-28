@@ -234,6 +234,13 @@ async fn reclaim_stale_returns_unacked_entry_once() {
     let mut b = QueueConsumer::new(conn.clone(), &stream, "g", "b")
         .await
         .expect("建组 B");
+    assert!(
+        b.reclaim_stale_limit(0, 0)
+            .await
+            .expect("limit 0")
+            .is_empty(),
+        "并发槽位为 0 时不应回收"
+    );
     let reclaimed = b.reclaim_stale(0).await.expect("reclaim");
     assert_eq!(reclaimed.len(), 1, "应恰好回收一条: {reclaimed:?}");
     assert_eq!(reclaimed[0].0, entry_id);

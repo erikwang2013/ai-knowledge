@@ -56,8 +56,8 @@ async fn kb_delete_cleanup_and_shared_resources() {
     insert_parse_cache(&pool, org_a_num, &md5_u, &parsed_u).await;
     write_object(&parsed_u, b"parsed-u");
     put_point(&q, EMB1, org_a_num, kb_del_num, d_u, new_row_id()).await;
-    let emb_key1 = format!("{PREFIX}emb:{EMB1}:del-h1");
-    let emb_key2 = format!("{PREFIX}emb:{EMB1}:del-h2");
+    let emb_key1 = format!("{PREFIX}emb:{EMB1}:0:del-h1");
+    let emb_key2 = format!("{PREFIX}emb:{EMB1}:0:del-h2");
     let _: String = redis::cmd("SET")
         .arg(&emb_key1)
         .arg("x")
@@ -280,7 +280,7 @@ async fn kb_delete_cleanup_and_shared_resources() {
     insert_parse_cache(&pool, org_a_num, &md5_ku, &parsed_ku).await;
     write_object(&parsed_ku, b"parsed-ku");
     put_point(&q, EMB1, org_a_num, kb_kdel_num, ku, new_row_id()).await;
-    let emb_key_u = format!("{PREFIX}emb:{EMB1}:kdel-h-u");
+    let emb_key_u = format!("{PREFIX}emb:{EMB1}:0:kdel-h-u");
     let _: String = redis::cmd("SET")
         .arg(&emb_key_u)
         .arg("x")

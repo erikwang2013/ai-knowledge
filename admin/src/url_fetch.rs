@@ -82,6 +82,63 @@ fn blocked() -> UrlFetchError {
     UrlFetchError::Blocked("目标地址不被允许".into())
 }
 
+/// LLM 供应商地址规则：放行回环与私网（本机 / 局域网 Ollama），其余沿用 `is_blocked_ip`
+/// （拦截链路本地/云元数据、未指定、组播、CGNAT、保留段等）。
+/// 云元数据 IPv6 地址 `fd00:ec2::254` / `fd20:ce::254` 虽属 ULA 也显式拒绝。
+pub fn llm_ip_allowed(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || !is_blocked_ip(ip),
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return llm_ip_allowed(IpAddr::V4(v4));
+            }
+            let seg = v6.segments();
+            let metadata = seg == [0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254]
+                || seg == [0xfd20, 0x00ce, 0, 0, 0, 0, 0, 0x0254];
+            if metadata {
+                return false;
+            }
+            v6.is_loopback() || (seg[0] & 0xfe00) == 0xfc00 || !is_blocked_ip(ip)
+        }
+    }
+}
+
+/// 校验 LLM 供应商 base_url：仅 http/https，域名在保存/测试时即解析，任一解析结果
+/// 命中禁止网段即拒绝（防止用域名绕过 IP 字面量检查）。
+pub async fn validate_llm_base_url(raw: &str) -> Result<(), String> {
+    let parsed = Url::parse(raw).map_err(|e| format!("URL 非法: {e}"))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("仅支持 http/https 地址".into());
+    }
+    let host = parsed.host().ok_or_else(|| "URL 缺少主机名".to_string())?;
+    let port = parsed.port_or_known_default().unwrap_or(80);
+    let check = |ip: IpAddr| -> Result<(), String> {
+        if llm_ip_allowed(ip) {
+            Ok(())
+        } else {
+            Err("目标地址不被允许（禁止链路本地、云元数据、未指定或组播地址）".into())
+        }
+    };
+    match host {
+        Host::Ipv4(v4) => check(IpAddr::V4(v4)),
+        Host::Ipv6(v6) => check(IpAddr::V6(v6)),
+        Host::Domain(domain) => {
+            let addrs: Vec<IpAddr> = tokio::net::lookup_host((domain, port))
+                .await
+                .map_err(|e| format!("域名解析失败: {e}"))?
+                .map(|a| a.ip())
+                .collect();
+            if addrs.is_empty() {
+                return Err("域名解析无结果".into());
+            }
+            for ip in addrs {
+                check(ip)?;
+            }
+            Ok(())
+        }
+    }
+}
+
 pub async fn fetch_page(url: &str, allow_loopback: bool) -> Result<FetchedPage, UrlFetchError> {
     let parsed = Url::parse(url).map_err(|e| UrlFetchError::Blocked(format!("URL 非法: {e}")))?;
     if !matches!(parsed.scheme(), "http" | "https") {
@@ -267,6 +324,64 @@ mod tests {
                 !allowed(ip.parse().unwrap(), false),
                 "allow_loopback=false 拦截 {ip}"
             );
+        }
+    }
+
+    #[test]
+    fn llm_ip_rule_allows_loopback_private_and_blocks_metadata() {
+        for ip in [
+            "127.0.0.1",
+            "10.0.0.1",
+            "172.16.0.1",
+            "192.168.1.1",
+            "::1",
+            "::ffff:127.0.0.1",
+            "::ffff:10.0.0.1",
+            "fc00::1",
+            "fd12:3456::1",
+            "8.8.8.8",
+        ] {
+            assert!(llm_ip_allowed(ip.parse().unwrap()), "{ip} 应放行");
+        }
+        for ip in [
+            "169.254.169.254",
+            "169.254.0.1",
+            "fe80::1",
+            "fd00:ec2::254",
+            "fd20:ce::254",
+            "::ffff:169.254.169.254",
+            "0.0.0.0",
+            "::",
+            "224.0.0.1",
+            "ff02::1",
+            "100.100.100.200",
+            "255.255.255.255",
+        ] {
+            assert!(!llm_ip_allowed(ip.parse().unwrap()), "{ip} 应拦截");
+        }
+    }
+
+    #[tokio::test]
+    async fn validate_llm_base_url_resolves_host_and_blocks_metadata() {
+        for url in [
+            "http://127.0.0.1:11434/v1",
+            "http://10.0.0.5:8080/v1",
+            "http://192.168.1.10/v1",
+            "http://[::1]:11434/v1",
+            "http://8.8.8.8/v1",
+            "http://localhost:11434/v1",
+        ] {
+            assert!(validate_llm_base_url(url).await.is_ok(), "{url} 应放行");
+        }
+        for url in [
+            "http://169.254.169.254/latest/meta-data",
+            "http://[fd00:ec2::254]/latest/meta-data",
+            "http://0.0.0.0/v1",
+            "http://[::]/v1",
+            "http://224.0.0.1/v1",
+            "ftp://127.0.0.1/v1",
+        ] {
+            assert!(validate_llm_base_url(url).await.is_err(), "{url} 应拦截");
         }
     }
 

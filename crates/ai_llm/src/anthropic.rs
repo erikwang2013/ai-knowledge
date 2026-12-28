@@ -8,10 +8,6 @@ use crate::error::LlmError;
 use crate::sse::{ChatStream, SseEvent, SseHandler, stream_from_response};
 use crate::types::{ChatDelta, ChatMessage, ChatParams, ChatRole, ProviderConfig, TokenUsage};
 
-fn excerpt(body: &str) -> String {
-    body.chars().take(300).collect()
-}
-
 fn map_transport(e: reqwest::Error) -> LlmError {
     if e.is_timeout() {
         LlmError::Timeout
@@ -20,11 +16,12 @@ fn map_transport(e: reqwest::Error) -> LlmError {
     }
 }
 
-fn map_status(status: reqwest::StatusCode, body: &str) -> LlmError {
+fn map_status(status: reqwest::StatusCode) -> LlmError {
     match status.as_u16() {
         429 => LlmError::RateLimited,
         408 => LlmError::Timeout,
-        _ => LlmError::Upstream(format!("status {status}: {}", excerpt(body))),
+        // 不回显上游响应体，避免把上游返回的敏感信息带进错误/日志
+        _ => LlmError::Upstream(format!("status {status}")),
     }
 }
 
@@ -93,8 +90,8 @@ impl SseHandler for AnthropicSse {
                 vec![]
             }
             "error" => {
-                let msg = v["error"]["message"].as_str().unwrap_or(data);
-                vec![Err(LlmError::Upstream(format!("anthropic error: {msg}")))]
+                // 不回显上游错误内容（可能含内部信息），只报通用流错误
+                vec![Err(LlmError::Upstream("anthropic stream error".into()))]
             }
             _ => vec![],
         }
@@ -156,8 +153,7 @@ pub async fn chat_stream(
     let resp = req.send().await.map_err(map_transport)?;
     let status = resp.status();
     if !status.is_success() {
-        let text = resp.text().await.unwrap_or_default();
-        return Err(map_status(status, &text));
+        return Err(map_status(status));
     }
     Ok(stream_from_response(resp, AnthropicSse::default()))
 }

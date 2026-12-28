@@ -36,6 +36,7 @@ export default function NoticePage() {
   const [modal, setModal] = useState(false);
   const [images, setImages] = useState<AttachmentRow[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const statusOptions = [
     { value: 1, label: t('notice.published') },
@@ -117,18 +118,26 @@ export default function NoticePage() {
 
   /** 新建一律先落草稿（发布是列表上的独立动作）；编辑保留原状态，后端对已发布的不会重复盖章 */
   const submit = async () => {
-    const v = await form.validateFields();
-    const body: NoticeForm = { ...v, status: editing ? editing.status : 0 };
-    if (editing) {
-      await noticeApi.update(editing.id, body);
-      message.success(t('common.saved'));
-    } else {
-      await noticeApi.create(body);
-      message.success(t('notice.saved_as_draft'));
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const v = await form.validateFields();
+      const body: NoticeForm = { ...v, status: editing ? editing.status : 0 };
+      if (editing) {
+        await noticeApi.update(editing.id, body);
+        message.success(t('common.saved'));
+      } else {
+        await noticeApi.create(body);
+        message.success(t('notice.saved_as_draft'));
+      }
+      setModal(false);
+      editGuard.invalidate();
+      void load(query);
+    } catch {
+      // 保持弹窗
+    } finally {
+      setSubmitting(false);
     }
-    setModal(false);
-    editGuard.invalidate();
-    void load(query);
   };
 
   const setStatus = async (row: NoticeSummary, status: number) => {
@@ -230,6 +239,7 @@ export default function NoticePage() {
         open={modal}
         onCancel={() => { editGuard.invalidate(); setModal(false); }}
         onOk={() => void submit()}
+        confirmLoading={submitting}
         destroyOnHidden
         width={640}
       >

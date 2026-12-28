@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'chunk_sheets.dart';
 import 'chunk_tile.dart';
 import 'confirm_dialog.dart';
+import 'doc_detail_header.dart';
 import 'kb_repository.dart';
 import 'models.dart';
 
@@ -33,6 +36,8 @@ class _DocDetailPageState extends ConsumerState<DocDetailPage> {
   String? _chunkError;
   bool _loadingChunks = true;
   final Set<String> _togglingIds = {};
+  Timer? _pollTimer;
+  bool _polling = false;
 
   @override
   void initState() {
@@ -41,16 +46,52 @@ class _DocDetailPageState extends ConsumerState<DocDetailPage> {
     _loadChunks();
   }
 
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  bool _isProcessing(KbDocument? doc) =>
+      doc != null && (doc.status == 0 || doc.status == 1 || doc.status == 2);
+
+  void _syncPollTimer() {
+    if (_isProcessing(_doc)) {
+      _pollTimer ??= Timer.periodic(
+        const Duration(seconds: 3),
+        (_) => _poll(),
+      );
+    } else {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+    }
+  }
+
+  Future<void> _poll() async {
+    if (!mounted || _polling || !_isProcessing(_doc)) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _polling = true;
+    try {
+      await _loadDoc(silent: true);
+      if (!mounted) return;
+      await _loadChunks(silent: true);
+    } finally {
+      _polling = false;
+    }
+  }
+
   void _showError(Object error) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(kbErrorMessage(error))));
   }
 
-  Future<void> _loadDoc() async {
-    setState(() {
-      _loadingDoc = true;
-      _docError = null;
-    });
+  Future<void> _loadDoc({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loadingDoc = true;
+        _docError = null;
+      });
+    }
     try {
       final doc = await ref.read(kbRepositoryProvider).getDocument(widget.docId);
       if (!mounted) return;
@@ -59,8 +100,10 @@ class _DocDetailPageState extends ConsumerState<DocDetailPage> {
         _loadingDoc = false;
         _docError = null;
       });
+      _syncPollTimer();
     } catch (e) {
       if (!mounted) return;
+      if (silent && _doc != null) return;
       setState(() {
         _loadingDoc = false;
         _docError = kbErrorMessage(e);
@@ -68,11 +111,13 @@ class _DocDetailPageState extends ConsumerState<DocDetailPage> {
     }
   }
 
-  Future<void> _loadChunks() async {
-    setState(() {
-      _loadingChunks = true;
-      _chunkError = null;
-    });
+  Future<void> _loadChunks({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loadingChunks = true;
+        _chunkError = null;
+      });
+    }
     final requestId = ++_chunkRequestId;
     try {
       final repo = ref.read(kbRepositoryProvider);
@@ -102,11 +147,19 @@ class _DocDetailPageState extends ConsumerState<DocDetailPage> {
       });
     } catch (e) {
       if (!mounted || requestId != _chunkRequestId) return;
+      if (silent && _chunks.isNotEmpty) return;
       setState(() {
         _loadingChunks = false;
         _chunkError = kbErrorMessage(e);
       });
     }
+  }
+
+  Future<void> _refresh() async {
+    await Future.wait([
+      _loadDoc(silent: true),
+      _loadChunks(silent: true),
+    ]);
   }
 
   int get _pageCount =>
@@ -163,6 +216,7 @@ class _DocDetailPageState extends ConsumerState<DocDetailPage> {
         _doc = updated;
         _docActionBusy = false;
       });
+      _syncPollTimer();
       await _loadChunks();
     } catch (e) {
       if (!mounted) return;
@@ -198,6 +252,7 @@ class _DocDetailPageState extends ConsumerState<DocDetailPage> {
       context: context,
       isScrollControlled: true,
       enableDrag: false,
+      isDismissible: false,
       builder: (_) => ChunkEditSheet(chunk: chunk),
     );
     if (!mounted || outcome == null) return;
@@ -252,6 +307,7 @@ class _DocDetailPageState extends ConsumerState<DocDetailPage> {
       context: context,
       isScrollControlled: true,
       enableDrag: false,
+      isDismissible: false,
       builder: (_) => ChunkCreateSheet(docId: widget.docId),
     );
     if (!mounted || created == null) return;
@@ -295,103 +351,40 @@ class _DocDetailPageState extends ConsumerState<DocDetailPage> {
     }
     final doc = _doc;
     if (doc == null) return const SizedBox.shrink();
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
-        _buildHeader(context, doc),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '分块（$_chunkTotal）',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-            ),
-            OutlinedButton.icon(
-              key: const Key('chunk_add_button'),
-              onPressed: _addChunk,
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('新增分块'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        ..._buildChunks(context),
-        if (_pageCount > 1) _buildPagination(context),
-      ],
-    );
-  }
-
-  Widget _buildHeader(BuildContext context, KbDocument doc) {
-    final scheme = Theme.of(context).colorScheme;
-    final statusColor = switch (doc.status) {
-      3 => Colors.green.shade700,
-      4 => scheme.error,
-      _ => scheme.primary,
-    };
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    doc.title.isEmpty ? '未命名文档' : doc.title,
-                    key: const Key('doc_detail_title'),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  doc.statusLabel,
-                  key: const Key('doc_detail_status'),
-                  style: TextStyle(
-                    color: statusColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            if (doc.error.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          DocDetailHeader(
+            doc: doc,
+            busy: _docActionBusy,
+            onRetry: () => _retryDoc(doc),
+            onReindex: () => _reindexDoc(doc),
+            onRetrievalTest: _openRetrievalTest,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
                 child: Text(
-                  doc.error,
-                  key: const Key('doc_detail_error'),
-                  style: TextStyle(color: scheme.error, fontSize: 12),
+                  '分块（$_chunkTotal）',
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                if (doc.isFailed)
-                  TextButton(
-                    key: const Key('doc_retry_button'),
-                    onPressed:
-                        _docActionBusy ? null : () => _retryDoc(doc),
-                    child: const Text('重试'),
-                  ),
-                TextButton(
-                  key: const Key('doc_reindex_button'),
-                  onPressed: _docActionBusy ? null : () => _reindexDoc(doc),
-                  child: const Text('重建索引'),
-                ),
-                OutlinedButton(
-                  key: const Key('doc_retrieval_test_button'),
-                  onPressed: _openRetrievalTest,
-                  child: const Text('检索测试'),
-                ),
-              ],
-            ),
-          ],
-        ),
+              OutlinedButton.icon(
+                key: const Key('chunk_add_button'),
+                onPressed: _addChunk,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('新增分块'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          ..._buildChunks(context),
+          if (_pageCount > 1) _buildPagination(context),
+        ],
       ),
     );
   }

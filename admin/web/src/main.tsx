@@ -32,7 +32,7 @@ function ThemedApp() {
 
 {
   const meta = document.createElement('meta');
-  meta.name = 'x-wm';
+  meta.name = 'build';
   meta.content = Array.from(new TextEncoder().encode(copyrightNotice()))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');

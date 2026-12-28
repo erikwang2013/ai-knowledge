@@ -252,6 +252,9 @@ pub struct AppConfig {
     /// ⚠️ 插件那套口令的凭据是 `md5(口令)` 放在 query 上 —— 等价于一个**可重放的
     /// 通行证**（抓到一次就能一直用）。所以只在可信网络里开，见 README。
     pub apidoc_password: String,
+    /// `/metrics` 可选 Bearer 令牌（`[metrics] token` / `BEE_ADMIN_METRICS_TOKEN`）：
+    /// 空串保持现状（不鉴权），非空时抓取必须带 `Authorization: Bearer <token>`。
+    pub metrics_token: String,
     pub redis_url: String,
     pub redis_key_prefix: String,
     pub qdrant_url: String,
@@ -428,6 +431,11 @@ impl AppConfig {
                 "[apidoc] password 不能为空（[apidoc] enabled = true 时必填）".into(),
             ));
         }
+
+        let metrics_token = std::env::var("BEE_ADMIN_METRICS_TOKEN")
+            .unwrap_or_else(|_| opt("metrics", "token", ""))
+            .trim()
+            .to_string();
 
         // 安全扫描的拦截阈值。取值拼错的后果很实际：「以为在拦其实只报告」（或反过来把
         // 正常用户拦掉）都比启动时报错难查，所以非 off/high/critical 一律拒绝启动
@@ -611,6 +619,7 @@ impl AppConfig {
             encrypt_key,
             apidoc_enabled,
             apidoc_password,
+            metrics_token,
             redis_url: opt("redis", "url", "redis://127.0.0.1:6379/0"),
             redis_key_prefix: opt("redis", "key_prefix", "ak:"),
             qdrant_url: opt("qdrant", "url", "http://127.0.0.1:6333"),
@@ -636,7 +645,20 @@ impl AppConfig {
         }
 
         let q = &self.queue;
-        if q.reclaim_idle_ms <= q.heartbeat_secs.saturating_mul(1000) {
+        if q.heartbeat_secs == 0 {
+            return Err(invalid("[queue] heartbeat_secs must be > 0"));
+        }
+        let Some(heartbeat_ms) = q.heartbeat_secs.checked_mul(1000) else {
+            return Err(invalid("[queue] heartbeat_secs is too large"));
+        };
+        // 与 worker 的锁 TTL（crates/ai_worker/src/pipeline/lock.rs LOCK_TTL_MS）保持一致：
+        // 心跳间隔必须小于锁过期时间，否则锁会在续期前过期。
+        if heartbeat_ms >= 600_000 {
+            return Err(invalid(
+                "[queue] heartbeat_secs * 1000 must be < 600000 (worker lock TTL)",
+            ));
+        }
+        if q.reclaim_idle_ms <= heartbeat_ms {
             return Err(invalid(
                 "[queue] reclaim_idle_ms must be > heartbeat_secs * 1000",
             ));

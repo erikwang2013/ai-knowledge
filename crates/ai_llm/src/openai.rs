@@ -29,11 +29,12 @@ fn parse_usage(v: &Value) -> Option<TokenUsage> {
         })
 }
 
-fn map_status(status: reqwest::StatusCode, body: &str) -> LlmError {
+fn map_status(status: reqwest::StatusCode) -> LlmError {
     match status.as_u16() {
         429 => LlmError::RateLimited,
         408 => LlmError::Timeout,
-        _ => LlmError::Upstream(format!("status {status}: {}", excerpt(body))),
+        // 不回显上游响应体，避免把上游返回的敏感信息带进错误/日志
+        _ => LlmError::Upstream(format!("status {status}")),
     }
 }
 
@@ -56,10 +57,6 @@ fn map_transport(e: reqwest::Error) -> LlmError {
     }
 }
 
-fn excerpt(body: &str) -> String {
-    body.chars().take(300).collect()
-}
-
 /// 请求单批嵌入，调用方负责分批；返回顺序与 `input` 一致。
 pub async fn embed_batch(
     client: &reqwest::Client,
@@ -79,13 +76,10 @@ pub async fn embed_batch(
 
     let resp = req.send().await.map_err(map_transport)?;
     let status = resp.status();
-    let body = resp.text().await.map_err(map_transport)?;
     if !status.is_success() {
-        return Err(LlmError::Upstream(format!(
-            "status {status}: {}",
-            excerpt(&body)
-        )));
+        return Err(map_status(status));
     }
+    let body = resp.text().await.map_err(map_transport)?;
 
     let parsed: EmbedResponse = serde_json::from_str(&body)
         .map_err(|e| LlmError::Upstream(format!("invalid embedding response: {e}")))?;
@@ -154,8 +148,7 @@ pub async fn chat_stream(
     let resp = req.send().await.map_err(map_transport)?;
     let status = resp.status();
     if !status.is_success() {
-        let text = resp.text().await.unwrap_or_default();
-        return Err(map_status(status, &text));
+        return Err(map_status(status));
     }
     Ok(stream_from_response(resp, OpenAiSse::default()))
 }
@@ -249,10 +242,10 @@ pub async fn rerank(
     }
     let resp = req.send().await.map_err(map_transport)?;
     let status = resp.status();
-    let text = resp.text().await.map_err(map_transport)?;
     if !status.is_success() {
-        return Err(map_status(status, &text));
+        return Err(map_status(status));
     }
+    let text = resp.text().await.map_err(map_transport)?;
     let parsed: RerankResponse = serde_json::from_str(&text)
         .map_err(|e| LlmError::Upstream(format!("invalid rerank response: {e}")))?;
     let mut scores = vec![0.0f32; documents.len()];

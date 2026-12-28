@@ -32,6 +32,7 @@ async fn main() {
 }
 
 async fn run() -> Result<(), String> {
+    let _ = std::hint::black_box(ai_store::copyright::notice());
     let conf_path = std::env::var("AK_CONF").unwrap_or_else(|_| "conf/app.conf".to_string());
     let text = std::fs::read_to_string(&conf_path)
         .map_err(|e| format!("读取配置 {conf_path} 失败: {e}"))?;
@@ -44,7 +45,7 @@ async fn run() -> Result<(), String> {
         .try_init();
     if !conf.worker_enabled {
         tracing::warn!("[queue] worker_enabled=false，worker 已停用，不消费任务；等待退出信号");
-        let _ = tokio::signal::ctrl_c().await;
+        shutdown_signal().await;
         return Ok(());
     }
     if conf.storage_driver != "local" {
@@ -81,10 +82,14 @@ async fn run() -> Result<(), String> {
     let stream = conf.stream.clone();
     let group = conf.group.clone();
     let limiter = ai_llm::Limiter::new(redis.clone(), conf.redis_key_prefix.clone());
+    let http = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| format!("创建 LLM HTTP 客户端失败: {e}"))?;
     let ctx = Arc::new(WorkerCtx {
         db: pool,
         redis: redis.clone(),
-        gateway: Gateway::new(reqwest::Client::new()).with_limiter(limiter),
+        gateway: Gateway::new(http).with_limiter(limiter),
         index,
         store,
         conf,
@@ -97,7 +102,7 @@ async fn run() -> Result<(), String> {
 
     let sem = Arc::new(Semaphore::new(ctx.conf.worker_concurrency.max(1)));
     let mut tasks: JoinSet<()> = JoinSet::new();
-    let shutdown = tokio::signal::ctrl_c();
+    let shutdown = shutdown_signal();
     tokio::pin!(shutdown);
     let mut next_due = Instant::now() + DUE_INTERVAL;
     let mut next_reclaim = Instant::now() + RECLAIM_INTERVAL;
@@ -191,6 +196,33 @@ async fn run() -> Result<(), String> {
     Ok(())
 }
 
+/// 退出信号：Ctrl-C 或 Unix SIGTERM（容器 stop / systemd 发 SIGTERM）。
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        if let Err(e) = tokio::signal::ctrl_c().await {
+            tracing::warn!("监听 Ctrl-C 失败: {e}");
+        }
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut sig) => {
+                sig.recv().await;
+            }
+            Err(e) => {
+                tracing::warn!("监听 SIGTERM 失败: {e}");
+                std::future::pending::<()>().await;
+            }
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {}
+        _ = terminate => {}
+    }
+}
+
 fn spawn_job(
     tasks: &mut JoinSet<()>,
     ctx: &Arc<WorkerCtx>,
@@ -282,40 +314,62 @@ async fn reclaim_jobs(
     sem: &Arc<Semaphore>,
     consumer_name: &str,
 ) {
-    let jobs = match reader.reclaim_stale(ctx.conf.reclaim_idle_ms).await {
+    let available = sem.available_permits();
+    if available == 0 {
+        return;
+    }
+    let jobs = match reader
+        .reclaim_stale_limit(ctx.conf.reclaim_idle_ms, available)
+        .await
+    {
         Ok(v) => v,
         Err(e) => {
             tracing::warn!("回收滞留任务失败: {e}");
             return;
         }
     };
+    let fresh_secs = ctx
+        .conf
+        .heartbeat_secs
+        .max(1)
+        .saturating_mul(2)
+        .min(i64::MAX as u64) as i64;
     for (entry_id, job) in jobs {
-        // 延迟重试尚未到期：留在 pending，不 ACK，等 enqueue_due_delayed 重投新消息
         let rows = match ctx
             .db
             .query(
-                "SELECT COUNT(*) AS c FROM erik_kb_job WHERE id = ? AND next_attempt_at IS NOT NULL AND next_attempt_at > NOW()",
-                &[Value::from(job.id)],
+                "SELECT \
+                   CASE WHEN status = 1 AND updated_at IS NOT NULL \
+                     AND TIMESTAMPDIFF(SECOND, updated_at, NOW()) <= ? THEN 1 ELSE 0 END AS fresh, \
+                   CASE WHEN next_attempt_at IS NOT NULL AND next_attempt_at > NOW() THEN 1 ELSE 0 END AS delayed \
+                 FROM erik_kb_job WHERE id = ?",
+                &[Value::from(fresh_secs), Value::from(job.id)],
             )
             .await
         {
             Ok(r) => r,
             Err(e) => {
-                tracing::warn!("检查任务 {} 退避时间失败: {e}", job.id);
+                tracing::warn!("检查任务 {} 状态失败: {e}", job.id);
                 continue;
             }
         };
-        let delayed = rows
-            .first()
-            .and_then(|r| r.get("c"))
-            .and_then(|v| v.as_i64())
-            .unwrap_or(0)
-            > 0;
-        if delayed {
+        let flag = |key: &str| {
+            rows.first()
+                .and_then(|r| r.get(key))
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0)
+                > 0
+        };
+        if flag("fresh") {
+            tracing::debug!("任务 {} 仍在运行且心跳新鲜，保留 pending 不重投", job.id);
+            continue;
+        }
+        // 延迟重试尚未到期：留在 pending，不 ACK，等 enqueue_due_delayed 重投新消息
+        if flag("delayed") {
             tracing::debug!("任务 {} 退避中，保留 pending 等待到期重投", job.id);
             continue;
         }
-        let Ok(permit) = sem.clone().acquire_owned().await else {
+        let Ok(permit) = sem.clone().try_acquire_owned() else {
             break;
         };
         spawn_job(tasks, ctx, entry_id, job, permit, consumer_name);

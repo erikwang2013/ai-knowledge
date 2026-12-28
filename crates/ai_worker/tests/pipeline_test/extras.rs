@@ -142,7 +142,7 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
         .await
         .unwrap();
     let mut rconn = env.ctx.redis.clone();
-    let cache_key = format!("{}emb:{MODEL_ID}:{content_hash}", env.prefix);
+    let cache_key = format!("{}emb:{MODEL_ID}:0:{content_hash}", env.prefix);
     let _: i64 = redis::cmd("DEL")
         .arg(&cache_key)
         .query_async(&mut rconn)
@@ -266,7 +266,7 @@ async fn chunk_reembed_updates_payload_and_guards_version() {
         .await
         .unwrap()
         .len();
-    assert_eq!(log_count, 2);
+    assert_eq!(log_count, 1, "版本变化跳过回写不应记用量");
     assert!(env.pending_ids(&env.stream).await.is_empty());
 
     env.finish().await;

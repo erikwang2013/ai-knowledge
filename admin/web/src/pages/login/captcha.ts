@@ -79,6 +79,23 @@ export function sliderAnswerWithTrail(
   return { SliderWithTrail: { x: round2(x), trail, duration_ms: Math.round(last) } };
 }
 
+/**
+ * 键盘调整滑块：合成一条 5 点、≥600ms、略非线性的轨迹，让 `captcha_trajectory`
+ * 开启时键盘用户也能通过；x 仍是真实落点。
+ */
+export function keyboardSliderAnswer(fromX: number, toX: number, elapsedMs: number): CaptchaAnswer {
+  const duration = Math.max(600, Math.round(elapsedMs));
+  const delta = toX - fromX;
+  const trail: [number, number, number][] = [
+    [round2(fromX), 0, 0],
+    [round2(fromX), 0, Math.round(duration * 0.15)],
+    [round2(fromX + delta * 0.04), 1, Math.round(duration * 0.3)],
+    [round2(fromX + delta * 0.1), 0, Math.round(duration * 0.45)],
+    [round2(toX), 0, duration],
+  ];
+  return sliderAnswerWithTrail(toX, trail);
+}
+
 /** 点击答案：按点击顺序。数量不足时算未完成（返回 null，登录页据此拦提交）。 */
 export function clickAnswer(points: [number, number][], expected: number): CaptchaAnswer | null {
   if (expected <= 0 || points.length !== expected) return null;

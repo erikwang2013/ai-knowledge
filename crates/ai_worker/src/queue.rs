@@ -116,8 +116,8 @@ pub async fn enqueue<C: ConnectionLike>(
 }
 
 /// 把到期（`next_attempt_at <= NOW()`，与 `updated_at` 同一 DB 时钟帧）的延迟重试任务
-/// 重新 XADD 进 stream。只在 XADD 成功后清 `next_attempt_at` 并回写 `stream_entry_id`；
-/// 单行 XADD 失败仅告警跳过，行留给下一轮扫描。
+/// 重新 XADD 进 stream。先用条件 UPDATE 抢占行（清 `next_attempt_at`），再 XADD 并回写
+/// `stream_entry_id`；过期/已被其他实例抢先的行跳过，单行失败仅告警不中断整批。
 pub async fn enqueue_due_delayed<C: ConnectionLike>(
     pool: &Pool,
     conn: &mut C,
@@ -136,17 +136,72 @@ pub async fn enqueue_due_delayed<C: ConnectionLike>(
             tracing::warn!("kb_job 行无法解析，跳过到期重投: {:?}", row.get("id"));
             continue;
         };
+        let original_next = row
+            .get("next_attempt_at")
+            .and_then(|v| v.as_str())
+            .and_then(|s| NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%.f").ok());
+        // 原子抢占：只有仍 queued 且已到期的行才能被本轮投递，避免多实例/多轮重复 XADD
+        match pool
+            .execute(
+                "UPDATE erik_kb_job SET next_attempt_at = NULL, updated_at = NOW() \
+                 WHERE id = ? AND status = 0 AND next_attempt_at IS NOT NULL \
+                 AND next_attempt_at <= NOW()",
+                &[DbValue::from(job.id)],
+            )
+            .await
+        {
+            Ok(1) => {}
+            Ok(_) => {
+                tracing::debug!("到期任务 {} 已被抢占或不再到期，跳过重投", job.id);
+                continue;
+            }
+            Err(e) => {
+                tracing::warn!("到期重投抢占任务 {} 失败，跳过: {e}", job.id);
+                continue;
+            }
+        }
         match enqueue(conn, stream, &job).await {
             Ok(entry_id) => {
-                pool.execute(
-                    "UPDATE erik_kb_job SET stream_entry_id = ?, next_attempt_at = NULL, \
-                     updated_at = NOW() WHERE id = ? AND status = 0",
-                    &[DbValue::from(entry_id.as_str()), DbValue::from(job.id)],
-                )
-                .await?;
+                if let Err(e) = pool
+                    .execute(
+                        "UPDATE erik_kb_job SET stream_entry_id = ?, updated_at = NOW() \
+                         WHERE id = ?",
+                        &[DbValue::from(entry_id.as_str()), DbValue::from(job.id)],
+                    )
+                    .await
+                {
+                    tracing::warn!("到期重投回写任务 {} stream_entry_id 失败: {e}", job.id);
+                }
                 count += 1;
             }
-            Err(e) => tracing::warn!("到期重投 XADD 失败，保留待下轮: job={} err={e}", job.id),
+            Err(e) => {
+                tracing::warn!(
+                    "到期重投 XADD 失败，恢复 next_attempt_at: job={} err={e}",
+                    job.id
+                );
+                // 恢复原到期时间；解析不出原值则 5 秒后再试
+                let restore = match original_next {
+                    Some(dt) => {
+                        pool.execute(
+                            "UPDATE erik_kb_job SET next_attempt_at = ?, updated_at = NOW() \
+                             WHERE id = ? AND status = 0 AND next_attempt_at IS NULL",
+                            &[DbValue::from(dt), DbValue::from(job.id)],
+                        )
+                        .await
+                    }
+                    None => {
+                        pool.execute(
+                            "UPDATE erik_kb_job SET next_attempt_at = DATE_ADD(NOW(), INTERVAL 5 SECOND), \
+                             updated_at = NOW() WHERE id = ? AND status = 0 AND next_attempt_at IS NULL",
+                            &[DbValue::from(job.id)],
+                        )
+                        .await
+                    }
+                };
+                if let Err(err) = restore {
+                    tracing::warn!("到期重投恢复任务 {} next_attempt_at 失败: {err}", job.id);
+                }
+            }
         }
     }
     Ok(count)
@@ -316,9 +371,20 @@ impl QueueConsumer {
         &mut self,
         min_idle_ms: u64,
     ) -> Result<Vec<(String, Job)>, QueueError> {
+        self.reclaim_stale_limit(min_idle_ms, usize::MAX).await
+    }
+
+    /// 同 [`reclaim_stale`]，但最多回收 `max_entries` 条，避免占满本机并发槽位。
+    pub async fn reclaim_stale_limit(
+        &mut self,
+        min_idle_ms: u64,
+        max_entries: usize,
+    ) -> Result<Vec<(String, Job)>, QueueError> {
         let mut out = Vec::new();
         let mut cursor = "0-0".to_string();
-        loop {
+        while out.len() < max_entries {
+            let remaining = max_entries - out.len();
+            let count = remaining.min(10);
             let reply: redis::Value = redis::cmd("XAUTOCLAIM")
                 .arg(&self.stream)
                 .arg(&self.group)
@@ -326,7 +392,7 @@ impl QueueConsumer {
                 .arg(min_idle_ms)
                 .arg(&cursor)
                 .arg("COUNT")
-                .arg(10)
+                .arg(count)
                 .query_async(&mut self.conn)
                 .await?;
             let redis::Value::Array(parts) = reply else {

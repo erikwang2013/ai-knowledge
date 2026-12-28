@@ -722,6 +722,21 @@ fn platform_cross_validation_rejects_and_names_keys() {
         ),
         (
             "queue",
+            &[("heartbeat_secs", "0")],
+            "[queue] heartbeat_secs",
+        ),
+        (
+            "queue",
+            &[("heartbeat_secs", "600")],
+            "[queue] heartbeat_secs",
+        ),
+        (
+            "queue",
+            &[("heartbeat_secs", "18446744073709552")],
+            "[queue] heartbeat_secs",
+        ),
+        (
+            "queue",
             &[("reclaim_idle_ms", "1000")],
             "[queue] reclaim_idle_ms",
         ),
@@ -779,6 +794,22 @@ fn platform_cross_validation_rejects_and_names_keys() {
             .collect(),
     );
     assert!(AppConfig::from_ini(&map).is_ok());
+}
+
+#[test]
+fn metrics_token_defaults_empty_and_parses_ini() {
+    let cfg = AppConfig::from_ini(&parse()).unwrap();
+    if std::env::var("BEE_ADMIN_METRICS_TOKEN").is_err() {
+        assert_eq!(cfg.metrics_token, "", "缺省不启用 /metrics 令牌");
+    }
+    let mut map = parse();
+    map.entry("metrics".into())
+        .or_default()
+        .insert("token".into(), "  s3cret  ".into());
+    let cfg = AppConfig::from_ini(&map).unwrap();
+    if std::env::var("BEE_ADMIN_METRICS_TOKEN").is_err() {
+        assert_eq!(cfg.metrics_token, "s3cret");
+    }
 }
 
 #[test]

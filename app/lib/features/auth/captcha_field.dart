@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' show Offset, Size;
 
 import 'package:flutter/material.dart';
 
 import 'auth_repository.dart';
+import 'captcha_interaction.dart';
 import 'captcha_models.dart';
 import 'captcha_widgets.dart';
 
@@ -52,6 +52,7 @@ class _CaptchaFieldState extends State<CaptchaField> {
 
   List<ClickTarget> _targets = const [];
   List<Offset> _clickPoints = const [];
+  Offset? _reticle;
 
   @override
   void initState() {
@@ -147,6 +148,7 @@ class _CaptchaFieldState extends State<CaptchaField> {
     _rotDrag = null;
     _targets = const [];
     _clickPoints = const [];
+    _reticle = null;
   }
 
   bool _prepare(CaptchaInfo info) {
@@ -310,6 +312,115 @@ class _CaptchaFieldState extends State<CaptchaField> {
     _emit(info, clickAnswer(_clickPoints, _targets.length));
   }
 
+  // ── 键盘/读屏：滑块、旋转、点击统一入口 ───────────────────
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    final action = captchaKeyAction(event);
+    final imageSize = _imageSize;
+    if (action == null || imageSize == null) return KeyEventResult.ignored;
+    if (_type == 'slider') {
+      final maxX = math.max(0.0, imageSize.width - _puzzleW);
+      if (action == CaptchaKeyAction.left || action == CaptchaKeyAction.down) {
+        _setSlider(_sliderX - 10);
+      } else if (action == CaptchaKeyAction.right ||
+          action == CaptchaKeyAction.up) {
+        _setSlider(_sliderX + 10);
+      } else if (action == CaptchaKeyAction.home) {
+        _setSlider(0);
+      } else if (action == CaptchaKeyAction.end) {
+        _setSlider(maxX);
+      } else {
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
+    if (_type == 'rotate') {
+      if (action == CaptchaKeyAction.left || action == CaptchaKeyAction.down) {
+        _setRotate(_rotDeg - 5);
+      } else if (action == CaptchaKeyAction.right ||
+          action == CaptchaKeyAction.up) {
+        _setRotate(_rotDeg + 5);
+      } else if (action == CaptchaKeyAction.home) {
+        _setRotate(0);
+      } else if (action == CaptchaKeyAction.end) {
+        _setRotate(180);
+      } else {
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
+    if (_type == 'click') {
+      if (action == CaptchaKeyAction.left) {
+        _moveReticle(-10, 0);
+      } else if (action == CaptchaKeyAction.right) {
+        _moveReticle(10, 0);
+      } else if (action == CaptchaKeyAction.up) {
+        _moveReticle(0, -10);
+      } else if (action == CaptchaKeyAction.down) {
+        _moveReticle(0, 10);
+      } else if (action == CaptchaKeyAction.activate) {
+        _addKeyboardClick();
+      } else if (action == CaptchaKeyAction.undo) {
+        _undoClick();
+      } else {
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _setSlider(double target) {
+    final info = _info;
+    final imageSize = _imageSize;
+    if (info == null || imageSize == null) return;
+    final maxX = math.max(0.0, imageSize.width - _puzzleW);
+    final next = target.clamp(0.0, maxX).toDouble();
+    if (next == _sliderX) return;
+    final from = _sliderX;
+    setState(() => _sliderX = next);
+    _emit(info, keyboardSliderAnswer(from, next, 0));
+  }
+
+  void _setRotate(double deg) {
+    final info = _info;
+    if (info == null) return;
+    final next = wrapDeg(deg);
+    if (next == _rotDeg) return;
+    setState(() => _rotDeg = next);
+    _emit(info, rotateAnswer(_rotDeg));
+  }
+
+  void _moveReticle(double dx, double dy) {
+    final size = _imageSize;
+    if (size == null) return;
+    final current = _reticle ?? Offset(size.width / 2, size.height / 2);
+    final next = Offset(
+      (current.dx + dx).clamp(0.0, size.width).toDouble(),
+      (current.dy + dy).clamp(0.0, size.height).toDouble(),
+    );
+    setState(() => _reticle = next);
+  }
+
+  void _addKeyboardClick() {
+    final info = _info;
+    final imageSize = _imageSize;
+    if (info == null || imageSize == null) return;
+    if (_clickPoints.length >= _targets.length) return;
+    final point = _reticle ?? Offset(imageSize.width / 2, imageSize.height / 2);
+    setState(() => _clickPoints = [..._clickPoints, point]);
+    _emit(info, clickAnswer(_clickPoints, _targets.length));
+  }
+
+  void _onClickFocusChange(bool focused) {
+    final imageSize = _imageSize;
+    if (!mounted || imageSize == null) return;
+    setState(() {
+      _reticle = focused
+          ? (_reticle ?? Offset(imageSize.width / 2, imageSize.height / 2))
+          : null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const CaptchaLoadingView();
@@ -360,135 +471,32 @@ class _CaptchaFieldState extends State<CaptchaField> {
     Uint8List imageBytes,
     Size imageSize,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxWidth =
-            constraints.maxWidth.isFinite ? constraints.maxWidth : imageSize.width;
-        final scale = imageSize.width > 0 && maxWidth < imageSize.width
-            ? maxWidth / imageSize.width
-            : 1.0;
-        final display = Size(imageSize.width * scale, imageSize.height * scale);
-        final image = Image.memory(
-          imageBytes,
-          width: display.width,
-          height: display.height,
-          fit: BoxFit.fill,
-          gaplessPlayback: true,
-          errorBuilder: (_, _, _) => ColoredBox(
-            color: colorScheme.surfaceContainerHighest,
-            child: const Center(child: Icon(Icons.broken_image_outlined)),
-          ),
-        );
-
-        if (_type == 'rotate') {
-          return Listener(
-            key: const Key('captcha_rotate_image'),
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: _onRotateDown,
-            onPointerMove: _onRotateMove,
-            onPointerUp: (_) => _finishRotate(),
-            onPointerCancel: (_) => _finishRotate(),
-            child: SizedBox(
-              key: _boxKey,
-              width: display.width,
-              height: display.height,
-              child: Transform.rotate(
-                angle: _rotDeg * math.pi / 180,
-                child: image,
-              ),
-            ),
-          );
-        }
-
-        if (_type == 'click') {
-          return Listener(
-            key: const Key('captcha_click_image'),
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: _onImagePointerDown,
-            child: SizedBox(
-              key: _boxKey,
-              width: display.width,
-              height: display.height,
-              child: Stack(
-                children: [
-                  Positioned.fill(child: image),
-                  for (var i = 0; i < _clickPoints.length; i++)
-                    Positioned(
-                      left: _clickPoints[i].dx * scale - 9,
-                      top: _clickPoints[i].dy * scale - 9,
-                      child: IgnorePointer(
-                        child: Container(
-                          width: 18,
-                          height: 18,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: colorScheme.primary,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            '${i + 1}',
-                            style: TextStyle(
-                              color: colorScheme.onPrimary,
-                              fontSize: 12,
-                              height: 1.1,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        final puzzleSize = _puzzleSize ?? Size(_puzzleW, _puzzleW);
-        final puzzleWidth = puzzleSize.width * scale;
-        final puzzleHeight = puzzleSize.height * scale;
-        final piece = _puzzleBytes != null
-            ? Image.memory(
-                _puzzleBytes!,
-                fit: BoxFit.fill,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => ColoredBox(
-                  color: colorScheme.primary.withValues(alpha: 0.4),
-                ),
-              )
-            : ColoredBox(
-                color: colorScheme.primary.withValues(alpha: 0.4),
-                child: const Icon(Icons.drag_indicator, size: 20),
-              );
-        return KeyedSubtree(
-          key: const Key('captcha_slider_image'),
-          child: SizedBox(
-            key: _boxKey,
-            width: display.width,
-            height: display.height,
-            child: Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                Positioned.fill(child: image),
-                Positioned(
-                  left: _sliderX * scale,
-                  top: (display.height - puzzleHeight) / 2,
-                  width: puzzleWidth,
-                  height: puzzleHeight,
-                  child: Listener(
-                    key: const Key('captcha_slider_piece'),
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: _onPieceDown,
-                    onPointerMove: _onPieceMove,
-                    onPointerUp: (event) => _finishSliderDrag(event.position),
-                    onPointerCancel: (event) => _finishSliderDrag(event.position),
-                    child: piece,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    return buildCaptchaInteraction(
+      context: context,
+      boxKey: _boxKey,
+      type: _type,
+      imageBytes: imageBytes,
+      imageSize: imageSize,
+      sliderX: _sliderX,
+      puzzleBytes: _puzzleBytes,
+      puzzleSize: _puzzleSize,
+      puzzleW: _puzzleW,
+      rotDeg: _rotDeg,
+      clickPoints: _clickPoints,
+      clickTargetCount: _targets.length,
+      reticle: _reticle,
+      onKeyEvent: _onKeyEvent,
+      onFocusChange: _onClickFocusChange,
+      onSliderAdjust: (delta) => _setSlider(_sliderX + delta),
+      onRotateAdjust: (delta) => _setRotate(_rotDeg + delta),
+      onClickActivate: _addKeyboardClick,
+      onPieceDown: _onPieceDown,
+      onPieceMove: _onPieceMove,
+      onPieceEnd: _finishSliderDrag,
+      onRotateDown: _onRotateDown,
+      onRotateMove: _onRotateMove,
+      onRotateEnd: _finishRotate,
+      onImagePointerDown: _onImagePointerDown,
     );
   }
 }

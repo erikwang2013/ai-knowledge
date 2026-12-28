@@ -4,8 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [[ ! -d site ]]; then
-  echo "site/ 不存在（main 分支不包含该目录），跳过静态站点检查"
-  exit 0
+  if [[ "${AK_ALLOW_NO_SITE:-0}" == "1" ]]; then
+    echo "site/ 不存在，已按 AK_ALLOW_NO_SITE=1 跳过静态站点检查"
+    exit 0
+  fi
+  echo "site/ 不存在（main 分支不包含该目录；确需跳过请设置 AK_ALLOW_NO_SITE=1）" >&2
+  exit 1
 fi
 
 python3 - <<'PY'
@@ -51,7 +55,7 @@ class Balance(HTMLParser):
             self.stack.pop()
 
 
-pages = sorted(root.glob("*.html")) + sorted((root / "en").glob("*.html"))
+pages = sorted(p for p in root.rglob("*.html") if p.is_file())
 for p in pages:
     s = p.read_text(encoding="utf-8")
     balance = Balance()
@@ -110,6 +114,7 @@ for p in pages:
 
 # search-index.json
 idx_path = root / "search-index.json"
+index_urls = set()
 try:
     data = json.loads(idx_path.read_text(encoding="utf-8"))
     assert isinstance(data, list) and data
@@ -118,6 +123,7 @@ try:
             if not isinstance(e.get(key), str) or not e[key]:
                 errors.append(f"search-index.json[{i}] 缺少 {key}")
         url = e.get("url", "")
+        index_urls.add(url)
         if not (root / url).exists():
             errors.append(f"search-index.json[{i}] 指向不存在的页面: {url}")
         if e.get("lang") == "en" and not url.startswith("en/"):
@@ -131,6 +137,7 @@ except Exception as e:  # noqa: BLE001
     errors.append(f"search-index.json 解析失败: {e}")
 
 # sitemap
+sitemap_urls = set()
 try:
     tree = ET.parse(root / "sitemap.xml")
     ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
@@ -141,11 +148,20 @@ try:
             errors.append(f"sitemap.xml URL 前缀异常: {u}")
             continue
         rel = u[len(prefix):]
-        target = root / ("index.html" if rel == "" else ("en/index.html" if rel == "en/" else rel))
+        rel_path = "index.html" if rel == "" else ("en/index.html" if rel == "en/" else rel)
+        sitemap_urls.add(rel_path)
+        target = root / rel_path
         if not target.exists():
             errors.append(f"sitemap.xml 指向不存在的页面: {u}")
 except Exception as e:  # noqa: BLE001
     errors.append(f"sitemap.xml 解析失败: {e}")
+
+# 覆盖率：除 404.html 外每个 HTML 页面都必须出现在 sitemap 与搜索索引中
+required_pages = {p.relative_to(root).as_posix() for p in pages if p.name != "404.html"}
+for miss in sorted(required_pages - sitemap_urls):
+    errors.append(f"页面未出现在 sitemap.xml: {miss}")
+for miss in sorted(required_pages - index_urls):
+    errors.append(f"页面未出现在 search-index.json: {miss}")
 
 if errors:
     print("静态站点检查失败：", file=sys.stderr)

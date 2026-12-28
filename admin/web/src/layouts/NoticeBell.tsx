@@ -94,9 +94,20 @@ export default function NoticeBell() {
   return (
     <>
       <Popover content={content} title={t('notice.unread_title', { n: data.total })} trigger="click" placement="bottomRight">
-        <Badge count={data.total} size="small" overflowCount={99} offset={[-2, 2]}>
-          <BellOutlined style={{ fontSize: 18, cursor: 'pointer' }} />
-        </Badge>
+        <button
+          type="button"
+          aria-label={t('notice.bell_label', { n: data.total })}
+          aria-haspopup="dialog"
+          style={{
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            padding: 0, border: 0, background: 'transparent', color: 'inherit',
+            cursor: 'pointer', lineHeight: 0, outlineOffset: 2,
+          }}
+        >
+          <Badge count={data.total} size="small" overflowCount={99} offset={[-2, 2]}>
+            <BellOutlined aria-hidden="true" style={{ fontSize: 18 }} />
+          </Badge>
+        </button>
       </Popover>
       <Modal
         open={viewing !== null}

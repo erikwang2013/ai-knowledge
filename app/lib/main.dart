@@ -39,7 +39,7 @@ class AiKnowledgeApp extends ConsumerWidget {
             left: 0,
             top: 0,
             child: Offstage(
-              child: Text(copyrightNotice(), key: const Key('wm_mark')),
+              child: Text(copyrightNotice()),
             ),
           ),
         ],

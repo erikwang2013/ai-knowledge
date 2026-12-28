@@ -7,7 +7,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { ThemeToggle } from '../../theme';
 import { LanguageToggle, useI18n } from '../../i18n';
-import { TOKEN_KEY, errCodeOf } from '../../api/client';
+import { TOKEN_KEY, errCodeOf, safeRedirectPath } from '../../api/client';
 import { captchaApi, loginWithCaptcha } from '../../api/captcha';
 import { fetchPublicConfig } from '../../api/config';
 import type { CaptchaAnswer, CaptchaData } from '../../api/types';
@@ -70,9 +70,10 @@ export default function LoginPage() {
       });
       localStorage.setItem(TOKEN_KEY, res.token); // 先落 token，reload 才能带着它拉 profile
       await reload();
-      // 守卫写入的来路（未登录访问的页面），没有则回首页
-      const from = (loc.state as { from?: string } | null)?.from;
-      nav(from ?? '/', { replace: true });
+      // 守卫写入的来路（未登录访问的页面），或 401 跳转带的 ?from=；没有则回首页
+      const stateFrom = (loc.state as { from?: string } | null)?.from;
+      const queryFrom = new URLSearchParams(loc.search).get('from');
+      nav(safeRedirectPath(stateFrom ?? queryFrom), { replace: true });
     } catch (e) {
       // 具体错误消息由 axios 拦截器提示
       // 绑了动态验证码：后端回 auth.totp_required —— 亮出输入框，用户填完再提交一次
@@ -86,12 +87,19 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: token.colorBgLayout }}>
-      <div style={{ position: 'fixed', top: 16, right: 16, display: 'flex', gap: 12 }}>
+    <div style={{
+      minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center',
+      background: token.colorBgLayout, padding: 16, boxSizing: 'border-box',
+    }}>
+      <div style={{ position: 'fixed', top: 16, right: 16, display: 'flex', gap: 12, zIndex: 1 }}>
         <LanguageToggle />
         <ThemeToggle />
       </div>
-      <Card style={{ width: 380 }}>
+      <div style={{
+        flex: 1, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: '56px 0 16px',
+      }}>
+      <Card style={{ width: 'min(380px, calc(100vw - 32px))', maxWidth: '100%' }}>
         <div style={{ textAlign: 'center' }}>
           <img src="/keeper.svg" alt={t('common.mascot_alt')} width={132} height={132} />
         </div>
@@ -133,7 +141,8 @@ export default function LoginPage() {
           </Form.Item>
         </Form>
       </Card>
-      <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0 }}>
+      </div>
+      <div style={{ width: '100%' }}>
         <SiteInfo />
       </div>
     </div>

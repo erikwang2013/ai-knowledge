@@ -125,6 +125,21 @@ Object sliderAnswerWithTrail(double x, List<List<double>> trail) {
   };
 }
 
+/// 键盘调整滑块：合成一条 5 点、≥600ms、略非线性的轨迹，让可选的轨迹校验
+/// 开启时键盘用户也能通过；x 仍是真实落点。
+Object keyboardSliderAnswer(double fromX, double toX, int elapsedMs) {
+  final duration = elapsedMs < 600 ? 600 : elapsedMs;
+  final delta = toX - fromX;
+  final trail = <List<double>>[
+    [round2(fromX), 0, 0],
+    [round2(fromX), 0, (duration * 0.15).roundToDouble()],
+    [round2(fromX + delta * 0.04), 1, (duration * 0.30).roundToDouble()],
+    [round2(fromX + delta * 0.10), 0, (duration * 0.45).roundToDouble()],
+    [round2(toX), 0, duration.toDouble()],
+  ];
+  return sliderAnswerWithTrail(toX, trail);
+}
+
 /// 点击答案：按顺序，坐标已是图片像素；数量不足时未完成（返回 null）。
 Object? clickAnswer(List<Offset> points, int expected) {
   if (expected <= 0 || points.length != expected) return null;

@@ -125,6 +125,10 @@ async fn embed_maps_500_to_upstream_error() {
         .unwrap_err();
 
     assert!(matches!(err, LlmError::Upstream(_)), "got {err:?}");
+    assert!(
+        !err.to_string().contains("boom"),
+        "不应回显上游响应体: {err:?}"
+    );
 }
 
 #[tokio::test]

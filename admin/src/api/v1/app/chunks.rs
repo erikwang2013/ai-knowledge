@@ -9,6 +9,7 @@ use crate::state::AppState;
 use crate::util::now;
 use ai_core::chunk::estimate_tokens;
 use ai_core::retrieval::RetrievalConfig;
+use ai_index::error::IndexError;
 use ai_index::qdrant::SearchFilter;
 use ai_store::models::{KnowledgeBase, Org};
 use ai_worker::queue::JobKind;
@@ -338,17 +339,21 @@ pub async fn set_chunk_enabled(
     super::require_admin(&state, &auth.0, org_id).await?;
     let kb_row = shared::load_kb(&state, shared::row_i64(&chunk, "kb_id")).await?;
     let model_id = shared::row_i64(&kb_row, "embedding_model_id");
-    state
+    // 集合不存在（从未建索引）视作无点可更新，继续改 kb_chunk.enabled
+    match state
         .qdrant
         .set_chunk_enabled(model_id, chunk_id, body.enabled)
         .await
-        .map_err(|e| {
-            shared::coded(
+    {
+        Ok(()) | Err(IndexError::Status(404, _)) => {}
+        Err(e) => {
+            return Err(shared::coded(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "common.dependency_unavailable",
                 &format!("更新向量索引失败: {e}"),
-            )
-        })?;
+            ));
+        }
+    }
     let enabled = if body.enabled { 1i64 } else { 0 };
     state
         .db
