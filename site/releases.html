@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>版本日志 · ai-knowledge — v1.3.5（客户端交互、API 域名配置与安全加固）与历史版本记录</title>
-<meta name="description" content="v1.3.5 客户端交互式验证码、API 接口域名运行时配置与安全加固（2026-12-27）、v1.3.4 安全与交互修复、测试加固（2026-12-27）、v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
-<meta name="keywords" content="ai-knowledge 版本日志, 更新记录, v1.0.0, v1.1.0, v1.1.1, v1.2.0, v1.3.0, v1.3.1, v1.3.2, v1.3.3, v1.3.4, v1.3.5, 客户端, API 域名, 安全加固">
+<title>版本日志 · ai-knowledge — v1.3.6（安全运维加固、队列可靠性与交互完善）与历史版本记录</title>
+<meta name="description" content="v1.3.6 安全运维加固、队列可靠性与交互完善（2026-12-28）、v1.3.5 客户端交互式验证码、API 接口域名运行时配置与安全加固（2026-12-27）、v1.3.4 安全与交互修复、测试加固（2026-12-27）、v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
+<meta name="keywords" content="ai-knowledge 版本日志, 更新记录, v1.0.0, v1.1.0, v1.1.1, v1.2.0, v1.3.0, v1.3.1, v1.3.2, v1.3.3, v1.3.4, v1.3.5, v1.3.6, 安全加固, 运维, 队列可靠, 交互完善">
 <meta name="author" content="erik">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#fff9ec">
@@ -17,16 +17,16 @@
 <meta property="og:site_name" content="ai-knowledge">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
-<meta property="og:title" content="版本日志 · ai-knowledge — v1.3.5（客户端交互、API 域名配置与安全加固）与历史版本记录">
-<meta property="og:description" content="v1.3.5 客户端交互式验证码、API 接口域名运行时配置与安全加固（2026-12-27）、v1.3.4 安全与交互修复、测试加固（2026-12-27）、v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
+<meta property="og:title" content="版本日志 · ai-knowledge — v1.3.6（安全运维加固、队列可靠性与交互完善）与历史版本记录">
+<meta property="og:description" content="v1.3.6 安全运维加固、队列可靠性与交互完善（2026-12-28）、v1.3.5 客户端交互式验证码、API 接口域名运行时配置与安全加固（2026-12-27）、v1.3.4 安全与交互修复、测试加固（2026-12-27）、v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
 <meta property="og:url" content="https://package.erik.xyz/ai-knowledge/releases.html">
 <meta property="og:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="ai-knowledge 项目预览">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="版本日志 · ai-knowledge — v1.3.5（客户端交互、API 域名配置与安全加固）与历史版本记录">
-<meta name="twitter:description" content="v1.3.5 客户端交互式验证码、API 接口域名运行时配置与安全加固（2026-12-27）、v1.3.4 安全与交互修复、测试加固（2026-12-27）、v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
+<meta name="twitter:title" content="版本日志 · ai-knowledge — v1.3.6（安全运维加固、队列可靠性与交互完善）与历史版本记录">
+<meta name="twitter:description" content="v1.3.6 安全运维加固、队列可靠性与交互完善（2026-12-28）、v1.3.5 客户端交互式验证码、API 接口域名运行时配置与安全加固（2026-12-27）、v1.3.4 安全与交互修复、测试加固（2026-12-27）、v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。">
 <meta name="twitter:image" content="https://package.erik.xyz/ai-knowledge/assets/img/zh/og.png">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/css/base.css">
@@ -61,11 +61,11 @@
 <section class="release-hero">
   <div class="container">
     <p class="eyebrow">版本日志</p>
-    <h1>从首个版本到 v1.3.5</h1>
-    <p class="lead">当前最新版本 v1.3.5：Flutter 验证码支持滑块 / 旋转 / 点击交互，客户端 API 接口域名（服务器地址）可运行时配置并持久化，并完成 Android 发布签名 / 移动端网络策略、Webhook IP 钉定、Redis 分布式任务锁、异步本地存储与内容长度上限加固。下面是已发布版本的变更记录。</p>
+    <h1>从首个版本到 v1.3.6</h1>
+    <p class="lead">当前最新版本 v1.3.6：加固 LLM 供应商接口地址校验 / 禁用重定向 / 错误信息去除上游响应正文摘要，<code>/metrics</code> 支持可选 Bearer 令牌，部署与安装脚本、锁文件跟踪及 CI 校验增强；修复队列心跳 / 回收 / 优雅退出等可靠性问题，并完善 Flutter、管理后台与站点交互。下面是已发布版本的变更记录。</p>
     <div class="release-meta">
-      <span class="badge badge--honey">v1.3.5 · 2026-12-27</span>
-      <span class="badge">当前版本：v1.3.5 · 客户端交互、API 域名配置与安全加固</span>
+      <span class="badge badge--honey">v1.3.6 · 2026-12-28</span>
+      <span class="badge">当前版本：v1.3.6 · 安全运维加固、队列可靠性与交互完善</span>
       <span class="badge badge--cyan">Apache-2.0</span>
     </div>
   </div>
@@ -74,7 +74,14 @@
   <div class="release-list">
 
     <article class="release-item">
-      <div class="release-head"><span class="ver">v1.3.5</span><span class="date">2026-12-27</span><span class="latest">最新</span></div>
+      <div class="release-head"><span class="ver">v1.3.6</span><span class="date">2026-12-28</span><span class="latest">最新</span></div>
+      <h2 class="rel-title">安全运维加固、队列可靠性与交互完善</h2>
+      <p class="rel-summary">安全与运维：LLM 供应商接口地址校验拒绝链路本地 / 云元数据 / 未指定 / 组播目标（回环与私网保留用于 Ollama / 自建模型），LLM HTTP 客户端禁用重定向且错误信息不再包含上游响应正文摘要；<code>/metrics</code> 支持可选 Bearer 令牌（<code>[metrics] token</code> / 环境变量 <code>BEE_ADMIN_METRICS_TOKEN</code>，留空保持旧的不鉴权行为）；<code>compose-up.sh</code> 按数据解析 <code>deploy/.env</code>（不再 shell source）、MySQL 密码在 DSN 中百分号编码、Redis 密码移入 <code>deploy/conf/redis.conf</code> 只读挂载（不再出现在 argv / healthcheck）、<code>APP_VERSION</code> 未设置时按精确 git 标签推导；<code>install.sh</code> 固定默认 Docker 安装脚本 SHA-256（强制校验，自定义地址需显式提供校验和），默认克隆 <code>v1.3.6</code> 标签并按标签推导 <code>APP_VERSION</code>；<code>deploy/README.md</code> 增加升级前备份与回滚步骤；重新跟踪 <code>Cargo.lock</code> 与 <code>app/pubspec.lock</code>，Docker 与 CI 使用 <code>--locked</code>；CI docker job 构建 admin/web 镜像并校验 compose 配置；<code>scripts/check-site.sh</code> 在缺少 <code>site/</code> 时报错（可用 <code>AK_ALLOW_NO_SITE=1</code> 跳过）并检查每个非 404 HTML 页面均被 sitemap 与 search-index 覆盖。后端可靠性：队列心跳配置校验（<code>heartbeat_secs &gt; 0</code>、<code>heartbeat*1000 &lt; 600s</code> 锁 TTL、<code>reclaim_idle_ms &gt; heartbeat*1000</code>）、解析超时并发由进程级信号量限制、用量在成功提交后才记账、回收不再阻塞主循环并跳过新鲜 / 延迟运行中任务、对话流持有并发许可直到流结束、重嵌入重新加载后校验分块 <code>content_hash</code>、到期任务入队使用原子条件认领并逐行处理错误、worker / admin 响应 SIGTERM 优雅退出、分块启停把 Qdrant 集合缺失视为正常、嵌入缓存键包含 <code>context_length</code>。客户端与交互：Flutter 文档详情处理中自动轮询（约 3s）并支持下拉刷新、知识库详情支持加载更多分页、发布构建拒绝 <code>http://</code> 并给出明确 HTTPS-only 提示（debug / profile 仍允许本地 HTTP），分块编辑弹层保存中不可关闭；管理后台下载错误可见（含附件 JSON 信封检查）、本地化网络 / 超时提示、窄屏侧边栏与登录适配、验证码键盘 / 无障碍支持、401 跳转保留目标页、弹窗防重复提交、通知铃铛无障碍，以及组织切换角色标签、<code>/profile</code> 面包屑、导出轮询竞态等修复；站点搜索错误展示并可重试、页脚语言链接对应当前页、英文灯箱 aria 标签与安全搜索高亮。</p>
+      <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/releases/tag/v1.3.6" target="_blank" rel="noopener">GitHub Release ↗</a>
+    </article>
+
+    <article class="release-item">
+      <div class="release-head"><span class="ver">v1.3.5</span><span class="date">2026-12-27</span></div>
       <h2 class="rel-title">客户端交互、API 接口域名配置与安全加固</h2>
       <p class="rel-summary">Flutter 客户端验证码支持滑块 / 旋转 / 点击交互（含加载失败与重试），登录 / 注册页新增「API 域名设置」，API 接口域名（服务器地址）可运行时配置并持久化，默认使用编译期 <code>API_BASE_URL</code>；Android 仅 debug / profile 清单允许本地 HTTP 明文，iOS 仅通过 ATS <code>NSAllowsLocalNetworking</code> 放行本地网络，Android 发布签名通过不提交仓库的 <code>key.properties</code> / <code>RELEASE_*</code> 配置（未配置时拒绝发布构建）。安全与可靠性：Webhook 出站 DNS 校验后把连接固定到已校验 IP（禁用重定向与环境变量代理）；定时任务增加 Redis 跨实例互斥锁（<code>SET NX EX</code> + token 校验续期 / 释放，Redis 不可用时退回进程内锁）；本地对象存储改用异步非阻塞 I/O；QA / 笔记提交增加 2000 / 20000 / 100000 字符上限。运维与文档：<code>deploy/conf</code> 目录权限收紧为 <code>0700</code>；修正管理后台页面与组织设置能力说明；CI 增加移动端网络 / 签名配置校验与 Android debug APK、iOS 模拟器构建（仍仅手动触发）。</p>
       <a class="gh-link" href="https://github.com/erikwang2013/ai-knowledge/releases/tag/v1.3.5" target="_blank" rel="noopener">GitHub Release ↗</a>

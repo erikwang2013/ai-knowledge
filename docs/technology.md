@@ -1,6 +1,6 @@
 # ai-knowledge 使用的技术
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.5）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-28 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.6）；M3 剩余、M4 为规划
 > 配套：[技术架构](technical-architecture.md) · [项目架构](architecture.md) · [设计文档](superpowers/specs/2026-12-21-ai-knowledge-platform-design.md)
 
 ![技术栈总览](diagrams/technology.svg)
@@ -59,7 +59,7 @@
 | SSE | 流式问答与同步总结 | 事件建议 `{type: delta | citation | done | error}`；nginx 关闭 `proxy_buffering` |
 | 纯 Rust 解析器 / 分块 | 文档解析与分块 | PDF / DOCX / XLSX / PPTX / MD / TXT / HTML / CSV（解析依赖见 §2）；结构感知、QA 分块、表格整表 / 按行带表头；PDF 默认上限 2000 页；OCR 放 v2 可选服务 |
 
-模型网关的可靠性设计：超时、重试退避、熔断、按供应商并发信号量 + Redis 令牌桶（跨副本）、取消、用量记账。
+模型网关的可靠性设计：超时、重试退避、熔断、按供应商并发信号量 + Redis 令牌桶（跨副本）、取消、用量记账。v1.3.6 起供应商 `base_url` 校验拒绝链路本地 / 云元数据 / 未指定 / 组播目标（回环与私网地址保留用于 Ollama / 自建模型），LLM HTTP 客户端禁用重定向且错误信息不再包含上游响应正文摘要。
 
 ## 5. 复用的 erikwang2013 crate（crates.io）
 
@@ -83,7 +83,7 @@
 
 | 技术 | 用途 | 说明 |
 |---|---|---|
-| Flutter 3.x | 最终用户客户端（Android / iOS 为主） | 个人与企业用户、组织管理员；支持运行时配置并持久化 API 接口域名（服务器地址）（Android 发布构建要求 HTTPS，仅 debug / profile 清单允许本地 HTTP 明文；iOS 仅通过 ATS `NSAllowsLocalNetworking` 放行本地网络、不开启任意明文；生产部署应使用 HTTPS）；交互式图形验证码（滑块 / 旋转 / 点击）；开源主流知识库多为 Web，移动端是差异点 |
+| Flutter 3.x | 最终用户客户端（Android / iOS 为主） | 个人与企业用户、组织管理员；支持运行时配置并持久化 API 接口域名（服务器地址）（Android 发布构建要求 HTTPS，`http://` 会给出明确的仅 HTTPS 提示，仅 debug / profile 清单允许本地 HTTP 明文；iOS 仅通过 ATS `NSAllowsLocalNetworking` 放行本地网络、不开启任意明文；生产部署应使用 HTTPS）；交互式图形验证码（滑块 / 旋转 / 点击，支持键盘与语义无障碍）；文档详情处理中约每 3 秒自动轮询并支持下拉刷新，知识库详情支持加载更多分页；开源主流知识库多为 Web，移动端是差异点 |
 | Riverpod · go_router · dio | 状态管理 / 路由 / 网络 | 已采用（`flutter_riverpod`、`go_router`、`dio`） |
 | flutter_secure_storage | JWT 存储 | |
 | flutter_markdown | 回答渲染 | 做安全渲染（不执行不可信内容）；随 M3 聊天页使用 |
@@ -95,11 +95,11 @@
 
 | 技术 | 用途 | 说明 |
 |---|---|---|
-| Docker 多阶段构建 | 同一镜像产出 server + worker 两个二进制 + admin web 静态资源 | 两个入口使用同一镜像（当前 compose 只启动 server / web） |
+| Docker 多阶段构建 | 同一镜像产出 server + worker 两个二进制 + admin web 静态资源 | 两个入口使用同一镜像（当前 compose 只启动 server / web）；`Cargo.lock` 与 `app/pubspec.lock` 已提交跟踪，Docker 构建与 CI 使用 `--locked` |
 | docker compose（单机） | 一键起 mysql、redis、qdrant、server、web（nginx） | 对象存储默认本地卷；启动自动建表 / 种子 / 超管；`ai_worker` 随镜像交付，当前需手动启动（`docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server`），常驻 worker 服务计划 M4-3 接入 |
 | docker compose（分布式） | server / worker 多副本 + LB；MySQL / Redis / Qdrant 外置集群；自研 oss（S3 兼容） | 规划中（M4）；无粘性会话；每副本独立 snowflake worker 号；oss 单桶最小权限 AK |
 | nginx | 静态站点、`/api` 反向代理、SSE 优化、TLS | 当前 compose 中由 `web` 容器提供 |
-| INI 配置 + 环境变量 | 配置管理 | 新增 `[redis]` `[qdrant]` `[storage]` `[queue]` `[rag]`；server 读 `BEE_ADMIN_CONF`、worker 读 `AK_CONF`（默认同一份 `conf/app.conf`）；LLM 供应商与模型在数据库里维护 |
+| INI 配置 + 环境变量 | 配置管理 | 新增 `[redis]` `[qdrant]` `[storage]` `[queue]` `[rag]` `[metrics]`；server 读 `BEE_ADMIN_CONF`、worker 读 `AK_CONF`（默认同一份 `conf/app.conf`）；LLM 供应商与模型在数据库里维护；`compose-up.sh` 按数据解析 `.env`、Redis 密码写入只读配置文件、`METRICS_TOKEN` 经环境变量注入，`install.sh` 固定 Docker 安装脚本 SHA-256 且默认克隆 v1.3.6 标签 |
 | Apache-2.0 | 开源许可 | 视觉资产（bee-rust-admin 宠物 / 图片）不在开源许可内，沿用需保留声明或移除 |
 
 ## 8. M2 已定型的选型（原「实现时再定型」）

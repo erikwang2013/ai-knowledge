@@ -133,7 +133,7 @@ async fn ingest_search_idempotent_reindex_and_embed_cache() {
     );
     let hash = r_str(&chunks[0], "content_hash");
     let ttl = env
-        .pttl(&format!("{}emb:{MODEL_ID}:{hash}", env.prefix))
+        .pttl(&format!("{}emb:{MODEL_ID}:0:{hash}", env.prefix))
         .await;
     let base = 7 * 86_400 * 1000i64;
     let jitter = base / 10;

@@ -46,6 +46,19 @@ pub(super) fn coded_args(
     }
 }
 
+/// 供应商地址 SSRF 校验：保存与连通性测试前解析主机，放行回环/局域网，拦截链路本地/云元数据等。
+pub(super) async fn validate_provider_url(base_url: &str) -> Result<(), ApiError> {
+    crate::url_fetch::validate_llm_base_url(base_url)
+        .await
+        .map_err(|reason| {
+            coded(
+                StatusCode::BAD_REQUEST,
+                "llm.invalid_url",
+                &format!("接口地址不合法: {reason}"),
+            )
+        })
+}
+
 pub(super) fn row_str<'a>(row: &'a bee_orm::Row, key: &str) -> &'a str {
     row.get(key).and_then(|v| v.as_str()).unwrap_or("")
 }
@@ -219,6 +232,7 @@ pub(super) async fn run_connectivity(
     provider: &LlmProvider,
     model: &LlmModel,
 ) -> Result<(bool, i64, String), ApiError> {
+    validate_provider_url(&provider.base_url).await?;
     let cfg = llm_gate::provider_config_from(state, provider)?;
     let kind = parse_model_kind(&model.kind)?;
     let gateway = llm_gate::gateway_for_test(state, &cfg).await;

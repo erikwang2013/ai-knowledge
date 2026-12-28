@@ -82,21 +82,24 @@ export default function ProviderList() {
   };
 
   const submit = async () => {
-    const v = await form.validateFields().catch(() => null);
-    if (!v) return;
-    const body: LlmProviderForm = {
-      name: v.name.trim(), kind: v.kind, base_url: v.base_url.trim(), enabled: v.enabled ? 1 : 0,
-      rate_limit_rps: v.rate_limit_rps ?? 0, max_concurrency: v.max_concurrency ?? 0,
-    };
-    if (v.clear_key) body.api_key = '';
-    else if (v.api_key?.trim()) body.api_key = v.api_key.trim();
+    if (saving) return;
     setSaving(true);
     try {
+      const v = await form.validateFields().catch(() => null);
+      if (!v) return;
+      const body: LlmProviderForm = {
+        name: v.name.trim(), kind: v.kind, base_url: v.base_url.trim(), enabled: v.enabled ? 1 : 0,
+        rate_limit_rps: v.rate_limit_rps ?? 0, max_concurrency: v.max_concurrency ?? 0,
+      };
+      if (v.clear_key) body.api_key = '';
+      else if (v.api_key?.trim()) body.api_key = v.api_key.trim();
       if (editing) await llmApi.updateProvider(editing.id, body);
       else await llmApi.createProvider(body);
       message.success(t('common.saved'));
       setModal(false);
       await load(keyword);
+    } catch {
+      // 接口失败保持弹窗，错误由拦截器提示
     } finally {
       setSaving(false);
     }

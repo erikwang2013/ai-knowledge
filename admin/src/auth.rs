@@ -446,6 +446,7 @@ mod tests {
             encrypt_key: "base64:YmVlLWFkbWluLXRlc3Qta2V5LTMyLWJ5dGVzLW9rISE=".into(),
             apidoc_enabled: false,
             apidoc_password: String::new(),
+            metrics_token: String::new(),
             redis_url: "redis://127.0.0.1:6379/0".into(),
             redis_key_prefix: "ak:".into(),
             qdrant_url: "http://127.0.0.1:6333".into(),

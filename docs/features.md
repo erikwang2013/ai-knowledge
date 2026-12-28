@@ -1,6 +1,6 @@
 # ai-knowledge 功能说明
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本；v1.3.4 修复安全/交互问题并补齐测试；v1.3.5 补齐客户端验证码交互、API 接口域名运行时配置、Webhook IP 钉定、分布式任务锁、异步存储与内容长度上限（当前版本 v1.3.5）；M3 剩余（问答与总结）、M4 为规划（本文档描述 v1 功能范围与后续规划）
+> 日期：2026-12-21 · 更新：2026-12-28 · 状态：M1、M2 与模型管理已实现；v1.3.3 增加一键安装脚本；v1.3.4 修复安全/交互问题并补齐测试；v1.3.5 补齐客户端验证码交互、API 接口域名运行时配置、Webhook IP 钉定、分布式任务锁、异步存储与内容长度上限；v1.3.6 完成安全与运维加固、队列可靠性修复以及 Flutter / 管理后台 / 站点交互完善（当前版本 v1.3.6）；M3 剩余（问答与总结）、M4 为规划（本文档描述 v1 功能范围与后续规划）
 > 配套：[项目规划](planning.md) · [项目架构](architecture.md)
 
 ![功能地图](diagrams/features.svg)
@@ -47,7 +47,7 @@
   - QA 模式：一问一答一块；
   - 表格整表保留，超长表格按行切分并在每片重复表头。
 - **文档上限**：单文档分块数 ≤ `[rag] max_chunks_per_doc`（默认 2000）、估算 token 总数 ≤ `[rag] max_doc_tokens`（默认 2,000,000）；解析超时 `[rag] parse_timeout_secs`（默认 120s）。
-- **分块管理**：以 MySQL `erik_kb_chunk` 为真源；可预览、启停、**编辑 / 新增 / 删除**（文字改动后该块重嵌入；编辑带 `expected_content_hash` 并发保护）；可对文档重试或重建索引（复用 `erik_parse_cache` 重切块 + 重嵌入）；提供**检索测试**（输入 query 看 top 片段与分数）。
+- **分块管理**：以 MySQL `erik_kb_chunk` 为真源；可预览、启停、**编辑 / 新增 / 删除**（文字改动后该块重嵌入，重嵌入前重读分块并校验 `content_hash`，内容已变则跳过陈旧任务；编辑带 `expected_content_hash` 并发保护）；启停分块时若 Qdrant collection 尚不存在按成功处理；可对文档重试或重建索引（复用 `erik_parse_cache` 重切块 + 重嵌入）；提供**检索测试**（输入 query 看 top 片段与分数）。
 - **管理入口**：组织成员在 Flutter 操作（知识库页 → 文档详情；写操作要求 owner / admin）；平台管理后台的跨租户知识库页面随 M3 剩余部分提供。
 
 ## 4. 检索（检索测试 M2 已实现；rerank / 查询改写 / 多 KB 联合检索随 M3）
@@ -78,7 +78,7 @@
 
 - **管理后台维护**（v1.3.0 已实现）：**供应商**（`erik_llm_provider`：OpenAI 兼容 base_url + api_key、Anthropic、Ollama；api_key 用 AES-256-GCM 加密落库、接口只回末四位掩码，预留 `rate_limit_rps` / `max_concurrency` 配置）与**模型**（`erik_llm_model`：模型名、用途 chat / embedding / rerank、维度、上下文长度、最大输出、是否默认、启用）。管理后台 `/kb/model` 与 `/api/v1/llm-providers`、`/api/v1/llm-models` 提供 CRUD、国内外主流供应商预设（OpenAI、Anthropic、Gemini、OpenRouter、Groq、Mistral、xAI、DeepSeek、通义千问、智谱 GLM、Kimi、豆包、MiniMax、百度千帆、腾讯混元、硅基流动、百川、零一万物、Ollama、vLLM）与连通性测试；被知识库 / 组织引用的模型不可停用、删除或修改关键字段（改维度前检查旧向量集合点数）；`GET /api/v1/app/models` 返回已启用模型。
 - **可用性**：v1 只做平台级全局启用 / 停用（启用即所有组织可用），不做按组织白名单；组织管理员设置本组织默认问答模型（`org.default_chat_model_id`）与默认检索参数当前仅提供组织 API（Flutter / 管理后台界面尚未提供）。
-- **网关能力**（v1.3.0 已实现）：chat 流式（SSE 事件解析：OpenAI 兼容 delta / usage、Anthropic Messages 事件流）、embedding（批量 32 条，内容哈希缓存 TTL 7 天 ±10% 抖动 + 单飞锁，记录 `erik_usage_daily` / `erik_usage_log`）、rerank（OpenAI 兼容 `/rerank` 按索引对齐分数）；超时 60s、瞬时错误重试退避（默认 2 次）、按供应商进程内并发信号量与 Redis RPS 限流、连通性测试（chat 取首个流事件 / embedding 探针 / rerank 探针）。管理后台配置即时生效。
+- **网关能力**（v1.3.0 已实现）：chat 流式（SSE 事件解析：OpenAI 兼容 delta / usage、Anthropic Messages 事件流）、embedding（批量 32 条，内容哈希缓存 TTL 7 天 ±10% 抖动 + 单飞锁，缓存键与单飞锁包含 `context_length`，记录 `erik_usage_daily` / `erik_usage_log`，用量仅在成功提交后记账）、rerank（OpenAI 兼容 `/rerank` 按索引对齐分数）；超时 60s、瞬时错误重试退避（默认 2 次）、按供应商进程内并发信号量与 Redis RPS 限流（chat 流持有并发许可直到流结束）、连通性测试（chat 取首个流事件 / embedding 探针 / rerank 探针）；v1.3.6 起供应商 `base_url` 校验拒绝链路本地 / 云元数据 / 未指定 / 组播目标（回环与私网地址保留用于 Ollama / 自建模型），HTTP 客户端禁用重定向，错误信息不包含上游响应正文摘要。管理后台配置即时生效。
 - **协议**：以 OpenAI 兼容为主（覆盖国内外主流模型与 Ollama），Anthropic Messages 单独适配（`x-api-key` + `anthropic-version: 2023-06-01`）；流式 SSE 采用字节缓冲解析（跨 chunk 的 UTF-8 安全），LLM 调用集中在 `ai_llm` crate。
 
 ## 7. 用量与配额（M3 规划）
@@ -89,7 +89,7 @@
 
 ## 8. 管理后台（bee-rust-admin 扩展）
 
-沿用 bee-rust-admin 的 Rust 服务端与 React 管理前端。当前管理后台已有系统管理页面（仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等）、个人中心与模型管理页面 `/kb/model`（供应商预设、地址 / 密钥配置、模型 CRUD、连通性测试、引用保护，权限码 `kb:model:list/add/edit/remove/test`）；租户 / 平台用户目前仅有管理 API、没有前端页面，平台知识库 / 文档 / 分块 / 检索测试 API 已就绪，`kb_requeue_stuck` 补偿入队内置任务已提供；知识库 / 任务队列 / 用量运营页面尚未提供，随后续里程碑补齐：
+沿用 bee-rust-admin 的 Rust 服务端与 React 管理前端。当前管理后台已有系统管理页面（仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等）、个人中心与模型管理页面 `/kb/model`（供应商预设、地址 / 密钥配置、模型 CRUD、连通性测试、引用保护，权限码 `kb:model:list/add/edit/remove/test`）；v1.3.6 起下载错误会给出明确提示（附件下载校验 JSON 错误信封）、网络 / 超时错误本地化、窄屏自适应侧边栏与登录页、验证码支持键盘与语义无障碍、401 跳转登录后保留原目标页、弹窗防重复提交、通知铃铛无障碍，并修复组织切换角色文案、`/profile` 面包屑与导出轮询竞态。租户 / 平台用户目前仅有管理 API、没有前端页面，平台知识库 / 文档 / 分块 / 检索测试 API 已就绪，`kb_requeue_stuck` 补偿入队内置任务已提供；知识库 / 任务队列 / 用量运营页面尚未提供，随后续里程碑补齐：
 
 - 租户管理（组织列表、状态、配额、用量）
 - 平台用户管理（查询、禁用）
@@ -100,33 +100,37 @@
 - 仪表盘计数扩展（租户、用户、知识库、文档、今日问答、用量趋势）
 - 复用现有：统一 `{code, msg, data}` 信封与错误码 `err`、`hid.rs` 的 hashids 短 ID、RBAC 菜单 + 按钮权限、部门数据权限、审计日志、系统配置、定时任务、附件中心、导出中心
 
-### 8.1 运维与数据治理（v1.3.1 / v1.3.2 加固）
+### 8.1 运维与数据治理（v1.3.1 / v1.3.2 / v1.3.6 加固）
 
 | 能力 | 说明 |
 |---|---|
-| 一键安装 | `scripts/install.sh`：支持仓库内执行与 `curl -fsSL .../scripts/install.sh \| bash`；Linux 下自动安装缺失依赖（基础包 + Docker 官方脚本），远程模式克隆仓库、调用 `deploy/compose-up.sh` 并轮询 `/api/v1/health`；支持 `--dir` / `--branch` / `--no-deps` |
+| 一键安装 | `scripts/install.sh`：支持仓库内执行与 `curl -fsSL .../scripts/install.sh \| bash`；Linux 下自动安装缺失依赖（基础包 + Docker 官方脚本），远程模式默认克隆 `v1.3.6` 标签、调用 `deploy/compose-up.sh` 并轮询 `/api/v1/health`；支持 `--dir` / `--branch` / `--no-deps`；v1.3.6 起固定默认 Docker 安装脚本 SHA-256（校验失败中止；自定义 URL 必须显式提供 `AIK_DOCKER_INSTALL_SHA256`），并由精确标签推导 `APP_VERSION` |
+| 部署配置与升级 | `compose-up.sh` 按数据逐行解析 `deploy/.env`（不执行文件内容），对 MySQL 密码做 DSN 百分号编码，Redis 密码写入只读挂载的 `deploy/conf/redis.conf`（目录 0700，不出现在命令行 / 环境变量 / 健康检查参数中），生成随机 `METRICS_TOKEN` 注入 server，`APP_VERSION` 未设置时由精确 git 标签推导；升级前备份与回滚步骤见 `deploy/README.md` |
+| 构建可复现 | `Cargo.lock` 与 `app/pubspec.lock` 已提交跟踪，Docker 构建与 CI 使用 `--locked`；CI 的 docker job 构建 `admin/web` 镜像并校验 compose 配置；`scripts/check-site.sh` 在 `site/` 缺失时失败（`AK_ALLOW_NO_SITE=1` 可跳过）并校验除 404 外全部页面已被 sitemap 与搜索索引覆盖 |
 | 数据备份 | `db_backup`（`mysqldump --single-transaction` → `.sql` + `.sha256`，0600）、`uploads_backup`（`tar.gz` 打包上传目录，排除 `backups/`、`exports/`、`*.part` → `.tar.gz` + `.sha256`）；均按 `[backup] keep` 清理旧份 |
 | 备份校验与镜像 | `backup_verify` 校验最新备份存在、非空、sha256 一致、年龄未超过 `[backup] verify_max_age_hours`（默认 30）及镜像副本一致；失败写 `job_log` 并触发 Webhook `backup.failed`；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，任一解析结果命中即拒绝；连接固定到已校验 IP、禁用重定向与环境变量代理，防 DNS 重绑定；`[backup] mirror_dir` 复制独立第二份（默认 compose 拆分 `backups-data` / `backups-mirror-data` 卷） |
 | 定时任务并发 | server 内置调度与手动触发使用 Redis 分布式互斥锁按任务 code 跨实例互斥（多 server 部署不重复执行；Redis 不可用时退回进程内互斥） |
 | 本地对象存储 | `[storage] driver=local` 的读写与列目录使用异步非阻塞文件 I/O，不阻塞异步运行时 |
-| 部署配置权限 | `deploy/compose-up.sh` 将 `deploy/conf` 目录设为 0700（`app.conf` 保持 0644 供容器 uid 10001 读取），其他宿主机用户无法进入目录读取密钥 |
+| 部署配置权限 | `deploy/compose-up.sh` 将 `deploy/conf` 目录设为 0700（`app.conf` 与 `redis.conf` 为 0644 供容器读取），其他宿主机用户无法进入目录读取密钥 |
 | PITR | compose 的 MySQL 开启 ROW binlog（保留 7 天），配合全量 dump 可做时间点恢复；`.env` / `app.conf`（含 `ENCRYPT_KEY`）单独加密备份 |
 | 表增长治理 | `log_retention`（90 天）、`usage_log_clean`（`[usage] retain_days` 默认 180 天，`erik_usage_daily` 长期汇总）、`kb_job_clean`（`[queue] job_retain_days` 默认 30 天，仅清终态）、`export_clean`、附件/头像孤儿清理；`parse_cache` / 对象孤儿由删除补偿与 worker 清扫兜底 |
-| 监控 | `/metrics` 除 HTTP 指标外输出 `db_table_size_bytes` / `db_table_rows_est`（Prometheus，60s 缓存）；运维文档见 [operations.md](operations.md) |
+| 监控 | `/metrics` 除 HTTP 指标外输出 `db_table_size_bytes` / `db_table_rows_est`（Prometheus，60s 缓存）；v1.3.6 起支持可选 Bearer 令牌 `[metrics] token` / `BEE_ADMIN_METRICS_TOKEN`（环境变量优先，空值保持旧的不鉴权行为；compose 生成 `METRICS_TOKEN` 注入）；运维文档见 [operations.md](operations.md) |
 | 表前缀 | 全部数据库表统一 `erik_` 前缀；启动迁移自动把旧无前缀表 RENAME 为 `erik_*` 并保留数据 |
 | 业务关停开关 | `[features]`：平台 API 总开关 + 管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册 + 组织创建/加入/管理、KB 写、文档提交、文件上传、URL 提交、QA/笔记提交、检索测试、模型管理、模型连通性测试子开关；关停返回 503 `feature.disabled`（读接口保留；单账号禁用在管理员 / 平台用户状态接口）。`[app_auth] registration_mode` 控制注册（open / invite_only / closed）；`[queue] worker_enabled` 控制 worker 消费；详见 [operations.md](operations.md) |
+| 队列与进程可靠性（v1.3.6） | worker 启动校验心跳配置（`heartbeat_secs > 0`、心跳毫秒数 < 600s 锁 TTL、`reclaim_idle_ms > heartbeat*1000`，非法拒绝启动）；解析超时并发由进程级信号量限制；用量仅在提交成功后记账；回收不阻塞主循环并跳过新近 / 延迟中的 running 任务；到期任务入队使用原子条件认领并逐行处理错误；server 与 worker 处理 SIGTERM 优雅退出；分块启停遇到不存在的 Qdrant collection 视为成功 |
+| 静态站点（v1.3.6） | 搜索请求失败显示错误与重试而非「无匹配」；页脚语言链接跟随当前页面；英文页灯箱补齐 aria 标签；搜索高亮安全转义 |
 
 ## 9. Flutter 客户端
 
 - 平台：Flutter 3.x，Android / iOS 为主（代码保持 Web / Desktop 可编译，不投入适配）。
 - **已实现（v1.2.0 / v1.3.0 兼容）**：
-  - 启动 / 登录 / 注册（交互式图形验证码：滑块 / 旋转 / 点击）；组织切换
-  - 运行时配置 API 接口域名（服务器地址）并持久化；Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地 HTTP 明文）；iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS
-  - 知识库列表 / 创建 / 详情（名称、描述、嵌入模型、分块配置）；文档列表与处理状态
+  - 启动 / 登录 / 注册（交互式图形验证码：滑块 / 旋转 / 点击，支持键盘与语义无障碍）；组织切换
+  - 运行时配置 API 接口域名（服务器地址）并持久化；Android 发布构建要求 HTTPS（`http://` 会明确提示仅支持 HTTPS；仅 debug / profile 清单允许本地 HTTP 明文）；iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS
+  - 知识库列表 / 创建 / 详情（名称、描述、嵌入模型、分块配置；v1.3.6 支持加载更多分页）；文档列表与处理状态
   - 提交知识：文件分片上传（aetherupload 2.0 Dart 客户端）、网页 URL、问答对（问题 ≤ 2000 / 答案 ≤ 20000 字符）、笔记（≤ 100000 字符）
-  - 文档详情：分块预览 / 启停 / 编辑增删（单块重嵌入）、重试 / 重建索引
+  - 文档详情：分块预览 / 启停 / 编辑增删（单块重嵌入，保存期间分块弹层不可关闭）、重试 / 重建索引；处理中约每 3 秒自动轮询并支持下拉刷新（v1.3.6）
   - 检索测试：输入 query 查看命中片段、分数与耗时
-- **构建与签名**：Android 发布签名通过不提交仓库的 `key.properties` 或环境变量配置，不使用 debug 密钥；Android 发布构建要求 HTTPS（仅 debug / profile 清单允许本地 HTTP 明文），iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS。
+- **构建与签名**：Android 发布签名通过不提交仓库的 `key.properties` 或环境变量配置，不使用 debug 密钥；Android 发布构建要求 HTTPS（`http://` 会明确提示仅支持 HTTPS；仅 debug / profile 清单允许本地 HTTP 明文），iOS 通过 ATS `NSAllowsLocalNetworking` 仅放行本地网络、不开启 `NSAllowsArbitraryLoads`；生产 / 发布部署应使用 HTTPS。
 - **规划（M3 及后续）**：
   - 聊天页：SSE 流式、引用卡片与原文查看、停止生成、历史会话
   - 总结：选文档 / 知识库；总结记录

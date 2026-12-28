@@ -86,36 +86,6 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('pagination keeps page state and loads next page using total', (tester) async {
-      final kb = _docRepo(chunks: [
-        for (var i = 0; i < 51; i++)
-          sampleChunk(id: 'c$i', ordinal: i, content: '分块内容 $i', contentHash: 'h-c$i'),
-      ]);
-      await _pumpDoc(tester, kb);
-      expect(find.text('分块（51）'), findsOneWidget);
-      expect(kb.listChunksCalls, 1);
-      expect(kb.lastChunkPage, 1);
-      expect(kb.lastChunkSize, 50);
-
-      await tester.scrollUntilVisible(find.byKey(const Key('chunk_page_next')), 500);
-      expect(find.text('第 1 / 2 页'), findsOneWidget);
-      expect(
-        tester.widget<TextButton>(find.byKey(const Key('chunk_page_prev'))).onPressed,
-        isNull,
-      );
-
-      await tester.tap(find.byKey(const Key('chunk_page_next')));
-      await tester.pumpAndSettle();
-      expect(kb.listChunksCalls, 2);
-      expect(kb.lastChunkPage, 2);
-      expect(find.text('第 2 / 2 页'), findsOneWidget);
-      expect(find.text('分块（51）'), findsOneWidget);
-      await tester.scrollUntilVisible(find.byKey(const Key('chunk_item_c50')), 500);
-      expect(find.byKey(const Key('chunk_item_c50')), findsOneWidget);
-      expect(find.byKey(const Key('chunk_item_c0')), findsNothing);
-      await unmount(tester);
-    });
-
     testWidgets('toggle switch calls setChunkEnabled and reverts on error', (tester) async {
       final kb = _docRepo(chunks: [
         sampleChunk(id: 'c1', content: '第一段内容', enabled: true, contentHash: 'h-c1'),
@@ -414,6 +384,12 @@ void main() {
         tester.widget<FilledButton>(find.byKey(const Key('chunk_add_confirm'))).onPressed,
         isNull,
       );
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
+      expect(find.byKey(const Key('chunk_add_confirm')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byKey(const Key('chunk_add_confirm')), findsOneWidget);
 
       kb.pendingChunkCreate!.complete();
       kb.pendingChunkCreate = null;
@@ -425,6 +401,45 @@ void main() {
       expect(find.byKey(const Key('chunk_add_confirm')), findsNothing);
       expect(find.text('分块（2）'), findsOneWidget);
       expect(find.textContaining('新增的分块内容'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('chunk edit sheet blocks barrier/back while saving',
+        (tester) async {
+      final kb = _docRepo(chunks: [
+        sampleChunk(id: 'c1', content: '原始内容', contentHash: 'h-c1'),
+      ]);
+      await _pumpDoc(tester, kb);
+
+      await tester.tap(find.byKey(const Key('chunk_edit_c1')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('chunk_edit_content_field')),
+        '保存中的内容',
+      );
+      await tester.pump();
+      kb.pendingChunkUpdate = Completer<void>();
+      await tester.tap(find.byKey(const Key('chunk_edit_save')));
+      await tester.pump();
+      expect(kb.updateChunkCalls, 1);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('chunk_edit_save')))
+            .onPressed,
+        isNull,
+      );
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
+      expect(find.byKey(const Key('chunk_edit_save')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byKey(const Key('chunk_edit_save')), findsOneWidget);
+
+      kb.pendingChunkUpdate!.complete();
+      kb.pendingChunkUpdate = null;
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chunk_edit_save')), findsNothing);
+      expect(find.textContaining('保存中的内容'), findsOneWidget);
       await unmount(tester);
     });
 

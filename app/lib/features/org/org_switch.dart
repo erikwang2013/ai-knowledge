@@ -7,6 +7,19 @@ OrgInfo? pickSelectedOrg(MeData me, String? currentOrgId) =>
     me.orgs.where((o) => o.id == me.defaultOrgId).firstOrNull ??
     me.orgs.firstOrNull;
 
+String orgRoleLabel(String role) {
+  switch (role) {
+    case 'owner':
+      return '所有者';
+    case 'admin':
+      return '管理员';
+    case 'member':
+      return '成员';
+    default:
+      return role;
+  }
+}
+
 class OrgSwitch extends StatelessWidget {
   const OrgSwitch({
     super.key,
@@ -34,7 +47,7 @@ class OrgSwitch extends StatelessWidget {
             ),
             title: Text(org.name),
             subtitle: Text(org.kind == 0 ? '个人空间' : '企业组织'),
-            trailing: Text(org.role),
+            trailing: Text(orgRoleLabel(org.role)),
             onTap: () => onSelected(org.id),
           ),
       ],

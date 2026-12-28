@@ -49,6 +49,19 @@ void main() {
     expect(payload['duration_ms'], isA<int>());
   });
 
+  test('keyboardSliderAnswer synthesizes a 5-point trail of at least 600ms', () {
+    final answer = keyboardSliderAnswer(10, 90, 0);
+    final payload = Map<String, dynamic>.from(
+      (answer as Map)['SliderWithTrail'] as Map,
+    );
+    expect(payload['x'], 90);
+    expect(payload['duration_ms'], 600);
+    final trail = payload['trail'] as List;
+    expect(trail, hasLength(5));
+    expect(trail.first, [10.0, 0.0, 0.0]);
+    expect(trail.last, [90.0, 0.0, 600.0]);
+  });
+
   test('clickAnswer requires the expected number of image-pixel points', () {
     const points = [Offset(60, 80), Offset(180, 120)];
     expect(clickAnswer(points.sublist(0, 1), 2), isNull);

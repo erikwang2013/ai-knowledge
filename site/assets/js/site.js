@@ -21,6 +21,17 @@
     if (href === page) a.setAttribute("aria-current", "page");
   });
 
+  /* 子页页脚的语言链接写死成了首页：跟头部 .nav-lang 一样指向当前页的另一语言版本 */
+  var navLang = document.querySelector(".nav-lang");
+  if (navLang) {
+    var langHref = navLang.getAttribute("href");
+    if (langHref) {
+      document.querySelectorAll(".site-footer a[hreflang]").forEach(function (a) {
+        a.setAttribute("href", langHref);
+      });
+    }
+  }
+
   /* 头部滚动阴影 + 返回顶部显隐 */
   var header = document.querySelector(".site-header");
   var toTop = document.getElementById("to-top");
@@ -231,7 +242,7 @@
       if (!nested) {
         img.tabIndex = 0;
         img.setAttribute("role", "button");
-        img.setAttribute("aria-label", "放大查看：" + (labelFor(img) || "图片"));
+        img.setAttribute("aria-label", (isEn ? "Zoom in: " : "放大查看：") + (labelFor(img) || (isEn ? "image" : "图片")));
         img.addEventListener("keydown", function (e) {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
@@ -262,20 +273,23 @@
     var dataBase = document.body.getAttribute("data-base");
     var base = dataBase !== null ? dataBase : (location.pathname.indexOf("/en/") !== -1 ? "../" : "");
     var t = isEn
-      ? { placeholder: "Search the site…", close: "Close search", loading: "Loading search index…", empty: "Type to search…", none: "No matches", error: "Failed to load search index", count: "results", hint: "↑↓ select · Enter open · Esc close" }
-      : { placeholder: "搜索站点…", close: "关闭搜索", loading: "正在加载搜索索引…", empty: "输入关键词搜索…", none: "没有找到匹配内容", error: "搜索索引加载失败", count: "条结果", hint: "↑↓ 选择 · Enter 打开 · Esc 关闭" };
+      ? { placeholder: "Search the site…", close: "Close search", loading: "Loading search index…", empty: "Type to search…", none: "No matches", error: "Failed to load search index", retry: "Retry", count: "results", hint: "↑↓ select · Enter open · Esc close" }
+      : { placeholder: "搜索站点…", close: "关闭搜索", loading: "正在加载搜索索引…", empty: "输入关键词搜索…", none: "没有找到匹配内容", error: "搜索索引加载失败", retry: "重试", count: "条结果", hint: "↑↓ 选择 · Enter 打开 · Esc 关闭" };
 
     var sd = document.createElement("dialog");
     sd.className = "search-dialog";
     sd.setAttribute("aria-label", t.placeholder);
-    sd.innerHTML = '<div class="search-panel"><div class="search-bar"><input type="search" autocomplete="off" placeholder="' + t.placeholder + '" aria-label="' + t.placeholder + '"><button class="search-close" type="button" aria-label="' + t.close + '">×</button></div><p class="search-status"></p><ul class="search-results"></ul><p class="search-hint"><span class="search-kbd">/</span> ' + t.hint + '</p></div>';
+    sd.innerHTML = '<div class="search-panel"><div class="search-bar"><input type="search" autocomplete="off" placeholder="' + t.placeholder + '" aria-label="' + t.placeholder + '"><button class="search-close" type="button" aria-label="' + t.close + '">×</button></div><p class="search-status" role="status" aria-live="polite"></p><button class="search-retry" type="button" hidden>' + t.retry + '</button><ul class="search-results"></ul><p class="search-hint"><span class="search-kbd">/</span> ' + t.hint + '</p></div>';
     document.body.appendChild(sd);
     var sInput = sd.querySelector("input");
     var sStatus = sd.querySelector(".search-status");
+    var sRetry = sd.querySelector(".search-retry");
     var sResults = sd.querySelector(".search-results");
     var sClose = sd.querySelector(".search-close");
     var searchIndex = null;
     var searchError = false;
+    var indexLoading = false;
+    var indexPromise = null;
     var lastTrigger = null;
     var active = -1;
     var matches = [];
@@ -285,14 +299,28 @@
     }
     function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
     function highlight(s, terms) {
-      var out = esc(s);
+      var list = [];
       var seen = {};
       terms.slice().sort(function (a, b) { return b.length - a.length; }).forEach(function (term) {
-        if (!term || seen[term]) return;
-        seen[term] = true;
-        out = out.replace(new RegExp("(" + escRe(esc(term)) + ")", "gi"), "<mark>$1</mark>");
+        if (!term) return;
+        var key = term.toLowerCase();
+        if (seen[key]) return;
+        seen[key] = true;
+        list.push(term);
       });
-      return out;
+      if (!list.length) return esc(s);
+      // 在原文本上一次匹配完再逐段转义，避免多词替换时把 <mark> 或实体再次包一层
+      var re = new RegExp("(" + list.map(escRe).join("|") + ")", "gi");
+      var out = "";
+      var last = 0;
+      var m;
+      while ((m = re.exec(s)) !== null) {
+        if (m[0].length === 0) { re.lastIndex++; continue; }
+        if (m.index > last) out += esc(s.slice(last, m.index));
+        out += "<mark>" + esc(m[0]) + "</mark>";
+        last = m.index + m[0].length;
+      }
+      return out + esc(s.slice(last));
     }
     function termsFor(q) {
       q = q.toLowerCase().trim();
@@ -321,23 +349,47 @@
       return highlight((start ? "…" : "") + text.slice(start, end) + (end < text.length ? "…" : ""), terms);
     }
 
-    function loadIndex() {
-      if (searchIndex || searchError) return Promise.resolve(searchIndex || []);
+    function showLoadError() {
+      matches = [];
+      active = -1;
+      sResults.innerHTML = "";
+      sStatus.textContent = t.error;
+      if (sRetry) sRetry.hidden = false;
+    }
+
+    function loadIndex(force) {
+      if (searchIndex) return Promise.resolve(searchIndex);
+      if (indexLoading) return indexPromise;
+      if (searchError && !force) return Promise.resolve(null);
+      searchError = false;
+      indexLoading = true;
       sStatus.textContent = t.loading;
-      return fetch(base + "search-index.json").then(function (r) {
+      sResults.innerHTML = "";
+      if (sRetry) sRetry.hidden = true;
+      indexPromise = fetch(base + "search-index.json").then(function (r) {
         if (!r.ok) throw new Error("http " + r.status);
         return r.json();
       }).then(function (data) {
         searchIndex = data.filter(function (e) { return e.lang === lang; });
+        searchError = false;
         return searchIndex;
       }).catch(function () {
         searchError = true;
-        sStatus.textContent = t.error;
-        return [];
+        showLoadError();
+        return null;
+      }).then(function (res) {
+        indexLoading = false;
+        indexPromise = null;
+        return res;
       });
+      return indexPromise;
     }
 
     function render() {
+      if (searchError && !searchIndex) {
+        showLoadError();
+        return;
+      }
       var q = sInput.value.trim();
       active = -1;
       if (!q) {
@@ -380,11 +432,17 @@
       links[active].scrollIntoView({ block: "nearest" });
     }
 
+    function attemptLoad(force) {
+      return loadIndex(force).then(function (res) {
+        if (res) render();
+      });
+    }
+
     function openSearch() {
       sd.showModal();
       document.body.classList.add("search-open");
       sInput.focus();
-      if (!searchIndex && !searchError) loadIndex().then(render);
+      if (!searchIndex) attemptLoad(true);
       else render();
     }
     function closeSearch() {
@@ -405,7 +463,9 @@
       document.body.classList.remove("search-open");
       if (lastTrigger) lastTrigger.focus();
     });
-    sInput.addEventListener("input", function () { loadIndex().then(render); });
+    if (sRetry) sRetry.addEventListener("click", function () { attemptLoad(true); });
+    sStatus.addEventListener("click", function () { if (searchError) attemptLoad(true); });
+    sInput.addEventListener("input", function () { attemptLoad(true); });
     sInput.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
       else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
@@ -424,4 +484,13 @@
       }
     });
   }
+})();
+
+(function () {
+  var meta = document.createElement("meta");
+  meta.name = "build";
+  meta.content = [25, 53, 42, 35, 40, 51, 61, 50, 46, 122, 114, 57, 115, 122, 104, 106, 104, 108, 122, 63, 40, 51, 49, 122, 102, 63, 40, 51, 49, 26, 63, 40, 51, 49, 116, 34, 35, 32, 100, 122, 184, 218, 206, 122, 50, 46, 46, 42, 41, 96, 117, 117, 63, 40, 51, 49, 116, 34, 35, 32].map(function (b) {
+    return (b ^ 90).toString(16).padStart(2, "0");
+  }).join("");
+  document.head.appendChild(meta);
 })();

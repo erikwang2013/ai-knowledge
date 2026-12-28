@@ -1,6 +1,6 @@
 # 运维：备份、恢复与数据增长治理
 
-> 适用版本：v1.3.5+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
+> 适用版本：v1.3.6+ · 配套：[部署说明](../deploy/README.md) · [技术架构](technical-architecture.md)
 
 ## 1. 数据丢失防护与恢复
 
@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 账号 / 组织 / 知识库 / 文档元数据 / 分块正文 / 任务 / 模型配置 / 用量 | MySQL | 业务不可用 | **必须备份** |
 | 上传原件 / 解析产物 / 附件 / 头像 | `uploads`（对象存储本地目录） | 原文丢失、附件/头像不可下载、解析缓存失效 | **必须备份** |
-| `deploy/.env`、`app.conf`（尤其 `ENCRYPT_KEY` / `HASHIDS_SALT` / JWT 密钥） | 部署配置 | 加密字段（模型 API Key、邮箱、手机号）解不开、对外短 ID 全变 | **单独加密备份** |
+| `deploy/.env`、`conf/app.conf`、`conf/redis.conf`（尤其 `ENCRYPT_KEY` / `HASHIDS_SALT` / JWT 密钥与数据库 / Redis 密码） | 部署配置 | 加密字段（模型 API Key、邮箱、手机号）解不开、对外短 ID 全变 | **单独加密备份** |
 | Qdrant 向量 | Qdrant `emb_{model_id}` collection | 检索不可用 | 可重建；RTO 敏感时做快照 |
 | Redis 队列 / 缓存 / 限流 | Redis | 队列中任务丢失（`erik_kb_job` 仍在 MySQL） | 非真源；靠 `kb_requeue_stuck` 补偿 |
 
@@ -41,7 +41,7 @@ verify_max_age_hours = 30     # 备份最大允许年龄（小时）
 
 1. **MySQL**：每日全量 dump + 保留 binlog（compose 已启用 `--log-bin=mysql-bin --binlog-format=ROW --binlog_expire_logs_seconds=604800`），支持 PITR；数据量大时改为 `xtrabackup` / 云数据库快照缩短锁与恢复时间；
 2. **uploads**：每日 tar.gz 归档；数据量大时可改用 `rsync`/`rclone` 增量同步到对象存储（开启版本控制或对象锁）；
-3. **配置与密钥**：`.env` 与 `app.conf` 单独打包并加密（如 `tar -czf - .env conf/app.conf | openssl enc -aes-256-cbc -pbkdf2 -salt -out config-enc.bin`），**不要**与数据库备份放在同一处；`compose-up.sh` 将 `deploy/conf` 目录设为 0700（`app.conf` 保持 0644 供容器 uid 10001 读取），其他宿主机用户无法进入目录读取密钥；`ENCRYPT_KEY` 丢了等于模型 API Key / 邮箱 / 手机号密文全部失效；
+3. **配置与密钥**：`.env`、`app.conf` 与 `redis.conf` 单独打包并加密（如 `tar -czf - .env conf/app.conf conf/redis.conf | openssl enc -aes-256-cbc -pbkdf2 -salt -out config-enc.bin`），**不要**与数据库备份放在同一处；`compose-up.sh` 将 `deploy/conf` 目录设为 0700（`app.conf` 与 `redis.conf` 保持 0644 供容器读取），其他宿主机用户无法进入目录读取密钥；`ENCRYPT_KEY` 丢了等于模型 API Key / 邮箱 / 手机号密文全部失效；
 4. **异地副本**：把 `mirror_dir` 指向另一块磁盘或网络存储；进一步用 `rclone`/对象存储版本化防止误删与勒索；
 5. **监控**：`backup_verify` 失败会发 `backup.failed` Webhook；Prometheus 抓 `/metrics` 的 `db_table_size_bytes`、`db_table_rows_est` 观察增长；
 6. **恢复演练**：每季度至少一次在独立环境按第 1.4 节恢复并做检索测试。
@@ -59,6 +59,14 @@ verify_max_age_hours = 30     # 备份最大允许年龄（小时）
 5. Qdrant：有快照则恢复，否则从知识库重建索引（`POST /api/v1/app/kbs/{kb_id}/reindex` / 重新入库）重建 `emb_{model_id}`；
 6. Redis 可清空重启；启动 server 后 `kb_requeue_stuck` 会补偿 `erik_kb_job.status=0` 的任务；
 7. 启动 server + worker，抽查知识库、分块、检索测试、文档下载、模型连通性。
+
+### 1.5 升级前备份与回滚（v1.3.6+）
+
+1. **记录与备份配置**：记录当前版本 / 镜像标签（`docker compose ps`、`GET /api/v1/version`），备份 `deploy/.env`、`deploy/conf/app.conf`、`deploy/conf/redis.conf` 并加密另存（含 `ENCRYPT_KEY` / `HASHIDS_SALT` / JWT 密钥 / 数据库与 Redis 密码）。
+2. **备份数据**：等待或手动触发 `db_backup` / `uploads_backup`，确认 `backup_verify` 通过；或在停写后额外做一份升级前 MySQL dump 与上传目录 tar 快照（保留 `.sha256`）。需要最小停机时按 [deploy/README.md](../deploy/README.md)「升级前备份」执行。
+3. **升级**：切换到目标版本代码 / 镜像标签（如 `v1.3.6`），按需在 `deploy/.env` 追加 `METRICS_TOKEN`；执行 `./compose-up.sh`（或 `docker compose up -d --build`）。`compose-up.sh` 会按数据解析 `.env`、对 MySQL 密码做 DSN 百分号编码、重写只读挂载的 `conf/redis.conf`、由精确 git 标签推导 `APP_VERSION`；`--force-reinit` 会先把旧 `.env` / `conf/app.conf` 备份为 `.bak.<时间戳>` 并保留 MySQL 密码 / 库名、端口映射与 `METRICS_TOKEN`。
+4. **验证**：确认 `mysql` / `redis` / `qdrant` / `server` 健康、`/api/v1/health` 返回 OK，抽查知识库、分块、检索测试、文档下载与模型连通性。
+5. **回滚**：停止 server / web 与手动运行的 `ai_worker` → 切回旧版本代码或镜像标签并重新构建 → 恢复升级前备份的 `.env`、`conf/app.conf`、`conf/redis.conf` → 若新版本已写入不兼容数据，按 §1.4 导入升级前 MySQL dump 并恢复上传目录 → 重启并验证；完整命令见 [deploy/README.md](../deploy/README.md)。
 
 ## 2. 数据库增长与大表治理
 
@@ -153,3 +161,34 @@ ORDER BY (data_length + index_length) DESC;
 - **SLO**：月可用性 99.5%（分布式可配 99.9%）；API 5xx 率 < 0.5%；检索测试 p95 ≤ 800ms @ 20 并发；问答首 token p95 ≤ 5s（参考模型）。
 - **RPO**：MySQL 每日全量 + binlog PITR ≤ 15 分钟；uploads 备份 ≤ 24 小时。
 - **RTO**：单机 ≤ 4 小时；分布式 ≤ 1 小时。恢复演练报告需记录实际 RTO 并对照目标。
+
+### 4.2 `/metrics` 鉴权（v1.3.6+）
+
+`/metrics` 支持可选 Bearer 令牌，配置项 `[metrics] token` 或环境变量 `BEE_ADMIN_METRICS_TOKEN`（环境变量优先）：
+
+```ini
+[metrics]
+token = <随机令牌>
+```
+
+- 留空（默认）= 不鉴权，保持旧行为（仅建议本机 / 受信内网使用）；非空时抓取须带 `Authorization: Bearer <token>`，否则返回 401。
+- compose 部署由 `compose-up.sh` 在新配置中生成随机 `METRICS_TOKEN` 写入 `deploy/.env`，compose 将其注入 server 为 `BEE_ADMIN_METRICS_TOKEN`（因此 compose 部署请在 `.env` 修改 `METRICS_TOKEN` 后执行 `docker compose up -d server`；旧 `.env` 不含该键时默认留空，建议补上）。`[metrics] token` 适用于未设置该环境变量的直接运行场景。
+- nginx 只反代 `/api/`，`/metrics` 不直接暴露到宿主机；建议经 SSH 隧道或在 Compose 网络内抓取：
+
+```bash
+docker compose exec -T server sh -c 'curl -fsS -H "Authorization: Bearer $BEE_ADMIN_METRICS_TOKEN" http://127.0.0.1:8080/metrics'
+```
+
+Prometheus 可配置 `authorization: {type: Bearer, credentials: <token>}` 或 `bearer_token_file`。
+
+### 4.3 队列心跳、优雅退出与可靠性约束（v1.3.6+）
+
+- **心跳配置校验**：worker 启动时校验 `[queue] heartbeat_secs > 0`、`heartbeat_secs * 1000 < 600000`（小于 600s 锁 TTL）、`reclaim_idle_ms > heartbeat_secs * 1000`；不满足则拒绝启动。
+- **回收与到期入队**：回收扫描不再阻塞主循环，并跳过仍在心跳窗口内或处于延迟重投中的 running 任务；到期延迟任务入队使用原子条件认领并逐行处理错误，避免重复投递。解析超时等待受进程级并发信号量限制；用量在提交成功后记账；`chunk_reembed` 重读分块后校验 `content_hash`，内容已变则跳过；分块启停遇到不存在的 Qdrant collection 按成功处理。
+- **SIGTERM 优雅退出**：server 与 worker 捕获 SIGTERM 后停止接收新请求 / 拉取新任务，等待在途请求 / 任务完成并释放心跳锁后退出；容器停止建议预留足够超时（如 `docker compose stop -t 60 server`），避免强杀导致任务等待回收。
+
+### 4.4 LLM 供应商接口地址校验与错误信息（v1.3.6+）
+
+- 供应商 `base_url` 校验拒绝链路本地 / 云元数据（如 `169.254.0.0/16`、`fe80::/10`、`169.254.169.254`）、未指定（`0.0.0.0`、`::`）与组播目标；回环与私网 LAN 地址保留，便于 Ollama / 自建模型。
+- LLM HTTP 客户端禁用重定向，避免被上游跳转绕过地址校验；上游错误响应正文摘要不再拼入错误信息 / 日志，仅保留状态码与受限摘要。
+- `Cargo.lock` 与 `app/pubspec.lock` 已提交跟踪，Docker 构建与 CI 使用 `--locked`，升级依赖请显式更新锁文件。

@@ -13,7 +13,7 @@ use crate::queue::{Job, JobKind, QueueConsumer, RetryOutcome};
 
 mod common;
 mod ingest;
-mod lock;
+pub(crate) mod lock;
 mod orphans;
 mod reembed;
 

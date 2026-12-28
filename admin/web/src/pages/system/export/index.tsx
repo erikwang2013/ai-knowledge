@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { App, Button, DatePicker, Input, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import DownloadOutlined from '@ant-design/icons/es/icons/DownloadOutlined';
 import PlusOutlined from '@ant-design/icons/es/icons/PlusOutlined';
@@ -10,6 +10,7 @@ import Auth from '../../../auth/Auth';
 import { useAuth } from '../../../auth/AuthContext';
 import { useI18n, type I18nKey } from '../../../i18n';
 import { AUDIT_MODULES } from '../auditlog/modules';
+import { latestGuard } from '../notice/latest';
 import { sizeText, visibleKind } from './format';
 
 /** 类型是后端代码注册的，这里只列出来（名字走 i18n，认不出的 kind 直接显示 code）。
@@ -51,18 +52,22 @@ export default function ExportPage() {
   };
   const [params, setParams] = useState<Record<string, unknown>>({});
   const [creating, setCreating] = useState(false);
+  /** 只认最后一次请求：换查询/轮询交错时旧响应不能盖掉新结果 */
+  const guard = useRef(latestGuard()).current;
 
   /** quiet = 轮询刷新：不闪加载态（每 3 秒盖一层遮罩很难受） */
   const load = useCallback(async (q: ExportQuery, quiet = false) => {
+    const token = guard.begin();
     if (!quiet) setLoading(true);
     try {
       const res = await exportApi.list(q);
+      if (!guard.isCurrent(token)) return;
       setRows(res.list);
       setTotal(res.total);
     } finally {
-      if (!quiet) setLoading(false);
+      if (guard.isCurrent(token)) setLoading(false);
     }
-  }, []);
+  }, [guard]);
 
   useEffect(() => { void load(query); }, [query, load]);
 

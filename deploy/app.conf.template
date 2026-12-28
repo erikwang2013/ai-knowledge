@@ -12,7 +12,7 @@ snowflake_dc = 1
 encrypt_key = ${ENCRYPT_KEY}
 
 [db]
-dsn = mysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
+dsn = mysql://root:${MYSQL_ROOT_PASSWORD_ENCODED}@mysql:3306/${MYSQL_DATABASE}
 max_connections = 10
 
 [jwt]

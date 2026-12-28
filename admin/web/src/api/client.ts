@@ -68,16 +68,30 @@ client.interceptors.response.use(
     if (status === 401) {
       localStorage.removeItem(TOKEN_KEY);
       if (!window.location.pathname.startsWith('/login')) {
-        window.location.href = '/login';
+        const from = window.location.pathname + (window.location.search || '');
+        window.location.href = `/login?from=${encodeURIComponent(from)}`;
       }
     } else if (status === 403) {
       if (!silent) message.error(backendError(err.response?.data, t('common.no_permission')));
     } else if (!silent) {
-      message.error(backendError(err.response?.data, err.message || t('common.network_error')));
+      // 没有响应时用本地化的超时/网络文案，避免直出 axios 的英文 err.message
+      const fallback = err.response
+        ? err.message || t('common.network_error')
+        : err.code === 'ECONNABORTED'
+          ? t('common.timeout')
+          : t('common.network_error');
+      message.error(backendError(err.response?.data, fallback));
     }
     return Promise.reject(err);
   },
 );
+
+/** 登录后的站内跳转目标：只接受单斜杠开头路径，拒绝外跳/协议相对地址与登录页自身。 */
+export function safeRedirectPath(raw: unknown): string {
+  if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//')) return '/';
+  if (raw === '/login' || raw.startsWith('/login?') || raw.startsWith('/login#')) return '/';
+  return raw;
+}
 
 /**
  * 从请求失败里取后端信封的错误码。**只给需要按码分支的调用方用**（登录页要靠

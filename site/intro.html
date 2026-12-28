@@ -129,7 +129,7 @@
 </figure>
 
 <h2 id="current">5. 当前版本</h2>
-<p>当前版本 <strong>v1.3.5</strong> 已提供客户端交互式验证码与运行时 API 接口域名（服务器地址）配置，以及账号与组织（注册登录、JWT、邀请码、角色）、知识提交（文件 / URL / 问答对 / 笔记）、纯 Rust 解析与分块、<code>ai_worker</code> 入库流水线、混合检索与检索测试、模型供应商 / 模型管理（<code>/kb/model</code>、国内外主流供应商预设、AES-256-GCM 密钥加密、连通性测试）、运维与数据治理（备份校验镜像、保留清理、<code>/metrics</code>、<code>erik_</code> 表前缀、业务与登录注册关停开关）以及一键安装脚本 <code>scripts/install.sh</code>。</p>
+<p>当前版本 <strong>v1.3.6</strong> 已提供账号与组织（注册登录、JWT、邀请码、角色）、知识提交（文件 / URL / 问答对 / 笔记）、纯 Rust 解析与分块、<code>ai_worker</code> 入库流水线、混合检索与检索测试、模型供应商 / 模型管理（<code>/kb/model</code>、国内外主流供应商预设、AES-256-GCM 密钥加密、连通性测试）、运维与数据治理（备份校验镜像、保留清理、<code>/metrics</code> 可选 Bearer 令牌、<code>erik_</code> 表前缀、业务与登录注册关停开关）以及一键安装脚本 <code>scripts/install.sh</code>。v1.3.6 重点加固安全与运维（LLM 供应商接口地址校验、LLM 客户端禁用重定向且错误不带上游响应正文摘要、<code>/metrics</code> 可选令牌、<code>compose-up.sh</code> / <code>install.sh</code> 安全、锁文件重新跟踪与 <code>--locked</code>、升级前备份与回滚），修复队列心跳 / 回收 / 到期认领 / SIGTERM 优雅退出等可靠性问题（以及提交后记账、对话流并发许可、重嵌入哈希校验、嵌入缓存键含 <code>context_length</code>），并完善 Flutter（文档自动轮询 / 下拉刷新、知识库分页、发布构建 HTTPS-only 提示、验证码键盘 / 无障碍）、管理后台（下载错误、窄屏适配、401 目标页保留等）与站点交互。</p>
 
 <h2 id="docs">6. 文档位置</h2>
 <table>

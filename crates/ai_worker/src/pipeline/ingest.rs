@@ -1,5 +1,6 @@
 //! Ingest / Reindex：解析缓存 → 分块 → 嵌入（Redis 缓存 + usage）→ Qdrant 写入。
 
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use ai_core::chunk::{Chunk, estimate_tokens};
@@ -11,6 +12,7 @@ use ai_index::qdrant::{Point, SearchFilter};
 use bee_orm::Value;
 use std::collections::HashMap;
 use std::time::Instant;
+use tokio::sync::Semaphore;
 
 use super::common::{self, DocRow, EMBED_BATCH, EmbedModel};
 use super::lock;
@@ -175,19 +177,6 @@ async fn run_inner(
         return Ok(());
     }
 
-    ai_store::usage::record_usage(
-        &ctx.db,
-        doc.org_id,
-        doc.created_by,
-        embed.model_id,
-        "embedding",
-        prompt_tokens,
-        0,
-        doc.id,
-    )
-    .await
-    .map_err(|e| JobError::Retry(format!("记录嵌入用量失败: {e}")))?;
-
     match ctx
         .index
         .ensure_collection(embed.model_id, embed.dimension)
@@ -247,6 +236,20 @@ async fn run_inner(
         .map_err(|e| JobError::Retry(format!("更新文档就绪状态失败: {e}")))?;
     if updated == 0 {
         cleanup_attempt(ctx, doc, embed.model_id, &attempt.ids).await;
+    } else {
+        // 仅在最终状态写入成功后记用量：被并发改写/清理的尝试不计费
+        ai_store::usage::record_usage(
+            &ctx.db,
+            doc.org_id,
+            doc.created_by,
+            embed.model_id,
+            "embedding",
+            prompt_tokens,
+            0,
+            doc.id,
+        )
+        .await
+        .map_err(|e| JobError::Retry(format!("记录嵌入用量失败: {e}")))?;
     }
     attempt.ids.clear();
     Ok(())
@@ -327,6 +330,10 @@ enum ParseOutcome {
     Panicked(String),
 }
 
+/// 进程级解析并发上限：解析在线程池阻塞执行，超时丢弃 JoinHandle 无法中止线程，
+/// 必须限制同时在跑的解析数，防止超时/大文档堆积耗尽 blocking 线程池。
+static PARSE_SEM: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(4)));
+
 /// `timeout_secs == 0` 视为立即超时；解析 panic 被捕获为 Retry。
 async fn parse_source(
     kind: SourceKind,
@@ -337,9 +344,18 @@ async fn parse_source(
     if timeout_secs == 0 {
         return ParseOutcome::TimedOut;
     }
-    let handle =
-        tokio::task::spawn_blocking(move || parse_bytes_with_limits(kind, &bytes, pdf_max_pages));
-    match tokio::time::timeout(Duration::from_secs(timeout_secs), handle).await {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(timeout_secs);
+    let permit = match tokio::time::timeout_at(deadline, PARSE_SEM.clone().acquire_owned()).await {
+        Err(_) => return ParseOutcome::TimedOut,
+        Ok(Err(_)) => return ParseOutcome::Panicked("解析并发信号量已关闭".into()),
+        Ok(Ok(p)) => p,
+    };
+    let handle = tokio::task::spawn_blocking(move || {
+        // permit 移入闭包：即使外层超时丢弃 JoinHandle，也要等解析线程真正结束才释放名额
+        let _permit = permit;
+        parse_bytes_with_limits(kind, &bytes, pdf_max_pages)
+    });
+    match tokio::time::timeout_at(deadline, handle).await {
         Err(_) => ParseOutcome::TimedOut,
         Ok(Err(join)) => {
             if join.is_panic() {
@@ -487,7 +503,14 @@ async fn embed_chunks(
         let end = (start + EMBED_BATCH).min(n);
         let mut misses: Vec<usize> = Vec::new();
         for pos in start..end {
-            match common::cache_get(ctx, embed.model_id, &chunks[pos].content_hash).await? {
+            match common::cache_get(
+                ctx,
+                embed.model_id,
+                embed.context_length,
+                &chunks[pos].content_hash,
+            )
+            .await?
+            {
                 Some(v) if v.len() == embed.dimension => vectors[pos] = Some(v),
                 _ => misses.push(pos),
             }
@@ -518,7 +541,8 @@ async fn embed_chunks(
         let result: Result<(), JobError> = async {
             for e in &mut entries {
                 if let Some(token) =
-                    common::embed_lock_acquire(ctx, embed.model_id, &e.hash).await?
+                    common::embed_lock_acquire(ctx, embed.model_id, embed.context_length, &e.hash)
+                        .await?
                 {
                     e.token = Some(token.clone());
                     held.push((e.hash.clone(), token));
@@ -539,7 +563,9 @@ async fn embed_chunks(
                 let mut still = Vec::new();
                 for idx in pending {
                     let e = &entries[idx];
-                    match common::cache_get(ctx, embed.model_id, &e.hash).await? {
+                    match common::cache_get(ctx, embed.model_id, embed.context_length, &e.hash)
+                        .await?
+                    {
                         Some(v) if v.len() == embed.dimension => {
                             for &pos in &e.positions {
                                 vectors[pos] = Some(v.clone());
@@ -561,7 +587,7 @@ async fn embed_chunks(
                 if e.positions.iter().all(|&p| vectors[p].is_some()) {
                     continue;
                 }
-                match common::cache_get(ctx, embed.model_id, &e.hash).await? {
+                match common::cache_get(ctx, embed.model_id, embed.context_length, &e.hash).await? {
                     Some(v) if v.len() == embed.dimension => {
                         for &pos in &e.positions {
                             vectors[pos] = Some(v.clone());
@@ -585,14 +611,22 @@ async fn embed_chunks(
                     for &pos in &entries[idx].positions {
                         vectors[pos] = Some(v.clone());
                     }
-                    common::cache_set(ctx, embed.model_id, &entries[idx].hash, &v).await?;
+                    common::cache_set(
+                        ctx,
+                        embed.model_id,
+                        embed.context_length,
+                        &entries[idx].hash,
+                        &v,
+                    )
+                    .await?;
                 }
             }
             Ok(())
         }
         .await;
         for (hash, token) in &held {
-            common::embed_lock_release(ctx, embed.model_id, hash, token).await;
+            common::embed_lock_release(ctx, embed.model_id, embed.context_length, hash, token)
+                .await;
         }
         result?;
     }

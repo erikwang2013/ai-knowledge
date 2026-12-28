@@ -77,6 +77,21 @@ void main() {
       expect(normalizeServerUrl('http://127.0.0.1:8080///'), 'http://127.0.0.1:8080');
       expect(normalizeServerUrl('http://'), 'http://');
     });
+
+    test('release requireHttps rejects cleartext http, debug still allows it', () {
+      expect(
+        validateServerUrl('http://127.0.0.1:8080', requireHttps: true),
+        '发布版本仅支持 HTTPS，请使用 https:// 地址',
+      );
+      expect(
+        validateServerUrl('https://kb.example.com', requireHttps: true),
+        isNull,
+      );
+      expect(
+        validateServerUrl('http://127.0.0.1:8080', requireHttps: false),
+        isNull,
+      );
+    });
   });
 
   group('ServerConfig', () {
@@ -120,6 +135,29 @@ void main() {
       );
       await config.load();
       expect(config.baseUrl, 'http://127.0.0.1:8080');
+    });
+
+    test('requireHttps rejects http setBaseUrl and ignores persisted http',
+        () async {
+      final store = _MemoryServerUrlStore()..value = 'http://old.example';
+      final config = ServerConfig(
+        defaultUrl: 'https://kb.example.com',
+        store: store,
+        requireHttps: true,
+      );
+      await config.load();
+      expect(config.baseUrl, 'https://kb.example.com');
+      await expectLater(
+        config.setBaseUrl('http://new.example'),
+        throwsArgumentError,
+      );
+      expect(config.baseUrl, 'https://kb.example.com');
+      expect(store.value, 'http://old.example');
+    });
+
+    test('requireHttps defaults to kReleaseMode and can be overridden', () {
+      expect(ServerConfig(requireHttps: false).requireHttps, isFalse);
+      expect(ServerConfig(requireHttps: true).requireHttps, isTrue);
     });
   });
 

@@ -9,10 +9,18 @@ use futures_util::StreamExt;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 /// 单次嵌入请求的最大输入条数。
 pub const EMBED_BATCH_SIZE: usize = 32;
+
+/// 把并发许可绑到流生命周期上：流消费完或 drop 时才释放名额。
+fn hold_permit(inner: ChatStream, permit: OwnedSemaphorePermit) -> ChatStream {
+    futures_util::stream::unfold((inner, permit), |(mut inner, permit)| async move {
+        inner.next().await.map(|item| (item, (inner, permit)))
+    })
+    .boxed()
+}
 
 /// 未配置 `max_concurrency` 时的默认进程内并发上限。
 const DEFAULT_CONCURRENCY: usize = 8;
@@ -234,7 +242,7 @@ impl Gateway {
             provider.max_concurrency as usize
         };
         let sem = provider_semaphore(provider.id, capacity);
-        let _permit = sem
+        let permit = sem
             .acquire_owned()
             .await
             .map_err(|_| LlmError::Config("并发信号量已关闭".to_string()))?;
@@ -268,7 +276,7 @@ impl Gateway {
                 }
             };
             match res {
-                Ok(s) => return Ok(s),
+                Ok(s) => return Ok(hold_permit(s, permit)),
                 Err(e) if retryable(&e) && attempt < self.options.max_retries => {
                     let delay = self
                         .options
@@ -325,5 +333,35 @@ impl Gateway {
                 .await
                 .map(|_| ()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::ChatDelta;
+
+    #[tokio::test]
+    async fn chat_stream_permit_held_until_stream_dropped_or_exhausted() {
+        let sem = Arc::new(Semaphore::new(1));
+        let permit = sem.clone().acquire_owned().await.unwrap();
+        let inner = futures_util::stream::iter(vec![Ok(ChatDelta {
+            delta: "x".into(),
+            usage: None,
+        })])
+        .boxed();
+        let mut wrapped = hold_permit(inner, permit);
+        assert_eq!(sem.available_permits(), 0);
+        assert!(wrapped.next().await.is_some());
+        assert_eq!(sem.available_permits(), 0, "流未结束时仍占用名额");
+        assert!(wrapped.next().await.is_none());
+        assert_eq!(sem.available_permits(), 1, "流耗尽后释放名额");
+
+        let permit = sem.clone().acquire_owned().await.unwrap();
+        let empty: ChatStream = futures_util::stream::empty().boxed();
+        let wrapped = hold_permit(empty, permit);
+        assert_eq!(sem.available_permits(), 0);
+        drop(wrapped);
+        assert_eq!(sem.available_permits(), 1, "提前 drop 流也应释放名额");
     }
 }

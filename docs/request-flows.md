@@ -1,6 +1,6 @@
 # ai-knowledge 业务请求周期
 
-> 日期：2026-12-21 · 更新：2026-12-27 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.5）；M3 剩余、M4 为规划
+> 日期：2026-12-21 · 更新：2026-12-28 · 状态：M1、M2 与模型管理已实现（当前版本 v1.3.6）；M3 剩余、M4 为规划
 > 配套：[项目架构](architecture.md) · [技术架构](technical-architecture.md) · [功能说明](features.md)
 
 本文档按「一次业务请求从客户端到落库返回」的顺序，说明平台的主要请求周期。每张图对应一条主链路，文字部分补充失败分支与边界。
@@ -63,10 +63,10 @@
 
 1. 消费任务 → 校验文档 `version` / 状态 → 查 `erik_parse_cache(org_id, content_md5)`：同组织同内容已解析过则复用解析产物；否则纯 Rust 解析器解析为规范化 Markdown / 结构块并写 `erik_parse_cache`。
 2. 分块（结构感知 / QA；表格整表保留、超长按行重复表头）→ 校验文档上限（分块数 / 总 token）→ 写 MySQL `erik_kb_chunk`（真源）。
-3. 批量 embedding（单批 32 条；`{prefix}emb:{model_id}:{content_hash}` Redis 缓存 TTL 7 天；写 `erik_usage_daily` / `erik_usage_log`）→ 写 Qdrant（collection `emb_{model_id}`，dense + sparse + payload）。
+3. 批量 embedding（单批 32 条；`{prefix}emb:{model_id}:{context_length}:{content_hash}` Redis 缓存 TTL 7 天；成功提交后写 `erik_usage_daily` / `erik_usage_log`）→ 写 Qdrant（collection `emb_{model_id}`，dense + sparse + payload）。
 4. 更新 `erik_kb_document`：`status=3`（ready）、`chunk_count`、`token_count`；`Fatal` 错误 → `status=4`（failed）+ 可读原因（重试耗尽的死信任务同样失败文档）。
 
-**失败与边界**：扫描件 PDF 解析不到文本 → 失败原因「需要 OCR，v1 不支持」；`Retry` 错误按 `[queue] retry_backoff_secs`（5 / 30 / 120 秒）退避重投，超过 `max_retries` 进死信；锁被占用时排队的同名任务 5 秒后延迟重投；running 超时任务由回收扫描（`reclaim_idle_ms`）重置。文档失败可重试（`POST /api/v1/app/documents/{doc_id}/retry`）或重建索引（`POST /api/v1/app/documents/{doc_id}/reindex`）；分块编辑（`PUT /api/v1/app/chunks/{chunk_id}`，带 `expected_content_hash` 并发保护）/ 新增（`POST /api/v1/app/documents/{doc_id}/chunks`）/ 启停（`PUT /api/v1/app/chunks/{chunk_id}/enabled`）/ 删除（`DELETE /api/v1/app/chunks/{chunk_id}`）→ 单块重嵌入或清点；删除文档 → 删分块与向量，无其他引用时清解析产物与原件。
+**失败与边界**：扫描件 PDF 解析不到文本 → 失败原因「需要 OCR，v1 不支持」；`Retry` 错误按 `[queue] retry_backoff_secs`（5 / 30 / 120 秒）退避重投，超过 `max_retries` 进死信；锁被占用时排队的同名任务 5 秒后延迟重投；running 超时任务由回收扫描（`reclaim_idle_ms`）重置（v1.3.6 起回收不阻塞主循环，跳过仍在心跳窗口内 / 延迟重投中的任务；worker 启动校验 `heartbeat_secs > 0`、心跳毫秒数 < 600s 锁 TTL、`reclaim_idle_ms > heartbeat*1000`；收到 SIGTERM 优雅退出）。文档失败可重试（`POST /api/v1/app/documents/{doc_id}/retry`）或重建索引（`POST /api/v1/app/documents/{doc_id}/reindex`）；分块编辑（`PUT /api/v1/app/chunks/{chunk_id}`，带 `expected_content_hash` 并发保护）/ 新增（`POST /api/v1/app/documents/{doc_id}/chunks`）/ 启停（`PUT /api/v1/app/chunks/{chunk_id}/enabled`，Qdrant collection 不存在按成功处理）/ 删除（`DELETE /api/v1/app/chunks/{chunk_id}`）→ 单块重嵌入（重读分块并校验 `content_hash`）或清点；删除文档 → 删分块与向量，无其他引用时清解析产物与原件。
 
 ## 5. 检索测试
 
@@ -120,7 +120,7 @@ React 管理后台 → nginx（`/api/` 反代、透传 `X-Real-IP`）→ bee_rou
 ### 8.1 模型管理请求周期（v1.3.0）
 
 1. React 管理后台 `/kb/model`（「供应商配置」/「模型列表」页签）→ nginx → Auth 提取器 → `kb:model:*` 权限码校验。
-2. 供应商：`GET /api/v1/llm-providers/presets` 拉取国内外主流供应商预设（OpenAI / Anthropic / Gemini / DeepSeek / 通义千问 / 智谱 GLM / Kimi / 豆包 / MiniMax / 百度千帆 / 腾讯混元 / 硅基流动 / Ollama / vLLM 等）；`POST/PUT /api/v1/llm-providers` 校验名称、类型（`openai_compatible` / `anthropic` / `ollama`）、http(s) 地址、限流 RPS / 并发，API Key 缺省不改、空串清空、非空换新用 AES-256-GCM 落库，响应只回 `has_key` 与末四位掩码，审计只记 `api_key` 已变更。
+2. 供应商：`GET /api/v1/llm-providers/presets` 拉取国内外主流供应商预设（OpenAI / Anthropic / Gemini / DeepSeek / 通义千问 / 智谱 GLM / Kimi / 豆包 / MiniMax / 百度千帆 / 腾讯混元 / 硅基流动 / Ollama / vLLM 等）；`POST/PUT /api/v1/llm-providers` 校验名称、类型（`openai_compatible` / `anthropic` / `ollama`）、http(s) 地址（v1.3.6 起拒绝链路本地 / 云元数据 / 未指定 / 组播目标，回环与私网地址保留用于 Ollama / 自建模型）、限流 RPS / 并发，API Key 缺省不改、空串清空、非空换新用 AES-256-GCM 落库，响应只回 `has_key` 与末四位掩码，审计只记 `api_key` 已变更；LLM 调用禁用重定向，错误信息不带上游响应正文摘要。
 3. 模型：`POST/PUT /api/v1/llm-models` 校验供应商、模型名、类型（chat / embedding / rerank）、嵌入维度（1-8192）、上下文 / 输出上限，`is_default=1` 自动清除同类型其他默认；Anthropic 仅允许 chat；列表带知识库 / 组织引用计数。
 4. 引用保护：被 `erik_knowledge_base.embedding_model_id` 或 `org.default_chat_model_id` 引用的模型，停用 / 删除 / 改供应商 / 改名 / 改类型 / 改维度返回 409 `llm.model_in_use`（带 `kb_count` / `org_count`）；供应商下仍有模型或引用时不可删除 / 停用（409 `llm.provider_in_use`）；未引用嵌入模型修改维度前检查旧 Qdrant 集合点数，非零返回 409 `llm.dimension_in_use`，零则删除旧集合。
 5. 连通性测试：`POST /api/v1/llm-providers/{id}/test`（可选 `model_id`，缺省取该供应商首个启用模型）或 `POST /api/v1/llm-models/{id}/test` → 解密密钥组装 `ProviderConfig` → 15s 超时、0 重试网关 → chat 消费首个 SSE 事件 / embedding 探针 / rerank 探针 → 始终 200 返回 `{ok, latency_ms, message}` 并写审计。
@@ -146,7 +146,7 @@ React 管理后台 → nginx（`/api/` 反代、透传 `X-Real-IP`）→ bee_rou
 |---|---|---|
 | 成功 | 200 / `{code:0}` | `data` 为业务数据 |
 | 参数 / 无效 ID / 验证码错误 / 超长输入 | 400 | 带 `err` 业务错误码；问答对问题 > 2000 / 答案 > 20000、笔记 > 100000 字符 |
-| 未登录 / 令牌失效 | 401 | 重新登录 |
+| 未登录 / 令牌失效 / `/metrics` 令牌错误 | 401 | 重新登录；配置 `/metrics` 令牌后抓取需带正确 `Authorization: Bearer` |
 | 无权限 / 缺权限码 | 403 | 管理后台与平台接口各自校验 |
 | 不存在 | 404 | |
 | 限流 / 配额不足 | 429 | 验证码、登录、上传、问答等限流；org token 配额超额 |

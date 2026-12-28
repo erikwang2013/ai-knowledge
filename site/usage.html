@@ -62,7 +62,7 @@
   <div class="container">
     <p class="eyebrow">使用说明</p>
     <h1>从注册到得到答案</h1>
-    <p class="lead">个人注册即用；企业由 owner 邀请成员加入。终端用户使用 Flutter 客户端，平台运营使用 React 管理后台。当前 v1.3.5 已提供注册登录、组织与成员、知识库、四种知识提交方式、解析与分块、检索测试、模型配置与运维治理能力；问答、总结与用量配额页面尚未提供。</p>
+    <p class="lead">个人注册即用；企业由 owner 邀请成员加入。终端用户使用 Flutter 客户端，平台运营使用 React 管理后台。当前 v1.3.6 已提供注册登录、组织与成员、知识库、四种知识提交方式、解析与分块、检索测试、模型配置与运维治理能力，并包含 LLM 接口地址校验、<code>/metrics</code> 可选令牌、队列可靠性与客户端 / 管理后台交互改进；问答、总结与用量配额页面尚未提供。</p>
     <div class="doc-actions">
       <a class="btn" href="install.html">先看安装文档</a>
       <a class="btn btn--ghost" href="releases.html">看版本日志</a>
@@ -75,15 +75,15 @@
 <table>
 <thead><tr><th>入口</th><th>面向</th><th>能做什么</th></tr></thead>
 <tbody>
-<tr><td><strong>Flutter 客户端</strong>（Android / iOS）</td><td>个人用户、组织成员</td><td>已提供：注册登录（交互式验证码）、运行时配置 API 接口域名（服务器地址）（Android debug / profile 构建允许本地 HTTP 明文、发布构建要求 HTTPS；iOS 仅通过 ATS <code>NSAllowsLocalNetworking</code> 放行本地网络，不开启任意明文；生产部署应使用 HTTPS）、组织切换、知识库、上传提交、分块管理、检索测试；问答、总结与我的用量尚未提供</td></tr>
-<tr><td><strong>React 管理后台</strong>（bee-rust-admin）</td><td>平台运营 / 平台管理员</td><td>系统管理页面（仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等）、个人中心与模型管理（<code>/kb/model</code>：供应商 / 模型 / 预设 / 接口地址与 API Key / 连通性测试）；租户 / 平台用户 / 知识库运营页面尚未提供；沿用 RBAC、数据权限与审计</td></tr>
+<tr><td><strong>Flutter 客户端</strong>（Android / iOS）</td><td>个人用户、组织成员</td><td>已提供：注册登录（交互式验证码支持键盘 / 无障碍操作）、运行时配置 API 接口域名（服务器地址）（Android debug / profile 构建允许本地 HTTP 明文、发布构建拒绝 <code>http://</code> 并给出明确 HTTPS-only 提示；iOS 仅通过 ATS <code>NSAllowsLocalNetworking</code> 放行本地网络，不开启任意明文；生产部署应使用 HTTPS）、组织切换、知识库（详情支持加载更多分页）、上传提交、分块管理（保存中弹层不可关闭）、检索测试、文档详情处理中自动轮询（约 3s）与下拉刷新；问答、总结与我的用量尚未提供</td></tr>
+<tr><td><strong>React 管理后台</strong>（bee-rust-admin）</td><td>平台运营 / 平台管理员</td><td>系统管理页面（仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等）、个人中心与模型管理（<code>/kb/model</code>：供应商 / 模型 / 预设 / 接口地址与 API Key / 连通性测试）；租户 / 平台用户 / 知识库运营页面尚未提供；沿用 RBAC、数据权限与审计。v1.3.6 改进：下载错误可见（含附件 JSON 信封检查）、本地化网络 / 超时提示、窄屏侧边栏与登录适配、验证码键盘 / 无障碍、401 跳转保留目标页、弹窗防重复提交、通知铃铛无障碍，以及组织切换角色标签、<code>/profile</code> 面包屑与导出轮询竞态修复</td></tr>
 </tbody>
 </table>
 
 <h2 id="auth">1. 注册与登录</h2>
 <ol>
-  <li>打开 Flutter 客户端 → 输入<strong>用户名、密码、图形验证码</strong>（按题目类型为滑块 / 旋转 / 点击交互）→ 注册；注册成功自动创建<strong>个人组织</strong>并签发 JWT（有效期 7 天）。</li>
-  <li>校验流程：图形验证码（poster-rust，Redis 存储，TTL 300s）→ 用户名 + 密码（argon2id）→ 失败计数与锁定 → 接口限流（超限 429）。客户端内可在运行时修改 API 接口域名（服务器地址）并持久化；Android 发布构建要求 HTTPS（仅 debug / profile 构建允许本地 HTTP 明文），iOS 仅通过 ATS <code>NSAllowsLocalNetworking</code> 放行本地网络、不允许任意 HTTP；生产部署应使用 HTTPS。</li>
+  <li>打开 Flutter 客户端 → 输入<strong>用户名、密码、图形验证码</strong>（按题目类型为滑块 / 旋转 / 点击交互，支持键盘与无障碍语义）→ 注册；注册成功自动创建<strong>个人组织</strong>并签发 JWT（有效期 7 天）。</li>
+  <li>校验流程：图形验证码（poster-rust，Redis 存储，TTL 300s）→ 用户名 + 密码（argon2id）→ 失败计数与锁定 → 接口限流（超限 429）。客户端内可在运行时修改 API 接口域名（服务器地址）并持久化，设置页同步提示 HTTPS 要求；Android 发布构建拒绝 <code>http://</code> 并给出明确 HTTPS-only 提示（仅 debug / profile 构建允许本地 HTTP 明文），iOS 仅通过 ATS <code>NSAllowsLocalNetworking</code> 放行本地网络、不允许任意 HTTP；生产部署应使用 HTTPS。</li>
   <li>后续请求携带 <code>Authorization: Bearer &lt;token&gt;</code>：服务端校验签名、<code>token_version</code> 与账号状态（缓存）。改密、禁用、登出 → <code>token_version + 1</code>，旧令牌立即失效。</li>
   <li><strong>企业组织</strong>：登录后创建企业组织（成为 owner）或凭邀请码加入；角色 <code>owner</code> / <code>admin</code> / <code>member</code>；组织隔离贯穿所有知识查询。</li>
 </ol>
@@ -123,8 +123,8 @@
 <ul>
   <li>分块策略：<strong>结构感知分块</strong>（标题层级 / 段落，目标 token + 重叠，最小 / 最大阈值）、<strong>QA 分块</strong>、<strong>表格</strong>整表保留（或按行带表头）。</li>
   <li>扫描件 PDF 当前不做 OCR，会明确提示「需要 OCR，暂不支持」；单文档上限 <code>max_chunks_per_doc=2000</code> / <code>max_doc_tokens=2000000</code>、PDF 默认上限 2000 页。</li>
-  <li>分块可<strong>预览、启用 / 停用、编辑、新增、删除</strong>；文字改动触发<strong>单块重嵌入</strong>；停用的块不参与检索。</li>
-  <li>文档可<strong>重试</strong>或<strong>重建索引</strong>（复用 <code>erik_parse_cache</code> 重切块 + 重嵌入）。</li>
+  <li>分块可<strong>预览、启用 / 停用、编辑、新增、删除</strong>；文字改动触发<strong>单块重嵌入</strong>（重新加载后校验分块 <code>content_hash</code>）；停用的块不参与检索；分块启用 / 停用时 Qdrant 集合缺失视为正常；Flutter 分块编辑弹层保存中不可关闭。</li>
+  <li>文档可<strong>重试</strong>或<strong>重建索引</strong>（复用 <code>erik_parse_cache</code> 重切块 + 重嵌入）；文档详情在处理中自动轮询（约 3s）并支持下拉刷新。</li>
 </ul>
 
 <h2 id="retrieval-test">5. 检索测试</h2>
@@ -142,10 +142,10 @@
 <h2 id="models">6. 模型配置</h2>
 <ul>
   <li><strong>入口</strong>：React 管理后台「模型管理」（<code>/kb/model</code>）有「供应商配置」与「模型列表」两个页签；接口 <code>/api/v1/llm-providers</code>、<code>/api/v1/llm-models</code>，权限码 <code>kb:model:list/add/edit/remove/test</code>。</li>
-  <li><strong>添加供应商</strong>：可从预设一键带入国内外主流供应商（OpenAI、Anthropic、Gemini、OpenRouter、Groq、Mistral、xAI、DeepSeek、通义千问、智谱 GLM、Kimi、豆包、MiniMax、百度千帆、腾讯混元、硅基流动、百川、零一万物、Ollama、vLLM），也可手填名称、协议类型（OpenAI 兼容 / Anthropic Messages / Ollama）、接口地址（Base URL）、API Key、启用状态与限流 RPS / 最大并发。</li>
+  <li><strong>添加供应商</strong>：可从预设一键带入国内外主流供应商（OpenAI、Anthropic、Gemini、OpenRouter、Groq、Mistral、xAI、DeepSeek、通义千问、智谱 GLM、Kimi、豆包、MiniMax、百度千帆、腾讯混元、硅基流动、百川、零一万物、Ollama、vLLM），也可手填名称、协议类型（OpenAI 兼容 / Anthropic Messages / Ollama）、接口地址（Base URL）、API Key、启用状态与限流 RPS / 最大并发。接口地址校验拒绝链路本地 / 云元数据 / 未指定 / 组播目标（回环与私网保留用于 Ollama / 自建模型）；LLM HTTP 客户端禁用重定向，错误信息不再包含上游响应正文摘要。</li>
   <li><strong>密钥安全</strong>：API Key 用 AES-256-GCM 加密落库，列表与详情只显示末四位掩码；编辑时留空 = 不改、填写 = 换新、勾选清空 = 清空；审计只记密钥是否变更。</li>
   <li><strong>添加模型</strong>：选择供应商并填写模型名、类型（chat / embedding / rerank）、上下文长度、最大输出、是否默认；embedding 需填向量维度（1-8192）。同类型默认模型自动唯一；被知识库 / 组织引用的模型不可停用、删除或修改关键字段。</li>
-  <li><strong>连通性测试</strong>：供应商或模型行「测试连通性」使用已保存配置实测（chat 取首个流事件 / embedding 探针 / rerank 探针），返回成功标记、耗时与错误消息。</li>
+  <li><strong>连通性测试</strong>：供应商或模型行「测试连通性」使用已保存配置实测（chat 取首个流事件 / embedding 探针 / rerank 探针），返回成功标记、耗时与错误消息（不包含上游响应正文摘要）；对话流在流结束前持续持有并发许可。</li>
   <li><strong>组织默认模型</strong>：组织默认问答模型（<code>default_chat_model</code>）与默认检索参数当前仅通过平台组织 API 配置（Flutter / React 界面尚未提供）；平台可对模型全局启用 / 停用。</li>
   <li><strong>向量维度</strong>：embedding 模型的输出维度决定 Qdrant collection 结构，换嵌入模型会触发该 KB 重建索引；未引用模型改维度前需旧向量集合为空。</li>
 </ul>
@@ -160,7 +160,7 @@
 <ul>
   <li>已提供：系统管理页面（仪表盘、管理员、角色、菜单、部门、登录日志、审计日志、字典、任务、公告、配置、导出、通知、附件等）、个人中心与模型管理 <code>/kb/model</code>（供应商配置、模型列表、主流供应商预设、接口地址 / API Key、连通性测试、引用保护）；租户 / 平台用户 / 知识库运营页面尚未提供。</li>
   <li>沿用 bee-rust-admin：RBAC 菜单 + 按钮权限码、部门数据权限、操作审计（POST / PUT / DELETE 自动留痕）；内置备份、日志保留、通知重投等定时任务；定时任务通过 Redis 分布式互斥锁跨 server 实例互斥（不可用时退回进程内互斥）。</li>
-  <li><strong>运维与数据治理</strong>：内置 <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code>（校验 + 镜像 + Webhook <code>backup.failed</code>；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，任一解析结果命中即拒绝；连接固定到已校验 IP 并禁用重定向与环境变量代理，防 DNS 重绑定）、<code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code> 等保留任务；<code>/metrics</code> 暴露 <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>；本地对象存储使用异步非阻塞文件 I/O；业务关停开关 <code>[features]</code>（平台 API 总开关、管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册与组织 / KB 写 / 上传 / URL / QA 笔记 / 检索测试 / 模型管理 / 连通性测试，单账号禁用走状态接口）、<code>registration_mode</code> 注册控制与 <code>worker_enabled</code> worker 消费开关，关停返回 503 <code>feature.disabled</code>；全部表使用 <code>erik_</code> 前缀，旧库启动自动迁移；恢复演练见仓库 <code>docs/operations.md</code>。</li>
+  <li><strong>运维与数据治理</strong>：内置 <code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code>（校验 + 镜像 + Webhook <code>backup.failed</code>；Webhook 出站有意允许回环 / 私网目标（自托管 / 内网接收方），仅拦截链路本地 / 未指定地址，任一解析结果命中即拒绝；连接固定到已校验 IP 并禁用重定向与环境变量代理，防 DNS 重绑定）、<code>usage_log_clean</code> / <code>kb_job_clean</code> / <code>log_retention</code> 等保留任务；<code>/metrics</code> 暴露 <code>db_table_size_bytes</code> / <code>db_table_rows_est</code>，支持可选 Bearer 令牌（<code>[metrics] token</code> / <code>BEE_ADMIN_METRICS_TOKEN</code>，留空不鉴权，抓取带 <code>Authorization: Bearer &lt;token&gt;</code>）；本地对象存储使用异步非阻塞文件 I/O；业务关停开关 <code>[features]</code>（平台 API 总开关、管理后台登录 / 非超管关停 / 平台用户关停 / 平台登录 / 平台注册与组织 / KB 写 / 上传 / URL / QA 笔记 / 检索测试 / 模型管理 / 连通性测试，单账号禁用走状态接口）、<code>registration_mode</code> 注册控制与 <code>worker_enabled</code> worker 消费开关，关停返回 503 <code>feature.disabled</code>；全部表使用 <code>erik_</code> 前缀，旧库启动自动迁移；队列心跳参数启动校验、回收不阻塞主循环、到期任务原子认领、worker / admin 收到 SIGTERM 优雅退出；升级前备份与回滚步骤见 <code>deploy/README.md</code>，恢复演练见仓库 <code>docs/operations.md</code>。</li>
   <li>ID 出入 JSON 一律 hashids 短串（非法短串 → 400）；接口统一信封 <code>{code, msg, data}</code>，错误带稳定业务错误码 <code>err</code>（+ <code>args</code>）。</li>
 </ul>
 <figure class="diagram-frame">
@@ -172,8 +172,8 @@
 <ul>
   <li>输入长度上限：问答对问题 ≤ 2000 / 答案 ≤ 20000 字符、笔记 ≤ 100000 字符、检索测试问题 ≤ 2000 字符（超限返回 400）；接口按用户限流。</li>
   <li>修改分块或检索参数后，先在「检索测试」看命中，再决定是否重建索引。</li>
-  <li>密钥只写在 <code>app.conf</code>（<code>deploy/conf</code> 目录权限 0700，<code>app.conf</code> 为 0644 供容器 uid 10001 读取）或 <code>deploy/.env</code>，不要入库、不要进 git；<code>ENCRYPT_KEY</code> / <code>HASHIDS_SALT</code> 需与数据库备份分开加密保管。</li>
-  <li>定期查看「定时任务 → 执行记录」中的 <code>backup_verify</code> 结果与 <code>/metrics</code> 的 <code>db_table_size_bytes</code>，确认备份时效与表增长。</li>
+  <li>密钥只写在 <code>app.conf</code>（<code>deploy/conf</code> 目录权限 0700，<code>app.conf</code> / <code>redis.conf</code> 为 0644 供容器用户读取）或 <code>deploy/.env</code>（含 <code>METRICS_TOKEN</code>），不要入库、不要进 git；<code>ENCRYPT_KEY</code> / <code>HASHIDS_SALT</code> 需与数据库备份分开加密保管。</li>
+  <li>定期查看「定时任务 → 执行记录」中的 <code>backup_verify</code> 结果与 <code>/metrics</code> 的 <code>db_table_size_bytes</code>，确认备份时效与表增长；若配置了 <code>[metrics] token</code>，抓取时带 <code>Authorization: Bearer &lt;token&gt;</code>。</li>
 </ul>
 
 </article></div>

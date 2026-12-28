@@ -45,10 +45,10 @@ async fn health() -> &'static str {
 }
 
 /// 版本号（项 11）：构建期由 `admin/build.rs` 从 `BRA_VERSION` 注入
-/// （release.sh 传 `$TAG`），未注入回 `dev`。与 `/health` 同级口径 ——
+/// （docker build --build-arg / compose 传入 tag），未注入回 `dev`。与 `/health` 同级口径 ——
 /// 运维/探活类接口，不挂权限码，登录与否都放行。
 #[apidoc::title("版本信息")]
-#[apidoc::desc("构建时注入的版本号（release.sh 传 BRA_VERSION，本地/CI 构建为 dev）")]
+#[apidoc::desc("构建时注入的版本号（构建参数 BRA_VERSION，本地/CI 构建为 dev）")]
 #[apidoc::url("/api/v1/version")]
 #[apidoc::method("GET")]
 #[apidoc::tag("系统")]
@@ -141,6 +141,7 @@ fn apidoc_config(cfg: &AppConfig) -> apidoc::ApidocConfig {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let conf_path = std::env::var("BEE_ADMIN_CONF").unwrap_or_else(|_| "conf/app.conf".into());
     let cfg = AppConfig::load(&conf_path)?;
+    let _ = std::hint::black_box(ai_store::copyright::notice());
 
     // 先读配置再起日志，log_level 才真正生效（B1）；句柄要活到进程结束
     let _log = bee_rust::bee_logs::Logger::new()
@@ -335,8 +336,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ns("/api/v1", |ns| {
             ns.get("/health", health).get("/version", version)
         })
-        // 指标端点（项 12）：**在 /api/v1 树外、也不进 apidoc**，无鉴权 ——
-        // 服务只监听 127.0.0.1，对外转不转由 nginx 决定（见 `metrics` 模块注释）。
+        // 指标端点（项 12）：在 /api/v1 树外、不进 apidoc；配置 [metrics] token 时要求 Bearer 鉴权
         .ns("/metrics", |ns| ns.get("", metrics::endpoint))
         .ns("/api/v1/auth", |ns| {
             ns.post("/login", api::auth::login)
@@ -626,8 +626,37 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     tracing::info!("listening on http://{addr}");
-    axum::serve(listener, router).await?;
+    axum::serve(listener, router)
+        .with_graceful_shutdown(shutdown_signal())
+        .await?;
     Ok(())
+}
+
+/// 退出信号：Ctrl-C 或 Unix SIGTERM（容器 stop / systemd 发 SIGTERM）。
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        if let Err(e) = tokio::signal::ctrl_c().await {
+            tracing::warn!("监听 Ctrl-C 失败: {e}");
+        }
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut sig) => {
+                sig.recv().await;
+            }
+            Err(e) => {
+                tracing::warn!("监听 SIGTERM 失败: {e}");
+                std::future::pending::<()>().await;
+            }
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {}
+        _ = terminate => {}
+    }
 }
 
 #[cfg(test)]

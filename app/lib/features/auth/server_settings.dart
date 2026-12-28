@@ -54,7 +54,10 @@ class _ServerSettingsDialogState extends State<_ServerSettingsDialog> {
 
   Future<void> _save() async {
     if (_saving) return;
-    final error = validateServerUrl(_controller.text);
+    final error = validateServerUrl(
+      _controller.text,
+      requireHttps: widget.config.requireHttps,
+    );
     if (error != null) {
       setState(() => _error = error);
       return;
@@ -70,6 +73,7 @@ class _ServerSettingsDialogState extends State<_ServerSettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final requireHttps = widget.config.requireHttps;
     return AlertDialog(
       title: const Text('API 接口域名设置'),
       content: Column(
@@ -85,8 +89,12 @@ class _ServerSettingsDialogState extends State<_ServerSettingsDialog> {
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(
               labelText: 'API 接口域名 / 地址',
-              hintText: 'http://127.0.0.1:8080',
-              helperText: '支持 https://域名[:端口][/前缀]，本地调试可用 http://',
+              hintText: requireHttps
+                  ? 'https://kb.example.com'
+                  : 'http://127.0.0.1:8080',
+              helperText: requireHttps
+                  ? '发布版本仅支持 HTTPS，请使用 https:// 地址'
+                  : '支持 https://域名[:端口][/前缀]，本地调试可用 http://',
               errorText: _error,
             ),
             onChanged: (_) {

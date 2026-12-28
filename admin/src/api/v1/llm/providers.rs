@@ -3,7 +3,7 @@
 use super::presets;
 use super::{
     PROVIDER_KINDS, build_config, coded, coded_args, encrypt_api_key, load_provider, model_counts,
-    parse_extra, provider_json, row_i64, run_connectivity,
+    parse_extra, provider_json, row_i64, run_connectivity, validate_provider_url,
 };
 use crate::audit::{AuditDetail, Diff, masked_changed};
 use crate::auth::Auth;
@@ -239,6 +239,7 @@ pub async fn create_provider(
 ) -> Result<(AuditDetail, Json<Value>), ApiError> {
     auth.require("kb:model:add")?;
     let input = normalize_provider(&body, None)?;
+    validate_provider_url(&input.base_url).await?;
     let key_enc = match body.api_key.as_deref() {
         Some(raw) => encrypt_api_key(&state, raw)?,
         None => String::new(),
@@ -299,6 +300,7 @@ pub async fn update_provider(
     let id = hid::dec(&id)?;
     let old = load_provider(&state, id).await?;
     let input = normalize_provider(&body, Some(&old))?;
+    validate_provider_url(&input.base_url).await?;
     if input.kind == "anthropic" {
         let rows = state
             .db

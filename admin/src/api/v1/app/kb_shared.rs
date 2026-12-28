@@ -249,14 +249,32 @@ pub(crate) async fn delete_points(
 }
 
 /// 尽力删除 emb 缓存 keys，失败只告警不阻断主流程。
+/// 缓存键包含模型 context_length（与 worker 写入口径一致），需先查模型配置。
 pub(crate) async fn delete_emb_cache(state: &AppState, model_id: i64, hashes: &[String]) {
     if hashes.is_empty() {
         return;
     }
+    let context_length = match state
+        .db
+        .query(
+            "SELECT context_length FROM erik_llm_model WHERE id = ?",
+            &[DbValue::from(model_id)],
+        )
+        .await
+    {
+        Ok(rows) => rows
+            .first()
+            .map(|r| row_i64(r, "context_length"))
+            .unwrap_or(0),
+        Err(e) => {
+            tracing::warn!("查询模型 {model_id} context_length 失败，跳过 emb 缓存清理: {e:?}");
+            return;
+        }
+    };
     let prefix = state.cfg.redis_key_prefix();
     let keys: Vec<String> = hashes
         .iter()
-        .map(|h| format!("{prefix}emb:{model_id}:{h}"))
+        .map(|h| format!("{prefix}emb:{model_id}:{context_length}:{h}"))
         .collect();
     let res: Result<i64, ApiError> = async {
         let mut conn = state.redis().await?;

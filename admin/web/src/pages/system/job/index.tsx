@@ -44,6 +44,7 @@ function JobList() {
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState<Job | null>(null);
   const [modal, setModal] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [runningId, setRunningId] = useState<string | null>(null);
 
   const load = useCallback(async (q: JobQuery) => {
@@ -66,12 +67,19 @@ function JobList() {
   };
 
   const submit = async () => {
-    if (!editing) return;
-    const v = await form.validateFields();
-    await jobApi.update(editing.id, { cron: String(v.cron), status: v.status });
-    message.success(t('common.saved'));
-    setModal(false);
-    void load(query);
+    if (submitting || !editing) return;
+    setSubmitting(true);
+    try {
+      const v = await form.validateFields();
+      await jobApi.update(editing.id, { cron: String(v.cron), status: v.status });
+      message.success(t('common.saved'));
+      setModal(false);
+      void load(query);
+    } catch {
+      // 保持弹窗
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   /**
@@ -163,6 +171,7 @@ function JobList() {
         open={modal}
         onCancel={() => setModal(false)}
         onOk={() => void submit()}
+        confirmLoading={submitting}
         destroyOnHidden
         width={480}
       >

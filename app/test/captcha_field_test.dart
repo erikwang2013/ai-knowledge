@@ -1,6 +1,8 @@
 import 'package:ai_knowledge/features/auth/auth_repository.dart';
 import 'package:ai_knowledge/features/auth/captcha_field.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'captcha_test_helpers.dart';
@@ -190,6 +192,113 @@ void main() {
     await tester.pump();
     expect(result.inputs.last.hasAnswer, isFalse);
     expect(result.inputs.last.captcha, isNull);
+  });
+
+  testWidgets('slider supports keyboard adjustment and semantics',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    final result = await _pumpCaptcha(tester, info: _sliderInfo(), width: 150);
+    Focus.of(
+      tester.element(find.byKey(const Key('captcha_slider_piece'))),
+    ).requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    final payload = Map<String, dynamic>.from(
+      (result.inputs.last.captcha as Map)['SliderWithTrail'] as Map,
+    );
+    expect(payload['x'], 10.0);
+    expect(payload['trail'] as List, hasLength(5));
+    expect(payload['duration_ms'], 600);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pump();
+    final endPayload = Map<String, dynamic>.from(
+      (result.inputs.last.captcha as Map)['SliderWithTrail'] as Map,
+    );
+    expect(endPayload['x'], 250.0);
+
+    final data = tester
+        .getSemantics(find.byKey(const Key('captcha_slider_semantics')))
+        .getSemanticsData();
+    expect(data.label, '滑块验证码');
+    expect(data.value, '拼图位置 250');
+    expect(data.hint, contains('方向键'));
+    expect(data.hasAction(SemanticsAction.increase), isTrue);
+    expect(data.hasAction(SemanticsAction.decrease), isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('rotate supports keyboard rotation and semantics', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final result = await _pumpCaptcha(tester, info: _rotateInfo(), width: 200);
+    Focus.of(
+      tester.element(find.byKey(const Key('captcha_rotate_image'))),
+    ).requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(result.inputs.last.captcha, {'Rotate': 355.0});
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pump();
+    expect(result.inputs.last.captcha, {'Rotate': 0.0});
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pump();
+    expect(result.inputs.last.captcha, {'Rotate': 180.0});
+
+    final data = tester
+        .getSemantics(find.byKey(const Key('captcha_rotate_semantics')))
+        .getSemanticsData();
+    expect(data.label, '旋转验证码');
+    expect(data.value, contains('度'));
+    expect(data.hasAction(SemanticsAction.increase), isTrue);
+    expect(data.hasAction(SemanticsAction.decrease), isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('click supports keyboard reticle, selection, undo and semantics',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    final result = await _pumpCaptcha(tester, info: _clickInfo(), width: 150);
+    Focus.of(
+      tester.element(find.byKey(const Key('captcha_click_image'))),
+    ).requestFocus();
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('captcha_click_reticle')), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(result.inputs.last.hasAnswer, isFalse);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(result.inputs.last.captcha, {
+      'Click': [
+        [160.0, 100.0],
+        [160.0, 110.0],
+      ],
+    });
+
+    final data = tester
+        .getSemantics(find.byKey(const Key('captcha_click_semantics')))
+        .getSemanticsData();
+    expect(data.label, '点击验证码图片');
+    expect(data.value, contains('2/2'));
+    expect(data.hint, contains('方向键'));
+    expect(data.hasAction(SemanticsAction.tap), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    expect(result.inputs.last.hasAnswer, isFalse);
+    expect(find.byKey(const Key('captcha_click_reticle')), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('captcha fetch failure shows error and retry recovers',

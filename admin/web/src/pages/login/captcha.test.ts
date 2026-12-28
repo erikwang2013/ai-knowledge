@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_TRAIL_POINTS,
   clickAnswer,
+  keyboardSliderAnswer,
   rotateAnswer,
   sliderAnswerWithTrail,
   toImagePoint,
@@ -117,6 +118,20 @@ describe('sliderAnswerWithTrail', () => {
     expect(JSON.stringify(sliderAnswerWithTrail(100, toTrail(raw, rect, natural)))).toBe(
       '{"SliderWithTrail":{"x":100,"trail":[[0,0,0],[0,0,300],[4,0,450],[9,2,600],[50,0,1000]],"duration_ms":1000}}',
     );
+  });
+});
+
+describe('keyboardSliderAnswer', () => {
+  it('键盘调整也给出可过轨迹门的 5 点轨迹，x 是落点', () => {
+    const ans = keyboardSliderAnswer(0, 80, 0) as {
+      SliderWithTrail: { x: number; trail: [number, number, number][]; duration_ms: number };
+    };
+    expect(ans.SliderWithTrail.x).toBe(80);
+    expect(ans.SliderWithTrail.trail).toHaveLength(5);
+    expect(ans.SliderWithTrail.duration_ms).toBeGreaterThanOrEqual(600);
+    expect(ans.SliderWithTrail.trail[0][2]).toBe(0);
+    expect(ans.SliderWithTrail.trail[4][0]).toBe(80);
+    expect(ans.SliderWithTrail.trail[4][2]).toBe(ans.SliderWithTrail.duration_ms);
   });
 });
 

@@ -6,8 +6,22 @@ import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock('antd', () => ({ message: { error: toast } }));
 
-import { TOKEN_KEY, client, envelopeError, errCodeOf, http, httpV2 } from './client';
+import { TOKEN_KEY, client, envelopeError, errCodeOf, http, httpV2, safeRedirectPath } from './client';
 import { importApi } from './import';
+
+describe('safeRedirectPath', () => {
+  it('只接受站内绝对路径，拒绝外跳/协议相对地址和登录页自身', () => {
+    expect(safeRedirectPath('/system/admin?page=2')).toBe('/system/admin?page=2');
+    expect(safeRedirectPath('/')).toBe('/');
+    expect(safeRedirectPath('https://evil.example/x')).toBe('/');
+    expect(safeRedirectPath('//evil.example/x')).toBe('/');
+    expect(safeRedirectPath('system/admin')).toBe('/');
+    expect(safeRedirectPath('/login')).toBe('/');
+    expect(safeRedirectPath('/login?from=%2Fx')).toBe('/');
+    expect(safeRedirectPath(null)).toBe('/');
+    expect(safeRedirectPath(undefined)).toBe('/');
+  });
+});
 
 describe('errCodeOf', () => {
   it('从 axios 错误里取信封错误码（登录页靠它判断要不要亮动态验证码框）', () => {
@@ -104,6 +118,23 @@ describe('响应拦截器 · silent', () => {
     client.defaults.adapter = bomb();
     await expect(http.get('/x')).rejects.toThrow('boom');
     expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith('网络错误');
+  });
+
+  it('请求超时（无响应）弹本地化超时文案，不直出 axios 英文', async () => {
+    client.defaults.adapter = (cfg: InternalAxiosRequestConfig): Promise<never> =>
+      Promise.reject(new AxiosError('timeout of 15000ms exceeded', 'ECONNABORTED', cfg));
+    await expect(http.get('/x')).rejects.toThrow('timeout of 15000ms exceeded');
+    expect(toast).toHaveBeenCalledWith('请求超时，请稍后重试');
+  });
+
+  it('有响应但信封无文案时仍回落到 err.message', async () => {
+    client.defaults.adapter = (cfg: InternalAxiosRequestConfig): Promise<never> =>
+      Promise.reject(new AxiosError('boom', 'ERR_BAD_RESPONSE', cfg, undefined, {
+        data: { code: 500, msg: '' }, status: 500, statusText: '', headers: {}, config: cfg,
+      }));
+    await expect(http.get('/x')).rejects.toThrow('boom');
+    expect(toast).toHaveBeenCalledWith('boom');
   });
 
   it('silent 只压 toast，不动成功路径', async () => {
@@ -113,14 +144,14 @@ describe('响应拦截器 · silent', () => {
   });
 
   it('silent 只压 toast：401 清 token / 跳登录照旧（静默不等于哑）', async () => {
-    const loc = { pathname: '/system/admin', href: '' };
+    const loc = { pathname: '/system/admin', search: '?page=2', href: '' };
     const removeItem = vi.fn();
     vi.stubGlobal('localStorage', { getItem: () => 'tok', removeItem });
     vi.stubGlobal('window', { location: loc });
     client.defaults.adapter = bomb(401);
     await expect(http.get('/x', undefined, { silent: true })).rejects.toThrow();
     expect(removeItem).toHaveBeenCalledWith(TOKEN_KEY);
-    expect(loc.href).toBe('/login');
+    expect(loc.href).toBe('/login?from=%2Fsystem%2Fadmin%3Fpage%3D2');
     expect(toast).not.toHaveBeenCalled();
   });
 });

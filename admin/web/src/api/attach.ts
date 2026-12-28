@@ -1,6 +1,8 @@
+import { message } from 'antd';
 import { t } from '../i18n';
 import { http } from './client';
 import { UploadError, uploadChunked } from './chunkedUpload';
+import { blobEnvelopeError, saveBlob } from './download';
 import type { AttachmentRow, Page } from './types';
 
 export interface AttachQuery {
@@ -30,13 +32,14 @@ export const attachApi = {
    * 不是 hashids 短串。没权限时后端 403，拦截器按 403 提示。
    */
   download: async (row: AttachmentRow) => {
-    const res = await http.blob(`/attachments/${row.id}`);
-    const href = URL.createObjectURL(res.data);
-    const a = document.createElement('a');
-    a.href = href;
-    a.download = row.name;
-    a.click();
-    URL.revokeObjectURL(href);
+    try {
+      const res = await http.blob(`/attachments/${row.id}`);
+      const error = await blobEnvelopeError(res.data, t('common.download_failed'));
+      if (error) throw new Error(error);
+      saveBlob(res.data, row.name);
+    } catch (e) {
+      message.error(e instanceof Error && e.message ? e.message : t('common.download_failed'));
+    }
   },
 };
 

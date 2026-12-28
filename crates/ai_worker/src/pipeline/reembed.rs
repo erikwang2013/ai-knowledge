@@ -40,20 +40,7 @@ pub async fn run(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
 
     let dense = common::embed_single(ctx, &embed, &text, &chunk.content_hash).await?;
 
-    ai_store::usage::record_usage(
-        &ctx.db,
-        chunk.org_id,
-        doc.created_by,
-        embed.model_id,
-        "embedding",
-        prompt_tokens,
-        0,
-        chunk_id,
-    )
-    .await
-    .map_err(|e| JobError::Retry(format!("记录嵌入用量失败: {e}")))?;
-
-    // 写入前守卫：分块可能已删除，或文档已被新版本取代
+    // 写入前守卫：分块可能已删除、内容已改写，或文档已被新版本取代
     let Some(fresh) = common::load_chunk(ctx, chunk_id).await? else {
         return Ok(());
     };
@@ -62,6 +49,9 @@ pub async fn run(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
     };
     if fresh_doc.version != initial_version {
         return Ok(());
+    }
+    if fresh.content_hash != chunk.content_hash {
+        return Err(JobError::Retry("分块内容在重嵌入期间发生变化".into()));
     }
 
     match ctx
@@ -97,5 +87,19 @@ pub async fn run(ctx: &WorkerCtx, job: &Job) -> Result<(), JobError> {
         .upsert(embed.model_id, std::slice::from_ref(&point))
         .await
         .map_err(|e| JobError::Retry(format!("写入向量索引失败: {e}")))?;
+
+    // 仅在向量真正写入后记用量：跳过/版本过期/内容变化重试均不计费
+    ai_store::usage::record_usage(
+        &ctx.db,
+        chunk.org_id,
+        doc.created_by,
+        embed.model_id,
+        "embedding",
+        prompt_tokens,
+        0,
+        chunk_id,
+    )
+    .await
+    .map_err(|e| JobError::Retry(format!("记录嵌入用量失败: {e}")))?;
     Ok(())
 }

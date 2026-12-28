@@ -83,21 +83,24 @@ export default function ModelList() {
   };
 
   const submit = async () => {
-    const v = await form.validateFields().catch(() => null);
-    if (!v) return;
-    const body: LlmModelForm = {
-      provider_id: v.provider_id, model_name: v.model_name.trim(), kind: v.kind,
-      dimension: v.kind === 'embedding' ? (v.dimension ?? 0) : 0,
-      context_length: v.context_length ?? 0, max_output: v.max_output ?? 0,
-      is_default: v.is_default ? 1 : 0, enabled: v.enabled ? 1 : 0,
-    };
+    if (saving) return;
     setSaving(true);
     try {
+      const v = await form.validateFields().catch(() => null);
+      if (!v) return;
+      const body: LlmModelForm = {
+        provider_id: v.provider_id, model_name: v.model_name.trim(), kind: v.kind,
+        dimension: v.kind === 'embedding' ? (v.dimension ?? 0) : 0,
+        context_length: v.context_length ?? 0, max_output: v.max_output ?? 0,
+        is_default: v.is_default ? 1 : 0, enabled: v.enabled ? 1 : 0,
+      };
       if (editing) await llmApi.updateModel(editing.id, body);
       else await llmApi.createModel(body);
       message.success(t('common.saved'));
       setModal(false);
       await load(query);
+    } catch {
+      // 接口失败保持弹窗，错误由拦截器提示
     } finally {
       setSaving(false);
     }

@@ -24,6 +24,7 @@ export default function MenuPage() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Menu | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const type = Form.useWatch('type', form) ?? 'C';
 
   const load = useCallback(async () => {
@@ -55,23 +56,31 @@ export default function MenuPage() {
   };
 
   const submit = async () => {
-    const v = await form.validateFields();
-    const data: MenuForm = {
-      ...v,
-      parent_id: v.parent_id ?? '',
-      // 按类型归一化：切类型后残留的字段清空，避免脏值入库
-      ...(v.type === 'M' ? { component: '', perm: '' } : {}),
-      ...(v.type === 'F' ? { path: '', component: '', icon: '' } : {}),
-    };
-    if (editing) {
-      await menuApi.update(editing.id, data);
-      message.success(t('common.saved'));
-    } else {
-      await menuApi.create(data);
-      message.success(t('common.created'));
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const v = await form.validateFields();
+      const data: MenuForm = {
+        ...v,
+        parent_id: v.parent_id ?? '',
+        // 按类型归一化：切类型后残留的字段清空，避免脏值入库
+        ...(v.type === 'M' ? { component: '', perm: '' } : {}),
+        ...(v.type === 'F' ? { path: '', component: '', icon: '' } : {}),
+      };
+      if (editing) {
+        await menuApi.update(editing.id, data);
+        message.success(t('common.saved'));
+      } else {
+        await menuApi.create(data);
+        message.success(t('common.created'));
+      }
+      setModalOpen(false);
+      void load();
+    } catch {
+      // 保持弹窗
+    } finally {
+      setSubmitting(false);
     }
-    setModalOpen(false);
-    void load();
   };
 
   const columns: ColumnsType<Menu> = [
@@ -136,6 +145,7 @@ export default function MenuPage() {
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         onOk={() => void submit()}
+        confirmLoading={submitting}
         destroyOnHidden
         width={560}
       >

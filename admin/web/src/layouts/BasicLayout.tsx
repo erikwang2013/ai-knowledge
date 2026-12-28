@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Avatar, Breadcrumb, Dropdown, Layout, Menu, Space, theme, type MenuProps } from 'antd';
+import { Avatar, Breadcrumb, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, theme, type MenuProps } from 'antd';
 import LogoutOutlined from '@ant-design/icons/es/icons/LogoutOutlined';
+import MenuOutlined from '@ant-design/icons/es/icons/MenuOutlined';
 import UserOutlined from '@ant-design/icons/es/icons/UserOutlined';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { menuIcon } from '../icons';
@@ -40,7 +41,10 @@ export default function BasicLayout() {
   const { user, menus, logout, version } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
+  const screens = Grid.useBreakpoint();
+  const isMobile = screens.lg === false;
   const [collapsed, setCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const { token } = theme.useToken();
   const { t } = useI18n();
 
@@ -52,10 +56,10 @@ export default function BasicLayout() {
     let acc = '';
     for (const p of parts) {
       acc += `/${p}`;
-      out.push(names[acc] ?? p);
+      out.push(acc === '/profile' ? t('profile.title') : (names[acc] ?? p));
     }
     return out;
-  }, [loc.pathname, names]);
+  }, [loc.pathname, names, t]);
 
   const userMenu = {
     items: [
@@ -72,32 +76,71 @@ export default function BasicLayout() {
     },
   };
 
+  const onMenuClick: MenuProps['onClick'] = ({ key }) => {
+    if (String(key).startsWith('/')) {
+      nav(String(key));
+      setDrawerOpen(false);
+    }
+  };
+
+  const menuCollapsed = !isMobile && collapsed;
+  const sidebar = (
+    // flex 列撑满：logo / 菜单 / 底部站点信息（SiteInfo 的 marginTop:auto 把它压到底）
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <div style={{ height: 48, margin: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        <span style={{ display: 'inline-flex', background: '#fff', borderRadius: '50%', padding: 2 }}>
+          <img src="/keeper-head.svg" alt={t('common.mascot_alt')} width={menuCollapsed ? 30 : 26} height={menuCollapsed ? 30 : 26} />
+        </span>
+        {!menuCollapsed && <span style={{ color: '#fff', fontWeight: 600 }}>{t('layout.app_name')}</span>}
+      </div>
+      <Menu
+        theme="dark"
+        mode="inline"
+        items={items}
+        selectedKeys={[loc.pathname]}
+        defaultOpenKeys={['/' + (loc.pathname.split('/')[1] ?? '')]}
+        onClick={onMenuClick}
+      />
+      {!menuCollapsed && <SiteInfo compact />}
+    </div>
+  );
+
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Sider collapsible collapsed={collapsed} onCollapse={setCollapsed} theme="dark" width={220}>
-        {/* flex 列撑满：logo / 菜单 / 底部站点信息（SiteInfo 的 marginTop:auto 把它压到底） */}
-        <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-          <div style={{ height: 48, margin: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <span style={{ display: 'inline-flex', background: '#fff', borderRadius: '50%', padding: 2 }}>
-              <img src="/keeper-head.svg" alt={t('common.mascot_alt')} width={collapsed ? 30 : 26} height={collapsed ? 30 : 26} />
-            </span>
-            {!collapsed && <span style={{ color: '#fff', fontWeight: 600 }}>{t('layout.app_name')}</span>}
+    <Layout style={{ minHeight: '100dvh' }}>
+      {isMobile ? (
+        <Drawer
+          placement="left"
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          width={220}
+          closable={false}
+          styles={{ body: { padding: 0, background: '#001529', display: 'flex', flexDirection: 'column' } }}
+        >
+          {sidebar}
+        </Drawer>
+      ) : (
+        <Sider collapsible collapsed={collapsed} onCollapse={setCollapsed} theme="dark" width={220}>
+          {sidebar}
+        </Sider>
+      )}
+      <Layout style={{ minWidth: 0 }}>
+        <Header style={{
+          background: token.colorBgContainer, padding: isMobile ? '0 12px' : '0 16px',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            {isMobile && (
+              <Button
+                type="text"
+                aria-label={t('layout.open_menu')}
+                icon={<MenuOutlined />}
+                onClick={() => setDrawerOpen(true)}
+                style={{ padding: 0 }}
+              />
+            )}
+            {!isMobile && <Breadcrumb items={crumbs.map((c) => ({ title: c }))} />}
           </div>
-          <Menu
-            theme="dark"
-            mode="inline"
-            items={items}
-            selectedKeys={[loc.pathname]}
-            defaultOpenKeys={['/' + (loc.pathname.split('/')[1] ?? '')]}
-            onClick={({ key }) => { if (String(key).startsWith('/')) nav(String(key)); }}
-          />
-          {!collapsed && <SiteInfo compact />}
-        </div>
-      </Sider>
-      <Layout>
-        <Header style={{ background: token.colorBgContainer, padding: '0 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Breadcrumb items={crumbs.map((c) => ({ title: c }))} />
-          <Space size={16}>
+          <Space size={isMobile ? 8 : 16}>
             <LanguageToggle />
             <ThemeToggle />
             <NoticeBell />
@@ -117,12 +160,12 @@ export default function BasicLayout() {
                   // 头像 URL 失效时（换机器/恢复备份丢了 uploads 目录）回落到阿守，而不是一个灰圆点
                   icon={<img src="/keeper-head.svg" alt="" width={22} height={22} />}
                 />
-                <span>{user?.nickname || user?.username}</span>
+                {!isMobile && <span>{user?.nickname || user?.username}</span>}
               </button>
             </Dropdown>
           </Space>
         </Header>
-        <Content style={{ margin: 16 }}>
+        <Content style={{ margin: isMobile ? 12 : 16, minWidth: 0 }}>
           <Outlet />
         </Content>
       </Layout>

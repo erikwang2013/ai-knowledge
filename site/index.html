@@ -38,7 +38,7 @@
   "description": "开源 AI 知识库平台：个人与企业上传或提交知识，平台自动解析、分块、向量化；提供混合检索与检索测试、模型供应商与模型管理、运维与数据治理能力。Rust + Flutter + React，支持 Docker 一键安装与单机部署。",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "Linux",
-  "softwareVersion": "1.3.5",
+  "softwareVersion": "1.3.6",
   "inLanguage": "zh-CN",
   "license": "https://github.com/erikwang2013/ai-knowledge/blob/main/LICENSE",
   "codeRepository": "https://github.com/erikwang2013/ai-knowledge",
@@ -103,7 +103,7 @@
             <li class="badge">Flutter 3.x</li>
             <li class="badge badge--cyan">Docker 一键安装</li>
           </ul>
-          <p class="hero-note">当前版本 v1.3.5：客户端支持交互式验证码与运行时 API 接口域名配置；账号与组织、知识提交与入库、模型管理与运维治理加固（备份校验镜像 / 保留清理 / 业务与登录注册关停开关 / erik_ 表前缀）已提供；支持 <code>scripts/install.sh</code> 一键安装与手动 docker compose 部署。</p>
+          <p class="hero-note">当前版本 v1.3.6：加固安全与运维（LLM 供应商接口地址校验、LLM 客户端禁用重定向且错误不带上游响应正文摘要、<code>/metrics</code> 可选 Bearer 令牌、部署与安装脚本安全、锁文件跟踪），修复队列心跳 / 回收 / 优雅退出等可靠性问题，并完善 Flutter 与站点交互；账号与组织、知识提交与入库、模型管理与运维治理加固（备份校验镜像 / 保留清理 / 业务与登录注册关停开关 / erik_ 表前缀）已提供；支持 <code>scripts/install.sh</code> 一键安装与手动 docker compose 部署。</p>
         </div>
         <div class="pet-stage">
           <div class="pet-stage__platform" aria-hidden="true"></div>
@@ -163,8 +163,8 @@
         <article class="feature reveal"><span class="feature__num">04 / RETRIEVE</span><h3>混合检索</h3><p>dense 向量 + BM25 sparse → RRF，可选 rerank 网关；检索测试可调 top_k / 权重 / rerank 开关，返回片段、分数与各阶段耗时。</p><div class="chips"><code>Qdrant</code><code>RRF</code><code>rerank</code></div></article>
         <article class="feature reveal"><span class="feature__num">05 / TEST</span><h3>检索测试</h3><p>在知识库里输入 query，直接查看 top 片段、分数、来源文档与各阶段耗时；只读、不调用对话模型，与正式检索共用内核。</p><div class="chips"><code>retrieve-test</code><code>RRF</code><code>erik_kb_chunk</code></div></article>
         <article class="feature reveal"><span class="feature__num">06 / MODEL</span><h3>模型接入</h3><p>供应商 / 模型分离（chat / embedding / rerank）；国内外主流供应商预设；管理后台配置接口地址与 API Key（AES-256-GCM 加密、只回掩码）、连通性测试；流式对话 / embedding / rerank。</p><div class="chips"><code>ai_llm</code><code>Anthropic</code><code>Ollama</code><code>/kb/model</code></div></article>
-        <article class="feature reveal"><span class="feature__num">07 / OPS</span><h3>运维与数据治理</h3><p>备份校验镜像（<code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code>）、保留清理任务、<code>/metrics</code> 表大小监控、<code>erik_</code> 表前缀自动迁移与业务 / 登录注册 / 账号关停开关。</p><div class="chips"><code>db_backup</code><code>/metrics</code><code>erik_</code></div></article>
-        <article class="feature reveal"><span class="feature__num">08 / CLIENT</span><h3>Flutter 客户端</h3><p>Android / iOS；已提供登录注册、组织切换、知识库、文件分片上传、分块管理与检索测试；令牌存 flutter_secure_storage。</p><div class="chips"><code>Riverpod</code><code>dio</code><code>file_picker</code></div></article>
+        <article class="feature reveal"><span class="feature__num">07 / OPS</span><h3>运维与数据治理</h3><p>备份校验镜像（<code>db_backup</code> / <code>uploads_backup</code> / <code>backup_verify</code>）、保留清理任务、<code>/metrics</code> 表大小监控与可选 Bearer 令牌、<code>erik_</code> 表前缀自动迁移与业务 / 登录注册 / 账号关停开关；升级前备份与回滚步骤齐备。</p><div class="chips"><code>db_backup</code><code>/metrics</code><code>erik_</code></div></article>
+        <article class="feature reveal"><span class="feature__num">08 / CLIENT</span><h3>Flutter 客户端</h3><p>Android / iOS；登录注册（交互式验证码支持键盘 / 无障碍）、组织切换、知识库、文件分片上传、分块管理与检索测试；文档详情自动轮询与下拉刷新，发布构建拒绝 HTTP 并明确提示；令牌存 flutter_secure_storage。</p><div class="chips"><code>Riverpod</code><code>dio</code><code>file_picker</code></div></article>
         <article class="feature reveal"><span class="feature__num">09 / DEPLOY</span><h3>部署</h3><p>执行 <code>scripts/install.sh</code> 一键安装，或手动 <code>docker compose</code> 起单机全套（MySQL / Redis / Qdrant / server / web nginx）；同一镜像包含 server 与 ai_worker。</p><div class="chips"><code>Docker</code><code>nginx</code><code>scripts/install.sh</code></div></article>
       </div>
     </div>
@@ -202,10 +202,11 @@
       <div class="section-head reveal">
         <p class="eyebrow">版本更新</p>
         <h2>已发布版本</h2>
-        <p class="lead">当前版本 v1.3.5：在账号、知识入库、模型管理与运维治理能力之上，补齐客户端交互式验证码与 API 接口域名运行时配置，并完成 Webhook / 任务锁 / 存储 / 内容上限等安全加固。以下为已发布版本记录。</p>
+        <p class="lead">当前版本 v1.3.6：在账号、知识入库、模型管理与运维治理能力之上，加固 LLM 地址校验 / 重定向 / 错误信息、<code>/metrics</code> 可选令牌、部署与安装脚本及锁文件，修复队列可靠性与优雅退出问题，并完善客户端、管理后台与站点交互。以下为已发布版本记录。</p>
       </div>
       <ol class="timeline">
-        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.5</span><span class="tl-date">2026-12-27 · 最新</span></div><h3>客户端交互、API 域名配置与安全加固</h3><p>Flutter 验证码支持滑块 / 旋转 / 点击交互与失败重试；客户端 API 接口域名（服务器地址）可运行时配置并持久化；Android 发布签名与仅调试 / Profile 本地明文策略、iOS ATS 本地网络例外；Webhook 出站 IP 钉定、Redis 分布式任务互斥、异步本地存储、QA / 笔记长度上限；<code>deploy/conf</code> 目录权限 0700；CI 增加移动端配置校验与 Android / iOS 构建。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.6</span><span class="tl-date">2026-12-28 · 最新</span></div><h3>安全运维加固、队列可靠性与交互完善</h3><p>LLM 供应商接口地址校验拒绝链路本地 / 云元数据 / 未指定 / 组播目标（回环与私网保留用于 Ollama / 自建模型），LLM 客户端禁用重定向且错误信息不带上游响应正文摘要；<code>/metrics</code> 支持可选 Bearer 令牌（<code>[metrics] token</code> / <code>BEE_ADMIN_METRICS_TOKEN</code>）；<code>compose-up.sh</code> 按数据解析 <code>.env</code>、MySQL 密码 DSN 百分号编码、Redis 密码只读配置文件、<code>APP_VERSION</code> 精确标签推导；<code>install.sh</code> 强制校验 Docker 安装脚本 SHA-256 并默认克隆 v1.3.6；升级前备份与回滚；重新跟踪 <code>Cargo.lock</code> / <code>app/pubspec.lock</code> 且 Docker / CI 使用 <code>--locked</code>；队列心跳校验、解析并发上限、提交后记账、回收 / 到期任务原子认领、SIGTERM 优雅退出与重嵌入哈希校验；Flutter 文档详情自动轮询 / 下拉刷新、知识库分页、发布构建拒绝 HTTP 明确提示、分块保存防误关、验证码键盘 / 无障碍；管理后台下载错误与窄屏适配；站点搜索错误重试与语言链接修复。</p></li>
+        <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.5</span><span class="tl-date">2026-12-27</span></div><h3>客户端交互、API 域名配置与安全加固</h3><p>Flutter 验证码支持滑块 / 旋转 / 点击交互与失败重试；客户端 API 接口域名（服务器地址）可运行时配置并持久化；Android 发布签名与仅调试 / Profile 本地明文策略、iOS ATS 本地网络例外；Webhook 出站 IP 钉定、Redis 分布式任务互斥、异步本地存储、QA / 笔记长度上限；<code>deploy/conf</code> 目录权限 0700；CI 增加移动端配置校验与 Android / iOS 构建。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.4</span><span class="tl-date">2026-12-27</span></div><h3>安全修复与交互改进</h3><p>修复 URL 抓取 SSRF DNS 重绑定并扩大保留地址拦截；检索测试增加 2000 字符上限；worker 读取 <code>[db] max_connections</code> 并支持 <code>AK_SNOWFLAKE_WORKER</code> / <code>AK_SNOWFLAKE_DC</code> 覆盖；管理后台修复英文区域标签、临时网络错误重试与账号菜单键盘操作；静态站点修复英文导航、meta、文案与表情交互，新增站点校验与安装脚本测试；CI 改为仅手动触发并新增 site / scripts job。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.3</span><span class="tl-date">2026-12-27</span></div><h3>一键安装与文档更新</h3><p>新增 <code>scripts/install.sh</code> 一键安装脚本：自动检查并按需安装依赖、获取仓库、调用 <code>deploy/compose-up.sh</code> 生成密钥与配置、启动全套并等待健康检查；README 与静态站点新增安装教程与说明，静态站点仅保留产品、安装、使用与已发布版本信息。</p></li>
         <li class="tl-item reveal"><div class="tl-meta"><span class="tl-ver">v1.3.2</span><span class="tl-date">2026-12-26</span></div><h3>账号、登录与注册关停开关补齐</h3><p>补齐 <code>[features]</code> 全局开关：<code>admin_login_enabled</code>、<code>admin_non_super_enabled</code>、<code>platform_users_enabled</code>、<code>platform_login_enabled</code>、<code>platform_register_enabled</code>；关停统一 503 <code>feature.disabled</code>，读接口与已存数据保留，单账号禁用沿用管理员 / 平台用户状态接口。</p></li>
@@ -265,14 +266,14 @@
       <div class="section-head reveal">
         <p class="eyebrow">快速开始</p>
         <h2>一条命令起单机，或者手工三步</h2>
-        <p class="lead">首次启动自动建表、写入种子数据；需要 MySQL 8.4、Redis 7、Qdrant 与一个可用的模型服务（支持 OpenAI 兼容 / Anthropic / Ollama）。当前版本 v1.3.5。</p>
+        <p class="lead">首次启动自动建表、写入种子数据；需要 MySQL 8.4、Redis 7、Qdrant 与一个可用的模型服务（支持 OpenAI 兼容 / Anthropic / Ollama）。当前版本 v1.3.6。</p>
       </div>
       <div class="quick-grid">
         <div class="quick-card quick-card--steps reveal">
           <h3>手动路径</h3>
           <ol class="steps">
             <li><div><b>克隆仓库</b><br><code>git clone --depth 1 https://github.com/erikwang2013/ai-knowledge.git</code></div></li>
-            <li><div><b>生成配置</b><br>手动部署：进入 <code>deploy/</code> 运行 <code>./compose-up.sh</code>：自动生成密钥、渲染 <code>app.conf</code>（0644）并启动 MySQL / Redis / Qdrant / server / web。</div></li>
+            <li><div><b>生成配置</b><br>手动部署：进入 <code>deploy/</code> 运行 <code>./compose-up.sh</code>：自动生成密钥与 <code>METRICS_TOKEN</code>、渲染 <code>app.conf</code>（0644）与只读 <code>conf/redis.conf</code> 并启动 MySQL / Redis / Qdrant / server / web。</div></li>
             <li><div><b>检查健康并登录</b><br><code>curl http://127.0.0.1:8081/api/v1/health</code> 返回 OK 后打开管理后台（初始密码见 <code>deploy/.env</code>）；知识入库需另开终端运行 <code>docker compose run --rm -e AK_SNOWFLAKE_WORKER=2 --entrypoint /app/ai_worker server</code>。</div></li>
           </ol>
           <div class="quick-links"><a class="btn" href="install.html">完整安装文档</a><a class="btn btn--ghost" href="usage.html">使用说明</a></div>
