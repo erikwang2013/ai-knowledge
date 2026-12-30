@@ -1,0 +1,25 @@
+# ai-knowledge
+
+> ai-knowledge 是开源的 AI 知识库平台：个人与企业上传或提交知识，平台自动解析、分块、向量化；提供混合检索与检索测试、模型供应商与模型管理、运维与数据治理能力。Rust + Flutter + React，Docker 一键安装与单机部署。
+> ai-knowledge is an open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval and retrieval testing, model provider / model management and operations governance. Rust + Flutter + React, one-click Docker install.
+
+- URL: https://package.erik.xyz/ai-knowledge/
+- Languages: zh-CN, en
+- Author: erik (https://erik.xyz)
+- Sitemap: https://package.erik.xyz/ai-knowledge/sitemap.xml
+
+## 中文页面
+
+- [ai-knowledge — 开源 AI 知识库平台 · 上传知识、解析分块与混合检索](https://package.erik.xyz/ai-knowledge/): ai-knowledge 是开源的 AI 知识库平台：个人与企业上传或提交知识，平台自动解析、分块、向量化；提供混合检索与检索测试、模型供应商与模型管理、运维与数据治理能力。Rust + Flutter + React，Docker 一键安装与单机部署。
+- [安装文档 · ai-knowledge — 一键安装与 Docker 单机部署](https://package.erik.xyz/ai-knowledge/install.html): ai-knowledge 安装文档：一键安装脚本（自动检查依赖、生成配置、启动服务）、前置要求、手动 docker compose 部署、app.conf 配置说明、就绪检查、备份升级安全与常见问题。
+- [项目介绍 · ai-knowledge — 开源 AI 知识库平台](https://package.erik.xyz/ai-knowledge/intro.html): ai-knowledge 项目介绍：面向个人与企业的开源 AI 知识库平台，聚合 Dify / FastGPT / RAGFlow 的最优功能与实现方式，Rust + Flutter + React，支持 Docker 单机与分布式部署。
+- [版本日志 · ai-knowledge — v1.3.6（安全运维加固、队列可靠性与交互完善）与历史版本记录](https://package.erik.xyz/ai-knowledge/releases.html): v1.3.6 安全运维加固、队列可靠性与交互完善（2026-12-28）、v1.3.5 客户端交互式验证码、API 接口域名运行时配置与安全加固（2026-12-27）、v1.3.4 安全与交互修复、测试加固（2026-12-27）、v1.3.3 一键安装脚本与安装教程、静态站点清理（2026-12-27）、v1.3.2 账号 / 登录 / 注册关停开关补齐（2026-12-26）、v1.3.1 运维与数据治理加固 / 业务关停开关 / erik_ 表前缀（2026-12-26）、v1.3.0 国内外主流大模型支持与管理后台模型管理（2026-12-26）、v1.2.0 知识提交与入库（2026-12-26）、v1.1.1 锁文件不再入库（2026-12-25）、v1.1.0 账号与单机部署（2026-12-25）、v1.0.0 设计与文档基线（2026-12-21）。
+- [使用说明 · ai-knowledge — 注册登录、提交知识、检索测试与模型配置](https://package.erik.xyz/ai-knowledge/usage.html): ai-knowledge 使用说明：注册登录、创建知识库、四种知识提交方式、解析与分块、检索测试、模型配置与管理后台运维能力。
+
+## English pages
+
+- [ai-knowledge — Open-source AI knowledge base · Upload, parse and retrieve](https://package.erik.xyz/ai-knowledge/en/): ai-knowledge is an open-source AI knowledge base for individuals and enterprises: upload or submit knowledge, automatic parsing, chunking and embedding; hybrid vector + BM25 retrieval and retrieval testing, model provider / model management and operations governance. Rust + Flutter + React, one-click Docker install.
+- [Installation · ai-knowledge — one-click install and single-host Docker deployment](https://package.erik.xyz/ai-knowledge/en/install.html): ai-knowledge installation guide: one-click install script (dependency checks, config generation, service startup), prerequisites, manual docker compose deployment, app.conf settings, readiness checks, backup / upgrade / security and troubleshooting.
+- [Overview · ai-knowledge — Open-source AI knowledge base](https://package.erik.xyz/ai-knowledge/en/intro.html): ai-knowledge overview: an open-source AI knowledge base for individuals and enterprises, aggregating the best features and approaches from Dify / FastGPT / RAGFlow. Rust + Flutter + React, Docker single-host and distributed deployment.
+- [Releases · ai-knowledge — v1.3.6 (security & ops hardening, worker reliability and UX polish) and release history](https://package.erik.xyz/ai-knowledge/en/releases.html): v1.3.6 security & ops hardening, worker reliability and UX polish (2026-12-28), v1.3.5 interactive client captcha, runtime API base URL (domain) configuration and security hardening (2026-12-27), v1.3.4 security and UX fixes, test hardening (2026-12-27), v1.3.3 one-click installer, install guides and static site cleanup (2026-12-27), v1.3.2 account / login / registration kill switches (2026-12-26), v1.3.1 operations & data governance hardening / kill switches / erik_ table prefix (2026-12-26), v1.3.0 mainstream LLM support and admin model management (2026-12-26), v1.2.0 submission & ingestion (2026-12-26), v1.1.1 lock files untracked (2026-12-25), v1.1.0 accounts and single-host deployment (2026-12-25), v1.0.0 design & documentation baseline (2026-12-21).
+- [User guide · ai-knowledge — Sign up, submit knowledge, retrieval test and model setup](https://package.erik.xyz/ai-knowledge/en/usage.html): ai-knowledge user guide: sign up and sign in, create a knowledge base, four ways to submit knowledge, parsing and chunking, retrieval test, model setup and admin operations.
